@@ -64,6 +64,8 @@ export type ShardPlacementProfileId = 'play' | 'menu';
 export interface ShardHudKeepOut {
   readonly cols: number;
   readonly rows: number;
+  /** Which top corner (default right, the pre-coin layout). The game passes left: the shipped key pill sits beside the coin pill (legacyHudArrangement.ts). */
+  readonly corner?: 'left' | 'right';
 }
 
 /** A rectangle of grid cells the HUD covers (left/top = its first cell), resolved from the real layout. */
@@ -97,7 +99,11 @@ const clampInt = (value: number, min: number, max: number): number => Math.min(m
  * a quarter of the width (3..8 tiles) and a sixteenth of the height (2..6 tiles). Conservative on small boards (big
  * tiles), capped on big ones.
  */
-export const resolveShardPlayHudKeepOut = (board: { readonly width: number; readonly height: number }): ShardHudKeepOut => ({
+export const resolveShardPlayHudKeepOut = (
+  board: { readonly width: number; readonly height: number },
+  corner: 'left' | 'right' = 'right'
+): ShardHudKeepOut => ({
+  ...(corner === 'left' ? { corner } : {}),
   cols: clampInt(Math.ceil(board.width / 4), 3, SHARD_HUD_KEEP_OUT_MAX_COLS),
   rows: clampInt(Math.ceil(board.height / 16), 2, SHARD_HUD_KEEP_OUT_MAX_ROWS)
 });
@@ -106,7 +112,8 @@ export const resolveShardPlayHudKeepOut = (board: { readonly width: number; read
 export const resolveShardPlacementProfile = (
   id: ShardPlacementProfileId,
   board: { readonly width: number; readonly height: number },
-  hudRects?: readonly ShardHudRect[] | null
+  hudRects?: readonly ShardHudRect[] | null,
+  corner: 'left' | 'right' = 'right'
 ): ShardPlacementProfile => (
   id === 'menu'
     ? {
@@ -119,7 +126,7 @@ export const resolveShardPlacementProfile = (
       id,
       strictTail: true,
       maxCount: null,
-      hudKeepOut: resolveShardPlayHudKeepOut(board),
+      hudKeepOut: resolveShardPlayHudKeepOut(board, corner),
       ...(hudRects !== undefined && hudRects !== null && hudRects.length > 0 ? { hudRects } : {})
     }
 );
@@ -170,7 +177,8 @@ export const resolveShardHudCells = (
     const cols = Math.min(graph.width, Math.max(0, Math.floor(keepOut.cols)));
     const rows = Math.min(graph.height, Math.max(0, Math.floor(keepOut.rows)));
     for (let y = 0; y < rows; y += 1) {
-      for (let x = graph.width - cols; x < graph.width; x += 1) cells.add((y * graph.width) + x);
+      const x0 = keepOut.corner === 'left' ? 0 : graph.width - cols;
+      for (let x = x0; x < x0 + cols; x += 1) cells.add((y * graph.width) + x);
     }
   }
   for (const rect of rects ?? []) {

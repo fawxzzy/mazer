@@ -16,7 +16,9 @@ import { resolveLegacyMazeRenderFrameFor } from '../legacy-runtime/legacyMazeRen
 import type { LegacyMenuLayout } from '../legacy-runtime/legacyMenuLayout';
 import { isTwoRowKeyCounter, resolveWrappedPill } from './keyCounterLook';
 import { SHARD_LOOK } from './shardLook';
-import { resolveShardHudFrame } from './shardPlayPresenter';
+import { resolveCoinPillSlot, resolveShardHudFrame } from './shardPlayPresenter';
+import { COIN_HUD } from './coinSceneLayer';
+import { getLegacyHudArrangement, type LegacyHudArrangement } from '../legacy-runtime/legacyHudArrangement';
 import { resolveShardHudPill, SHARD_HUD } from './shardSceneLayer';
 
 /** A screen rectangle in CSS px. */
@@ -45,7 +47,11 @@ type FootprintLayout = Pick<
 >;
 
 /** The screen rectangles the HUD covers: the Menu icon glyph, and the key counter (with its step-back margin) when there are keys. */
-export const resolveHudPixelRects = (layout: FootprintLayout, keyCount: number): HudPixelRect[] => {
+export const resolveHudPixelRects = (
+  layout: FootprintLayout,
+  keyCount: number,
+  hud: LegacyHudArrangement = getLegacyHudArrangement()
+): HudPixelRect[] => {
   const header = {
     height: layout.height,
     hudHeight: layout.lanes.hud?.height ?? 64,
@@ -58,7 +64,14 @@ export const resolveHudPixelRects = (layout: FootprintLayout, keyCount: number):
   const icon = resolveLegacyHeaderControlFrame({ ...header, placement: 'trailing' });
   const overhang = Math.ceil(icon.height * ((LEGACY_HEADER_ICON_GLYPH_SCALE - 1) / 2));
   rects.push({ left: icon.left - overhang, top: icon.top - overhang, right: icon.right + overhang, bottom: icon.bottom + overhang });
-  const frame = keyCount > 0 ? resolveShardHudFrame(header) : null;
+  if (hud.coins) {
+    // Coins on (shipped): the coin pill covers the leading header slot too, so nothing spawns under it (it had no rect before,
+    // the same gap the key pill had before #818). Its fixed slot width, so the footprint never depends on the balance.
+    const slot = resolveCoinPillSlot(header);
+    const margin = COIN_HUD.clearMarginPx;
+    rects.push({ left: slot.left - margin, top: slot.top - margin, right: slot.left + slot.width + margin, bottom: slot.top + slot.height + margin });
+  }
+  const frame = keyCount > 0 ? resolveShardHudFrame(header, hud) : null;
   if (frame !== null) {
     const textWidth = estimateKeyCounterTextWidth(keyCount);
     const pill = isTwoRowKeyCounter(keyCount)

@@ -23,13 +23,17 @@ import {
 import { KEY_QUEUED_LOOK, resolveBoardKeyRole } from '../../src/render/keyQueuedLook';
 import { palette } from '../../src/render/palette';
 import { resolveShardHudFrame } from '../../src/render/shardPlayPresenter';
+import { resolveLegacyHeaderControlFrame } from '../../src/legacy-runtime/legacyHeaderControl';
 import { SHARD_HUD_MAX_PIPS, SHARD_LOOK } from '../../src/render/shardLook';
 import { resolveShardHudPill, SHARD_HUD } from '../../src/render/shardSceneLayer';
 import { resolveShardHudModel } from '../../src/render/shardLook';
 
 const read = (path: string): string => readFileSync(path, 'utf8');
 const ASPECT = SHARD_LOOK.gem.halfWidthOfTile / SHARD_LOOK.gem.halfHeightOfTile;
-const FRAME = resolveShardHudFrame({ width: 390, height: 844, hudHeight: 64, hudTop: 0 })!;
+// The pre-coin frame (key pill under the Menu button): right-aligned, so the wrap pins below read both edges. The shipped frame
+// (right of the coin pill, left-aligned) is pinned in the last test of this block.
+const HEADER = { width: 390, height: 844, hudHeight: 64, hudTop: 0 };
+const FRAME = resolveShardHudFrame(HEADER, { keyPill: 'menu', coins: false })!;
 
 describe('queued keys: grey and still', () => {
   test('only the key at the taken count is next; every later key is queued', () => {
@@ -56,6 +60,16 @@ describe('queued keys: grey and still', () => {
 });
 
 describe('key counter: one row up to 4, two rows above', () => {
+  test.each([4, 5, 7])('%i keys in the shipped frame (right of the coin pill): left-aligned, clear of the Menu button', (count) => {
+    const shipped = resolveShardHudFrame(HEADER)!;
+    expect(shipped.alignRight).toBe(false);
+    const menu = resolveLegacyHeaderControlFrame({ ...HEADER, placement: 'trailing' });
+    const pill = count > SHARD_HUD_MAX_PIPS ? resolveWrappedPill(count, 2, shipped, 28, ASPECT) : resolveShardHudPill(resolveShardHudModel(count, 2), shipped, 28);
+    expect(pill.left).toBe(Math.round(shipped.left));
+    expect(pill.left + pill.width).toBeLessThan(menu.left);
+    expect(pill.gems).toHaveLength(count);
+  });
+
   test('rows: the top row takes the larger half', () => {
     expect(resolveWrappedRows(5)).toEqual([3, 2]);
     expect(resolveWrappedRows(6)).toEqual([3, 3]);

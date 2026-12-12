@@ -30,6 +30,9 @@ import { resolveShardHudFrame } from '../../src/render/shardPlayPresenter';
 import { resolveLegacyHeaderControlFrame } from '../../src/legacy-runtime/legacyHeaderControl';
 import { designTokens } from '../../src/theme/tokens';
 
+// The key pill's pre-coin spot (under the Menu button). Shipped, it sits right of the coin pill: tests/render/hud-arrangement.test.ts.
+const PRE_COIN = { keyPill: 'menu', coins: false } as const;
+
 /*
  * H8 shards UI v1: the pure timeline and layout functions behind the gem, the caged star, the HUD chip,
  * the coach mark and the notice placement. Pixels are checked in the PR's captures; these pin the meaning.
@@ -181,8 +184,8 @@ describe('HUD chip', () => {
     expect(Object.keys(SHARD_HUD)).not.toContain('missingDotRadius');
   });
 
-  test('the pill is a slim strip under the Menu button: never taller than its slot, slots and count inside it', () => {
-    const frame = resolveShardHudFrame({ width: 390, height: 844, hudHeight: 64, hudTop: 0 })!;
+  test('pre-coin layout: the pill is a slim strip under the Menu button: never taller than its slot, slots and count inside it', () => {
+    const frame = resolveShardHudFrame({ width: 390, height: 844, hudHeight: 64, hudTop: 0 }, PRE_COIN)!;
     const three = resolveShardHudPill(resolveShardHudModel(3, 1), frame, 40);
     expect(three.height).toBe(Math.min(SHARD_HUD.height, Math.round(frame.size)));
     expect(three.height).toBeLessThan(frame.size + 1);
@@ -241,10 +244,10 @@ describe('HUD chip', () => {
 });
 
 describe('HUD chip frame', () => {
-  test('hangs under the trailing Menu button: right of centre, right edges aligned, below the button and clear of it', () => {
+  test('pre-coin layout: hangs under the trailing Menu button: right of centre, right edges aligned, below the button and clear of it', () => {
     expect(resolveShardHudFrame(null)).toBeNull();
     const header = { width: 390, height: 844, hudHeight: 64, hudTop: 0 };
-    const frame = resolveShardHudFrame(header)!;
+    const frame = resolveShardHudFrame(header, PRE_COIN)!;
     const menu = resolveLegacyHeaderControlFrame({ ...header, placement: 'trailing' });
     expect(frame.alignRight).toBe(true);
     expect(frame.left).toBeGreaterThan(390 / 2);
@@ -257,9 +260,9 @@ describe('HUD chip frame', () => {
     expect(frame.size).toBe(SHARD_HUD.height);
   });
 
-  test('the top-left header slot is free again', () => {
+  test('pre-coin layout: the top-left header slot is free (shipped, the coin pill takes it)', () => {
     const header = { width: 390, height: 844, hudHeight: 64, hudTop: 0 };
-    const frame = resolveShardHudFrame(header)!;
+    const frame = resolveShardHudFrame(header, PRE_COIN)!;
     const leading = resolveLegacyHeaderControlFrame({ ...header, placement: 'leading' });
     const pill = resolveShardHudPill(resolveShardHudModel(3, 0), frame, 24);
     expect(pill.left).toBeGreaterThan(leading.right);

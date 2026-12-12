@@ -7,6 +7,7 @@ import { FIRST_TIME_GATED_GUIDE_ROWS } from '../../src/legacy-runtime/legacyFirs
 import { resolveLegacyGuideMechanicIcon } from '../../src/legacy-runtime/legacyGuideIconRoute';
 import {
   LEGACY_GUIDE_CLOSE_LABEL,
+  LEGACY_GUIDE_COIN_ROW,
   LEGACY_GUIDE_HAZARD_ROWS,
   LEGACY_GUIDE_HELP_MENU_ROW,
   LEGACY_GUIDE_HELP_ROW,
@@ -504,7 +505,7 @@ describe('the scene paints exactly what the guide data declares', () => {
     // Slice H6: the hazard rows (shown only while the hazard layer is on) are drawn by the same method.
     // Every row has its own glyph (the Menu and In a maze rows no longer share the burger); the set is deduplicated anyway.
     // The Help row (shown only while the Help flag is on) is drawn by the same method.
-    const declared = [...new Set([...LEGACY_GUIDE_ROWS_WITH_HELP, ...LEGACY_GUIDE_HAZARD_ROWS].map((r) => r.icon.glyph))].sort();
+    const declared = [...new Set([...LEGACY_GUIDE_ROWS_WITH_HELP, ...LEGACY_GUIDE_HAZARD_ROWS, LEGACY_GUIDE_COIN_ROW].map((r) => r.icon.glyph))].sort();
     expect(drawn).toEqual(declared);
   });
 

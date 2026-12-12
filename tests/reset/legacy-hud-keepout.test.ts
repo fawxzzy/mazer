@@ -24,7 +24,9 @@ const PHONE = { name: 'phone', width: 390, height: 844 };
 const SMALL = { name: 'small', width: 320, height: 568 };
 // A key level of each shape: one key, two keys, three keys, four keys (two-row pill), and past the key ladder.
 const LEVELS = [20, 100, 250, 283, 400];
-const SEEDS = [11, 777];
+// Seed 13 collides on its plain maze under the shipped HUD (coin pill + key pill on the left; measured 2026-12-12), so the
+// non-vacuous check below keeps a case to fix.
+const SEEDS = [11, 777, 13];
 
 const buildPlay = (level: number, vp: typeof PHONE, seed: number, withFootprint: boolean) => {
   const input = createShippedPlayJobInput(level, vp, seed);
@@ -71,7 +73,8 @@ describe('legacy HUD keep-out: the footprint is the real HUD', () => {
         const frame = resolveLegacyMazeRenderFrameFor(layout.boardLeft, layout.boardTop, layout.boardWidth, layout.boardHeight, gridSize.width, gridSize.height);
         expect(frame.boardTop).toBeGreaterThan(layout.boardTop);
         const rects = resolveHudPixelRects(layout, keyCount);
-        expect(rects.length).toBe(keyCount > 0 ? 2 : 1);
+        // The Menu icon, the coin pill (coins are on for everyone) and the key pill when the level has keys.
+        expect(rects.length).toBe(keyCount > 0 ? 3 : 2);
         let covered = 0;
         for (let y = 0; y < gridSize.height; y += 1) {
           for (let x = 0; x < gridSize.width; x += 1) {

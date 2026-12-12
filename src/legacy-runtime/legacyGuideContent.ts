@@ -43,7 +43,8 @@ export type LegacyGuideGlyph =
   | 'hazard-gate'
   | 'hazard-sentry'
   | 'hazard-hunter'
-  | 'hazard-shard';
+  | 'hazard-shard'
+  | 'coin';
 
 export type LegacyGuideIconStatus = 'shared-with-board' | 'guide-local' | 'todo-wiring';
 
@@ -74,7 +75,7 @@ export interface LegacyGuideIconSpec {
 }
 
 export interface LegacyGuideRow {
-  id: 'goal' | 'start' | 'you' | 'move' | 'trail' | 'wrap' | 'bleed-gate' | 'locked-gate' | 'modes' | 'online' | 'menu' | 'update' | 'mail' | 'menu-play' | 'sound' | 'help' | LegacyGuideHazardRowId;
+  id: 'goal' | 'start' | 'you' | 'move' | 'trail' | 'wrap' | 'bleed-gate' | 'locked-gate' | 'modes' | 'online' | 'menu' | 'update' | 'mail' | 'menu-play' | 'sound' | 'help' | 'coin' | LegacyGuideHazardRowId;
   heading: string;
   text: string;
   icon: LegacyGuideIconSpec;
@@ -448,6 +449,26 @@ export const LEGACY_GUIDE_HAZARD_ROWS: readonly LegacyGuideHazardRow[] = Object.
   }
 ]);
 
+/**
+ * The Coin row (MAZER-ECON-002, coin slice). NEVER part of LEGACY_GUIDE_ROWS: the sheet adds it only while coins are on
+ * (`buildLegacyGuideSheetModel` option `coins`), so the coins-off Guide is unchanged. Its heading and text are also the
+ * body of the first-time `mechanic.coin` card (legacyFirstTimeCards.ts), so the card and the Guide cannot disagree.
+ */
+export const LEGACY_GUIDE_COIN_ROW: LegacyGuideRow = Object.freeze({
+  heading: 'Coin',
+  icon: Object.freeze({
+    badge: 'circle',
+    boardDraw: Object.freeze({ module: 'src/render/coinLook.ts', symbol: 'drawCoinIcon' }),
+    chipDraw: null,
+    glyph: 'coin',
+    lane: null,
+    reasonId: 'coin-icon-calls-board-coin-draw',
+    status: 'shared-with-board'
+  }),
+  id: 'coin',
+  text: 'Coins glint in the maze. Collect them if you like: the higher you go, the more there are.'
+});
+
 export const resolveLegacyGuideHazardRow = (kind: LegacyGuideHazardKind): LegacyGuideHazardRow => (
   LEGACY_GUIDE_HAZARD_ROWS.find((row) => row.kind === kind)!
 );
@@ -540,12 +561,15 @@ export const buildLegacyGuideSheetModel = (
     hazardKinds?: readonly LegacyGuideHazardKind[];
     firstTime?: LegacyGuideFirstTimeSheetOptions;
     help?: boolean;
+    /** Coins are on: append the Coin row (LEGACY_GUIDE_COIN_ROW). */
+    coins?: boolean;
   } = {}
 ): LegacyGuideSheetModel => {
   const hazardKinds = options.hazardKinds ?? [];
   const hazardRows = LEGACY_GUIDE_HAZARD_ROWS.filter((row) => hazardKinds.includes(row.kind));
   const baseRows = options.help === true ? LEGACY_GUIDE_ROWS_WITH_HELP : LEGACY_GUIDE_ROWS;
-  const rows: readonly LegacyGuideRow[] = hazardRows.length === 0 ? baseRows : [...baseRows, ...hazardRows];
+  const coinRows = options.coins === true ? [LEGACY_GUIDE_COIN_ROW] : [];
+  const rows: readonly LegacyGuideRow[] = hazardRows.length === 0 && coinRows.length === 0 ? baseRows : [...baseRows, ...hazardRows, ...coinRows];
   const model: LegacyGuideSheetModel = {
     closeLabel: LEGACY_GUIDE_CLOSE_LABEL,
     context,

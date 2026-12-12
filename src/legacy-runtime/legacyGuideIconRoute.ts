@@ -12,7 +12,8 @@ import type { LegacyGuideGlyph, LegacyGuideIconSpec } from './legacyGuideContent
 import { LEGACY_GUIDE_SHEET_SIZES } from './legacyGuideSheetPlan';
 import type { IconGraphics } from '../render/iconGraphics';
 import { DEFAULT_BOARD_TILE_STYLE, type BoardTileStyleId } from '../render/boardTileStyle';
-import { drawMechanicIcon, type MechanicIconId } from '../render/mechanicIcons';
+import { drawMechanicIcon, resolveMechanicIconCell, type MechanicIconId } from '../render/mechanicIcons';
+import { resolveCoinIconGeometry } from '../render/coinLook';
 
 export const LEGACY_GUIDE_GLYPH_MECHANIC_ICON: Readonly<Partial<Record<LegacyGuideGlyph, MechanicIconId>>> = Object.freeze({
   'goal-star': 'goal',
@@ -23,7 +24,8 @@ export const LEGACY_GUIDE_GLYPH_MECHANIC_ICON: Readonly<Partial<Record<LegacyGui
   'bleed-gate': 'switch',
   'locked-star': 'locked-star',
   'hazard-gate': 'pulse-gate',
-  'hazard-shard': 'shard'
+  'hazard-shard': 'shard',
+  'coin': 'coin'
 });
 
 export const resolveLegacyGuideMechanicIcon = (glyph: LegacyGuideGlyph): MechanicIconId | null => (
@@ -37,6 +39,19 @@ export interface LegacyGuideIconHost {
   drawLegacyGuideIcon: (icon: LegacyGuideIconSpec, centerX: number, centerY: number, accent: number, graphics: unknown) => void;
 }
 
+/**
+ * The Guide coin's radius (px): the same size as the still coin the registry draws in a Guide icon, so the spinning sprite that
+ * replaces it (coinPlayPresenter.addGuideSpin) sits exactly where the still coin would.
+ */
+export const resolveLegacyGuideCoinIconRadius = (): number => (
+  resolveCoinIconGeometry(0, 0, resolveMechanicIconCell(LEGACY_GUIDE_SHEET_SIZES.badgeSize / 2)).radius
+);
+
+export interface LegacyGuideRowIconOptions {
+  /** The coin face is a spinning sprite placed on top (the Guide's Coin row): draw only the tile under it, no still coin. */
+  readonly coinFaceOverlaid?: boolean;
+}
+
 /** Draws one Guide icon: registry art for board things, the scene's guide draw for the rest. */
 export const drawLegacyGuideRowIcon = (
   host: LegacyGuideIconHost,
@@ -44,13 +59,15 @@ export const drawLegacyGuideRowIcon = (
   centerX: number,
   centerY: number,
   accent: number,
-  graphics: IconGraphics
+  graphics: IconGraphics,
+  options: LegacyGuideRowIconOptions = {}
 ): void => {
-  const id = resolveLegacyGuideMechanicIcon(icon.glyph);
-  if (id === null) {
+  const mapped = resolveLegacyGuideMechanicIcon(icon.glyph);
+  if (mapped === null) {
     host.drawLegacyGuideIcon(icon, centerX, centerY, accent, graphics);
     return;
   }
+  const id: MechanicIconId = mapped === 'coin' && options.coinFaceOverlaid === true ? 'tile' : mapped;
   drawMechanicIcon(graphics, id, centerX, centerY, LEGACY_GUIDE_SHEET_SIZES.badgeSize / 2, {
     accent,
     badge: icon.badge,

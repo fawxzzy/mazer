@@ -47,6 +47,9 @@ export interface MazeIconSet {
   readonly rows: number;
 }
 
+/** The coin pickups' group: planned LAST, all in one volley (planIconReveal). */
+export const COIN_ICON_GROUP = 'coin';
+
 /** Beam flight from the star to the icon. */
 export const ICON_REVEAL_FLIGHT_MS = 420;
 /** Gap between two beams leaving in the same wave. */
@@ -103,7 +106,7 @@ export const planIconReveal = (set: MazeIconSet): IconRevealPlan => {
   const centreX = set.cols / 2;
   const centreY = set.rows / 2;
   const ranked = set.icons
-    .filter((icon) => icon.group !== 'start')
+    .filter((icon) => icon.group !== 'start' && icon.group !== COIN_ICON_GROUP)
     .map((icon) => ({ icon, angle: Math.atan2(icon.cell.y + 0.5 - centreY, icon.cell.x + 0.5 - centreX) }))
     .sort((a, b) => a.angle - b.angle);
   const rank = new Map<MazeIcon, number>();
@@ -124,6 +127,26 @@ export const planIconReveal = (set: MazeIconSet): IconRevealPlan => {
     endMs = Math.max(endMs, appearAt + ICON_REVEAL_POP_MS + EDGE_BEAM_RETRACT_MS);
     return { group: icon.group, cell: icon.cell, wave, appearAt, launchAt, station: null, tailX: 0, tailY: 0 };
   });
+  // Coins (Zac 2026-12-12: "the lasers spawn in the coins last, all together"): ONE volley after every other icon's beam has
+  // landed and retracted. Every coin shares one launch and one appear instant, so they arrive in the same moment; the stars fan
+  // out (a star fires at more than one coin when there are more coins than stars, assignStars falls back to the nearest).
+  const coinItems = items.filter((item) => item.group === COIN_ICON_GROUP);
+  if (coinItems.length > 0) {
+    let lastLaunch = -1;
+    let lastWave = -1;
+    for (const item of items) {
+      if (item.group !== COIN_ICON_GROUP && item.launchAt >= 0) {
+        lastLaunch = Math.max(lastLaunch, item.launchAt);
+        lastWave = Math.max(lastWave, item.wave);
+      }
+    }
+    const launchAt = lastLaunch < 0 ? 0 : lastLaunch + ICON_REVEAL_FLIGHT_MS + EDGE_BEAM_RETRACT_MS;
+    const appearAt = launchAt + ICON_REVEAL_FLIGHT_MS;
+    for (const item of coinItems) {
+      items[items.indexOf(item)] = { ...item, wave: lastWave + 1, appearAt, launchAt };
+    }
+    endMs = Math.max(endMs, appearAt + ICON_REVEAL_POP_MS + EDGE_BEAM_RETRACT_MS);
+  }
   const beams = items.filter((item) => item.launchAt >= 0).sort((a, b) => a.launchAt - b.launchAt);
   return { items, beams, switchTotal, endMs };
 };

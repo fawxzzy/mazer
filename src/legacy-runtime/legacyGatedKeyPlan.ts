@@ -32,6 +32,7 @@
  *
  * Pure and deterministic (graph distances, fixed scan orders, no randomness, no clock). The maze passed in is not changed.
  */
+import { getLegacyHudArrangement, resolveLegacyShardHudCorner } from './legacyHudArrangement';
 import { createHazardGraph, type HazardGraph } from '../mazer-core/hazards/graphContract';
 import { createShardPlacementRules, resolveShardDetourRange, resolveShardPlacementProfile } from '../mazer-core/hazards/shardPlacementRules';
 import {
@@ -319,7 +320,7 @@ const pickRegionKey = (
     start: graph.cellId(start.x, start.y),
     goal: graph.cellId(goal.x, goal.y),
     count: 1,
-    profile: resolveShardPlacementProfile('play', graph, hudKeepOut)
+    profile: resolveShardPlacementProfile('play', graph, hudKeepOut, resolveLegacyShardHudCorner())
   });
   const d = rules.startGoalDistance;
   const range = resolveShardDetourRange(d, rules.deepestDetour);
@@ -537,7 +538,7 @@ const placeUngatedKeys = (
     start: graph.cellId(start.x, start.y),
     goal: graph.cellId(goal.x, goal.y),
     count,
-    profile: resolveShardPlacementProfile('play', graph, maze.hudKeepOut)
+    profile: resolveShardPlacementProfile('play', graph, maze.hudKeepOut, resolveLegacyShardHudCorner())
   });
   const unlitReach = measureBleedGateDistanceField(resolveLegacyBleedGateHiddenGrid(grid, gates), [start]);
   // Never on the start, the star, a Switch, a wrap tile or mouth, or another key (the same rule as the gated keys).
@@ -708,6 +709,11 @@ export const resolveLegacyGatedKeyPlan = (
       const picked = pickRegionKey(withWallGraph(stepGraph, cell), litGrid, start, goal, region, wall, forbidden, maze.hudKeepOut);
       if (picked === null) return null;
       const apart = manhattan(picked.key, wall) >= GATED_KEY_MIN_WALL_GAP ? 0 : 1;
+      // keyPill coin (shipped, MAZER-ECON-002): the key pill beside the coin pill covers a wide top-left strip, so a pocket whose only key tile is under the HUD
+      // is not a candidate at all. With no other pocket the plan returns null and the level keeps ordinary, HUD-aware key
+      // placement (measured: L70 seed 7 in the 320x276 options frame had exactly one pocket, its key at 9,2 under the pill).
+      // Production (keyPill=menu) never takes this branch, so its plans are unchanged.
+      if (getLegacyHudArrangement().keyPill === 'coin' && isCellInHudKeepOut(maze.hudKeepOut, picked.key.x, picked.key.y)) return null;
       return {
         grid: litGrid,
         gate: { ...gate, x: tile.x, y: tile.y },
