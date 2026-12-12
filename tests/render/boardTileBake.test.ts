@@ -23,6 +23,7 @@ import {
   resolveBoardTileStyle
 } from '../../src/render/boardTileStyle';
 import { SEED_SPIRAL } from '../../src/render/endpointTileSkins';
+import { KEYLINE_BAND_TILES } from '../../src/render/palette';
 import { START_PINWHEEL } from '../../src/render/startPinwheel';
 import { resolveSharedBorderColor } from '../../src/render/trailPalette';
 import {
@@ -59,14 +60,14 @@ describe('bakeBoardTiles basics', () => {
     expect(result.scale).toBe(2);
     expect(result.pixelWidth).toBe(Math.round(result.width * 2));
     expect(result.hash).toMatch(/^[0-9a-f]{14}$/);
-    expect(result.style).toBe('starlit');
+    expect(result.style).toBe('keyline');
     expect(BOARD_TILE_BAKE_VERSION).toContain('board-tile-bake');
   });
 });
 
 describe('determinism and rebuild skipping', () => {
   test('same input gives an identical draw list and hash, for both styles', () => {
-    for (const style of ['starlit', 'chip', 'trace'] as const) {
+    for (const style of ['keyline', 'starlit', 'chip', 'trace'] as const) {
       const a = bake(inputFor(maze, { style }));
       const b = bake(inputFor(maze, { style }));
       expect(a.rec.log).toEqual(b.rec.log);
@@ -100,7 +101,42 @@ describe('determinism and rebuild skipping', () => {
     expect(computeBoardTileBakeHash(inputFor(flipped))).not.toBe(base);
     expect(computeBoardTileBakeHash(inputFor(maze, { docks: [{ x: 1, y: 1, side: 'left' }] }))).not.toBe(base);
     expect(computeBoardTileBakeHash(inputFor(maze, { reducedMotion: true }))).toBe(base);
-    expect(computeBoardTileBakeHash(inputFor(maze, { style: 'starlit' }))).toBe(base);
+    expect(computeBoardTileBakeHash(inputFor(maze, { style: 'starlit' }))).not.toBe(base);
+    expect(computeBoardTileBakeHash(inputFor(maze, { style: 'keyline' }))).toBe(base);
+  });
+
+  test('keyline: the colour band is part of the hash (one bake per band); other styles ignore it', () => {
+    const bands = [0, 1, 2, 3, 4, 5].map((colourBand) => computeBoardTileBakeHash(inputFor(maze, { colourBand })));
+    expect(new Set(bands).size).toBe(6);
+    // No band means the default band (Explorer, 2); a bad band reads as the default too.
+    expect(computeBoardTileBakeHash(inputFor(maze))).toBe(bands[2]);
+    expect(computeBoardTileBakeHash(inputFor(maze, { colourBand: 9 }))).toBe(bands[2]);
+    for (const style of ['starlit', 'chip', 'trace'] as const) {
+      expect(computeBoardTileBakeHash(inputFor(maze, { style, colourBand: 5 })), style)
+        .toBe(computeBoardTileBakeHash(inputFor(maze, { style })));
+    }
+  });
+
+  test('keyline: the floor and the docks are painted in the band colour', () => {
+    const { grid, docks } = wrapDockMaze();
+    const count = (log: string[], entry: string): number => log.filter((line) => line === entry).length;
+    for (const band of [0, 3, 5]) {
+      const tile = KEYLINE_BAND_TILES[band]!;
+      const floor = `set fillStyle=${cssRgb(tile.floor)}`;
+      const rim = `set fillStyle=${cssRgb(tile.rim)}`;
+      const plain = bake(inputFor(grid, { colourBand: band })).rec.log;
+      const docked = bake(inputFor(grid, { colourBand: band, docks })).rec.log;
+      expect(count(plain, floor), `band ${band} floor`).toBeGreaterThan(0);
+      expect(count(plain, rim), `band ${band} rim`).toBeGreaterThan(0);
+      // Docks add slices in the same band colours (not the shared chip colours).
+      expect(count(docked, floor), `band ${band} dock face`).toBeGreaterThan(count(plain, floor));
+      expect(count(docked, rim), `band ${band} dock rim`).toBeGreaterThan(count(plain, rim));
+      expect(docked).not.toContain(`set fillStyle=${cssRgb(boardMaterial.chip)}`);
+      for (const other of KEYLINE_BAND_TILES) {
+        if (other === tile) continue;
+        expect(docked, `band ${band} has no other band's floor`).not.toContain(`set fillStyle=${cssRgb(other.floor)}`);
+      }
+    }
   });
 
   test('cache skips the rebuild when nothing changed and rebuilds when something did', () => {
@@ -243,7 +279,8 @@ describe('dead-end caps, junction nodes, dots', () => {
   });
 
   test('the bake hash version moved when the tile centre dots went (a stale cached bake can never survive)', () => {
-    expect(BOARD_TILE_BAKE_VERSION).toBe('mazer-board-tile-bake-v3');
+    // v4 (2026-12-12): the Keyline default, the band colours and the Socket plate change the pixels, so the version moved again.
+    expect(BOARD_TILE_BAKE_VERSION).toBe('mazer-board-tile-bake-v4');
     const input = inputFor(maze);
     expect(computeBoardTileBakeHash(input)).not.toBe(computeBoardTileBakeHash({ ...input, tileSize: input.tileSize + 1 }));
   });

@@ -92,12 +92,20 @@ export const sourceRoles: Readonly<Record<string, keyof MazerThemeTokens>> = Obj
   '#5d9f98': 'socket', // line.normal
   '#23434a': 'line', // line.subtle
   '#1f3a38': 'gateFloor', // BLEED_GATE_TILE_FLOOR
-  // The shipping tile set (H Starlit Bevel, palette.ts STARLIT_BEVEL_TILE): keeps its rim > highlight > floor > shade order.
+  // The former tile set (H Starlit Bevel, palette.ts STARLIT_BEVEL_TILE, still a style switch): keeps its rim > highlight > floor > shade order.
   '#4c7a74': 'corridor', // starlit floor
   '#cdf5ec': 'corridorEdge', // starlit rim and wall specks
   '#9eddd0': 'socket', // starlit bevel highlight
   '#17312e': 'shell', // starlit bevel shade / gate sunken ring
   '#1b3532': 'gateFloor', // starlit gate face
+  // The shipping tile set since 2026-12-12 (C Keyline, palette.ts KEYLINE_BAND_TILES, one row per difficulty band):
+  // every band folds onto the same dark roles, so the dark theme does not rotate colour (rim > floor > gate > hollow).
+  '#6f7276': 'corridor', '#babcbd': 'corridorEdge', '#333536': 'gateFloor', '#1c1d1d': 'shell', // Tutorial grey
+  '#4a7e4a': 'corridor', '#a5c4a5': 'corridorEdge', '#223a22': 'gateFloor', '#161f16': 'shell', // Starter green
+  '#487b74': 'corridor', '#a2c2be': 'corridorEdge', '#213936': 'gateFloor', '#161e1d': 'shell', // Explorer teal (+ Socket plate)
+  '#5a7399': 'corridor', '#b2bccc': 'corridorEdge', '#2a3547': 'gateFloor', '#191d22': 'shell', // Navigator blue
+  '#7667b1': 'corridor', '#beb8d5': 'corridorEdge', '#372e5a': 'gateFloor', '#1d1b28': 'shell', // Architect indigo
+  '#9759ad': 'corridor', '#cbb4d4': 'corridorEdge', '#472852': 'gateFloor', '#231926': 'shell', // Mythic violet
   '#f2fbfa': 'accent', // BLEED_GATE_TILE_BRACKET (idle gate ring)
   '#f1faf6': 'text', // text.primary
   '#ecfff5': 'text', // legacy text.bright

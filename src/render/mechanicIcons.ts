@@ -16,7 +16,7 @@ import type Phaser from 'phaser';
 import { drawBoardMarkers } from './boardTileBake';
 import { BLEED_GATE_LIT, drawBleedGatePlan, resolveBleedGateDrawPlan } from './bleedGateRenderer';
 import { BLEED_GATE_PLATE } from './bleedGateTileLook';
-import { DEFAULT_BOARD_TILE_STYLE, boardMaterial, clampBoardDevicePixelRatio, planBoardDockSlices, resolveBoardSwatchColors, resolveBoardTileStyle, type BoardTileStyleId } from './boardTileStyle';
+import { DEFAULT_BOARD_TILE_STYLE, boardMaterial, clampBoardDevicePixelRatio, planBoardDockSlices, resolveBoardDockColors, resolveBoardSwatchColors, resolveBoardTileStyle, type BoardTileStyleId } from './boardTileStyle';
 import { drawChipCell, resolveChipGridGeometry } from './chipTileGraphics';
 import { cyberArcadeMaterial } from './cyberArcadeMaterial';
 import { HAZARD_GATE_COLOR, drawHazardGatesToCanvasContext } from './hazardGateLayer';
@@ -259,7 +259,8 @@ const WRAP_MIN_CELL = 3;
  * board edge into a dock, a lintel bar on the edge then diminishing chip slices fading outward (boardTileBake.ts
  * paintChipDocks). Every number here comes from resolveBoardTileStyle at this cell size (rim clamp, slice length, gap,
  * radius, lintel, alphas), the slice layout from planBoardDockSlices (the board's shared slice rule), and the colours
- * are the board's dock colours (boardMaterial rim and chip, whatever the tile style), so the two cannot drift.
+ * are the board's dock colours (resolveBoardDockColors: the Keyline band's rim and floor, boardMaterial rim and chip
+ * for the other styles), so the two cannot drift.
  */
 const resolveWrapDock = (env: MechanicIconEnv, cell: number, count: number) => {
   const style = resolveBoardTileStyle(env.boardTileStyle, cell, env.devicePixelRatio);
@@ -271,7 +272,7 @@ const resolveWrapDock = (env: MechanicIconEnv, cell: number, count: number) => {
 /** The dock to the right of a cell: the lintel sits on `edgeX` (the cell's right edge), the slices run off it. */
 const drawWrapDock = (g: IconGraphics, env: MechanicIconEnv, edgeX: number, centerY: number, cell: number, count: number): void => {
   const { style, spec, slices } = resolveWrapDock(env, cell, count);
-  const m = style.material;
+  const m = resolveBoardDockColors(env.boardTileStyle);
   const top = centerY - (cell / 2);
   const rim = style.rimWidth;
   for (const slice of slices) {
@@ -323,7 +324,7 @@ export const SWITCH_ICON = Object.freeze({
 });
 
 /**
- * A switch as the board shows it asleep: the pale plate (a disc, to sit in the round badge), the board's own asleep
+ * A switch as the board shows it asleep: the dark Socket plate (a disc, to sit in the round badge), the board's own asleep
  * halo round it (switchAsleepLook drawSwitchHalo, still: the Reduce Motion share) and the board's own sleeping gate draw.
  */
 const drawSwitchGlyph = (g: IconGraphics, centerX: number, centerY: number, badgeRadius: number): void => {

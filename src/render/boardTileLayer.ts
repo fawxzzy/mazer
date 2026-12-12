@@ -466,6 +466,8 @@ export interface BoardTileLayerFrame {
   goal?: BoardCell;
   /** MAZER-VIS-063: bleed gate tiles (darker floor; idle corner brackets baked in until the gate is lit). */
   gates?: readonly BoardTileGate[];
+  /** Keyline: the difficulty band the tile colours follow (tileColourBand.ts; absent = Explorer teal). */
+  colourBand?: number;
   /** Layout-px position of board cell (0,0)'s top-left corner. */
   boardLeft: number;
   boardTop: number;
@@ -576,7 +578,8 @@ export class BoardTileLayer {
       docks: frame.docks,
       start: frame.start,
       goal: frame.goal,
-      gates: frame.gates
+      gates: frame.gates,
+      colourBand: frame.colourBand
     };
     const t0 = performance.now();
     const { result, rebuilt } = this.cache.bake(input, createDocumentSurface);

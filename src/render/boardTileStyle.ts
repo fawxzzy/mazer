@@ -19,24 +19,27 @@
  */
 import { cyberArcadeMaterial } from './cyberArcadeMaterial';
 import { STARLIT_BEVEL_TILE } from './palette';
+import { DEFAULT_TILE_COLOUR_BAND, resolveKeylineBandTile } from './tileColourBand';
 import { PLAYER_COLOR } from './trailPalette';
 import { designTokens, phaserMaterialAliases } from '../theme/tokens';
 
 /**
- * 'starlit' = tile set H "Starlit Bevel" (MAZER-VIS-064, owner pick 2026-11-19): the Chip geometry with a crisp rim,
- * a one-band bevel and sparse wall specks. 'chip' (the 2026-11-06 pick it replaces) and 'trace' stay drawable as
- * alternates through the existing `?tileStyle=` switch (boardTileLayer.ts); they are not defaults.
+ * 'keyline' = tile style C "Keyline" (owner pick 2026-12-11): the Chip geometry with a flat face inside a thin lighter
+ * edge of the same hue, no bevel, no glow, no specks; its colour follows the difficulty band (tileColourBand.ts, palette
+ * "Cool ladder"). 'starlit' (tile set H "Starlit Bevel", MAZER-VIS-064, the 2026-11-19 pick it replaces), 'chip' (the
+ * 2026-11-06 pick) and 'trace' stay drawable as alternates through the existing `?tileStyle=` switch
+ * (boardTileLayer.ts); they are not defaults and keep their own fixed colours.
  */
-export type BoardTileStyleId = 'starlit' | 'chip' | 'trace';
+export type BoardTileStyleId = 'keyline' | 'starlit' | 'chip' | 'trace';
 
-/** Owner pick (MAZER-VIS-064): flip back by passing `style: 'chip'` (or `'trace'`) to the bake. */
-export const DEFAULT_BOARD_TILE_STYLE: BoardTileStyleId = 'starlit';
+/** Owner pick (2026-12-11, style C): flip back by passing `style: 'starlit'` (or `'chip'`, `'trace'`) to the bake. */
+export const DEFAULT_BOARD_TILE_STYLE: BoardTileStyleId = 'keyline';
 
-export const BOARD_TILE_STYLE_IDS: readonly BoardTileStyleId[] = Object.freeze(['starlit', 'chip', 'trace'] as const);
+export const BOARD_TILE_STYLE_IDS: readonly BoardTileStyleId[] = Object.freeze(['keyline', 'starlit', 'chip', 'trace'] as const);
 
 /** Parses an untrusted value (setting, URL parameter) into a style id, falling back to the default. */
 export const resolveBoardTileStyleId = (value: unknown): BoardTileStyleId => (
-  value === 'starlit' || value === 'trace' || value === 'chip' ? value : DEFAULT_BOARD_TILE_STYLE
+  value === 'keyline' || value === 'starlit' || value === 'trace' || value === 'chip' ? value : DEFAULT_BOARD_TILE_STYLE
 );
 
 /* ------------------------------------------------------------------------------------------ */
@@ -148,11 +151,30 @@ export const boardMaterial = Object.freeze({
 
 export type BoardMaterial = typeof boardMaterial;
 
-/** Rim and fill of a flat tile swatch (the Guide's tile icons) in the board's own tile colours for `style`. */
-export const resolveBoardSwatchColors = (style: BoardTileStyleId): { rim: number; fill: number } => {
+/**
+ * Rim and fill of a flat tile swatch (the Guide's tile icons) in the board's own tile colours for `style`. Keyline takes
+ * the colour band (tileColourBand.ts); without one it is the Explorer teal.
+ */
+export const resolveBoardSwatchColors = (style: BoardTileStyleId, band: unknown = DEFAULT_TILE_COLOUR_BAND): { rim: number; fill: number } => {
   if (style === 'trace') return { rim: boardMaterial.channelBorder, fill: boardMaterial.channel };
   if (style === 'chip') return { rim: boardMaterial.rim, fill: boardMaterial.chip };
+  if (style === 'keyline') {
+    const tile = resolveKeylineBandTile(band);
+    return { rim: tile.rim, fill: tile.floor };
+  }
   return { rim: boardMaterial.starlit.rim, fill: boardMaterial.starlit.floor };
+};
+
+/**
+ * Rim and chip of a wrap dock's slices and lintel (boardTileBake.ts paintChipDocks, the Wrap icon in mechanicIcons.ts):
+ * Keyline docks take the band's rim and floor so they match the tiles; every other style keeps boardMaterial rim/chip.
+ */
+export const resolveBoardDockColors = (style: BoardTileStyleId, band: unknown = DEFAULT_TILE_COLOUR_BAND): { rim: number; chip: number } => {
+  if (style === 'keyline') {
+    const tile = resolveKeylineBandTile(band);
+    return { rim: tile.rim, chip: tile.floor };
+  }
+  return { rim: boardMaterial.rim, chip: boardMaterial.chip };
 };
 
 /* ------------------------------------------------------------------------------------------ */

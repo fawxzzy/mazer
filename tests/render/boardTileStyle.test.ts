@@ -58,13 +58,14 @@ describe('path.chip is derived, not a free hex', () => {
 });
 
 describe('style ids', () => {
-  test('starlit is the default (MAZER-VIS-064), chip and trace stay selectable, unknown values fall back', () => {
-    expect(DEFAULT_BOARD_TILE_STYLE).toBe('starlit');
-    expect(BOARD_TILE_STYLE_IDS).toEqual(['starlit', 'chip', 'trace']);
+  test('keyline is the default (Zac 2026-12-11 pick C), starlit, chip and trace stay selectable, unknown values fall back', () => {
+    expect(DEFAULT_BOARD_TILE_STYLE).toBe('keyline');
+    expect(BOARD_TILE_STYLE_IDS).toEqual(['keyline', 'starlit', 'chip', 'trace']);
+    expect(resolveBoardTileStyleId('starlit')).toBe('starlit');
     expect(resolveBoardTileStyleId('trace')).toBe('trace');
     expect(resolveBoardTileStyleId('chip')).toBe('chip');
-    expect(resolveBoardTileStyleId('nope')).toBe('starlit');
-    expect(resolveBoardTileStyleId(undefined)).toBe('starlit');
+    expect(resolveBoardTileStyleId('nope')).toBe('keyline');
+    expect(resolveBoardTileStyleId(undefined)).toBe('keyline');
   });
 });
 

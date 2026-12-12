@@ -15,6 +15,9 @@
 // dropped (the plate is the marker). A LIT gate keeps the D look above: the dark floor, the cyan brackets that
 // breathe, the cyan ring and its pulse rings.
 //
+// Switch look D "Socket" (Zac's pick 2026-12-11) replaces the pale plate: the sleeping tile is a dark hole (the band's
+// `hollow`, palette.ts KEYLINE_BAND_TILES) with the arrows in the lit cyan, and the lit brackets start cyan.
+//
 // Cost: the plate and the dark floor are part of the board bake (boardTileBake.ts), so a sleeping gate costs
 // nothing per frame. Only a LIT gate draws its four brackets in the dynamic layer, on the same redraws
 // that already repaint its ring (bleedGateSceneLayer.ts); no new redraw is scheduled.
@@ -30,14 +33,17 @@
 
 import type { BoardCell, BoardTileGate } from './boardTileBake';
 import { mixBleedGateColor, BLEED_GATE_LIT, BLEED_GATE_PULSE_RATE } from './bleedGateRenderer';
-import { BLEED_GATE_TILE_BRACKET, BLEED_GATE_TILE_FLOOR, BLEED_GATE_TILE_PLATE } from './palette';
+import { BLEED_GATE_TILE_FLOOR, BLEED_GATE_TILE_PLATE } from './palette';
 
 /** D: a LIT gate tile's floor (the chip fill inside the rim). The rim keeps the board's normal lit edge. */
 export const BLEED_GATE_FLOOR = BLEED_GATE_TILE_FLOOR;
-/** MAZER-VIS-067 B "Lit cap": a SLEEPING gate tile's plate, painted over the whole tile (rim included). */
+/**
+ * A SLEEPING gate tile's plate, painted over the whole tile (rim included): the Socket hole (look D, 2026-12-11). The
+ * Keyline board paints its own band's socket (palette.ts KEYLINE_BAND_TILES hollow); this is the Explorer one.
+ */
 export const BLEED_GATE_PLATE = BLEED_GATE_TILE_PLATE;
-/** The colour a lit gate's brackets start from (they mix to the lit cyan as the gate's activation runs 0 -> 1). */
-export const BLEED_GATE_BRACKET_IDLE = BLEED_GATE_TILE_BRACKET;
+/** The colour a lit gate's brackets start from: Socket keeps them the lit cyan from the first frame (was the pale #F2FBFA). */
+export const BLEED_GATE_BRACKET_IDLE = BLEED_GATE_LIT;
 /** C: the corner brackets once the gate is lit (the ring's own lit cyan, token semantic.info #6be8e1). */
 export const BLEED_GATE_BRACKET_LIT = BLEED_GATE_LIT;
 
@@ -151,7 +157,7 @@ export const resolveBleedGateBrackets = (input: {
 
 /**
  * Colour and alpha of a LIT gate's brackets (a sleeping gate has none). At activation 0 (the instant the gate
- * lights): the pale idle colour at full alpha. Lit: the colour mixes to cyan
+ * lights): the idle colour (the lit cyan since Socket) at full alpha. Lit: the colour mixes to cyan
  * with the ring's activation and the alpha breathes on the ring's pulse clock (brightest as each pulse ring
  * leaves the gate). Reduce Motion: no breathing.
  */

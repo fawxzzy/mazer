@@ -1,5 +1,6 @@
 // MAZER-VIS-063 / MAZER-VIS-067: the gate tile's look. A lit gate: darker floor + corner brackets around the Pulse ring.
-// A sleeping gate (Lit cap): a pale plate over the whole tile, no brackets, the ring and chevrons in ink.
+// A sleeping gate (Socket, Zac's pick D 2026-12-11; was the pale Lit cap plate): a dark socket over the whole tile, no
+// brackets, the ring and chevrons in the lit cyan.
 import { describe, expect, test } from 'vitest';
 import { generateLadderMaze, LADDER_BOARDS } from '../../scripts/analysis/lib/progressionLadderSampling';
 import { BLEED_GATE_FIRST_LEVEL } from '../../src/legacy-runtime/legacyBleedGates';
@@ -34,6 +35,7 @@ import {
   type BoardTileBakeInput
 } from '../../src/render/boardTileBake';
 import { BOARD_CHIP_FILL, cssRgb } from '../../src/render/boardTileStyle';
+import { KEYLINE_BAND_TILES } from '../../src/render/palette';
 import { contrast, corridorGrid, createRecordingSurface, inputFor, luminance } from './support/boardTileFixtures';
 
 // Records every Graphics call (numbers rounded to 1e-6 so the text is stable).
@@ -102,7 +104,7 @@ describe('the Pulse ring under the Lit cap look', () => {
     expect(plan.chevrons[1]!.points[0]!.y).toBeCloseTo(-size, 9);
   });
 
-  test('a sleeping gate (lit: false) draws ink; a lit or unspecified gate mixes dull to cyan as before', () => {
+  test('a sleeping gate (lit: false) draws the Socket cyan; a lit or unspecified gate mixes dull to cyan as before', () => {
     const base = { axis: 'horizontal' as const, centerX: 0, centerY: 0, tileSize: 20, timeSec: 0 };
     expect(resolveBleedGateDrawPlan({ ...base, activation: 0, lit: false }).color).toBe(BLEED_GATE_IDLE_INK);
     expect(resolveBleedGateDrawPlan({ ...base, activation: 0, lit: true }).color).toBe(BLEED_GATE_DULL);
@@ -114,26 +116,26 @@ describe('the Pulse ring under the Lit cap look', () => {
   });
 });
 
-describe('gate tile colours (Zac picks: 2026-11-19 C + D for a lit gate; 2026-11-23 Lit cap for a sleeping gate)', () => {
-  test('plate #DFF7F1 with ink #0B1A18; lit: dark floor #1F3A38, brackets fade from #F2FBFA to the ring lit cyan #6BE8E1', () => {
-    expect(BLEED_GATE_PLATE).toBe(0xdff7f1);
-    expect(BLEED_GATE_IDLE_INK).toBe(0x0b1a18);
+describe('gate tile colours (Zac picks: 2026-11-19 C + D for a lit gate; 2026-12-11 Socket D for a sleeping gate)', () => {
+  test('Socket #161E1D with cyan arrows #6BE8E1; lit: dark floor #1F3A38, brackets in the ring lit cyan from the first frame', () => {
+    expect(BLEED_GATE_PLATE).toBe(0x161e1d);
+    expect(BLEED_GATE_IDLE_INK).toBe(BLEED_GATE_LIT);
     expect(BLEED_GATE_FLOOR).toBe(0x1f3a38);
-    expect(BLEED_GATE_BRACKET_IDLE).toBe(0xf2fbfa);
+    expect(BLEED_GATE_BRACKET_IDLE).toBe(BLEED_GATE_LIT);
     expect(BLEED_GATE_BRACKET_LIT).toBe(BLEED_GATE_LIT);
     expect(BLEED_GATE_LIT).toBe(0x6be8e1);
   });
 
-  test('the sleeping plate is far lighter than the corridor chip and the ink ring reads strongly on it', () => {
-    expect(luminance(BLEED_GATE_PLATE)).toBeGreaterThan(luminance(BOARD_CHIP_FILL));
+  test('the Socket is a hole: far darker than the corridor chip, and the cyan arrows read strongly in it', () => {
+    expect(luminance(BLEED_GATE_PLATE)).toBeLessThan(luminance(BOARD_CHIP_FILL));
     expect(contrast(BLEED_GATE_PLATE, BOARD_CHIP_FILL)).toBeGreaterThan(2.5);
-    expect(contrast(BLEED_GATE_IDLE_INK, BLEED_GATE_PLATE)).toBeGreaterThan(12);
+    expect(contrast(BLEED_GATE_IDLE_INK, BLEED_GATE_PLATE)).toBeGreaterThan(11);
   });
 
   test('the dark floor is darker than the chip but above the wall void; the brackets stand out on it', () => {
     expect(luminance(BLEED_GATE_FLOOR)).toBeLessThan(luminance(BOARD_CHIP_FILL));
     expect(contrast(BLEED_GATE_FLOOR, 0x03070b)).toBeGreaterThan(1.5);
-    expect(contrast(BLEED_GATE_BRACKET_IDLE, BLEED_GATE_FLOOR)).toBeGreaterThan(10);
+    expect(contrast(BLEED_GATE_BRACKET_IDLE, BLEED_GATE_FLOOR)).toBeGreaterThan(5);
     expect(contrast(BLEED_GATE_BRACKET_LIT, BLEED_GATE_FLOOR)).toBeGreaterThan(5);
   });
 });
@@ -261,7 +263,9 @@ describe('board bake: sleeping plate, lit floor, no baked brackets', () => {
   const gate = { x: 12, y: 20 };
   const darkFill = `set fillStyle=${cssRgb(BLEED_GATE_FLOOR)}`;
   const plateFill = `set fillStyle=${cssRgb(BLEED_GATE_PLATE)}`;
+  // Brackets are never baked (the live layer draws them); the pale bracket colour of before must not appear either.
   const whiteStroke = `set strokeStyle=${cssRgb(BLEED_GATE_BRACKET_IDLE)}`;
+  const paleStroke = `set strokeStyle=${cssRgb(0xf2fbfa)}`;
 
   test('a gateless board keeps its hash; gates and their lit state change it', () => {
     const plain = computeBoardTileBakeHash(inputFor(grid));
@@ -273,27 +277,40 @@ describe('board bake: sleeping plate, lit floor, no baked brackets', () => {
     expect(lit).not.toBe(idle);
   });
 
-  for (const style of ['chip', 'starlit', 'trace'] as const) {
+  for (const style of ['keyline', 'chip', 'starlit', 'trace'] as const) {
     test(`${style} style: a sleeping gate is one plate over its tile and gets no baked brackets and no dark floor`, () => {
       const { log } = bake(inputFor(grid, { gates: [gate], style }));
       expect(log).toContain(plateFill);
       expect(log).not.toContain(darkFill);
       expect(log).not.toContain(whiteStroke);
+      expect(log).not.toContain(paleStroke);
       // the plate is the LAST fill: it covers whatever the floor painter drew under the gate
       const plate = log.lastIndexOf(plateFill);
       expect(log.slice(plate).filter((entry) => entry.startsWith('set fillStyle='))).toHaveLength(1);
       expect(log.slice(plate).filter((entry) => entry === 'fill()')).toHaveLength(1);
     });
 
-    test(`${style} style: a lit gate has the dark floor (chip and starlit) and no plate; its brackets are left to the live layer`, () => {
+    test(`${style} style: a lit gate has the dark floor (keyline, chip and starlit) and no plate; its brackets are left to the live layer`, () => {
       const { log } = bake(inputFor(grid, { gates: [{ ...gate, lit: true }], style }));
       expect(log).not.toContain(plateFill);
       expect(log).not.toContain(whiteStroke);
-      if (style !== 'trace') {
-        expect(log.some((entry) => entry.startsWith('set fillStyle=') && entry.includes(`${style === 'chip' ? cssRgb(BLEED_GATE_FLOOR) : cssRgb(0x1b3532)}`))).toBe(true);
+      const litFloor = { keyline: KEYLINE_BAND_TILES[2]!.gate, chip: BLEED_GATE_FLOOR, starlit: 0x1b3532, trace: null }[style];
+      if (litFloor !== null) {
+        expect(log).toContain(`set fillStyle=${cssRgb(litFloor)}`);
       }
     });
   }
+
+  test('keyline: each colour band paints its own socket and its own lit gate face', () => {
+    for (let band = 0; band < 6; band += 1) {
+      const tile = KEYLINE_BAND_TILES[band]!;
+      const asleep = bake(inputFor(grid, { gates: [gate], colourBand: band })).log;
+      const lit = bake(inputFor(grid, { gates: [{ ...gate, lit: true }], colourBand: band })).log;
+      expect(asleep, `band ${band} socket`).toContain(`set fillStyle=${cssRgb(tile.hollow)}`);
+      expect(lit, `band ${band} lit face`).toContain(`set fillStyle=${cssRgb(tile.gate)}`);
+      expect(lit).not.toContain(`set fillStyle=${cssRgb(tile.hollow)}`);
+    }
+  });
 
   test('no gates: no gate paint', () => {
     const { log } = bake(inputFor(grid));
@@ -346,7 +363,7 @@ describe('scene layer: lit brackets under the unchanged ring', () => {
     expect(halo.filter((call) => call.startsWith('lineStyle(') && call.includes(`,${SWITCH_ASLEEP_COLOR},`))).toHaveLength(5);
     expect(halo.filter((call) => call.startsWith('strokeRoundedRect('))).toHaveLength(5);
     expect(without.log.slice(10).some((call) => call.includes(`,${SWITCH_ASLEEP_COLOR},`))).toBe(false);
-    // the ring strokes are the ink colour on the plate
+    // the ring strokes are the Socket's cyan in the hole
     expect(without.log.slice(10).filter((call) => call.startsWith('lineStyle(')).every((call) => call.includes(`,${BLEED_GATE_IDLE_INK},`))).toBe(true);
   });
 

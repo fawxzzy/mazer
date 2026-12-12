@@ -861,11 +861,39 @@ export const BLEED_GATE_TILE_FLOOR = 0x1f3a38;
 /** MAZER-VIS-063: bleed gate idle corner brackets, the owner's options-page pick C (src/render/bleedGateTileLook.ts). */
 export const BLEED_GATE_TILE_BRACKET = 0xf2fbfa;
 
-/** MAZER-VIS-067: sleeping bleed gate tile, option B "Lit cap": a pale mint plate over the whole tile (src/render/bleedGateTileLook.ts). */
-export const BLEED_GATE_TILE_PLATE = 0xdff7f1;
+/**
+ * Sleeping Switch tile, look D "Socket" (Zac's pick 2026-12-11, replaces MAZER-VIS-067's pale plate): a dark hole over
+ * the whole tile with the arrows in the lit cyan. This is the Explorer band's socket (KEYLINE_BAND_TILES[2].hollow); the
+ * Keyline board uses its own band's socket, every other caller (alternate tile styles, the Guide icon) this one.
+ */
+export const BLEED_GATE_TILE_PLATE = 0x161e1d;
 
-/** MAZER-VIS-067: the sleeping gate's ring and chevrons, ink on the pale plate (the lit gate mixes it to cyan on the dark floor). */
-export const BLEED_GATE_TILE_PLATE_INK = 0x0b1a18;
+/** One difficulty band's Keyline tile colours (src/render/tileColourBand.ts picks the band from the level). */
+export interface KeylineBandTile {
+  /** Flat floor face. */
+  readonly floor: number;
+  /** The thin lighter edge round the floor (same hue), the dock rims and the concave corner patches. */
+  readonly rim: number;
+  /** A LIT Switch tile's face (the dark patch it leaves once walked on). */
+  readonly gate: number;
+  /** A SLEEPING Switch tile: the Socket hole the cyan arrows sit in. */
+  readonly hollow: number;
+}
+
+/**
+ * Tile style C "Keyline", palette "Cool ladder" (Zac's picks 2026-12-11/12, the tiles lab's retuned values, exact): one
+ * entry per difficulty band, grey, green, teal, blue, indigo, violet. Every hue sits at the same relative luminance per
+ * role (floor 0.1675, rim 0.5, gate 0.035, hollow 0.012), so the markers, key, goal and trail keep the same contrast in
+ * every band; neighbouring floors differ by dE76 >= 15. The teal stop is today's board (0x4c7a74, dE 1.7).
+ */
+export const KEYLINE_BAND_TILES: readonly KeylineBandTile[] = Object.freeze([
+  Object.freeze({ floor: 0x6f7276, rim: 0xbabcbd, gate: 0x333536, hollow: 0x1c1d1d }),
+  Object.freeze({ floor: 0x4a7e4a, rim: 0xa5c4a5, gate: 0x223a22, hollow: 0x161f16 }),
+  Object.freeze({ floor: 0x487b74, rim: 0xa2c2be, gate: 0x213936, hollow: 0x161e1d }),
+  Object.freeze({ floor: 0x5a7399, rim: 0xb2bccc, gate: 0x2a3547, hollow: 0x191d22 }),
+  Object.freeze({ floor: 0x7667b1, rim: 0xbeb8d5, gate: 0x372e5a, hollow: 0x1d1b28 }),
+  Object.freeze({ floor: 0x9759ad, rim: 0xcbb4d4, gate: 0x472852, hollow: 0x231926 })
+]);
 
 /**
  * MAZER-VIS-064: board tile set H "Starlit Bevel", the owner's options-page pick (2026-11-19, round 2), painted by

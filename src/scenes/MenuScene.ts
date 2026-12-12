@@ -56,6 +56,7 @@ import {
 } from '../render/bleedGlow';
 import { BleedGlowColourSmoother } from '../render/bleedGlowColourStep';
 import { BOARD_MARKER_MIN_CSS, BOARD_TILE_GEOMETRY, DEFAULT_BOARD_TILE_STYLE, boardMaterial, resolveBoardSwatchColors, type BoardTileStyleId } from '../render/boardTileStyle';
+import { DEFAULT_TILE_COLOUR_BAND, resolveTileColourBand, type TileColourBand } from '../render/tileColourBand';
 import { drawGoalBeacon } from '../render/goalBeacon';
 import { MOTION_LOOP_MS } from '../render/motionScale';
 import {
@@ -2180,6 +2181,8 @@ export class MenuScene extends Phaser.Scene {
   // here any more: boardTileLayer.image (the baked Chip/Trace board) sits right after it.
   // Board tile style flag: Chip by default, ?tileStyle=trace for the alternate.
   private boardTileStyle: BoardTileStyleId = DEFAULT_BOARD_TILE_STYLE;
+  /** Keyline tile colour band of the board on screen: a pure function of the level it was generated for (tileColourBand.ts). */
+  private boardColourBand: TileColourBand = DEFAULT_TILE_COLOUR_BAND;
   private boardTileLayer!: BoardTileLayer;
   private boardTileLayerTextureKey: string | null = null;
   /** MAZER-VIS-065: the Pinwheel start mark, one baked strip (startPinwheelLayer.ts). */
@@ -6267,6 +6270,7 @@ export class MenuScene extends Phaser.Scene {
       level: gatedKeyLevel,
       exposureStage: this.resolveLegacyHazardExposureStage(this.mode, gatedKeyLevel)
     });
+    this.boardColourBand = resolveTileColourBand(gatedKeyLevel);
     this.titleGraphics.setVisible(generationState.titleVisible);
     this.menuDemoEpisode = this.mode === 'menu' ? createLegacyDemoWalkerEpisode(this.maze) : null;
     if (this.mode === 'menu') {
@@ -8818,6 +8822,7 @@ export class MenuScene extends Phaser.Scene {
       tileSize: mazeRenderFrame.tileSize,
       devicePixelRatio: this.resolveBoardTileBackingScale(),
       style: this.boardTileStyle,
+      colourBand: this.boardColourBand,
       docks: this.boardTileDocks,
       start: this.maze.start ? { x: this.maze.start.x, y: this.maze.start.y } : undefined,
       goal: this.maze.goal ? { x: this.maze.goal.x, y: this.maze.goal.y } : undefined,

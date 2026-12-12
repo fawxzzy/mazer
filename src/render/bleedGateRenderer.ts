@@ -13,15 +13,14 @@
 
 import type { BleedAxis } from '../legacy-runtime/legacyBleedPaths';
 import { phaserMaterialAliases } from '../theme/tokens';
-import { BLEED_GATE_TILE_PLATE_INK } from './palette';
 
 // Theme tokens (MAZER-UI-013): asleep is the muted text grey, lit is the info cyan (the options page's
 // #3d5a64 / #7ff3ff, mapped to the nearest registry colours).
 export const BLEED_GATE_DULL = phaserMaterialAliases['text.muted'];
 export const BLEED_GATE_LIT = phaserMaterialAliases['semantic.info'];
 
-/** MAZER-VIS-067: a sleeping gate's ring and chevrons are ink, so they read on the pale plate under them. */
-export const BLEED_GATE_IDLE_INK = BLEED_GATE_TILE_PLATE_INK;
+/** Switch look D "Socket" (Zac's pick 2026-12-11): a sleeping gate's arrows are the lit cyan, in the dark socket under them. */
+export const BLEED_GATE_IDLE_INK = BLEED_GATE_LIT;
 
 const DESIGN_TILE = 39;
 // MAZER-VIS-067 (Lit cap): the ring sits a touch inside the plate (was 0.36) and the chevrons are 10 % larger.
@@ -82,7 +81,7 @@ export const resolveBleedGateDrawPlan = (input: {
   timeSec: number;
   reducedMotion?: boolean;
   /**
-   * MAZER-VIS-067: false = the gate has not been walked over, so its tile is the pale plate and the ring is ink.
+   * false = the gate has not been walked over, so its tile is the dark Socket and the ring is the lit cyan (look D).
    * True or absent: the ring mixes dull -> lit cyan with `activation` (a lit gate sits on the dark floor).
    */
   lit?: boolean;
