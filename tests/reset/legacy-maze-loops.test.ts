@@ -15,7 +15,7 @@ import {
   resolveGeometryBudgetTarget
 } from '../../src/legacy-runtime/legacyGeometryBudget';
 import { createFeltExplorer, measureFelt, measurePricedFeltSteps, simulatePullToGoalWalker } from '../../src/legacy-runtime/legacyMazeFeltDifficulty';
-import { FELT_LOOP_PRICE_PERCENT, FELT_TIE_DEVIATION_LIMIT_PERCENT, tuneMazeFeltToTarget } from '../../src/legacy-runtime/legacyMazeFeltTuning';
+import { FELT_LOOP_PRICE_PERCENT, FELT_TIE_SEVERE_DEVIATION_PERCENT, tuneMazeFeltToTarget } from '../../src/legacy-runtime/legacyMazeFeltTuning';
 import {
   LEGACY_EMPTY_LOOP_PLAN,
   LOOP_SHORTCUT_MIN_SAVE,
@@ -349,7 +349,7 @@ describe('generated ladder mazes carry loops by the plan, and the menu AI clears
           let sum = 0;
           for (let sample = 1; sample <= 6; sample += 1) { sum += simulatePullToGoalWalker(maze, (sample * 7919) | 1); }
           const deviation = Math.floor((100 * Math.abs((6 * raw) - sum)) / (6 * raw));
-          expect(deviation).toBeLessThanOrEqual(FELT_TIE_DEVIATION_LIMIT_PERCENT + 8);
+          expect(deviation).toBeLessThanOrEqual(FELT_TIE_SEVERE_DEVIATION_PERCENT);
         }
       }
     }
