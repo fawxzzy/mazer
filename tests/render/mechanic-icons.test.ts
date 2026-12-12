@@ -22,6 +22,7 @@ import { LEGACY_GUIDE_HAZARD_ROWS, LEGACY_GUIDE_ROWS, type LegacyGuideRow } from
 import { LEGACY_GUIDE_SHEET_SIZES } from '../../src/legacy-runtime/legacyGuideSheetPlan';
 import { BOARD_TILE_STYLE_IDS, boardMaterial, cssRgb, planBoardDockSlices, resolveBoardSwatchColors, resolveBoardTileStyle } from '../../src/render/boardTileStyle';
 import { bakeBoardTiles, drawBoardMarkers } from '../../src/render/boardTileBake';
+import { KEYLINE_BAND_PALETTES, KEYLINE_BAND_START_LEVELS, KEYLINE_REFERENCE_BAND } from '../../src/render/boardKeylineTone';
 import { createRecordingSurface, inputFor, wrapDockMaze } from './support/boardTileFixtures';
 import { drawChipCell, resolveChipGridGeometry } from '../../src/render/chipTileGraphics';
 import { drawHazardGatesToCanvasContext } from '../../src/render/hazardGateLayer';
@@ -145,11 +146,13 @@ describe('the Wrap icon dock is the board dock (boardTileBake paintChipDocks), p
   // The Guide row routes through the registry, so "registry == scene" says nothing about the dock. This pins the icon's dock
   // to what the board paints: slice count, alphas, rim and chip colours, slice length and gap, the rim inset (the
   // board's clamped rim width) and the lintel bar, at the icon's own cell size, for every icon style and backing scale.
-  const boardDock = (cell: number, devicePixelRatio: number, dockLength: number) => {
+  // Keyline (tiles redesign 2026-12-12): the board's docks take the band's rim and floor, and an icon with no level is the
+  // reference band, so the keyline icon is pinned against a keyline bake at the reference band's first level.
+  const boardDock = (cell: number, devicePixelRatio: number, dockLength: number, keyline = false) => {
     const { grid, docks } = wrapDockMaze();
     const right = docks.find((d) => d.side === 'right')!;
     const surface = createRecordingSurface();
-    bakeBoardTiles(inputFor(grid, { docks: [{ ...right, lengthPx: dockLength }], style: 'chip', tileSize: cell, devicePixelRatio }), surface.factory);
+    bakeBoardTiles(inputFor(grid, { docks: [{ ...right, lengthPx: dockLength }], style: keyline ? 'keyline' : 'chip', level: KEYLINE_BAND_START_LEVELS[KEYLINE_REFERENCE_BAND], tileSize: cell, devicePixelRatio }), surface.factory);
     const log = surface.rec.log;
     const from = log.findIndex((e) => e.startsWith('set globalAlpha=') && Number(e.split('=')[1]) < 1);
     const to = log.findIndex((e, i) => i > from && e.startsWith('fillRect('));
@@ -199,7 +202,10 @@ describe('the Wrap icon dock is the board dock (boardTileBake paintChipDocks), p
           const cell = num(slices[0]!.outer, 4);
           const last = slices[count - 1]!.outer;
           const dockLength = num(last, 1) + num(last, 3) - num(slices[0]!.outer, 1);
-          const board = boardDock(cell, devicePixelRatio, dockLength);
+          const board = boardDock(cell, devicePixelRatio, dockLength, boardTileStyle === 'keyline');
+          const tone = KEYLINE_BAND_PALETTES[KEYLINE_REFERENCE_BAND]!;
+          const dockRim = boardTileStyle === 'keyline' ? tone.rim : boardMaterial.rim;
+          const dockChip = boardTileStyle === 'keyline' ? tone.floor : boardMaterial.chip;
           const style = resolveBoardTileStyle(boardTileStyle, cell, devicePixelRatio);
 
           // Count and alphas: the board's slices, in order.
@@ -207,10 +213,11 @@ describe('the Wrap icon dock is the board dock (boardTileBake paintChipDocks), p
           expect(slices.map((s) => s.outerFill[2])).toEqual(board.alphas);
           expect(slices.map((s) => s.innerFill[2])).toEqual(board.alphas);
           expect(board.alphas).toEqual(planBoardDockSlices({ ...style.dock, sliceCount: count }, dockLength).map((s) => s.alpha));
-          // Colours: the board's dock colours (rim and chip) even on the starlit and trace skins; the lintel is the rim.
-          expect(board.fills).toEqual(slices.flatMap(() => [cssRgb(boardMaterial.rim), cssRgb(boardMaterial.chip)]).concat(cssRgb(boardMaterial.rim)));
+          // Colours: the board's dock colours (rim and chip) even on the starlit and trace skins, the band's rim and floor under
+          // keyline; the lintel is the rim.
+          expect(board.fills).toEqual(slices.flatMap(() => [cssRgb(dockRim), cssRgb(dockChip)]).concat(cssRgb(dockRim)));
           expect(slices.flatMap((s) => [s.outerFill[1], s.innerFill[1]]).concat([lintelFill[1]])).toEqual(
-            slices.flatMap(() => [boardMaterial.rim, boardMaterial.chip]).concat(boardMaterial.rim)
+            slices.flatMap(() => [dockRim, dockChip]).concat(dockRim)
           );
           expect(lintelFill[2]).toBe(1);
           // Slice size, spacing and rim inset: the board's filled shapes, relative to the first slice.
