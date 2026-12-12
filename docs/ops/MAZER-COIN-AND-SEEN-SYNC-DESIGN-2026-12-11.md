@@ -227,7 +227,8 @@ The pure stores (`legacyCoinStore.ts`, `legacyFirstTimeStore.ts`) are unchanged.
 - **Statuses:** `applied`, `duplicate`, `quota`, `invalid` leave the queue (quota/invalid settle the balance down to
   the server number, as section 10 says); `level_ahead`, `rate_limited` stay queued and retry in 5 min.
 - **Triggers:** a maze install (at most one state read per 60 s per account), a bank (1.5 s debounce), the browser
-  `online` event. Deviation from section 10: there is no explicit "after the completion outbox" ordering; a coin sent
+  `online` event. Calls are split to at most 100 coins / 200 markers and under the 16384-byte limit measured in the
+  server's `jsonb::text` form (`countLegacyAccountSyncBatch`), so a full queue never earns a 22023. Deviation from section 10: there is no explicit "after the completion outbox" ordering; a coin sent
   before `player_level` catches up answers `level_ahead` and is retried, so nothing is lost.
 - **Failures:** network / 5xx / unknown = back off 2 s to 5 min with jitter, coins stay local and queued. 28000
   (account mismatch) or a missing function (PGRST202 / 42883) = stop for this page load, keep everything local. A 22023

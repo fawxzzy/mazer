@@ -22,7 +22,12 @@ import {
   type TutorialStorage
 } from '../tutorial/tutorialAckStore';
 import { resolveFirstTimeSeenStorageKey } from './legacyFirstTimeStore';
-import { LEGACY_SEEN_SYNC_RPC, classifyLegacyAccountSyncError, type LegacyAccountSyncTransport } from './legacyAccountSyncTransport';
+import {
+  LEGACY_SEEN_SYNC_RPC,
+  classifyLegacyAccountSyncError,
+  countLegacyAccountSyncBatch,
+  type LegacyAccountSyncTransport
+} from './legacyAccountSyncTransport';
 
 export const FIRST_TIME_SYNC_KEY_BASE = 'mazer.firsttime.sync.v1';
 /** Literal value of the reset local effect in legacyProgressionResetFlow.ts (a test pins equality). */
@@ -200,7 +205,7 @@ export const createLegacyFirstTimeAccountSync = (options: LegacyFirstTimeAccount
     let markers: SeenServerMarker[] | null = null;
     let offset = 0;
     do {
-      const batch = pending.slice(offset, offset + SEEN_SYNC_BATCH_MAX);
+      const batch = pending.slice(offset, offset + Math.max(1, countLegacyAccountSyncBatch(pending.slice(offset), SEEN_SYNC_BATCH_MAX)));
       const response = await transport.rpc(LEGACY_SEEN_SYNC_RPC, { p_expected_user_id: userId, p_markers: batch });
       if (disposed) return;
       if (response.error) return fail(response.error.code, response.error.message);
@@ -208,7 +213,7 @@ export const createLegacyFirstTimeAccountSync = (options: LegacyFirstTimeAccount
       if (markers === null) return fail(undefined, 'unreadable answer');
       // Every answered status (added, raised, unchanged, limit, invalid) is final for that revision: never resend it.
       for (const m of batch) pushed[m.id] = m.revision;
-      offset += SEEN_SYNC_BATCH_MAX;
+      offset += batch.length;
     } while (offset < pending.length);
     // The server already holds every marker it answered at that revision: a pulled marker is never pushed back.
     for (const m of markers ?? []) pushed[m.id] = Math.max(pushed[m.id] ?? 0, m.revision);

@@ -31,6 +31,7 @@ import {
   LEGACY_COIN_STATE_RPC,
   LEGACY_COIN_SYNC_RPC,
   classifyLegacyAccountSyncError,
+  countLegacyAccountSyncBatch,
   type LegacyAccountSyncTransport
 } from './legacyAccountSyncTransport';
 
@@ -315,7 +316,8 @@ export const createLegacyCoinAccountSync = (options: LegacyCoinAccountSyncOption
     // pushes for this attempt so a stuck coin cannot loop.
     let stuck = new Set<string>();
     for (;;) {
-      const batch = record.outbox.filter((p) => !stuck.has(p.id)).slice(0, COIN_SYNC_BATCH_MAX);
+      const open = record.outbox.filter((p) => !stuck.has(p.id));
+      const batch = open.slice(0, countLegacyAccountSyncBatch(open.map((p) => ({ id: p.id })), COIN_SYNC_BATCH_MAX));
       if (batch.length === 0) break;
       const response = await transport.rpc(LEGACY_COIN_SYNC_RPC, {
         p_expected_user_id: userId,

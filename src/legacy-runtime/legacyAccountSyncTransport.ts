@@ -58,6 +58,33 @@ export const classifyLegacyAccountSyncError = (error: LegacyAccountSyncRpcError)
   return 'retry';
 };
 
+/** The server refuses a call whose JSON array is over this many bytes (`c_max_bytes`, 22023, nothing written). */
+export const LEGACY_ACCOUNT_SYNC_MAX_BYTES = 16384;
+
+/**
+ * Pure: how many of `wire` (in order) fit one call: at most `maxCount` items and, measured as the server measures it
+ * (`jsonb::text`, which adds a space after each `:` and `,`), under the byte limit with a margin. Always at least one
+ * item when there is one, so a single oversized item is sent alone and refused as payload instead of blocking forever.
+ * The ids are ASCII by the patterns both syncs check first, so string length equals bytes.
+ */
+export const countLegacyAccountSyncBatch = (
+  wire: readonly unknown[],
+  maxCount: number,
+  maxBytes = LEGACY_ACCOUNT_SYNC_MAX_BYTES - 512
+): number => {
+  let bytes = 2;
+  let count = 0;
+  for (const item of wire) {
+    if (count >= maxCount) break;
+    const text = JSON.stringify(item);
+    const size = text.length + ((text.match(/[:,]/g)?.length ?? 0)) + 2;
+    if (count > 0 && bytes + size > maxBytes) break;
+    bytes += size;
+    count += 1;
+  }
+  return count;
+};
+
 /** The production transport: the shared Mazer auth client (schema binding and session live there). */
 export const createLegacyAccountSyncSupabaseTransport = (): LegacyAccountSyncTransport => ({
   rpc: async (name, args) => {

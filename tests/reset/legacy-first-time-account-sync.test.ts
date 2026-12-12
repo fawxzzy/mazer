@@ -91,6 +91,21 @@ describe('seen markers follow the account (union, max revision)', () => {
     expect(mergeSeenServerMarkers({ a: ack(2, 'x') }, [{ id: 'a', revision: 1, firstSeenAt: '2026-01-01T00:00:00Z' }], null)).toBeNull();
   });
 
+  test('200 long ids are split so no call passes the server 16384-byte limit (jsonb text form)', async () => {
+    const acks: Record<string, StoredTutorialAck> = {};
+    for (let i = 0; i < 200; i += 1) acks[`guide-viewed/${String(i).padStart(3, '0')}${'x'.repeat(61)}`] = ack(1000, '2026-12-12T10:00:00.000Z');
+    const storage = memoryStorage({ [resolveFirstTimeSeenStorageKey(SCOPE)]: serializeTutorialAcks(acks) });
+    const server = fakeSeenServer();
+    await createLegacyFirstTimeAccountSync({ userId: USER, storage, transport: server.transport, scheduler: scheduler() }).sync();
+    expect(server.calls.length).toBeGreaterThan(1);
+    expect(server.calls.flat()).toHaveLength(200);
+    for (const call of server.calls) {
+      // PostgreSQL jsonb::text: '[{"id": "...", "revision": 1000}, ...]'
+      const jsonbText = `[${(call as { id: string; revision: number }[]).map((m) => `{"id": "${m.id}", "revision": ${m.revision}}`).join(', ')}]`;
+      expect(jsonbText.length).toBeLessThanOrEqual(16384);
+    }
+  });
+
   test('ids the server would refuse are never sent', () => {
     expect(selectSeenMarkersToPush({ 'bad id!': ack(1, 'x'), 'guide-viewed/coin': ack(1, 'x') }, {})).toEqual([{ id: 'guide-viewed/coin', revision: 1 }]);
   });
