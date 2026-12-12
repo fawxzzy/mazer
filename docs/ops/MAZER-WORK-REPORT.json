@@ -3,27 +3,27 @@
   "generatedFrom": {
     "registry": "config/mazer-owner-work-registry.json",
     "ledger": "config/mazer-work-ledger.json",
-    "registryUpdatedAt": "2026-12-10T11:56:12.000Z",
+    "registryUpdatedAt": "2026-12-12T20:34:26.000Z",
     "boardSync": {
-      "at": "2026-12-10T11:56:12.000Z",
-      "appliedEventCount": 662,
-      "lastEventId": "37da3b71d40c"
+      "at": "2026-12-12T20:34:26.000Z",
+      "appliedEventCount": 684,
+      "lastEventId": "8e9171f40646"
     }
   },
   "counters": {
-    "total": 369,
-    "open": 143,
-    "completed": 202,
-    "deferred": 24,
+    "total": 385,
+    "open": 157,
+    "completed": 205,
+    "deferred": 23,
     "buckets": {
       "needs-you": 32,
-      "in-review": 88,
-      "blocked": 8,
+      "in-review": 92,
+      "blocked": 9,
       "ready": 1,
-      "in-progress": 1,
-      "unclassified": 13,
-      "deferred": 24,
-      "completed": 202
+      "in-progress": 3,
+      "unclassified": 20,
+      "deferred": 23,
+      "completed": 205
     },
     "needsYou": {
       "decisions": 5,
@@ -31,16 +31,16 @@
     },
     "completedByTier": {
       "device": 11,
-      "headless": 102,
+      "headless": 104,
       "source-only": 35,
-      "no-device-surface": 54,
+      "no-device-surface": 55,
       "unrecorded": 0
     },
     "blockedByGroup": {
       "Zac": 3,
       "provider": 0,
       "device": 1,
-      "other-card": 4,
+      "other-card": 5,
       "unknown": 0
     }
   },
@@ -877,6 +877,28 @@
       }
     ],
     "headless": [
+      {
+        "id": "MAZER-PWA-013",
+        "title": "A second chunk failure after a recovery reload offers Update ready",
+        "status": "completed",
+        "priority": "medium",
+        "date": "2026-12-12",
+        "tier": "headless",
+        "prs": "#827",
+        "deployedBuild": "dz1puphf9",
+        "updatedAt": "2026-12-12T19:43:52.000Z"
+      },
+      {
+        "id": "MAZER-UI-116",
+        "title": "TAP TO PLAY stays off while the menu dropdown or a sub menu is open",
+        "status": "completed",
+        "priority": "medium",
+        "date": "2026-12-11",
+        "tier": "headless",
+        "prs": "#821",
+        "deployedBuild": "82pfng861",
+        "updatedAt": "2026-12-11T23:29:00.000Z"
+      },
       {
         "id": "MAZER-AI-003",
         "title": "Menu demo AI prices the Switch and touches it at the cheapest moment",
@@ -2389,6 +2411,17 @@
     ],
     "no-device-surface": [
       {
+        "id": "MAZER-PWA-012",
+        "title": "Correct the update path note on when the mode select and notice chunks load",
+        "status": "completed",
+        "priority": "low",
+        "date": "2026-12-12",
+        "tier": "no-device-surface",
+        "prs": "#827",
+        "deployedBuild": null,
+        "updatedAt": "2026-12-12T19:43:52.000Z"
+      },
+      {
         "id": "MAZER-DOCS-002",
         "title": "Refresh the current truth document for the new menu and demo",
         "status": "completed",
@@ -3283,6 +3316,14 @@
       "note": ""
     },
     {
+      "id": "MAZER-GEN-034",
+      "title": "Levels 4 to 9 end the star on the side opposite the start",
+      "status": "review",
+      "priority": "medium",
+      "prs": "#817, #819",
+      "note": ""
+    },
+    {
       "id": "MAZER-HAZ-012",
       "title": "Shard placement v2: the key sits in a dead end off the route",
       "status": "review",
@@ -3399,7 +3440,15 @@
       "title": "Update ready path proven and hardened",
       "status": "review",
       "priority": "medium",
-      "prs": "#783",
+      "prs": "#783, #827",
+      "note": ""
+    },
+    {
+      "id": "MAZER-PWA-011",
+      "title": "Help from the pause still opens after an update (idle prefetch of on-demand chunks)",
+      "status": "review",
+      "priority": "medium",
+      "prs": "#827",
       "note": ""
     },
     {
@@ -3483,6 +3532,14 @@
       "note": ""
     },
     {
+      "id": "MAZER-UI-114",
+      "title": "Start, star, keys and Switch stay clear of the Menu icon and key counter",
+      "status": "review",
+      "priority": "medium",
+      "prs": "#818, #819",
+      "note": ""
+    },
+    {
       "id": "MAZER-VIS-030",
       "title": "Edge diamonds fill on beam contact, drain on release: merged and live, phone check pending",
       "status": "review",
@@ -3544,6 +3601,14 @@
       "status": "review",
       "priority": "medium",
       "prs": "#794",
+      "note": ""
+    },
+    {
+      "id": "MAZER-VIS-072",
+      "title": "Tiles redesign: Keyline by difficulty band, Socket Switch, no Switch on a dead-end cap",
+      "status": "review",
+      "priority": "medium",
+      "prs": "#825",
       "note": ""
     },
     {
@@ -3762,6 +3827,15 @@
         "derived": false
       },
       {
+        "id": "MAZER-ECON-002",
+        "title": "Add coin pickups, inventory and a data-driven cosmetic catalog",
+        "status": "review",
+        "priority": "low",
+        "kind": "deferred-by-owner",
+        "ask": "Waits on MAZER-ECON-001.",
+        "derived": false
+      },
+      {
         "id": "MAZER-HAZ-008",
         "title": "Plan hazard introduction and contact moments",
         "status": "review",
@@ -3794,6 +3868,20 @@
       "status": "active",
       "priority": "high",
       "note": "PR #474 merged (docs). Ongoing baseline card."
+    },
+    {
+      "id": "MAZER-FB-003",
+      "title": "Help sheet follow-ups: focus after send and reply wording for signed-in players",
+      "status": "in_progress",
+      "priority": "low",
+      "note": ""
+    },
+    {
+      "id": "MAZER-PWA-014",
+      "title": "End-to-end test for mode select and in-flow notice chunk failures after an update",
+      "status": "in_progress",
+      "priority": "low",
+      "note": ""
     }
   ],
   "deferred": [
@@ -3894,14 +3982,6 @@
       "waitsOn": null
     },
     {
-      "id": "MAZER-ECON-002",
-      "title": "Add coin pickups, inventory and a data-driven cosmetic catalog",
-      "status": "deferred_candidate",
-      "priority": "low",
-      "why": "No coin or inventory code exists; waits on the economy contract.",
-      "waitsOn": "other-card"
-    },
-    {
       "id": "MAZER-ECON-003",
       "title": "Define account entitlements and store checkout",
       "status": "deferred_candidate",
@@ -3992,8 +4072,22 @@
   ],
   "unclassified": [
     {
+      "id": "MAZER-DATA-005",
+      "title": "Endless checkpoint store: a failed read must not let a later write replace the record",
+      "status": "planning",
+      "priority": "medium",
+      "lane": null
+    },
+    {
       "id": "MAZER-GOV-013",
       "title": "Dispatch the Board sync workflow once on GitHub and record the run",
+      "status": "planning",
+      "priority": "medium",
+      "lane": null
+    },
+    {
+      "id": "MAZER-GOV-016",
+      "title": "Lint: storage wrapper whose read catch returns an empty record while it also writes",
       "status": "planning",
       "priority": "medium",
       "lane": null
@@ -4020,6 +4114,13 @@
       "lane": null
     },
     {
+      "id": "MAZER-DATA-006",
+      "title": "Rating prompt record: a failed read falls back to a fresh record that a write can replace",
+      "status": "planning",
+      "priority": "low",
+      "lane": null
+    },
+    {
       "id": "MAZER-DOC-020",
       "title": "Update the current-truth doc: player ranks removed in PR 722",
       "status": "planning",
@@ -4034,13 +4135,6 @@
       "lane": null
     },
     {
-      "id": "MAZER-FB-003",
-      "title": "Help sheet follow-ups: focus after send and reply wording for signed-in players",
-      "status": "planning",
-      "priority": "low",
-      "lane": null
-    },
-    {
       "id": "MAZER-FB-004",
       "title": "Retire the first Help save call and harden the Help alert pipeline",
       "status": "planning",
@@ -4048,8 +4142,36 @@
       "lane": null
     },
     {
+      "id": "MAZER-GEN-035",
+      "title": "Switch gate loss at 320 px: 27 of 2131 Switch boards lose their gate on PR 823",
+      "status": "planning",
+      "priority": "low",
+      "lane": null
+    },
+    {
+      "id": "MAZER-GOV-015",
+      "title": "Board events: refuse a status event for an unknown card when it is appended",
+      "status": "planning",
+      "priority": "low",
+      "lane": null
+    },
+    {
+      "id": "MAZER-GOV-017",
+      "title": "Seed-pinned some-board-has-property tests should search a level list and assert a minimum",
+      "status": "planning",
+      "priority": "low",
+      "lane": null
+    },
+    {
       "id": "MAZER-HAZ-010",
       "title": "Unify H4 and H5 rewind into one path",
+      "status": "planning",
+      "priority": "low",
+      "lane": null
+    },
+    {
+      "id": "MAZER-PWA-015",
+      "title": "Update proof tap helper waits for menus to settle after every visibility change",
       "status": "planning",
       "priority": "low",
       "lane": null
@@ -4078,6 +4200,13 @@
     {
       "id": "MAZER-UI-108",
       "title": "Remove retired progression badge scaffolding in MenuScene",
+      "status": "planning",
+      "priority": "low",
+      "lane": null
+    },
+    {
+      "id": "MAZER-UI-115",
+      "title": "HUD keep-out follow-ups: soft key rule, margins, wrap mouths, silent fallback, tests",
       "status": "planning",
       "priority": "low",
       "lane": null
@@ -4601,8 +4730,8 @@
       "sub": null
     },
     "MAZER-ECON-002": {
-      "bucket": "deferred",
-      "sub": null
+      "bucket": "blocked",
+      "sub": "other-card"
     },
     "MAZER-ECON-003": {
       "bucket": "deferred",
@@ -5521,7 +5650,7 @@
       "sub": "device"
     },
     "MAZER-FB-003": {
-      "bucket": "unclassified",
+      "bucket": "in-progress",
       "sub": null
     },
     "MAZER-FB-004": {
@@ -5559,6 +5688,70 @@
     "MAZER-UI-113": {
       "bucket": "completed",
       "sub": "device"
+    },
+    "MAZER-GEN-034": {
+      "bucket": "in-review",
+      "sub": null
+    },
+    "MAZER-UI-114": {
+      "bucket": "in-review",
+      "sub": null
+    },
+    "MAZER-UI-115": {
+      "bucket": "unclassified",
+      "sub": null
+    },
+    "MAZER-UI-116": {
+      "bucket": "completed",
+      "sub": "headless"
+    },
+    "MAZER-PWA-011": {
+      "bucket": "in-review",
+      "sub": null
+    },
+    "MAZER-PWA-012": {
+      "bucket": "completed",
+      "sub": "no-device-surface"
+    },
+    "MAZER-PWA-013": {
+      "bucket": "completed",
+      "sub": "headless"
+    },
+    "MAZER-PWA-014": {
+      "bucket": "in-progress",
+      "sub": null
+    },
+    "MAZER-GOV-015": {
+      "bucket": "unclassified",
+      "sub": null
+    },
+    "MAZER-PWA-015": {
+      "bucket": "unclassified",
+      "sub": null
+    },
+    "MAZER-VIS-072": {
+      "bucket": "in-review",
+      "sub": null
+    },
+    "MAZER-DATA-005": {
+      "bucket": "unclassified",
+      "sub": null
+    },
+    "MAZER-DATA-006": {
+      "bucket": "unclassified",
+      "sub": null
+    },
+    "MAZER-GEN-035": {
+      "bucket": "unclassified",
+      "sub": null
+    },
+    "MAZER-GOV-016": {
+      "bucket": "unclassified",
+      "sub": null
+    },
+    "MAZER-GOV-017": {
+      "bucket": "unclassified",
+      "sub": null
     }
   }
 }
