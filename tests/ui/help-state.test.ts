@@ -17,6 +17,8 @@ import {
   HELP_COPY,
   HELP_FAQ_ROWS,
   HELP_MESSAGE_MAX,
+  HELP_REPLY_CHANNEL_LIVE,
+  HELP_REPLY_COPY,
   HELP_TOPICS,
   buildHelpPayload,
   canSendHelp,
@@ -390,6 +392,53 @@ describe('help view model', () => {
   });
 });
 
+describe('reply channel (MAZER-FB-003): the sheet promises only the channel replies really use', () => {
+  const sentDraft = (ref: string | null): HelpDraft => {
+    let draft = reduceHelpDraft(createHelpDraft({ signedIn: true }), { type: 'open-form' });
+    draft = reduceHelpDraft(draft, { type: 'message', message: 'hi' });
+    draft = reduceHelpDraft(draft, { type: 'submit' });
+    return reduceHelpDraft(draft, { type: 'result', result: { ref, status: 'saved' } });
+  };
+  const formDraft = reduceHelpDraft(createHelpDraft({ signedIn: true }), { type: 'open-form' });
+
+  it('the live channel follows the live send call: v2 (reply by account email) until the case call ships', () => {
+    // The owner alert for mazer_submit_help_request_v2 carries Reply-To = the account address, so a reply is an email.
+    // The day legacyHelpSubmit.ts calls the case RPC from SQL proposal #782, replies land in Mail and the channel flips.
+    const submit = read('src/legacy-runtime/legacyHelpSubmit.ts');
+    const usesCaseCall = /mazer_mail_submit_case_v1/.test(submit);
+    expect(/mazer_submit_help_request_v2/.test(submit)).toBe(true);
+    expect(HELP_REPLY_CHANNEL_LIVE).toBe(usesCaseCall ? 'mail' : 'account-email');
+  });
+
+  it('account-email (today): the form line and the receipt name the account email', () => {
+    expect(resolveHelpViewModel(formDraft).replyingLine).toBe("We'll reply to your account email.");
+    expect(resolveHelpViewModel(formDraft, { replyChannel: 'account-email' }).replyingLine).toBe(HELP_COPY.replyingToAccount);
+    expect(resolveHelpViewModel(sentDraft('MZ-4K7P2X')).receipt?.line).toBe('We reply to your account email. Quote the reference if you write again.');
+    expect(resolveHelpViewModel(sentDraft(null)).receipt?.line).toBe('We reply to your account email.');
+  });
+
+  it('mail (after #782 and the case call): the form line and the receipt point at Mail and never mention email', () => {
+    const form = resolveHelpViewModel(formDraft, { replyChannel: 'mail' });
+    expect(form.replyingLine).toBe("We'll reply in Mail.");
+    const withRef = resolveHelpViewModel(sentDraft('MZ-4K7P2X'), { replyChannel: 'mail' }).receipt?.line ?? '';
+    const withoutRef = resolveHelpViewModel(sentDraft(null), { replyChannel: 'mail' }).receipt?.line ?? '';
+    expect(withRef).toBe('Our reply will show up in Mail, under Help, with this reference.');
+    expect(withoutRef).toBe('Our reply will show up in Mail, under Help.');
+    for (const line of [form.replyingLine ?? '', withRef, withoutRef, HELP_REPLY_COPY.mail.replying]) {
+      expect(line).not.toMatch(/e-?mail\b/i);
+      expect(line).toMatch(/\bMail\b/);
+    }
+  });
+
+  it('the withdrawn-line rule holds on both channels (never promise a reply next to "could not use your account email")', () => {
+    let unusable = reduceHelpDraft(formDraft, { type: 'message', message: 'hi' });
+    unusable = reduceHelpDraft(unusable, { type: 'submit' });
+    unusable = reduceHelpDraft(unusable, { type: 'result', result: { status: 'bad_email' } });
+    expect(resolveHelpViewModel(unusable, { replyChannel: 'account-email' }).replyingLine).toBeNull();
+    expect(resolveHelpViewModel(unusable, { replyChannel: 'mail' }).replyingLine).toBeNull();
+  });
+});
+
 describe('help receipt Copy', () => {
   it('copies the server reference; no clipboard, a refusal or no ref is a quiet "failed"', async () => {
     const writeText = vi.fn(async (_text: string) => {});
@@ -536,6 +585,51 @@ describe('help popup (fake document): tiles, chips, no email box, receipt Copy a
     expect(done.textContent).toBe('Done');
     done.click();
     expect(onClose).toHaveBeenCalledTimes(1);
+  });
+
+  it('MAZER-FB-003: a saved send moves focus to the receipt, which names its title, reference and reply line', () => {
+    const { popup, root } = mount({ signedIn: true });
+    popup.dispatch({ type: 'open-form', category: 'bug' });
+    popup.dispatch({ type: 'message', message: 'hi' });
+    popup.dispatch({ type: 'submit' });
+    const receipt = root.find('mazer-help__receipt');
+    expect(receipt.focused).toBe(0);
+    popup.dispatch({ type: 'result', result: { ref: 'MZ-4K7P2X', status: 'saved' } });
+    expect(receipt.focused).toBe(1);
+    expect(receipt.tabIndex).toBe(-1);
+    expect(receipt.getAttribute('role')).toBe('status');
+    expect(receipt.getAttribute('aria-labelledby')).toBe(root.find('mazer-help__receipt-title').id);
+    expect(receipt.getAttribute('aria-describedby')).toBe([
+      root.find('mazer-help__receipt-ref-label').id,
+      root.find('mazer-help__receipt-ref-code').id,
+      root.find('mazer-help__receipt-line').id
+    ].join(' '));
+    // Later renders on the receipt (Copy -> Copied) never pull focus back.
+    popup.dispatch({ type: 'message', message: 'ignored once sent' });
+    expect(receipt.focused).toBe(1);
+  });
+
+  it('MAZER-FB-003: a receipt without a reference is described by the reply line only', () => {
+    const { popup, root } = mount({ signedIn: true });
+    popup.dispatch({ type: 'open-form' });
+    popup.dispatch({ type: 'message', message: 'hi' });
+    popup.dispatch({ type: 'submit' });
+    popup.dispatch({ type: 'result', result: { ref: null, status: 'saved' } });
+    const receipt = root.find('mazer-help__receipt');
+    expect(receipt.focused).toBe(1);
+    expect(receipt.getAttribute('aria-describedby')).toBe(root.find('mazer-help__receipt-line').id);
+  });
+
+  it('MAZER-FB-003: a failed or refused send keeps focus where it was (the form and Send stay on screen)', () => {
+    for (const result of [{ status: 'failed' }, { status: 'offline' }, { status: 'bad_email' }, { retryAfterSeconds: 60, status: 'rate_limited' }] as HelpSubmitResult[]) {
+      const { popup, root } = mount({ signedIn: true });
+      popup.dispatch({ type: 'open-form' });
+      popup.dispatch({ type: 'message', message: 'hi' });
+      popup.dispatch({ type: 'submit' });
+      popup.dispatch({ type: 'result', result });
+      expect(root.find('mazer-help__receipt').focused, result.status).toBe(0);
+      expect(root.find('mazer-help__send').hidden, result.status).toBe(false);
+    }
   });
 
   it('while sending, Done/Back is disabled and the topic chips are locked', () => {

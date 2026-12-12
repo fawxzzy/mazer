@@ -54,6 +54,41 @@ export const HELP_TOPICS: readonly HelpTopic[] = Object.freeze([
   Object.freeze({ id: 'other' as const, title: 'Something else', sub: 'Anything else', chip: 'Other' })
 ]);
 
+/**
+ * How a reply reaches the player (MAZER-FB-003). The line under the message and the receipt line both come from here, so
+ * the sheet can never promise a channel the server does not use.
+ *  - 'account-email' is what the LIVE server does today: mazer.mazer_submit_help_request_v2 stores the message and the
+ *    owner alert mail carries Reply-To = the account address, so the reply arrives by email.
+ *  - 'mail' is for when a signed-in send moves to the case call mazer.mazer_mail_submit_case_v1 (SQL proposal PR #782,
+ *    NOT applied) and replies land in the Mail Help list. Flip HELP_REPLY_CHANNEL_LIVE in that PR, never before: until the
+ *    case tables exist a "reply in Mail" line would be a promise nothing keeps.
+ * Pinned both ways in tests/ui/help-state.test.ts.
+ */
+export type HelpReplyChannel = 'account-email' | 'mail';
+export const HELP_REPLY_CHANNEL_LIVE: HelpReplyChannel = 'account-email';
+
+export const HELP_REPLY_COPY: Readonly<Record<HelpReplyChannel, {
+  readonly replying: string;
+  readonly receipt: (hasRef: boolean) => string;
+}>> = Object.freeze({
+  'account-email': Object.freeze({
+    replying: "We'll reply to your account email.",
+    receipt: (hasRef: boolean): string => (
+      hasRef
+        ? 'We reply to your account email. Quote the reference if you write again.'
+        : 'We reply to your account email.'
+    )
+  }),
+  mail: Object.freeze({
+    replying: "We'll reply in Mail.",
+    receipt: (hasRef: boolean): string => (
+      hasRef
+        ? 'Our reply will show up in Mail, under Help, with this reference.'
+        : 'Our reply will show up in Mail, under Help.'
+    )
+  })
+});
+
 export const HELP_COPY = Object.freeze({
   title: 'Help',
   kicker: 'Mazer',
@@ -65,7 +100,7 @@ export const HELP_COPY = Object.freeze({
   topicLabel: 'Topic',
   back: 'Back',
   done: 'Done',
-  replyingToAccount: "We'll reply to your account email.",
+  replyingToAccount: HELP_REPLY_COPY['account-email'].replying,
   messageLabel: 'Message',
   messagePlaceholder: 'Tell us what happened',
   send: 'Send',
@@ -78,11 +113,7 @@ export const HELP_COPY = Object.freeze({
   copyButton: 'Copy',
   copiedButton: 'Copied',
   copyRefLabel: 'Copy the reference',
-  receiptReply: (hasRef: boolean): string => (
-    hasRef
-      ? 'We reply to your account email. Quote the reference if you write again.'
-      : 'We reply to your account email.'
-  ),
+  receiptReply: HELP_REPLY_COPY['account-email'].receipt,
   // The server could not use the account email (no usable address): the notice carries the Contact us address.
   accountEmailUnusable: 'We could not use your account email. Your message is still here.',
   messageEmpty: 'Write a message first.',
@@ -309,7 +340,8 @@ export interface HelpViewModel {
   /** "All tips" (first-time cards, moved here from the Guide foot). Null when there is nothing hidden to show. */
   readonly allTips: { readonly label: string; readonly lede: string } | null;
   readonly category: HelpCategory | null;
-  /** "We'll reply to your account email." under the message (there is no email box). Null while the notice says the account email
+  /** How the reply reaches the player, from HELP_REPLY_COPY (today "We'll reply to your account email."; there is no email
+   *  box). Null while the notice says the account email
    *  could not be used, so the form never promises a reply to an address it just said it cannot use. */
   readonly replyingLine: string | null;
   readonly sendLabel: string;
@@ -327,9 +359,10 @@ export interface HelpViewModel {
 
 export const resolveHelpViewModel = (
   draft: HelpDraft,
-  options: { includeShards?: boolean; allTipsLabel?: string | null } = {}
+  options: { includeShards?: boolean; allTipsLabel?: string | null; replyChannel?: HelpReplyChannel } = {}
 ): HelpViewModel => {
   const sent = draft.phase === 'sent';
+  const reply = HELP_REPLY_COPY[options.replyChannel ?? HELP_REPLY_CHANNEL_LIVE];
   return {
     view: draft.view,
     title: draft.view === 'form' ? HELP_COPY.formTitle : HELP_COPY.title,
@@ -338,7 +371,7 @@ export const resolveHelpViewModel = (
       ? { label: options.allTipsLabel, lede: HELP_COPY.allTipsLede }
       : null,
     category: draft.category,
-    replyingLine: draft.notice?.message === HELP_COPY.accountEmailUnusable ? null : HELP_COPY.replyingToAccount,
+    replyingLine: draft.notice?.message === HELP_COPY.accountEmailUnusable ? null : reply.replying,
     // After a failed send the primary button itself is the retry ("Try again"); the banner carries no second button, so
     // its message keeps the full width on a 390px phone.
     sendLabel: draft.phase === 'sending' ? HELP_COPY.sending : (draft.notice?.retry ? HELP_COPY.tryAgain : HELP_COPY.send),
@@ -347,7 +380,7 @@ export const resolveHelpViewModel = (
     formHidden: sent,
     secondaryLabel: sent ? HELP_COPY.done : HELP_COPY.back,
     receipt: sent
-      ? { ref: draft.ref, line: HELP_COPY.receiptReply(draft.ref !== null) }
+      ? { ref: draft.ref, line: reply.receipt(draft.ref !== null) }
       : null,
     notice: draft.view === 'form' && !sent ? draft.notice : null,
     contactFallback: draft.view === 'form' && !sent && draft.notice?.contact === true

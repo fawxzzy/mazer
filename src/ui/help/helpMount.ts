@@ -1,7 +1,7 @@
 import '../dom/primitives.css';
 import '../feedback/feedbackPopup.css';
 import './help.css';
-import { FEEDBACK_SCRIM_CLASS, installFeedbackKeyIsolation } from '../feedback/feedbackKeyIsolation';
+import { FEEDBACK_SCRIM_CLASS, installFeedbackKeyIsolation, trapTabInside } from '../feedback/feedbackKeyIsolation';
 import { applyFeedbackTheme } from '../feedback/feedbackTheme';
 import { createHelpPopup, type HelpPopupHandle } from './helpPopup';
 import type { HelpDraft, HelpSubmitResult } from './helpState';
@@ -42,13 +42,6 @@ export interface HelpMountHandle {
 }
 
 const FOCUSABLE = 'button:not([disabled]), textarea:not([disabled]), [href], input:not([disabled]), summary, [tabindex]:not([tabindex="-1"])';
-
-const isVisible = (node: HTMLElement): boolean => {
-  for (let current: HTMLElement | null = node; current; current = current.parentElement) {
-    if (current.hidden) return false;
-  }
-  return true;
-};
 
 export const mountHelpPopup = (options: HelpMountOptions): HelpMountHandle => {
   const doc = options.doc ?? document;
@@ -102,20 +95,7 @@ export const mountHelpPopup = (options: HelpMountOptions): HelpMountHandle => {
   installFeedbackKeyIsolation(scrim, { onEscape: () => {
     const draft = popup.getDraft();
     if (draft.phase !== 'sending' && draft.message.trim().length === 0) close();
-  }, onTab: (event) => {
-    const items = Array.from(popup.root.querySelectorAll<HTMLElement>(FOCUSABLE)).filter(isVisible);
-    if (items.length === 0) return;
-    const first = items[0];
-    const last = items[items.length - 1];
-    const active = doc.activeElement;
-    if (event.shiftKey && (active === first || active === popup.root)) {
-      event.preventDefault();
-      last.focus();
-    } else if (!event.shiftKey && active === last) {
-      event.preventDefault();
-      first.focus();
-    }
-  } });
+  }, onTab: (event) => trapTabInside(popup.root, event, FOCUSABLE, doc) });
   scrim.addEventListener('click', (event) => {
     if (event.target !== scrim) return;
     const draft = popup.getDraft();
