@@ -712,7 +712,10 @@ export const resolveLegacyGatedKeyPlan = (
       // keyPill coin (shipped, MAZER-ECON-002): the key pill beside the coin pill covers a wide top-left strip, so a pocket whose only key tile is under the HUD
       // is not a candidate at all. With no other pocket the plan returns null and the level keeps ordinary, HUD-aware key
       // placement (measured: L70 seed 7 in the 320x276 options frame had exactly one pocket, its key at 9,2 under the pill).
-      // Production (keyPill=menu) never takes this branch, so its plans are unchanged.
+      // Production DOES take this branch: keyPill coin is the shipped arrangement (legacyHudArrangement.ts). So a seed whose only
+      // pocket key sits under the moved HUD loses its Switch and becomes a plain key level; the HUD footprint itself also moved,
+      // so the same seed can build a different maze. Counted on L1-L600 at 320/390/430 wide by
+      // scripts/analysis/switch-gate-census.ts (numbers in the PR #823 body). Only the pre-coin layout (keyPill menu, tests) skips it.
       if (getLegacyHudArrangement().keyPill === 'coin' && isCellInHudKeepOut(maze.hudKeepOut, picked.key.x, picked.key.y)) return null;
       return {
         grid: litGrid,

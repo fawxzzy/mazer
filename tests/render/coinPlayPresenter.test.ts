@@ -8,7 +8,16 @@ import { applyLegacyGatedKeys } from '../../src/legacy-runtime/legacyGatedKeyRun
 import type { LegacyMazeSnapshot } from '../../src/legacy-runtime/legacyMaze';
 import { runLegacyMazeGenerationJob } from '../../src/legacy-runtime/legacyMazeGenerationJob';
 import { CoinPlayPresenter, resolveCoinHudFrame, type CoinFrameInput } from '../../src/render/coinPlayPresenter';
-import { formatCoinCount, resolveCoinHudAlpha, resolveCoinHudPill } from '../../src/render/coinSceneLayer';
+import {
+  COIN_HUD,
+  COIN_PILL_TEXT_SLACK_PX,
+  estimateCoinPillTextWidth,
+  formatCoinCount,
+  resolveCoinCountScale,
+  resolveCoinHudAlpha,
+  resolveCoinHudPill,
+  resolveCoinPillTextRoom
+} from '../../src/render/coinSceneLayer';
 
 class FakeGraphics {
   clears = 0;
@@ -181,6 +190,35 @@ describe('coin HUD pill', () => {
     const pill = resolveCoinHudPill({ left: 8, top: 10, size: 44 }, 14);
     expect(resolveCoinHudAlpha(pill, [])).toBe(1);
     expect(resolveCoinHudAlpha(pill, [{ x: pill.left + 3, y: pill.top + 3 }])).toBeLessThan(1);
-    expect([0, 7, 9999, 10000, 23456].map(formatCoinCount)).toEqual(['0', '7', '9999', '10k', '23k']);
+    expect([0, 7, 999, 1000, 1099, 9999, 10000, 23456, 999999, 1_000_000, 12_345_678].map(formatCoinCount))
+      .toEqual(['0', '7', '999', '1.0k', '1.0k', '9.9k', '10k', '23k', '999k', '1.0M', '12M']);
+    // Rounded down, never up: 1999 coins never reads as 2.0k.
+    expect(formatCoinCount(1999)).toBe('1.9k');
+    expect([-5, Number.NaN, 3.9].map(formatCoinCount)).toEqual(['0', '0', '3']);
+  });
+
+  test('the count never widens the fixed slot: up to 9.9k draws full size, a wider label is drawn smaller (review HOLD #823, P2)', () => {
+    const reserved = estimateCoinPillTextWidth();
+    const room = resolveCoinPillTextRoom();
+    expect(reserved).toBe(21);
+    // The room is the slot plus half the pill's right padding, never more: the text stays inside the pill outline.
+    expect(room).toBe(reserved + COIN_PILL_TEXT_SLACK_PX);
+    expect(COIN_PILL_TEXT_SLACK_PX).toBeLessThanOrEqual(COIN_HUD.padX / 2);
+    // Widths measured in headless Chrome and WebKit (caption face, 500 12px, 2026-12-12). 999, 1000 (1.0k) and 9999 (9.9k)
+    // draw at full size, so the look below 1000 is unchanged and the k step does not shrink; 10000 (10k) and wider scale down.
+    const measured: Record<string, number> = { '999': 22.14, '1.0k': 22.72, '9.9k': 24.56, '999k': 28.75 };
+    expect(resolveCoinCountScale(measured['999']!, room)).toBe(1);
+    expect(resolveCoinCountScale(measured['1.0k']!, room)).toBe(1);
+    expect(resolveCoinCountScale(measured['9.9k']!, room)).toBe(1);
+    expect(resolveCoinCountScale(measured['999k']!, room)).toBeLessThan(1);
+    for (const label of ['999', '1.0k', '9.9k', '10k', '999k', '1.0M']) {
+      const wide = measured[label] ?? label.length * 12 * 0.62;
+      const scale = resolveCoinCountScale(wide, room);
+      expect(wide * scale, label).toBeLessThanOrEqual(room + 1e-9);
+    }
+    // formatCoinCount keeps every count to at most 4 glyphs, so the scale never drops below ~0.7.
+    for (const n of [999, 1000, 9999, 10000, 99_999, 999_999, 9_999_999, 999_999_999]) expect(formatCoinCount(n).length, String(n)).toBeLessThanOrEqual(4);
+    expect(resolveCoinCountScale(0, room)).toBe(1);
+    expect(resolveCoinCountScale(30, 0)).toBe(1);
   });
 });

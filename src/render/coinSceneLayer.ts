@@ -7,7 +7,7 @@
  *    it draws still face-on coins and repaints only on a change (a pickup, a new level, a resize).
  *  - HUD: a counter pill in the free LEADING header slot (the key counter owns the slot under the trailing Menu button):
  *    a small coin and the balance. It steps back while the player or the star sits under it, hides behind a menu, a pause or
- *    the Guide, and pops +1 on a pickup. A taken coin flies to the pill (keyFlyToHud.ts, the key pickup's path, scaled to a
+ *    the Guide, and pops +1 UNDER the pill on a pickup (the header row right of it is the key pill's: resolveCoinPlusOneRect). A taken coin flies to the pill (keyFlyToHud.ts, the key pickup's path, scaled to a
  *    coin) and the count rises when it lands. Reduced Motion: no flight, the count changes at once.
  *
  * Whole-pixel rules (pixelAlignment.ts) live in coinLook.ts (centre and radius are rounded). Colours come from the theme tokens.
@@ -47,8 +47,10 @@ export const COIN_HUD = Object.freeze({
   bodyAlpha: 0.7,
   occludedAlpha: 0.38,
   clearMarginPx: SPACE[1]!,
-  /** The "+1" rises this far and fades over MOTION_DURATION_MS.reveal. */
+  /** The "+1" rises this far (from below, toward the pill) and fades over MOTION_DURATION_MS.reveal. */
   plusRisePx: 8,
+  /** The smallest gap between the pill's bottom edge and the "+1" (reached at the end of its rise). */
+  plusGapPx: SPACE[0]!,
   plusMs: MOTION_DURATION_MS.reveal
 });
 
@@ -79,6 +81,16 @@ const COIN_PILL_GLYPH_SHARE = 0.56;
 /** The coin counter text width the fixed slot reserves (keyPill=coin). */
 export const estimateCoinPillTextWidth = (): number => Math.ceil(COIN_PILL_RESERVED_DIGITS * COIN_HUD.counter.sizePx * COIN_PILL_GLYPH_SHARE);
 
+/**
+ * How far the count may run into the pill's right padding before it is drawn smaller (half the padding). Measured 2026-12-12 in
+ * headless Chrome and WebKit, caption face at 12 px: "999" 22.1 px, "1.0k" 22.7, "9.9k" 24.6, "999k" 28.8 against the 21 px
+ * slot. So every count up to 9.9k draws full size inside the fixed pill, and only "10k" and wider is scaled down.
+ */
+export const COIN_PILL_TEXT_SLACK_PX = Math.floor(COIN_HUD.padX / 2);
+
+/** The widest the count may draw at full size inside the fixed pill. */
+export const resolveCoinPillTextRoom = (): number => estimateCoinPillTextWidth() + COIN_PILL_TEXT_SLACK_PX;
+
 /** Pure: the counter pill's layout for a count label `textWidth` px wide. Left-aligned at the frame, centred on its slot. */
 export const resolveCoinHudPill = (frame: CoinHudFrame, textWidth: number): CoinHudPillLayout => {
   const height = Math.min(COIN_HUD.height, Math.max(0, Math.round(frame.size)));
@@ -100,11 +112,60 @@ export const resolveCoinHudPill = (frame: CoinHudFrame, textWidth: number): Coin
   };
 };
 
-/** The count as shown: whole numbers to 9999, then thousands ("12k"). */
+/**
+ * The count as shown: whole numbers to 999 (what the pill's fixed slot reserves), then compact and rounded DOWN so it never
+ * claims a coin the player does not have: "1.0k".."9.9k", "10k".."999k", then "1.0M".."9.9M", "10M" and up.
+ */
 export const formatCoinCount = (balance: number): string => {
   const n = Math.max(0, Math.floor(Number.isFinite(balance) ? balance : 0));
-  return n < 10000 ? String(n) : `${Math.floor(n / 1000)}k`;
+  if (n < 1000) return String(n);
+  const compact = (value: number, unit: string): string => (
+    value < 10 ? `${(Math.floor(value * 10) / 10).toFixed(1)}${unit}` : `${Math.floor(value)}${unit}`
+  );
+  return n < 1_000_000 ? compact(n / 1000, 'k') : compact(n / 1_000_000, 'M');
 };
+
+/**
+ * Pure: the scale the count text is drawn at so it never grows past the pill's fixed slot (keyPill 'coin'): 1 while the
+ * measured label fits `roomWidth` (resolveCoinPillTextRoom: every count up to "9.9k" in the shipped face), below 1 only for a
+ * wider label ("10k", "999k"), so the pill and the key pill beside it never move.
+ */
+export const resolveCoinCountScale = (measuredWidth: number, roomWidth: number): number => (
+  measuredWidth > roomWidth && roomWidth > 0 ? roomWidth / measuredWidth : 1
+);
+
+/** A screen rectangle, CSS px. */
+export interface CoinHudRect {
+  readonly left: number;
+  readonly top: number;
+  readonly width: number;
+  readonly height: number;
+}
+
+/**
+ * Pure: where the "+1" sits at progress `t` (0..1) of its pop. It hangs UNDER the coin pill, left-aligned with the count, and
+ * rises toward the pill without ever touching it: the header row beside the pill belongs to the key pill (keyPill 'coin',
+ * resolveShardHudFrame), so the old spot right of the pill painted over the first key slot on every key level (review HOLD on
+ * #823, 2026-12-12). `label` is the measured "+1" size. Reduced Motion: no rise, it sits at the resting spot.
+ */
+export const resolveCoinPlusOneRect = (
+  pill: CoinHudPillLayout,
+  t: number,
+  reducedMotion: boolean,
+  label: { readonly width: number; readonly height: number }
+): CoinHudRect & { readonly cy: number } => {
+  const progress = Math.max(0, Math.min(1, t));
+  const below = reducedMotion ? 0 : Math.round(COIN_HUD.plusRisePx * (1 - progress));
+  const height = Math.ceil(Math.max(0, label.height));
+  const top = pill.top + pill.height + COIN_HUD.plusGapPx + below;
+  const left = Math.round(pill.textX);
+  return { left, top, width: Math.ceil(Math.max(0, label.width)), height, cy: top + (height / 2) };
+};
+
+/** Pure: true when two rectangles share any area (touching edges do not count). */
+export const coinHudRectsOverlap = (a: CoinHudRect, b: CoinHudRect): boolean => (
+  a.left < b.left + b.width && b.left < a.left + a.width && a.top < b.top + b.height && b.top < a.top + a.height
+);
 
 /** Pure: the chip's alpha. Steps back when any kept-clear screen point sits on (or next to) the pill. */
 export const resolveCoinHudAlpha = (
@@ -284,9 +345,13 @@ export class CoinSceneLayer {
     }
     const shown = Math.max(0, input.balance - inAir);
     this.counterText.setText(formatCoinCount(shown));
-    // keyPill 'coin' (shipped): the pill keeps its fixed slot so the key pill beside it (resolveShardHudFrame) never overlaps it.
-    const reserved = getLegacyHudArrangement().keyPill === 'coin' ? estimateCoinPillTextWidth() : 0;
-    const pill = resolveCoinHudPill(input.frame, Math.max(this.counterText.width, reserved));
+    // keyPill 'coin' (shipped): the pill keeps its fixed slot so the key pill beside it (resolveShardHudFrame) never overlaps it;
+    // a label wider than the slot ("1.0k") is drawn smaller instead of widening the pill.
+    const fixed = getLegacyHudArrangement().keyPill === 'coin';
+    const reserved = estimateCoinPillTextWidth();
+    const textScale = fixed ? resolveCoinCountScale(this.counterText.width, resolveCoinPillTextRoom()) : 1;
+    this.counterText.setScale(textScale);
+    const pill = resolveCoinHudPill(input.frame, fixed ? reserved : this.counterText.width);
     if (pill.height <= 0) return;
     this.hudBottomPx = pill.top + pill.height;
     let alpha = resolveCoinHudAlpha(pill, input.keepClear);
@@ -345,11 +410,11 @@ export class CoinSceneLayer {
     const start = this.lastPickupMs + (input.reducedMotion ? 0 : KEY_FLY.durationMs);
     const t = (input.nowMs - start) / (input.reducedMotion ? MOTION_REDUCED_MS.crossfade * 4 : COIN_HUD.plusMs);
     if (t < 0 || t >= 1) return;
-    const rise = input.reducedMotion ? 0 : Math.round(COIN_HUD.plusRisePx * t);
     const fade = t < 0.2 ? t / 0.2 : 1 - ((t - 0.2) / 0.8);
+    const spot = resolveCoinPlusOneRect(pill, t, input.reducedMotion, { width: this.plusText.width, height: this.plusText.height });
     this.plusText
       .setAlpha(Math.max(0, Math.min(1, fade)) * alpha)
-      .setPosition(Math.round(pill.left + pill.width + SPACE[0]!), Math.round(pill.cy - rise))
+      .setPosition(spot.left, Math.round(spot.cy))
       .setVisible(true);
   }
 
