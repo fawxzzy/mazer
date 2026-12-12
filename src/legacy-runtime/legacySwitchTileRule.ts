@@ -8,8 +8,10 @@
 // passes with nothing lit passes for the whole level.
 //
 // The generator (legacyBleedGates.ts placeLegacyBleedGateWithin) and the keys-behind-Switches plan
-// (legacyGatedKeyPlan.ts) both refuse such a tile: they pick another tile, or place no Switch there. Route geometry is
-// not touched: this only narrows where a Switch may go. Pure: grid in, answer out.
+// (legacyGatedKeyPlan.ts) both refuse such a tile: they pick another tile, or place no Switch there. The rule itself
+// only narrows where a Switch may go, but the gate re-pricing in the felt tuner and the quality pass can then pick a
+// different maze on gate levels, so those levels' golden fingerprints changed (REPINNED_SWITCH_TILE_RULE pins exactly
+// which). Non-gate levels are unchanged. Pure: grid in, answer out.
 
 type Grid = readonly (readonly boolean[])[];
 
