@@ -22,7 +22,9 @@
 // already treats as safe.
 //
 // Loop guard: a reload for this reason is written to session storage (MAZER_STALE_CHUNK_RELOAD_GUARD_KEY) and read back
-// BEFORE reloading; a second one within MAZER_STALE_CHUNK_RELOAD_GUARD_MS is skipped. When storage is missing or blocked
+// BEFORE reloading; a second one within MAZER_STALE_CHUNK_RELOAD_GUARD_MS (or a second failure on a page that already
+// started a reload) does not reload again but marks the update ready, so the main menu offers the "Update ready" row and
+// the tap that failed is never a dead tap with nothing to press (PWA-010 follow-up). When storage is missing or blocked
 // (the write cannot be read back) there is no reload at all, only the Update ready row, because an in-memory flag dies
 // with the reload and a chunk that fails on every boot would reload forever. Nothing is prevented: the import's own
 // rejection still reaches its launcher, which keeps closing what it opened.
@@ -63,7 +65,7 @@ export const isMazerStaleChunkReloadSafe = (input: { readonly mode: unknown; rea
 export type MazerStaleChunkRecoveryOutcome =
   | 'ignored-not-stale'
   | 'ignored-offline'
-  | 'ignored-recent-reload'
+  | 'marked-ready-recent-reload'
   | 'reload'
   | 'marked-ready';
 
@@ -136,7 +138,7 @@ export const resolveMazerStaleChunkOutcome = (input: {
   const last = input.guard.lastReloadAt;
   const recent = input.reloadedThisPage
     || (last !== null && input.now - last >= 0 && input.now - last < MAZER_STALE_CHUNK_RELOAD_GUARD_MS);
-  return recent ? 'ignored-recent-reload' : 'reload';
+  return recent ? 'marked-ready-recent-reload' : 'reload';
 };
 
 export const installMazerStaleChunkRecovery = (runtime: MazerStaleChunkRecoveryRuntime): void => {
@@ -163,7 +165,7 @@ export const installMazerStaleChunkRecovery = (runtime: MazerStaleChunkRecoveryR
       if (outcome === 'reload') {
         reloadedThisPage = true;
         runtime.reload();
-      } else if (outcome === 'marked-ready') {
+      } else if (outcome === 'marked-ready' || outcome === 'marked-ready-recent-reload') {
         runtime.markUpdateReady();
       }
     } catch {

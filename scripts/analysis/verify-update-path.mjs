@@ -13,25 +13,29 @@
  * the 60 s resume throttle (Date.now offset; no timers are faked).
  *
  * Scenarios (each in a fresh browser context = a fresh install of A):
- *   visible-at-menu  resume -> new app-sw.js fetched from B -> controllerchange -> gold row + Menu badge on the bare
+ *   visible-at-menu  (idle prefetch OFF, so a lazy chunk really fails) resume -> new app-sw.js fetched from B ->
+ *                    controllerchange -> gold row + Menu badge on the bare
  *                    main menu, page NOT reloaded; then STAGE 2: with B's worker in control the old page asks for its
  *                    old lazy chunks (what does the host answer, what does a Help tap do: before the stale-chunk
  *                    recovery it was a dead tap, now it reloads onto B, and the engine's error text is one the
  *                    recovery recognises as a failed fetch); then Help opens on B
  *   hidden-at-menu   same update while visible at the menu, then the app is hidden -> silent reload onto B (no tap)
- *   mid-run          update lands during a run -> no row, no reload (also not when hidden mid-run); the in-game pause's
- *                    Help keeps the run (no reload); back at the menu the row and badge appear; the tap loads B
+ *   mid-run          (idle prefetch ON, the shipped app) every lazy chunk loaded under A; update lands during a run ->
+ *                    no row, no reload (also not when hidden mid-run); every old lazy chunk URL now 404s on the host
+ *                    yet imports on the old page (held in memory); the in-game pause's Help OPENS and keeps the run
+ *                    (no reload); back at the menu the row and badge appear; the tap loads B
  *   resume-throttle  a resume (and an `online` event) within 60 s of the boot check fetches no worker script; an
  *                    `online` event after the gap checks, and the update arrives with no app switch
  *
  * Waits are conditions (page state, server request log gone quiet, a frame), not fixed sleeps. The only fixed windows
  * left prove an ABSENCE (no worker fetch within 60 s; no reload while hidden mid-run) and are named as such.
  *
- * NOT covered: a failed mode select or in-flow notice chunk. The harness waits for the mode select prefetch (about
- * 1.2 s after the menu) to load under A before any claim, so the old page already holds it; a claim inside that 1.2 s
- * makes it fail and the recovery reloads from the bare menu with no tap (seen once while this harness still raced it),
- * but forcing that timing is a race, not a cheap deterministic check. The in-flow notice chunk has no cheap trigger. The recovery's rules for them are unit-tested
- * (tests/reset/pwa-010-update-path.test.ts); only the Help chunk failure is proven here end to end.
+ * Mode select and in-flow notice chunks: with the idle prefetch (src/boot/lazyChunkPrefetch.ts) the mid-run scenario
+ * proves both are still loadable on the old page after the claim (their old URLs 404 on the host). A FAILED mode select
+ * or notice chunk (a claim landing before the prefetch ends) is not forced here: the mode select's own prefetch at
+ * about 1.2 s makes that a race, and no notice has a cheap trigger. That failure path runs through the real launchers
+ * (createLegacyModeSelectLayer, createLegacyInFlowNoticeHost) and the real recovery in
+ * tests/reset/pwa-010-update-path.test.ts; only the Help chunk failure is proven here in a browser.
  *
  * Usage:
  *   node scripts/analysis/verify-update-path.mjs [--json] [--port=0] [--out=report.json] [--shots=<dir>]
@@ -47,6 +51,7 @@ import { pathToFileURL } from 'node:url';
 import { chromium, webkit } from 'playwright';
 import { makeCheck, summarizeChecks } from './lib/offline-shell-proof.mjs';
 import {
+  LAZY_CHUNK_BASENAMES,
   classifyChunkFetch,
   diffLazyChunks,
   findServiceWorkerScriptHits,
@@ -220,10 +225,20 @@ const resume = async (page, advanceMs) => {
 // ---------------------------------------------------------------------------
 // Scenario plumbing
 
-const prepareInstalledA = async ({ browser, server, distA, label }) => {
+// idlePrefetch false: the app's idle prefetch of the lazy chunks (src/boot/lazyChunkPrefetch.ts) never runs, because
+// requestIdleCallback is replaced by one that never calls back (main.ts uses it whenever it exists). That is the
+// pre-prefetch app, so the stale-chunk recovery still has a real failure to act on.
+const disableIdlePrefetchInitScript = () => {
+  window.requestIdleCallback = () => 0;
+};
+
+const prepareInstalledA = async ({ browser, server, distA, label, idlePrefetch = true }) => {
   server.setDist(distA);
   const context = await newContext(browser, { display: 'standalone' });
   await context.addInitScript(updateProofInitScript);
+  if (!idlePrefetch) {
+    await context.addInitScript(disableIdlePrefetchInitScript);
+  }
   const log = attachRequestLog(context);
   const page = await context.newPage();
   log.watchPage(page);
@@ -243,10 +258,14 @@ const prepareInstalledA = async ({ browser, server, distA, label }) => {
   // fail and the recovery reloads from the bare menu with no tap (intended, but it would race these scenarios). The
   // worker serves it from cache, so the server log cannot see it; the page's resource timing can.
   await pollPage(page, () => performance.getEntriesByType('resource').some((entry) => /\/assets\/modeSelectMount-[^/]+\.js$/.test(entry.name)), 'mode select prefetch loaded under A');
+  // The idle prefetch (about 2.5 s after the game exists, one chunk per idle slot) has finished under A.
+  const prefetch = idlePrefetch
+    ? await pollPage(page, () => window.__MAZER_LAZY_PREFETCH__ ?? null, 'idle prefetch of the lazy chunks done under A', { timeoutMs: 15_000 })
+    : null;
   await waitForQuietServer(server);
   await gameReady(page);
   const state = await readMenuState(page);
-  return { context, page, log, navigations, startState: state };
+  return { context, page, log, navigations, startState: state, prefetch };
 };
 
 /** Swaps the server to B, resumes past the throttle and waits for B's worker to claim the page. */
@@ -312,8 +331,10 @@ const runResumeThrottleAndOnline = async ({ browser, server, distA, distB, engin
   await session.context.close();
 };
 
+// Runs WITHOUT the idle prefetch (idlePrefetch false): stage 2 needs a lazy chunk the old page never loaded, so the
+// stale-chunk recovery is proven on a real failure (the safety net for a claim that lands before the prefetch ends).
 const runVisibleAtMenu = async ({ browser, server, distA, distB, engine, checks, findings, evidence, shotsDir, shots, lazyChunks }) => {
-  const session = await prepareInstalledA({ browser, server, distA, label: `${engine}:visible` });
+  const session = await prepareInstalledA({ browser, server, distA, label: `${engine}:visible`, idlePrefetch: false });
   const { page, log } = session;
   const origin = publicOrigin(server.port);
   checks.push(makeCheck(`${engine}:a-installed-controlled-no-row`, session.startState?.marker === 'A' && session.startState.controlled && !session.startState.updateShown && session.navigations.length === 1,
@@ -460,13 +481,49 @@ const runHiddenAtMenu = async ({ browser, server, distA, distB, engine, checks }
   await session.context.close();
 };
 
-const runMidRun = async ({ browser, server, distA, distB, engine, checks, findings, evidence, shotsDir, shots }) => {
+const runMidRun = async ({ browser, server, distA, distB, engine, checks, findings, evidence, shotsDir, shots, lazyChunks }) => {
   const session = await prepareInstalledA({ browser, server, distA, label: `${engine}:midrun` });
   const { page } = session;
+  const prefetchedUnderA = session.prefetch ?? { loaded: [], failed: ['prefetch never finished'] };
+  checks.push(makeCheck(`${engine}:idle-prefetch-loads-every-lazy-chunk`, prefetchedUnderA.failed.length === 0 && prefetchedUnderA.loaded.length === LAZY_CHUNK_BASENAMES.length,
+    `idle prefetch under A: loaded=${JSON.stringify(prefetchedUnderA.loaded)} failed=${JSON.stringify(prefetchedUnderA.failed)}`));
   const started = await page.evaluate(() => window.__MAZER_QA__.startPlayMode());
   await playReady(page);
   const update = await deployBAndResume({ session, server, distB });
   await shoot(page, shotsDir, `${engine}-5-midrun-after-claim`, shots);
+  // PWA-010 follow-up: with B's worker in control the host answers 404 for every old lazy chunk, yet the old page
+  // (A's code in memory, mid-run) still has each one: importing its exact old URL resolves from the module map, which
+  // is what the launcher's own import does on a tap (Help, a notice, the rating popup, Mail, the mode select).
+  const held = await page.evaluate(async (chunks) => {
+    const results = [];
+    for (const chunk of chunks) {
+      if (chunk.a === null) {
+        results.push({ base: chunk.base, status: null, imported: false, error: 'not in build A' });
+        continue;
+      }
+      const url = `/assets/${chunk.a}`;
+      let status = null;
+      try {
+        status = (await fetch(url, { cache: 'no-store' })).status;
+      } catch (caught) {
+        status = String(caught?.message ?? caught).slice(0, 80);
+      }
+      let imported = false;
+      let error = null;
+      try {
+        await import(url);
+        imported = true;
+      } catch (caught) {
+        error = String(caught?.message ?? caught).slice(0, 160);
+      }
+      results.push({ base: chunk.base, renamed: chunk.renamed, status, imported, error });
+    }
+    return results;
+  }, lazyChunks);
+  evidence[`${engine}:midRunHeldChunks`] = held;
+  const goneFromHost = held.filter((entry) => entry.renamed && entry.status !== 200);
+  checks.push(makeCheck(`${engine}:every-old-lazy-chunk-still-loads-after-claim`, held.length === LAZY_CHUNK_BASENAMES.length && held.every((entry) => entry.imported) && goneFromHost.length > 0,
+    held.map((entry) => `${entry.base}: host=${entry.status} import=${entry.imported ? 'ok' : entry.error}`).join('; ')));
   const navigationsBefore = session.navigations.length;
   await setVisibility(page, 'hidden');
   // ABSENCE window (fixed on purpose): no reload may happen while hidden mid-run.
@@ -483,6 +540,9 @@ const runMidRun = async ({ browser, server, distA, distB, engine, checks, findin
   if (afterHide.buttonTexts.includes('Help')) {
     const navigationsBeforeHelp = session.navigations.length;
     const preloadErrorsBefore = await page.evaluate(() => window.__proofPreloadErrors.length);
+    // The pause menu that opens on the return from hidden must settle first: a tap right after the visibility switch
+    // can land before the menu takes input (seen 3 runs in a row on 2026-12-12; one extra evaluate made it pass).
+    await waitForStableButtons(page);
     await tapButton(page, 'Help');
     // The import fails (preload error) or the sheet opens; then let any reload the recovery would start begin.
     await pollPage(page, (count) => window.__proofPreloadErrors.length > count
@@ -494,11 +554,24 @@ const runMidRun = async ({ browser, server, distA, distB, engine, checks, findin
       tapped: true,
       reloaded: session.navigations.length > navigationsBeforeHelp,
       sheet: await page.evaluate(() => window.__MAZER_GAME__?.scene.getScene('MenuScene')?.helpLauncher?.isOpen?.() === true),
+      // The launcher reports open while its chunk loads; the sheet's root in the DOM is the real "it opened".
+      sheetInDom: await page.evaluate(() => document.querySelector('.mazer-help') !== null),
       mode: state.mode,
       marker: state.marker
     };
     checks.push(makeCheck(`${engine}:mid-run-help-failure-keeps-the-run`, !pauseHelp.reloaded && pauseHelp.marker === 'A' && pauseHelp.mode === 'play',
       `pause Help tap after the claim: reloaded=${pauseHelp.reloaded} sheet=${pauseHelp.sheet} mode=${pauseHelp.mode} marker=${pauseHelp.marker}`));
+    // PWA-010 follow-up: the idle prefetch held the Help chunk, so the pause Help opens (it was a dead tap before).
+    checks.push(makeCheck(`${engine}:mid-run-pause-help-opens-after-claim`, pauseHelp.sheet === true && pauseHelp.sheetInDom === true,
+      `pause Help after the claim: launcherOpen=${pauseHelp.sheet} sheetInDom=${pauseHelp.sheetInDom}`));
+    await shoot(page, shotsDir, `${engine}-5b-midrun-pause-help-after-claim`, shots);
+    // Close the sheet the way the scene would on shutdown, then re-arm it, so the walk back to the menu is unchanged.
+    await page.evaluate(() => {
+      const launcher = window.__MAZER_GAME__?.scene.getScene('MenuScene')?.helpLauncher;
+      launcher?.destroy?.();
+      launcher?.activate?.();
+    });
+    await nextFrames(page);
     findings.push(`${engine} mid-run: Help from the in-game pause after the claim ${pauseHelp.sheet ? 'opened' : 'shows no sheet (its chunk is gone and a reload would lose the run)'}; the Update ready row waits at the main menu.`);
   }
   evidence[`${engine}:midRunPauseHelp`] = pauseHelp;
