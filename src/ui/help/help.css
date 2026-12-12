@@ -352,6 +352,17 @@
   text-shadow: 0 0 10px color-mix(in srgb, var(--mazer-neon-accent) 75%, transparent);
 }
 
+/* MAZER-FB-003: focus moves to the receipt after a send. A tap shows no ring (plain :focus); a keyboard send gets the
+   kit focus ring in the receipt's own accent. */
+.mazer-help__receipt:focus {
+  outline: none;
+}
+
+.mazer-help__receipt:focus-visible {
+  outline: var(--mazer-token-stroke-focus, 3px) solid var(--mazer-help-receipt-accent);
+  outline-offset: 2px;
+}
+
 .mazer-help__question:focus-visible {
   outline: var(--mazer-token-stroke-focus, 3px) solid var(--mazer-token-color-semantic-info);
   outline-offset: 2px;
