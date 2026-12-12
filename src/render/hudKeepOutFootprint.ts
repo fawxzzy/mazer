@@ -16,7 +16,10 @@ import { resolveLegacyMazeRenderFrameFor } from '../legacy-runtime/legacyMazeRen
 import type { LegacyMenuLayout } from '../legacy-runtime/legacyMenuLayout';
 import { isTwoRowKeyCounter, resolveWrappedPill } from './keyCounterLook';
 import { SHARD_LOOK } from './shardLook';
-import { resolveShardHudFrame } from './shardPlayPresenter';
+import { resolveCoinPillSlot, resolveShardHudFrame } from './shardPlayPresenter';
+import { COIN_HUD } from './coinSceneLayer';
+import { COIN_FIRST_LEVEL } from '../legacy-runtime/legacyCoinPlan';
+import { getLegacyHudArrangement, type LegacyHudArrangement } from '../legacy-runtime/legacyHudArrangement';
 import { resolveShardHudPill, SHARD_HUD } from './shardSceneLayer';
 
 /** A screen rectangle in CSS px. */
@@ -44,21 +47,41 @@ type FootprintLayout = Pick<
   'width' | 'height' | 'boardLeft' | 'boardTop' | 'boardWidth' | 'boardHeight' | 'tileSize' | 'headerIconScale' | 'headerSafeInset' | 'lanes'
 >;
 
+/** The header input the HUD pills are placed from (resolveShardHudFrame, resolveCoinPillSlot) for a play layout. */
+export const resolveFootprintHeader = (layout: FootprintLayout) => ({
+  height: layout.height,
+  hudHeight: layout.lanes.hud?.height ?? 64,
+  hudTop: layout.lanes.hud?.top ?? 0,
+  safeArea: layout.headerSafeInset,
+  sizeScale: layout.headerIconScale,
+  width: layout.width
+});
+
 /** The screen rectangles the HUD covers: the Menu icon glyph, and the key counter (with its step-back margin) when there are keys. */
-export const resolveHudPixelRects = (layout: FootprintLayout, keyCount: number): HudPixelRect[] => {
-  const header = {
-    height: layout.height,
-    hudHeight: layout.lanes.hud?.height ?? 64,
-    hudTop: layout.lanes.hud?.top ?? 0,
-    safeArea: layout.headerSafeInset,
-    sizeScale: layout.headerIconScale,
-    width: layout.width
-  };
+export const resolveHudPixelRects = (
+  layout: FootprintLayout,
+  keyCount: number,
+  hud: LegacyHudArrangement = getLegacyHudArrangement(),
+  /** The level being built: the coin pill's rect joins only from COIN_FIRST_LEVEL, the first level the pill is drawn on. */
+  level: number = COIN_FIRST_LEVEL
+): HudPixelRect[] => {
+  const header = resolveFootprintHeader(layout);
   const rects: HudPixelRect[] = [];
   const icon = resolveLegacyHeaderControlFrame({ ...header, placement: 'trailing' });
   const overhang = Math.ceil(icon.height * ((LEGACY_HEADER_ICON_GLYPH_SCALE - 1) / 2));
   rects.push({ left: icon.left - overhang, top: icon.top - overhang, right: icon.right + overhang, bottom: icon.bottom + overhang });
-  const frame = keyCount > 0 ? resolveShardHudFrame(header) : null;
+  if (hud.coins && level >= COIN_FIRST_LEVEL) {
+    // Coins on (shipped): the coin pill covers the leading header slot too, so nothing spawns under it (it had no rect before,
+    // the same gap the key pill had before #818). Its fixed slot width, so the footprint never depends on the balance.
+    // Level 1 has no coins and draws no pill (coinPlayPresenter: shown from COIN_FIRST_LEVEL, or at L1 only with a banked
+    // balance), so L1 gets no coin rect: level 1 keeps the exact start, star and layout it had before coins. A player who
+    // replays L1 with coins banked sees the pill over a board built without its rect (it fades over a marked tile, the same
+    // step-back the key pill uses); the footprint stays balance-free on purpose so a seed builds the same maze for everyone.
+    const slot = resolveCoinPillSlot(header);
+    const margin = COIN_HUD.clearMarginPx;
+    rects.push({ left: slot.left - margin, top: slot.top - margin, right: slot.left + slot.width + margin, bottom: slot.top + slot.height + margin });
+  }
+  const frame = keyCount > 0 ? resolveShardHudFrame(header, hud) : null;
   if (frame !== null) {
     const textWidth = estimateKeyCounterTextWidth(keyCount);
     const pill = isTwoRowKeyCounter(keyCount)
@@ -99,12 +122,14 @@ export const resolveLegacyHudKeepOutCells = (input: {
   readonly mazeWidth: number;
   readonly mazeHeight: number;
   readonly keyCount: number;
+  /** The level being built (the coin pill's rect joins from COIN_FIRST_LEVEL). */
+  readonly level: number;
 }): readonly LegacyHudCellRect[] | undefined => {
   // Cells are placed where the scene really draws them: inside the render frame (the safe-inset board), not the raw layout board.
   const frame = resolveLegacyMazeRenderFrameFor(
     input.layout.boardLeft, input.layout.boardTop, input.layout.boardWidth, input.layout.boardHeight, input.mazeWidth, input.mazeHeight
   );
-  const cells = resolveHudPixelRects(input.layout, input.keyCount)
+  const cells = resolveHudPixelRects(input.layout, input.keyCount, getLegacyHudArrangement(), input.level)
     .map((rect) => resolveHudCellRect(rect, frame, input.mazeWidth, input.mazeHeight))
     .filter((rect): rect is LegacyHudCellRect => rect !== null);
   return cells.length > 0 ? cells : undefined;
@@ -123,9 +148,12 @@ export const resolveLegacyPlayHudKeepOut = (input: {
   readonly gridSize: { readonly width: number; readonly height: number };
   /** Keys the level carries (resolveLegacyGatedKeyCount), 0 when the key layer is off. */
   readonly keyCount: number;
+  /** The level being built (the coin pill's rect joins from COIN_FIRST_LEVEL, the first level it is drawn on). */
+  readonly level: number;
 }): readonly LegacyHudCellRect[] | undefined => resolveLegacyHudKeepOutCells({
   layout: resolveLegacyPlayLayoutForGrid(input.viewport, input.scale, input.boardScaleSetting, input.gridSize.width, input.gridSize.height),
   mazeWidth: input.gridSize.width,
   mazeHeight: input.gridSize.height,
-  keyCount: input.keyCount
+  keyCount: input.keyCount,
+  level: input.level
 });

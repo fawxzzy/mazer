@@ -290,9 +290,17 @@ describe('placement contract v2 on the shipped play board', () => {
   test('rule 8: on an L20-L140 Switch maze the key takes a dead end whose way out passes the Switch', () => {
     // Re-pinned 2026-12-07 from L24: with the lone wrap's axis now rolled, L24 seed 0 rolls horizontal and ships no gate
     // (a per-seed miss; across levels 20-29 the gate lands on 100% of horizontal and 85% of vertical gate levels).
-    // L94 (phone, seed 0) carries one Switch and eight flavour cells.
-    const level = 94;
-    const { maze } = shipped(level, 0);
+    // Re-pinned 2026-12-12 from L94 phone: the shipped coin + key pills widen the HUD keep-out, so L94 phone seed 0 now
+    // builds a different maze with no Switch (a per-seed miss of the documented census trade: 27 gated boards lost,
+    // 38 gained over L1-600). Seed 0 over L20-L140 still has two rule-8 boards, the same count as the pre-coin HUD:
+    // L112 phone (new) and L133 desktop (unchanged). Both are checked so a single seed shift cannot hide the rule.
+    for (const [level, boardIndex] of [[112, 0], [133, 1]] as const) {
+      checkRule8Board(level, boardIndex);
+    }
+  });
+
+  const checkRule8Board = (level: number, boardIndex: number) => {
+    const { maze } = shipped(level, boardIndex);
     expect(maze.bleedGates?.length ?? 0).toBeGreaterThan(0);
     const flavour = resolveLegacyShardSwitchFlavourCells(maze, level);
     expect(flavour.length).toBeGreaterThan(0);
@@ -325,7 +333,7 @@ describe('placement contract v2 on the shipped play board', () => {
     expect(resolveLegacyShardSwitchFlavourCells(maze, 141)).toEqual([]);
     expect(resolveLegacyShardSwitchFlavourCells(maze, 19)).toEqual([]);
     expect(resolveLegacyShardSwitchFlavourCells({ ...maze, bleedGates: [] }, level)).toEqual([]);
-  });
+  };
 
   test('menu profile: a menu install always uses it (1-3 keys, whatever the caller passed); off on the fixed snapshot', () => {
     const level = 400;

@@ -43,6 +43,8 @@ import { MOTION_DURATION_MS } from './motionScale';
 import { resolveShardTone, shardToneCss, SHARD_LOCKED_GOAL_BEACON_VISIBLE, SHARD_LOOK, type ShardPoint } from './shardLook';
 import { SHARD_HUD, ShardSceneLayer, type ShardBoardLayout, type ShardHudFrame } from './shardSceneLayer';
 import { designTokens } from '../theme/tokens';
+import { estimateCoinPillTextWidth, resolveCoinHudPill, type CoinHudFrame } from './coinSceneLayer';
+import { getLegacyHudArrangement, type LegacyHudArrangement } from '../legacy-runtime/legacyHudArrangement';
 import { LEGACY_GUIDE_ROWS, resolveLegacyGuideHazardRow } from '../legacy-runtime/legacyGuideContent';
 import { DEFAULT_BOARD_TILE_STYLE } from './boardTileStyle';
 import type { MechanicIconId } from './mechanicIcons';
@@ -100,13 +102,29 @@ export interface ShardHeaderInput {
   readonly sizeScale?: number;
 }
 
+/** Pure: the coin pill's fixed slot in the leading header position (the coin pill is drawn at least this wide in `coin` placement). */
+export const resolveCoinPillSlot = (header: ShardHeaderInput): { left: number; top: number; width: number; height: number; frame: CoinHudFrame } => {
+  const lead = resolveLegacyHeaderControlFrame({ ...header, placement: 'leading' });
+  const frame: CoinHudFrame = { left: lead.left, top: lead.top, size: lead.height };
+  const pill = resolveCoinHudPill(frame, estimateCoinPillTextWidth());
+  return { left: pill.left, top: pill.top, width: pill.width, height: pill.height, frame };
+};
+
 /**
  * Pure: the HUD pill's frame (2026-12-01, Zac: "move the counter to be placed under the drop down menu button"). It hangs
  * under the trailing Menu button: right edges aligned with the painted glyph (the glyph overhangs its control frame), one
  * small gap below it. The top-left slot is free again.
  */
-export const resolveShardHudFrame = (header: ShardHeaderInput | null): ShardHudFrame | null => {
+export const resolveShardHudFrame = (
+  header: ShardHeaderInput | null,
+  hud: LegacyHudArrangement = getLegacyHudArrangement()
+): ShardHudFrame | null => {
   if (header === null) return null;
+  if (hud.keyPill === 'coin') {
+    // Decision 3 (keyPill coin, shipped): in the header row, right of the coin pill's fixed slot (resolveCoinPillSlot).
+    const slot = resolveCoinPillSlot(header);
+    return { left: slot.left + slot.width + designTokens.spacingPx[0]!, top: slot.frame.top, size: slot.frame.size, alignRight: false };
+  }
   const frame = resolveLegacyHeaderControlFrame({ ...header, placement: 'trailing' });
   const overhang = Math.ceil(frame.height * ((LEGACY_HEADER_ICON_GLYPH_SCALE - 1) / 2));
   return {

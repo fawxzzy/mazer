@@ -21,7 +21,7 @@ import {
   type FirstTimeTouchKind
 } from '../../src/legacy-runtime/legacyFirstTimeCards';
 import { LEGACY_CONTROL_HINT_TOKEN } from '../../src/legacy-runtime/legacyControlHint';
-import { LEGACY_GUIDE_HAZARD_ROWS, LEGACY_GUIDE_ROWS, resolveLegacyGuideHazardRow } from '../../src/legacy-runtime/legacyGuideContent';
+import { LEGACY_GUIDE_COIN_ROW, LEGACY_GUIDE_HAZARD_ROWS, LEGACY_GUIDE_ROWS, resolveLegacyGuideHazardRow } from '../../src/legacy-runtime/legacyGuideContent';
 import { validateTutorialRegistry } from '../../src/tutorial/tutorialRegistry';
 
 const ALL_TOUCH_CARDS: FirstTimeCardId[] = ['mechanic.locked-gate', 'mechanic.pulse-gate', 'mechanic.switch', 'mechanic.wrap', 'tip.trail', 'level-1.goal'];
@@ -69,7 +69,7 @@ describe('first-time card registry', () => {
       expect(card.token.id).toBe(card.id);
     }
     expect(LEGACY_FIRST_TIME_CARDS.map((card) => card.id)).toEqual([
-      'level-1.controls', 'mechanic.locked-gate', 'mechanic.pulse-gate', 'mechanic.switch', 'mechanic.wrap', 'tip.trail', 'level-1.goal'
+      'level-1.controls', 'mechanic.locked-gate', 'mechanic.pulse-gate', 'mechanic.switch', 'mechanic.wrap', 'tip.trail', 'level-1.goal', 'mechanic.coin'
     ]);
   });
 
@@ -89,7 +89,8 @@ describe('first-time card registry', () => {
   });
 
   it('keeps every line within the Guide cap and names an existing Guide row', () => {
-    const rowIds = new Set<string>([...LEGACY_GUIDE_ROWS, ...LEGACY_GUIDE_HAZARD_ROWS].map((row) => row.id));
+    // The Coin row is appended to the Guide only while coins are on (coin lab flag), so it is named here beside the hazard rows.
+    const rowIds = new Set<string>([...LEGACY_GUIDE_ROWS, ...LEGACY_GUIDE_HAZARD_ROWS, LEGACY_GUIDE_COIN_ROW].map((row) => row.id));
     for (const card of LEGACY_FIRST_TIME_CARDS) {
       expect(rowIds.has(card.guideRowId), card.id).toBe(true);
       if (card.notice && card.id !== 'level-1.controls') {
@@ -146,7 +147,7 @@ describe('first-time card registry', () => {
 
   it('ships wrap (slice 2), Switch (slice 3), the trail tip and the level-1 goal coach (slice 9) and Shard (slice 7) live; the Pulse Gate card (slice 8) is built but gated off (manifest v3); the Shard and Pulse Gate bodies are the Guide hazard rows', () => {
     expect(LEGACY_FIRST_TIME_LIVE_CARD_IDS).toEqual([
-      'mechanic.wrap', 'mechanic.switch', 'tip.trail', 'level-1.goal', 'mechanic.locked-gate'
+      'mechanic.wrap', 'mechanic.switch', 'tip.trail', 'level-1.goal', 'mechanic.locked-gate', 'mechanic.coin'
     ]);
     expect(LEGACY_FIRST_TIME_LIVE_CARD_IDS).not.toContain('mechanic.pulse-gate');
     const shardCard = resolveFirstTimeCard('mechanic.locked-gate');

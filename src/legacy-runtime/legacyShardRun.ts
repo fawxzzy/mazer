@@ -21,6 +21,7 @@
  * `null` otherwise, so flag-off play never reaches this file. A placement that fails or throws ships
  * the level without shards (star unlocked), never a locked star the player cannot open.
  */
+import { resolveLegacyShardHudCorner } from './legacyHudArrangement';
 import type { HazardCellId, HazardGraph, HazardSpec } from '../mazer-core/hazards/graphContract';
 import {
   SHARD_SWITCH_FLAVOR_LEVELS,
@@ -194,7 +195,7 @@ export class LegacyShardRun {
       const { graph, start, goal } = createLegacyMazeHazardGraph(maze);
       // A menu install always uses the menu profile (never strict, 1-3 keys, no HUD zone), whatever the caller passed.
       // The play profile also keeps clear of the measured HUD rectangles the maze was built against (maze.hudKeepOut).
-      const profile = resolveShardPlacementProfile(options.mode === 'menu' ? 'menu' : (options.placementProfile ?? 'play'), graph, maze.hudKeepOut);
+      const profile = resolveShardPlacementProfile(options.mode === 'menu' ? 'menu' : (options.placementProfile ?? 'play'), graph, maze.hudKeepOut, resolveLegacyShardHudCorner());
       const result = computeShardLayer(graph, {
         start,
         goal,

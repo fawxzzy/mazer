@@ -30,10 +30,11 @@ import {
   LEGACY_CONTROL_HINT_TOKEN,
   type LegacyControlHintInput
 } from './legacyControlHint';
-import { LEGACY_GUIDE_ROWS, resolveLegacyGuideHazardRow, type LegacyGuideRow } from './legacyGuideContent';
+import { LEGACY_GUIDE_COIN_ROW, LEGACY_GUIDE_ROWS, resolveLegacyGuideHazardRow, type LegacyGuideRow } from './legacyGuideContent';
 
 export type FirstTimeCardId =
   | 'level-1.controls'
+  | 'mechanic.coin'
   | 'mechanic.locked-gate'
   | 'mechanic.pulse-gate'
   | 'mechanic.switch'
@@ -45,6 +46,9 @@ export type FirstTimeCardId =
 export type FirstTimeTouchKind =
   /** A level opened with a locked star and keys still to take (the host fires it once per level; Zac 2026-12-01: the card belongs at the start, not at the first pickup). */
   | 'shard-level-start'
+  /** A level opened with coins to take (MAZER-ECON-002; the host fires it once per level, like the key card). */
+  | 'coin-level-start'
+  | 'coin-pickup'
   | 'shard-pickup'
   | 'locked-star-step'
   | 'pulse-gate-adjacent'
@@ -258,6 +262,18 @@ export const LEGACY_FIRST_TIME_CARDS: readonly FirstTimeCard[] = Object.freeze([
     notice: null,
     coach: coach('goal-stars', 'Reach these'),
     guideRowId: 'goal'
+  }),
+  Object.freeze({
+    // Coins (MAZER-ECON-002): optional pickups, so the lowest priority; no ring (a coin is not a route).
+    id: 'mechanic.coin',
+    token: mechanicToken('mechanic.coin', 'mechanic-touch.coin', 7),
+    priority: 7,
+    touches: Object.freeze(['coin-level-start', 'coin-pickup'] as const),
+    store: 'account',
+    countsTowardCaps: true,
+    notice: Object.freeze({ marker: MARKER, heading: LEGACY_GUIDE_COIN_ROW.heading, body: LEGACY_GUIDE_COIN_ROW.text, actionLabel: ACTION }),
+    coach: null,
+    guideRowId: 'coin'
   })
 ]);
 
@@ -268,7 +284,7 @@ export const LEGACY_FIRST_TIME_CARDS: readonly FirstTimeCard[] = Object.freeze([
  * ship (hazard manifest v3), and the host test pins that. Re-enabling them means a new signed manifest plus this list.
  */
 export const LEGACY_FIRST_TIME_LIVE_CARD_IDS: readonly FirstTimeCardId[] = Object.freeze([
-  'mechanic.wrap', 'mechanic.switch', 'tip.trail', 'level-1.goal', 'mechanic.locked-gate'
+  'mechanic.wrap', 'mechanic.switch', 'tip.trail', 'level-1.goal', 'mechanic.locked-gate', 'mechanic.coin'
 ] as FirstTimeCardId[]);
 
 export const resolveFirstTimeCard = (id: FirstTimeCardId): FirstTimeCard => LEGACY_FIRST_TIME_CARDS.find((card) => card.id === id)!;

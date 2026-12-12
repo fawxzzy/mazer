@@ -77,6 +77,8 @@ export const FIRST_TIME_CARD_ICON: Readonly<Partial<Record<FirstTimeCardId, Mech
   // The Key card wears the key (2026-12-01, Zac picked A Skeleton): the same picture the board, counter and Guide row draw.
   'mechanic.locked-gate': 'shard',
   'mechanic.pulse-gate': 'pulse-gate',
+  // Coins (MAZER-ECON-002): the board's own coin, still.
+  'mechanic.coin': 'coin',
   'tip.trail': 'trail',
   'level-1.goal': 'goal'
 });
@@ -910,6 +912,15 @@ export const armLegacyFirstTimeHost = (scene: Phaser.Scene): void => {
  */
 export const noteLegacyFirstTimeControlHintDismissed = (scene: Phaser.Scene): void => {
   resolveSceneHost(scene)?.queueTouch('control-hint-dismissed');
+};
+
+/**
+ * Coins (MAZER-ECON-002): the scene offers the Coin card at the start of the first level with coins and on the first pickup.
+ * The session's caps and seen record decide whether it shows (one card per level, two per session, once ever).
+ * Flag off (first-time cards): the host is not installed and nothing happens.
+ */
+export const noteLegacyFirstTimeCoinTouch = (scene: Phaser.Scene, kind: 'coin-level-start' | 'coin-pickup'): void => {
+  resolveSceneHost(scene)?.queueTouch(kind);
 };
 
 // The hint presenter signals through a dependency-free module (it must not load Phaser); this host answers it.

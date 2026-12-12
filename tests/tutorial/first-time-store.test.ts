@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 
 import { LEGACY_AUTH_GUEST_SCOPE } from '../../src/legacy-runtime/legacyAuth';
-import { resolveFirstTimeCard, type FirstTimeCardId } from '../../src/legacy-runtime/legacyFirstTimeCards';
+import { FIRST_TIME_AUTO_DISMISS_MS, FIRST_TIME_COPY_MAX_CHARS, resolveFirstTimeCard, type FirstTimeCardId } from '../../src/legacy-runtime/legacyFirstTimeCards';
 import {
   FIRST_TIME_CARDS_BUILD_DEFAULT,
   FIRST_TIME_LAB_STORAGE_KEY,
@@ -157,6 +157,61 @@ describe('Level Preview writes nothing', () => {
     expect(session.touch(['wrap-step'], 0)?.id).toBe('mechanic.wrap');
     expect(session.dismiss('action', 1000)?.outcome).toBe('acked');
     expect(session.store()!.isSeen(wrap.token)).toBe(true);
+  });
+});
+
+describe('Coin card (mechanic.coin): once per account, never in the preview store', () => {
+  const COIN_CARDS: FirstTimeCardId[] = [...ALL_TOUCH_CARDS, 'mechanic.coin'];
+  const coin = resolveFirstTimeCard('mechanic.coin');
+  const open = (device: SpyStorage, search = '') => createLegacyFirstTimeSession({
+    search, deviceStorage: device, resolveSceneStorage: () => device, scope: 'guest', liveCardIds: COIN_CARDS, now: NOW
+  });
+
+  it('the copy says coins can be collected, there are more higher up, and they are optional; it fits the card limit', () => {
+    const body = coin.notice!.body;
+    expect(body).toBe('Coins glint in the maze. Collect them if you like: the higher you go, the more there are.');
+    expect(body.length).toBeLessThanOrEqual(FIRST_TIME_COPY_MAX_CHARS);
+    expect(body).toMatch(/Collect them/);
+    expect(body).toMatch(/the higher you go, the more there are/);
+    expect(body).toMatch(/if you like/);
+  });
+
+  it('fires at the start of the first coin level on a fresh guest account, then never again (same session, next level, reload)', () => {
+    const device = new SpyStorage();
+    device.data.set(FIRST_TIME_LAB_STORAGE_KEY, '1');
+    const session = open(device);
+    session.startLevel(0);
+    expect(session.touch(['coin-level-start'], 0)?.id).toBe('mechanic.coin');
+    // Auto-dismiss after its visible window counts as seen (R3): a late look at the screen finds the card gone, by design.
+    expect(session.dismiss('timeout', FIRST_TIME_AUTO_DISMISS_MS)?.outcome).toBe('acked');
+    expect(device.writes()).toContain(`set:${resolveFirstTimeSeenStorageKey('guest')}`);
+    // The second level start and a pickup touch do not re-show it.
+    session.startLevel(6000);
+    expect(session.touch(['coin-level-start'], 6000)).toBeNull();
+    expect(session.touch(['coin-pickup'], 6200)).toBeNull();
+    // A store round trip: a new session on the same device storage still has it seen.
+    const reloaded = open(device);
+    reloaded.startLevel(0);
+    expect(reloaded.touch(['coin-level-start'], 0)).toBeNull();
+    expect(reloaded.store()!.isSeen(coin.token)).toBe(true);
+  });
+
+  it('the Level Preview sandbox shows it from an in-memory store and writes nothing to the device', () => {
+    const device = new SpyStorage();
+    device.data.set(FIRST_TIME_LAB_STORAGE_KEY, '1');
+    const session = open(device, '?previewLevel=2&seed=7&coinLook=gold');
+    expect(session.preview).toBe(true);
+    session.startLevel(0);
+    expect(session.touch(['coin-level-start'], 0)?.id).toBe('mechanic.coin');
+    expect(session.dismiss('timeout', FIRST_TIME_AUTO_DISMISS_MS)?.outcome).toBe('acked');
+    // Seen inside the sandbox for the rest of the visit (no re-show on the next level) ...
+    session.startLevel(6000);
+    expect(session.touch(['coin-level-start'], 6000)).toBeNull();
+    // ... but nothing was written, so a fresh visit shows it again.
+    expect(device.writes()).toEqual([]);
+    const fresh = open(device, '?previewLevel=2&seed=7&coinLook=gold');
+    fresh.startLevel(0);
+    expect(fresh.touch(['coin-level-start'], 0)?.id).toBe('mechanic.coin');
   });
 });
 

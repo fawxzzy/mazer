@@ -1,0 +1,11 @@
+{
+  "id": "2026-12-12-b",
+  "releasedOn": "2026-12-12",
+  "headline": "Gold coins in the maze",
+  "notable": true,
+  "lines": [
+    "From level 2, small gold coins appear in the maze. Picking them up is optional.",
+    "Your coin count sits at the top left, with the key counter right beside it.",
+    "Coins slowly turn and catch the light. With Reduce Motion on they stay still."
+  ]
+}

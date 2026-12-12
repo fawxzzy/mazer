@@ -358,3 +358,82 @@ describe('MazeIconReveal beams', () => {
     expect(beamCalls).toHaveLength(0);
   });
 });
+
+// Coins (Zac 2026-12-12: "the lasers spawn in the coins last, all together, like the other pickups"): ONE volley, after every
+// other icon has landed, all coins on one launch and one appear instant.
+describe('coins arrive last, all together', () => {
+  const landing = 1000 + resolveIntroLaserEndMs(200);
+  const withCoins = (coinCount: number, keyCount = 3): MazeIconSet => ({
+    cols: 20,
+    rows: 20,
+    icons: [
+      { group: 'start', cell: { x: 1, y: 1 } },
+      { group: 'goal', cell: { x: 18, y: 18 } },
+      { group: 'switch', cell: { x: 10, y: 3 } },
+      ...Array.from({ length: keyCount }, (_, i) => ({ group: 'key', cell: { x: 4 + (i * 4), y: 12 } })),
+      ...Array.from({ length: coinCount }, (_, i) => ({ group: 'coin', cell: { x: 2 + ((i * 3) % 16), y: 5 + ((i * 7) % 11) } }))
+    ]
+  });
+
+  test('every coin shares one launch and one appear instant, after the last non-coin beam has landed and retracted', () => {
+    const plan = planIconReveal(withCoins(13));
+    const coins = plan.items.filter((item) => item.group === 'coin');
+    expect(coins).toHaveLength(13);
+    expect(new Set(coins.map((item) => item.launchAt)).size).toBe(1);
+    expect(new Set(coins.map((item) => item.appearAt)).size).toBe(1);
+    const others = plan.items.filter((item) => item.group !== 'coin' && item.group !== 'start');
+    const lastOther = Math.max(...others.map((item) => item.launchAt));
+    expect(coins[0]!.launchAt).toBe(lastOther + ICON_REVEAL_FLIGHT_MS + EDGE_BEAM_RETRACT_MS);
+    for (const other of others) expect(coins[0]!.appearAt).toBeGreaterThan(other.appearAt);
+    expect(coins[0]!.wave).toBeGreaterThan(Math.max(...others.map((item) => item.wave)));
+    expect(plan.endMs).toBeGreaterThanOrEqual(coins[0]!.appearAt + ICON_REVEAL_POP_MS);
+  });
+  test('coins never change the other icons plan: the same launches and appear times with and without coins', () => {
+    const without = planIconReveal(withCoins(0));
+    const with14 = planIconReveal(withCoins(14));
+    const strip = (plan: ReturnType<typeof planIconReveal>) => plan.items.filter((item) => item.group !== 'coin').map((item) => [item.group, item.cell.x, item.cell.y, item.wave, item.launchAt, item.appearAt]);
+    expect(strip(with14)).toEqual(strip(without));
+  });
+  test('a level with no other beam still fires the coins at the landing, together', () => {
+    const plan = planIconReveal({ cols: 12, rows: 12, icons: [{ group: 'start', cell: { x: 1, y: 1 } }, ...withCoins(4, 0).icons.filter((i) => i.group === 'coin')] });
+    const coins = plan.items.filter((item) => item.group === 'coin');
+    expect(coins.every((item) => item.launchAt === 0 && item.appearAt === ICON_REVEAL_FLIGHT_MS)).toBe(true);
+  });
+  test('alpha: no coin shows before the shared contact, all of them show right after, never earlier than the keys', () => {
+    const set = withCoins(13);
+    const lab = new MazeIconReveal();
+    lab.tick(clock({}), 1500, () => set);
+    lab.tick(clock({}), landing + 1, () => set);
+    const plan = planIconReveal(set);
+    const coin = plan.items.find((item) => item.group === 'coin')!;
+    const key = plan.items.filter((item) => item.group === 'key').sort((a, b) => b.appearAt - a.appearAt)[0]!;
+    const cells = plan.items.filter((item) => item.group === 'coin');
+    lab.tick(clock({}), landing + key.appearAt + ICON_REVEAL_POP_MS, () => set);
+    expect(lab.alphaAt(key.cell.x, key.cell.y)).toBe(1);
+    for (const c of cells) expect(lab.alphaAt(c.cell.x, c.cell.y)).toBe(0);
+    lab.tick(clock({}), landing + coin.appearAt - 1, () => set);
+    for (const c of cells) expect(lab.alphaAt(c.cell.x, c.cell.y)).toBe(0);
+    lab.tick(clock({}), landing + coin.appearAt + ICON_REVEAL_POP_MS, () => set);
+    for (const c of cells) expect(lab.alphaAt(c.cell.x, c.cell.y)).toBe(1);
+  });
+  test('the volley: every coin has a beam in the same frames, none of them while the keys fly', () => {
+    const set = withCoins(13);
+    const lab = new MazeIconReveal();
+    lab.tick(clock({}), 1500, () => set);
+    lab.tick(clock({}), landing + 1, () => set);
+    const plan = planIconReveal(set);
+    const coinLaunch = plan.items.find((item) => item.group === 'coin')!.launchAt;
+    let sawVolley = false;
+    for (let at = 2; at <= plan.endMs + 50; at += 5) {
+      lab.tick(clock({}), landing + at, () => set);
+      beamCalls.length = 0;
+      lab.drawEffects(graphics, () => stations, 0, 0, TILE, zoom, 3, 0xffffff);
+      if (at < coinLaunch) expect(beamCalls.length).toBeLessThanOrEqual(stations.length);
+      if (at >= coinLaunch + 5 && at < coinLaunch + ICON_REVEAL_FLIGHT_MS) {
+        expect(beamCalls.length).toBe(13);
+        sawVolley = true;
+      }
+    }
+    expect(sawVolley).toBe(true);
+  });
+});

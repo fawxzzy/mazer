@@ -24,6 +24,7 @@ import { HAZARD_GATE_COLOR, drawHazardGatesToCanvasContext } from './hazardGateL
 import { CanvasIconGraphics, createIconLineContext, type IconCanvasTarget, type IconGraphics } from './iconGraphics';
 import { PhaserGraphicsTileContext } from './phaserTileContext';
 import { drawLockedPadlock } from './lockedPadlock';
+import { drawCoinIcon } from './coinLook';
 import { drawShardGem, SHARD_LOOK, SHARD_TONE_REST } from './shardLook';
 import { createSparkFrame, createSparkMaterial, drawSparkPlayer, resolveSparkFrame, resolveSparkMaterial } from './sparkPlayerSkin';
 import { drawStarDustToGraphics, type StarDustSegment } from './starDustTrailCanvas';
@@ -42,7 +43,8 @@ export const MECHANIC_ICON_IDS = Object.freeze([
   'switch',
   'shard',
   'locked-star',
-  'pulse-gate'
+  'pulse-gate',
+  'coin'
 ] as const);
 
 export type MechanicIconId = typeof MECHANIC_ICON_IDS[number];
@@ -90,7 +92,9 @@ export const MECHANIC_ICON_ACCENT: Readonly<Record<MechanicIconId, number>> = Ob
   switch: BLEED_GATE_LIT,
   shard: phaserMaterialAliases['semantic.reward'],
   'locked-star': phaserMaterialAliases['semantic.reward'],
-  'pulse-gate': HAZARD_GATE_COLOR
+  'pulse-gate': HAZARD_GATE_COLOR,
+  // Coins (MAZER-ECON-002): the reward gold, like the key.
+  coin: phaserMaterialAliases['semantic.reward']
 });
 
 /** Badge outline per icon: round for things, square for the trail (the Guide's long-standing shapes). */
@@ -104,11 +108,15 @@ export const MECHANIC_ICON_BADGE: Readonly<Record<MechanicIconId, 'circle' | 'sq
   switch: 'circle',
   shard: 'circle',
   'locked-star': 'circle',
-  'pulse-gate': 'circle'
+  'pulse-gate': 'circle',
+  coin: 'circle'
 });
 
 /** The tile under a one-cell icon, as a share of the badge radius (the Guide marker size). */
 export const MECHANIC_ICON_CELL_OF_BADGE = 1.5;
+
+/** Pure: the icon cell (a board tile's side, px) of an icon with `badgeRadius`. The Guide's spinning coin sizes itself from it. */
+export const resolveMechanicIconCell = (badgeRadius: number): number => Math.round(badgeRadius * MECHANIC_ICON_CELL_OF_BADGE);
 
 /** CSS hex of an icon's accent (for the DOM skin's `--mazer-neon-accent`). */
 export const resolveMechanicIconAccentCss = (id: MechanicIconId): string => (
@@ -411,6 +419,12 @@ const drawPulseGateGlyph = (g: IconGraphics, env: MechanicIconEnv, centerX: numb
   });
 };
 
+/** A coin: a chip tile with the board's coin on it, still and face on (the Reduced Motion frame of the spin). */
+const drawCoinGlyph = (g: IconGraphics, env: MechanicIconEnv, centerX: number, centerY: number, size: number): void => {
+  drawSingleCell(g, env, centerX, centerY, size);
+  drawCoinIcon(g, centerX, centerY, size);
+};
+
 /** Paints one icon's glyph (no badge) centred on (centerX, centerY), sized from the badge radius. */
 export const drawMechanicIconGlyph = (
   g: IconGraphics,
@@ -420,7 +434,7 @@ export const drawMechanicIconGlyph = (
   badgeRadius: number,
   env: MechanicIconEnv = DEFAULT_MECHANIC_ICON_ENV
 ): void => {
-  const cell = Math.round(badgeRadius * MECHANIC_ICON_CELL_OF_BADGE);
+  const cell = resolveMechanicIconCell(badgeRadius);
   switch (id) {
     case 'tile': drawSingleCell(g, env, centerX, centerY, cell); return;
     case 'goal': drawBoardMarkerGlyph(g, env, 'goal', centerX, centerY, cell); return;
@@ -432,6 +446,7 @@ export const drawMechanicIconGlyph = (
     case 'shard': drawShardGlyph(g, env, centerX, centerY, cell); return;
     case 'locked-star': drawLockedStarGlyph(g, env, centerX, centerY, cell); return;
     case 'pulse-gate': drawPulseGateGlyph(g, env, centerX, centerY, cell); return;
+    case 'coin': drawCoinGlyph(g, env, centerX, centerY, cell); return;
   }
 };
 

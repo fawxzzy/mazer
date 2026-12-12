@@ -34,6 +34,7 @@ describe('hazard source boundary (DRAFT, dormant)', () => {
     const mentions = readdirSync(legacy)
       .filter((entry) => entry.endsWith('.ts'))
       .filter((entry) => /mazer-core\/hazards/.test(read(new URL(entry, legacy))));
-    expect(mentions).toEqual(['legacyGatedKeyPlan.ts', 'legacyGatedKeyRun.ts', 'legacyHazardGateController.ts', 'legacyHazardGraphAdapter.ts', 'legacyHazardOnboarding.ts', 'legacyHazardOverlay.ts', 'legacyShardHint.ts', 'legacyShardRun.ts']);
+    // legacyCoinPlan.ts (coin lab, 2026-12-11) imports only the seeded mix32 hash from hazards/placement, not the graph.
+    expect(mentions).toEqual(['legacyCoinPlan.ts', 'legacyGatedKeyPlan.ts', 'legacyGatedKeyRun.ts', 'legacyHazardGateController.ts', 'legacyHazardGraphAdapter.ts', 'legacyHazardOnboarding.ts', 'legacyHazardOverlay.ts', 'legacyShardHint.ts', 'legacyShardRun.ts']);
   });
 });

@@ -22,7 +22,7 @@ import {
 } from './legacyGuideSheetPlan';
 import { cyberArcadeMaterial, toCyberArcadeCssHex } from '../render/cyberArcadeMaterial';
 import { readMazerViewportGeometry } from '../boot/viewportGeometry';
-import { drawLegacyGuideRowIcon } from './legacyGuideIconRoute';
+import { drawLegacyGuideRowIcon, resolveLegacyGuideCoinIconRadius } from './legacyGuideIconRoute';
 
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 type Host = any;
@@ -67,6 +67,21 @@ const copyLinesFor = (host: Host, row: LegacyGuideRow, width: number): number =>
   host.measureLegacySheetWrappedLines(row.text, Math.max(1, width - S.badgeSize - S.badgeTextGap) + 16, S.copyFontSize)
 );
 
+/**
+ * One row icon. The Coin row's coin turns (MAZER-ECON-002, the board's own spin): the tile is drawn here and the coin is one
+ * sprite from the coin presenter on the board coins' shared frame, masked like the sheet text and destroyed by the scene's UI
+ * clear (accountStatusImages). With the spin off (or no sprite support) the still face-on coin is drawn as before.
+ */
+const paintRowIcon = (host: Host, row: LegacyGuideRow, cx: number, cy: number, accent: number, g: Host, mask: Mask): void => {
+  const spin = row.icon.glyph === 'coin' && typeof host.coins?.addGuideSpin === 'function'
+    ? host.coins.addGuideSpin(Math.round(cx), Math.round(cy), resolveLegacyGuideCoinIconRadius())
+    : null;
+  drawLegacyGuideRowIcon(host, row.icon, cx, cy, accent, g, { coinFaceOverlaid: spin !== null });
+  if (spin !== null) {
+    host.accountStatusImages.push(mask(spin));
+  }
+};
+
 const buildItems = (host: Host, model: LegacyGuideSheetModel, width: number): Item[] => {
   const rows = model.rows;
   const tileW = (width - (GUIDE_GLOSSARY_TILE_GAP * (GUIDE_GLOSSARY_COLUMNS - 1))) / GUIDE_GLOSSARY_COLUMNS;
@@ -91,7 +106,7 @@ const buildItems = (host: Host, model: LegacyGuideSheetModel, width: number): It
           top: tileTop,
           width: tileW
         });
-        drawLegacyGuideRowIcon(host, row.icon, tileLeft + (tileW / 2), tileTop + 26, host.resolveLegacyGuideAccent(row.icon.glyph), g);
+        paintRowIcon(host, row, tileLeft + (tileW / 2), tileTop + 26, host.resolveLegacyGuideAccent(row.icon.glyph), g, mask);
         if (model.newRowIds?.has(row.id) === true) {
           const pill = GUIDE_GLOSSARY_NEW_PILL;
           const pillLeft = tileLeft + tileW - pill.width - pill.inset;
@@ -135,7 +150,7 @@ const buildItems = (host: Host, model: LegacyGuideSheetModel, width: number): It
       const rowHeight = detailHeight - (PANEL_PAD * 2) + 20;
       const rowTop = top + PANEL_PAD - 10;
       const accent = host.resolveLegacyGuideAccent(row.icon.glyph) as number;
-      drawLegacyGuideRowIcon(host, row.icon, rowLeft + (S.badgeSize / 2), rowTop + (rowHeight / 2), accent, g);
+      paintRowIcon(host, row, rowLeft + (S.badgeSize / 2), rowTop + (rowHeight / 2), accent, g, mask);
       const textLeft = rowLeft + S.badgeSize + S.badgeTextGap;
       const textWidth = Math.max(1, rowWidth - S.badgeSize - S.badgeTextGap);
       const copyLines = Math.max(1, Math.round((rowHeight - (S.rowPaddingY * 2) - S.headingLineHeight) / S.copyLineHeight));

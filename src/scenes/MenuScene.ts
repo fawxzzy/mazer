@@ -26,7 +26,7 @@ import { withCosmeticColours } from '../theme/cosmeticScope';
 import { readDarkModePreference, writeDarkModePreference } from '../legacy-runtime/legacyDarkModePreference';
 import { HUD_ICON_CELL_PX, HUD_ICON_GLYPH_BOX } from '../render/hudIconAtlas';
 import { MazeRevealDriver, resolveMazeMarkerAlpha, type MazeRevealClock } from '../render/mazeRevealDriver';
-import { MazeIconReveal, type MazeIconSet } from '../render/mazeIconReveal';
+import { COIN_ICON_GROUP, MazeIconReveal, type MazeIconSet } from '../render/mazeIconReveal';
 import { centerOfCell, drawBoardMarkers, type BoardTileDock } from '../render/boardTileBake';
 import { resolvePlayerCoreAlphaScale, shouldDrawEndpointMarker } from '../render/endpointMarkerLayering';
 import { isGoalStarSpinning, resolveGoalStarRotation } from '../render/goalStarSpin';
@@ -182,6 +182,8 @@ import { drawGuideHazardGlyph, resolveGuideHazardAccent } from '../render/guideH
 import { HazardMomentView } from '../render/hazardMomentRenderer';
 import { resolveLegacyPlayHudKeepOut } from '../render/hudKeepOutFootprint';
 import { ShardPlayPresenter } from '../render/shardPlayPresenter';
+import { CoinPlayPresenter } from '../render/coinPlayPresenter';
+import { resolveCoinSpinEnabled } from '../legacy-runtime/coinSpinFlag';
 import { isShardIntroCard, seedHazardPreviewStorage } from '../legacy-runtime/legacyShardHint';
 import {
   HAZARD_EXPOSURE_STORAGE_KEY,
@@ -377,7 +379,7 @@ import {
   type LegacyPathVisualStyle
 } from '../legacy-runtime/legacyPathVisualStyle';
 import { resolveLegacyMenuButtonChrome } from '../legacy-runtime/legacyMenuButtonChrome';
-import { armLegacyFirstTimeHost, noteLegacyFirstTimeStep, resolveLegacyFirstTimeOwnedHazardKinds } from '../legacy-runtime/legacyFirstTimeHost';
+import { armLegacyFirstTimeHost, noteLegacyFirstTimeCoinTouch, noteLegacyFirstTimeStep, resolveLegacyFirstTimeOwnedHazardKinds } from '../legacy-runtime/legacyFirstTimeHost';
 import { resolveLegacyHeaderControlFrame } from '../legacy-runtime/legacyHeaderControl';
 import {
   buildLegacyMenuRows,
@@ -630,6 +632,7 @@ import {
   readLegacyAuthSessionSnapshot,
   readLegacyRememberedIdentityState,
   resolveLegacyAuthScopedStorageKey,
+  resolveLegacyAuthStorageScope,
   signOutLegacyAuth,
   subscribeLegacyAuthState,
   syncLegacyRememberedIdentityFromAuthenticatedSession,
@@ -1457,6 +1460,8 @@ interface LegacyQaDiagnosticsApi {
   // MAZER-L10: the current maze's bleed gates and which are lit (read-only, for evidence scripts).
   // pathFromPlayer: the real wrap-aware solver's route from the player to the gate over the grid as it stands.
   getBleedGates(): { x: number; y: number; axis: string; line: number; lit: boolean; pathFromPlayer: LegacyPoint[] }[];
+  /** Coins: the presenter's own readout (coins on the board, balance, persisted); null before the scene is built. */
+  getCoinDiagnostics(): (ReturnType<CoinPlayPresenter['describe']> & { player: LegacyPoint; goal: LegacyPoint; start: LegacyPoint; maze: { width: number; height: number; seed: number; solutionLength: number }; hudKeepOut: readonly { left: number; top: number; cols: number; rows: number }[] | null; keyCells: LegacyPoint[] }) | null;
   // Retired with the old diamond/conduit presentation (the one procedural edge
   // system replaced it): always null, kept so external QA scripts do not throw.
   getGameplayTransferPresentationDiagnostics(): null;
@@ -1989,6 +1994,8 @@ export class MenuScene extends Phaser.Scene {
   private hazardGateView: HazardGateCanvasView | null = null;
   // Shards (H8 UI v1, shardPlayPresenter.ts): built only with the layer flag on, like the gates above.
   private shards: ShardPlayPresenter | null = null;
+  // MAZER-ECON-002: coin pickups, on for everyone. null only before create / after teardown.
+  private coins: CoinPlayPresenter | null = null;
   private hazardGateImage: Phaser.GameObjects.Image | null = null;
   private hazardGateTextureKey: string | null = null;
   private hazardGateEjecting = false;
@@ -2658,6 +2665,8 @@ export class MenuScene extends Phaser.Scene {
     this.shards = this.hazardLab?.runtime
       ? new ShardPlayPresenter(this, { depth: LEGACY_HAZARD_MOMENT_DEPTH, crisp: (text) => this.applyLegacyUiTextCrispness(text) })
       : null;
+    // Coins (MAZER-ECON-002): on for everyone. `?coinSpin=off` is the one diagnostic switch (still coins, coinSpinFlag.ts).
+    this.coins = new CoinPlayPresenter(this, { spin: resolveCoinSpinEnabled(runtimeSearch), depth: LEGACY_HAZARD_MOMENT_DEPTH, crisp: (text) => this.applyLegacyUiTextCrispness(text) });
     this.boardZoomContainer.add([
       // First child = lowest depth: the diamonds sit under the board, the title,
       // the header icons and every other menu element.
@@ -2678,6 +2687,8 @@ export class MenuScene extends Phaser.Scene {
       this.startPinwheelLayer.image,
       // Shards (H8): gems, cage ring, gather and coach ring, under the crisp cast. Flag on only.
       ...(this.shards ? this.shards.boardObjects : []),
+      // Coins (MAZER-ECON-002): their own Graphics and spin sprites, never the baked board.
+      ...(this.coins ? this.coins.boardObjects : []),
       this.boardDynamicGraphics,
       // The locked-end padlock (lockedPadlock.ts) paints over the end star the markers just drew. Flag on only.
       ...(this.shards ? this.shards.boardTopObjects : []),
@@ -2920,6 +2931,8 @@ export class MenuScene extends Phaser.Scene {
       this.detachRuntimeDiagnostics();
       this.detachLegacyPlayFocusGuards();
       this.hazardLab?.runtime?.dispose();
+      this.coins?.destroy();
+      this.coins = null;
       this.detachLegacyPlayKeyboardFallback();
       this.detachLegacyPlayTouchControlFallback();
       this.detachLegacyQaDiagnosticsSurface();
@@ -3187,6 +3200,16 @@ export class MenuScene extends Phaser.Scene {
         // MAZER-L10: over the grid as it stands (an unlit bleed gate's path is closed).
         resolveLegacyPlayableShortestPath(resolveLegacyBleedGateViewGrid(this.maze), from ?? this.player, this.maze.goal)
       ),
+      getCoinDiagnostics: () => (this.coins ? {
+        ...this.coins.describe(),
+        player: { x: this.player.x, y: this.player.y },
+        goal: { x: this.maze.goal.x, y: this.maze.goal.y },
+        start: { x: this.maze.start.x, y: this.maze.start.y },
+        maze: { width: this.maze.width, height: this.maze.height, seed: this.maze.seed, solutionLength: this.maze.solutionPath?.length ?? 0 },
+        // Lab decision 3: what the placement rules kept clear, and where the keys landed (cell ids, y * width + x).
+        hudKeepOut: this.maze.hudKeepOut ?? null,
+        keyCells: (this.shards?.describe().cells ?? []).map((p) => ({ x: p.x, y: p.y }))
+      } : null),
       getBleedGates: () => (this.maze.bleedGates ?? []).map((gate) => ({
         x: gate.x,
         y: gate.y,
@@ -3809,6 +3832,8 @@ export class MenuScene extends Phaser.Scene {
     if (this.shards && this.drawLegacyShardLayer(time)) {
       this.boardDynamicDirty = true;
     }
+    // Coins draw into their own Graphics and never force the dynamic board.
+    this.drawLegacyCoinLayer(time);
     if (this.hudDirty || shouldDrawDynamicBoard) {
       this.drawHud(time);
       this.hudDirty = false;
@@ -6334,6 +6359,7 @@ export class MenuScene extends Phaser.Scene {
       // The menu installed its layer above, before the demo walker.
       this.installLegacyHazardGateLayer();
     }
+    this.installLegacyCoinLayer();
     this.startHazardMomentsLevel();
     this.nextDemoMoveAtMs = nextDemoMoveAtMs;
     this.optionFieldDrafts = createLegacyOptionFieldDrafts(this.settings);
@@ -7883,6 +7909,8 @@ export class MenuScene extends Phaser.Scene {
     if (maze.goal) icons.push({ group: 'goal', cell: maze.goal });
     for (const gate of maze.bleedGates ?? []) icons.push({ group: 'switch', cell: gate });
     for (const cell of this.resolveLegacyMenuDemoShardCells()) icons.push({ group: 'key', cell });
+    // Coins are the LAST thing the level plan places, and the last thing the reveal fires at: one volley, all together.
+    for (const coin of this.coins?.coins ?? []) icons.push({ group: COIN_ICON_GROUP, cell: coin });
     return { icons, cols: maze.width, rows: maze.height };
   }
 
@@ -7943,6 +7971,84 @@ export class MenuScene extends Phaser.Scene {
       ...(this.hazardGates ? { pulseGates: this.hazardGates.describe() } : {}),
       ...(this.shards ? { shards: this.shards.describe() } : {})
     };
+  }
+
+  // MAZER-ECON-002 coins: plan this maze's coins (after the keys are placed). Menu demo = no coins.
+  private installLegacyCoinLayer(): void {
+    const coins = this.coins;
+    if (!coins) {
+      return;
+    }
+    if (this.mode !== 'play') {
+      coins.clear();
+      return;
+    }
+    const level = parseLegacyHazardLevel(resolveLegacyGenerationTrack(this.progressionState, this.mode).level);
+    const count = coins.install(this.maze, {
+      level,
+      avoid: this.resolveLegacyMenuDemoShardCells(),
+      storage: this.resolveBrowserLocalStorage(),
+      scope: resolveLegacyAuthStorageScope({ userId: this.authSnapshot?.userId ?? null })
+    });
+    if (count > 0) {
+      noteLegacyFirstTimeCoinTouch(this, 'coin-level-start');
+    }
+  }
+
+  // Coins: the step landed on `point`. Chirp, +1 pill, and the one-time Coin card on the first pickup.
+  private noteLegacyCoinArrival(point: LegacyPoint): void {
+    const pickup = this.coins?.arrive(point, this.time.now) ?? null;
+    if (pickup === null) {
+      return;
+    }
+    this.playLegacySoundEffect('coinCollected');
+    this.hudDirty = true;
+    if (this.coins) {
+      noteLegacyFirstTimeCoinTouch(this, 'coin-pickup');
+    }
+  }
+
+  // Once per frame. Never marks the dynamic board dirty (its own Graphics redraws itself).
+  private drawLegacyCoinLayer(time: number): void {
+    const coins = this.coins;
+    if (!coins) {
+      return;
+    }
+    const layout = this.hazardGateLayout;
+    const origin = this.boardTileLayer.snappedOrigin ?? { x: layout.mazeLeft, y: layout.mazeTop };
+    const matrix = this.boardZoomContainer.getWorldTransformMatrix();
+    const playing = this.mode === 'play';
+    const screenOf = (cell: LegacyPoint): { x: number; y: number } => {
+      const out = matrix.transformPoint(origin.x + ((cell.x + 0.5) * layout.tileSize), origin.y + ((cell.y + 0.5) * layout.tileSize));
+      return { x: out.x, y: out.y };
+    };
+    coins.frame({
+      nowMs: time,
+      reducedMotion: this.prefersLegacyReducedMotion(),
+      layout: {
+        originX: origin.x,
+        originY: origin.y,
+        tileSize: layout.tileSize,
+        backingScale: this.resolveBoardTileBackingScale(),
+        alpha: layout.alpha,
+        iconAlpha: this.iconRevealAlphaAt
+      },
+      header: {
+        height: this.layout.height,
+        hudHeight: this.layout.lanes.hud?.height ?? 64,
+        hudTop: this.layout.lanes.hud?.top ?? 0,
+        safeArea: this.layout.headerSafeInset,
+        sizeScale: this.layout.headerIconScale,
+        width: this.layout.width
+      },
+      playing,
+      hudVisible: playing && this.overlay === 'none' && !this.menuDropdown.isOpen(),
+      keepClear: playing && this.maze ? [screenOf(this.maze.goal), screenOf(this.player)] : [],
+      toScreen: (p) => {
+        const out = matrix.transformPoint(p.x, p.y);
+        return { x: out.x, y: out.y };
+      }
+    });
   }
 
   // H8 shards: the step landed on `point`. Collect sound on each shard; the unlock moment is drawn by the layer.
@@ -8085,6 +8191,9 @@ export class MenuScene extends Phaser.Scene {
     noteLegacyFirstTimeStep(this, previousPlayer, nextStep.player);
     if (this.shards) {
       this.noteLegacyShardArrival(nextStep.player);
+    }
+    if (this.coins) {
+      this.noteLegacyCoinArrival(nextStep.player);
     }
 
     // A locked end star (H8 shards not all taken) is a plain tile: standing on it does not finish the level.
@@ -12729,7 +12838,9 @@ export class MenuScene extends Phaser.Scene {
       // With Help on, "All tips" lives in the Help sheet, so the foot keeps only "Show tips again".
       firstTime: resolveLegacyFirstTimeGuideSheetOptions(this, { allTipsInHelp: this.helpLauncher.isEnabled() }),
       // Help (?lab=help): the Menu row lists Help and a Help row follows it; the unchanged rows while off.
-      help: this.helpLauncher.isEnabled()
+      help: this.helpLauncher.isEnabled(),
+      // Coins (MAZER-ECON-002): the Coin row follows the Guide.
+      coins: this.coins !== null
     });
     const card = paintGuideGlossarySheet(this, model);
     this.overlayGuideBounds = createVisualRect(card.left, card.top, card.width, card.height);
@@ -12747,6 +12858,7 @@ export class MenuScene extends Phaser.Scene {
       case 'wrap-dock': return cyberArcadeMaterial.rail.cyan;
       case 'bleed-gate': return BLEED_GATE_LIT;
       case 'locked-star': return MECHANIC_ICON_ACCENT['locked-star'];
+      case 'coin': return MECHANIC_ICON_ACCENT.coin;
       case 'level-numeral': return playerPalette.playerCoreColor;
       case 'online-count': return LEGACY_PRESENCE_CHIP_FILL;
       case 'menu-burger': return MENU_DROPDOWN_ACCENT;
@@ -12887,6 +12999,10 @@ export class MenuScene extends Phaser.Scene {
           boardTileStyle: this.boardTileStyle,
           devicePixelRatio: this.resolveBoardTileBackingScale()
         });
+        return;
+      case 'coin':
+        // MAZER-ECON-002: the board's own coin through the mechanic icon registry (the route normally paints it first).
+        drawMechanicIconGlyph(graphics as unknown as IconGraphics, 'coin', centerX, centerY, badgeRadius);
         return;
       case 'bleed-gate':
         // MAZER-L10 / MAZER-VIS-067: the board's own asleep Switch (plate, still halo, sleeping gate), through the
@@ -15166,6 +15282,7 @@ export class MenuScene extends Phaser.Scene {
       resetLegacyBleedGates(this.maze);
       // H8: the shards go back too, the star locks again, and the shard notice and coach mark close.
       this.shards?.restartAttempt();
+      this.coins?.restart();
       this.boardPathDirty = true;
       this.player = result.nextPlayer;
       this.syncLegacyPlayerVisualMotionTo(result.nextPlayer);
@@ -15768,7 +15885,8 @@ export class MenuScene extends Phaser.Scene {
       gridSize: resolveLegacyBuildGridSize(mode, playScale, grown, aspectRatio),
       keyCount: this.shards !== null && this.hazardGates !== null
         ? resolveLegacyGatedKeyCount(level, this.resolveLegacyHazardExposureStage(mode, level))
-        : 0
+        : 0,
+      level
     });
     return hudKeepOut === undefined ? grown : { ...grown, hudKeepOut };
   }

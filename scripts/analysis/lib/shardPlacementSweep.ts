@@ -90,7 +90,8 @@ export const createShippedPlayJobInput = (level: number, viewport: ShardSweepVie
     scale,
     boardScaleSetting: BOARD_SCALE_SETTING,
     gridSize: resolveLegacyBuildGridSize('play', scale, grown, aspectRatio),
-    keyCount: resolveLegacyGatedKeyCount(level)
+    keyCount: resolveLegacyGatedKeyCount(level),
+    level
   });
   const generationProfile = hudKeepOut === undefined ? grown : { ...grown, hudKeepOut };
   const request = createLegacyGenerationRequest({
