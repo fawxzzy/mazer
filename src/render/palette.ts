@@ -861,11 +861,46 @@ export const BLEED_GATE_TILE_FLOOR = 0x1f3a38;
 /** MAZER-VIS-063: bleed gate idle corner brackets, the owner's options-page pick C (src/render/bleedGateTileLook.ts). */
 export const BLEED_GATE_TILE_BRACKET = 0xf2fbfa;
 
-/** MAZER-VIS-067: sleeping bleed gate tile, option B "Lit cap": a pale mint plate over the whole tile (src/render/bleedGateTileLook.ts). */
-export const BLEED_GATE_TILE_PLATE = 0xdff7f1;
+/**
+ * Tiles redesign 2026-12-12, Switch D "Socket" (Zac's pick 2026-12-11): a sleeping Switch is a dark hollow plate over the
+ * whole tile with its arrows in the lit cyan. This is the hollow of the reference (explorer, teal) keyline tone; the board
+ * bakes each band's own hollow (boardKeylineTone.ts), the Guide icon uses this one.
+ */
+export const BLEED_GATE_TILE_PLATE = 0x161e1d;
 
-/** MAZER-VIS-067: the sleeping gate's ring and chevrons, ink on the pale plate (the lit gate mixes it to cyan on the dark floor). */
-export const BLEED_GATE_TILE_PLATE_INK = 0x0b1a18;
+/**
+ * Tiles redesign 2026-12-12, keyline tile set (Zac's pick C "Keyline", 2026-12-11): one luminance yardstick per surface
+ * role, so a band's tone changes hue and saturation only and every contrast stays the same (relative luminance; the
+ * floor 0.1675 is the old Starlit floor #4c7a74). Built into colours by src/render/boardKeylineTone.ts.
+ */
+export const KEYLINE_TILE_LUMINANCE = Object.freeze({
+  /** Floor face. */
+  floor: 0.1675,
+  /** The one lighter edge band around the floor ribbon. */
+  rim: 0.5,
+  /** A lit Switch's face. */
+  gate: 0.035,
+  /** A sleeping Switch's hollow plate (Switch D "Socket"). */
+  hollow: 0.012
+});
+
+/** Saturation share each role takes of its band's saturation (rim and hollow are calmer than the floor). */
+export const KEYLINE_TILE_SATURATION_SHARE = Object.freeze({ floor: 1, rim: 0.8, gate: 1, hollow: 0.6 });
+
+/**
+ * Colour rotation D1 B "Difficulty band" x D2 B "Cool ladder" (Zac's picks via "do what you recommend", 2026-12-12): one
+ * tone per difficulty band (legacyProgression.ts tutorial, starter, explorer, navigator, architect, mythic), hue in
+ * degrees and HSL saturation. Neighbouring stops are >= ~15 dE apart on the tile face, so a new colour reads as a
+ * harder band. The explorer stop (172, 0.26) is the old teal.
+ */
+export const KEYLINE_COOL_LADDER = Object.freeze([
+  Object.freeze({ hue: 210, sat: 0.03 }),
+  Object.freeze({ hue: 120, sat: 0.26 }),
+  Object.freeze({ hue: 172, sat: 0.26 }),
+  Object.freeze({ hue: 216, sat: 0.26 }),
+  Object.freeze({ hue: 252, sat: 0.32 }),
+  Object.freeze({ hue: 284, sat: 0.34 })
+]);
 
 /**
  * MAZER-VIS-064: board tile set H "Starlit Bevel", the owner's options-page pick (2026-11-19, round 2), painted by

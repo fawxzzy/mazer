@@ -163,6 +163,35 @@ const inBoardNeighbors = (grid: readonly (readonly boolean[])[], cell: GridPoint
   ].filter((point) => isOpen(grid, point.x, point.y))
 );
 
+/**
+ * Tiles redesign 2026-12-12 (Zac: "no Switch on a dead-end last tile", a HARD rule): a Switch never sits on a tile the
+ * board draws as a dead-end cap (open in-board degree <= 1). The board draws an unlit Switch's wrap as wall, so the
+ * worst case is every wrap hidden; this grid hides the border cells of EVERY wrap on `grid` (a superset of any set of
+ * Switches, so the answer never depends on which Switches are placed later or which are lit).
+ */
+export const resolveLegacyBleedGateCapSafetyGrid = (grid: readonly (readonly boolean[])[]): boolean[][] => (
+  // listBleedPaths only reads the grid (its parameter type is just not readonly).
+  resolveLegacyBleedGateHiddenGrid(grid, listBleedPaths(grid as boolean[][]))
+);
+
+/** True when a Switch may sit on `cell`: at least two open in-board neighbours on the cap-safety grid. */
+export const isLegacyBleedGateTileCapSafe = (safetyGrid: readonly (readonly boolean[])[], cell: GridPoint): boolean => (
+  inBoardNeighbors(safetyGrid, cell).length >= 2
+);
+
+/**
+ * The check on a finished maze: every Switch has at least two open in-board neighbours with all of its Switches unlit
+ * (the board's view in the worst lit state). The rule the generator and the keys plan keep; tests sweep shipped boards
+ * with it.
+ */
+export const areLegacyBleedGatesCapSafe = (
+  grid: readonly (readonly boolean[])[],
+  gates: readonly LegacyBleedGate[]
+): boolean => {
+  const worst = resolveLegacyBleedGateHiddenGrid(grid, gates);
+  return gates.every((gate) => inBoardNeighbors(worst, gate).length >= 2);
+};
+
 export interface LegacyBleedGatePlacement {
   gate: LegacyBleedGate;
   // Shortest route with the path hidden (the gate never lit).
@@ -174,8 +203,9 @@ export interface LegacyBleedGatePlacement {
 }
 
 // Places the gate of one maze: the bleed path that saves the most (ties: lowest axis/line), then the gate
-// tile: off every shortest route, at least the minimum walking distance from the path's mouths, a dead end
-// when one qualifies, and the one that pays the most for walking to it.
+// tile: off every shortest route, at least the minimum walking distance from the path's mouths, never a tile the
+// board draws as a dead-end cap (HARD, tiles redesign 2026-12-12), the tile just before a dead end when one
+// qualifies, and the one that pays the most for walking to it.
 // Returns null when no path can be gated (none saves a step, hiding it would cut the maze, or no tile is far
 // enough away and still pays for its detour).
 // MAZER-GEN-024: `hint` is the gate the felt tuner priced on an earlier grid of the same maze (the tuner only adds
@@ -221,6 +251,8 @@ const placeLegacyBleedGateWithin = (
     return null;
   }
   const totalReached = countReached(allOpen);
+  // Every wrap of the maze hidden (not just the closed ones), so no later Switch can turn this one's tile into a cap.
+  const capSafety = resolveLegacyBleedGateCapSafetyGrid(maze.grid);
   const candidates: { path: BleedPath; hidden: boolean[][]; hiddenFromStart: Int32Array; hiddenSteps: number }[] = [];
   for (const path of paths) {
     if (only !== null && (path.axis !== only.axis || path.line !== only.line)) {
@@ -253,7 +285,7 @@ const placeLegacyBleedGateWithin = (
       BLEED_GATE_MIN_PATH_DISTANCE,
       Math.ceil(BLEED_GATE_MIN_PATH_DISTANCE_SHARE * hiddenSteps)
     );
-    let best: { index: number; gatedRoute: number; deadEnd: boolean; distance: number } | null = null;
+    let best: { index: number; gatedRoute: number; spur: boolean; distance: number } | null = null;
     for (let index = 0; index < width * height; index += 1) {
       const x = index % width;
       const y = (index - x) / width;
@@ -275,16 +307,21 @@ const placeLegacyBleedGateWithin = (
       if (gatedRoute >= hiddenSteps || gatedRoute <= openSteps || reach + hiddenToGoal[index]! <= hiddenSteps) {
         continue;
       }
-      const deadEnd = inBoardNeighbors(hidden, { x, y }).length === 1;
-      // A dead end first (the gate is a destination); then pays the most; then farther from the path; then
-      // the lowest index (deterministic).
+      // HARD (tiles redesign 2026-12-12): never on a tile the board draws as a dead-end cap, in any lit state.
+      if (!isLegacyBleedGateTileCapSafe(capSafety, { x, y })) {
+        continue;
+      }
+      // A spur first: the tile just before a dead end (the gate is still a destination at the end of a side
+      // branch, but never on its cap); then pays the most; then farther from the path; then the lowest index
+      // (deterministic).
+      const spur = inBoardNeighbors(capSafety, { x, y }).some((next) => inBoardNeighbors(capSafety, next).length === 1);
       if (
         best === null
-        || (deadEnd && !best.deadEnd)
-        || (deadEnd === best.deadEnd && gatedRoute < best.gatedRoute)
-        || (deadEnd === best.deadEnd && gatedRoute === best.gatedRoute && distance > best.distance)
+        || (spur && !best.spur)
+        || (spur === best.spur && gatedRoute < best.gatedRoute)
+        || (spur === best.spur && gatedRoute === best.gatedRoute && distance > best.distance)
       ) {
-        best = { index, gatedRoute, deadEnd, distance };
+        best = { index, gatedRoute, spur, distance };
       }
     }
     if (best !== null) {

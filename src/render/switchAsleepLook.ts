@@ -1,4 +1,4 @@
-// The ASLEEP Switch (not yet walked on), Zac's pick 2026-12-09 (decisions 12 B + F3 D): on a big board the pale plate is
+// The ASLEEP Switch (not yet walked on), Zac's pick 2026-12-09 (decisions 12 B + F3 D): on a big board the sleeping plate is
 // easy to miss, so it draws attention to itself two ways.
 //
 //   Halo (always): a soft tile-shaped glow hugging the plate that slowly swells and fades.
@@ -13,8 +13,9 @@
 //   - Cost: no per-frame allocation and no Graphics of its own. It draws into the dynamic board graphics the Switch's own
 //     marks are repainted in (bleedGateSceneLayer.ts): 10 calls per asleep Switch for the halo, plus the line while it shows.
 //   - Reduce Motion: a still halo; the line is still (no moving signals) and shows in the same windows. Never a loop.
-//   - Distinct from the LIT Switch (round cyan rings, dark floor) by SHAPE (tile outline) and colour (pale mint-white), and
-//     from the key sonar (key-shaped, gold) by shape, colour and cadence.
+//   - Distinct from the LIT Switch (round cyan rings, dark floor) by SHAPE (tile outline) and colour (pale mint-white, which
+//     only the asleep Switch wears since Switch D "Socket" made both plates dark with cyan arrows), and from the key sonar
+//     (key-shaped, gold) by shape, colour and cadence. The halo is what tells asleep from lit (tests/render/switch-asleep-vs-lit.test.ts).
 //
 // The guide schedule keeps a tiny "first seen" record per maze (keyed by the maze's gates array, like the lit state in
 // legacyBleedGateState.ts), so a new level starts fresh. Pure otherwise: no Phaser, DOM, randomness or wall clock (the caller
@@ -23,7 +24,10 @@
 import type { LegacyBleedGate } from '../legacy-runtime/legacyBleedGateState';
 import { BLEED_GATE_TILE_BRACKET } from './palette';
 
-/** Pale mint-white (the gate's own bracket tone): the sleeping plate's family, so it reads as "this tile", not as the lit cyan. */
+/**
+ * Pale mint-white (BLEED_GATE_TILE_BRACKET #f2fbfa). Since Switch D "Socket" (2026-12-12) the sleeping plate is a dark hollow,
+ * so this is no longer the plate's family: it is the asleep-only glow that sets a sleeping Switch apart from a lit one.
+ */
 export const SWITCH_ASLEEP_COLOR = BLEED_GATE_TILE_BRACKET;
 
 export const SWITCH_ASLEEP = Object.freeze({

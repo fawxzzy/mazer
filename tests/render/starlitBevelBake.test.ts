@@ -20,7 +20,8 @@ import { braidedMazeGrid, createRecordingSurface, inputFor as fixtureInput } fro
 import { RasterContext, type Rgba } from './support/rasterContext';
 
 /**
- * MAZER-VIS-064: board tile set H "Starlit Bevel" (owner pick 2026-11-19) is the default bake. These pin the look the
+ * MAZER-VIS-064: board tile set H "Starlit Bevel" (owner pick 2026-11-19) was the default bake until the 2026-12-12 tiles
+ * redesign made C Keyline the default; Starlit stays one switch away (`?tileStyle=starlit`, the rollback). These pin the look the
  * owner picked on the options page, on real pixels (the real bake rasterised by the test rasteriser):
  *  - a closed top/left edge carries the highlight band, a closed bottom/right edge the shade band, the face keeps the floor;
  *  - bands stay inside the rounded faces (clip) and never land on gate tiles;
@@ -42,7 +43,7 @@ const rgb = (color: number): Rgba => [(color >> 16) & 255, (color >> 8) & 255, c
 const same = (a: Rgba, b: Rgba): boolean => a[0] === b[0] && a[1] === b[1] && a[2] === b[2] && a[3] === b[3];
 
 const input = (tileSize: number, dpr: number, extra: Partial<BoardTileBakeInput> = {}): BoardTileBakeInput => ({
-  grid: GRID, width: GRID[0]!.length, height: GRID.length, tileSize, devicePixelRatio: dpr, goal: { x: 7, y: 3 }, ...extra
+  grid: GRID, width: GRID[0]!.length, height: GRID.length, tileSize, devicePixelRatio: dpr, goal: { x: 7, y: 3 }, style: 'starlit', ...extra
 });
 
 const raster = (i: BoardTileBakeInput) => {
@@ -60,12 +61,12 @@ const at = (r: ReturnType<typeof raster>, i: BoardTileBakeInput, x: number, y: n
 // tile sizes the shipped board uses at 390x844@3 and 412x915@2.625 (level 1 corridor through level 120 dense)
 const CASES: Array<[number, number]> = [[14.72, 3], [25.44, 3], [9.95, 3], [15.6, 2.625], [16.66, 2.625], [9.95, 2.625]];
 
-describe('Starlit Bevel is the default bake', () => {
-  test('default style is starlit and its bake differs from Chip', () => {
-    expect(DEFAULT_BOARD_TILE_STYLE).toBe('starlit');
+describe('Starlit Bevel stays selectable (the default is Keyline since 2026-12-12)', () => {
+  test('starlit is not the default, and its bake differs from Chip', () => {
+    expect(DEFAULT_BOARD_TILE_STYLE).toBe('keyline');
     const starlit = createRecordingSurface();
     const chip = createRecordingSurface();
-    const s = bakeBoardTiles(fixtureInput(braidedMazeGrid()), starlit.factory);
+    const s = bakeBoardTiles(fixtureInput(braidedMazeGrid(), { style: 'starlit' }), starlit.factory);
     const c = bakeBoardTiles(fixtureInput(braidedMazeGrid(), { style: 'chip' }), chip.factory);
     expect(s.style).toBe('starlit');
     expect(c.style).toBe('chip');
@@ -124,9 +125,9 @@ describe('Starlit gate tiles', () => {
   });
 });
 
-describe('Starlit sleeping gate tile (MAZER-VIS-067 Lit cap)', () => {
+describe('Starlit sleeping gate tile (Switch D Socket 2026-12-12; was MAZER-VIS-067 Lit cap)', () => {
   const gate: BoardCell & { lit?: boolean } = { x: 4, y: 3 };
-  test.each(CASES)('tile %f at DPR %f: the whole tile is the pale plate, rim and bevel included', (tileSize, dpr) => {
+  test.each(CASES)('tile %f at DPR %f: the whole tile is the dark Socket plate, rim and bevel included', (tileSize, dpr) => {
     const i = input(tileSize, dpr, { gates: [gate] });
     const r = raster(i);
     const t = computeChipTileAt(i, gate)!;
@@ -140,7 +141,7 @@ describe('Starlit sleeping gate tile (MAZER-VIS-067 Lit cap)', () => {
     expect(same(at(r, i, t.left + t.width - (step / 2), t.top + (t.height / 2)), plate)).toBe(true);
   });
 
-  test('a sleeping gate is much lighter than the floor around it; a lit gate is darker', () => {
+  test('a sleeping gate is a dark hollow well below the floor around it (Socket); a lit gate is darker than the floor too', () => {
     expect(getContrastRatio(BLEED_GATE_PLATE, STARLIT_BEVEL_TILE.floor)).toBeGreaterThan(3);
     expect(getContrastRatio(BLEED_GATE_FLOOR, STARLIT_BEVEL_TILE.floor)).toBeGreaterThan(2);
   });
@@ -151,8 +152,8 @@ describe('Starlit wall specks', () => {
     const grid = braidedMazeGrid();
     const a = createRecordingSurface();
     const b = createRecordingSurface();
-    bakeBoardTiles(fixtureInput(grid), a.factory);
-    bakeBoardTiles(fixtureInput(grid), b.factory);
+    bakeBoardTiles(fixtureInput(grid, { style: 'starlit' }), a.factory);
+    bakeBoardTiles(fixtureInput(grid, { style: 'starlit' }), b.factory);
     expect(a.rec.log).toEqual(b.rec.log);
     const g = BOARD_TILE_GEOMETRY.starlit;
     let expected = 0;
@@ -185,7 +186,7 @@ describe('Starlit contrast (real numbers, WCAG)', () => {
     expect(getContrastRatio(H.shade, H.floor)).toBeGreaterThanOrEqual(2);
   });
 
-  test('the Guide swatch uses the Starlit tile colours by default and Chip/Trace for their switches', () => {
+  test('the Guide swatch uses the Starlit tile colours for its switch and Chip/Trace for theirs', () => {
     expect(resolveBoardSwatchColors('starlit')).toEqual({ rim: H.rim, fill: H.floor });
     expect(resolveBoardSwatchColors('chip')).toEqual({ rim: boardMaterial.rim, fill: boardMaterial.chip });
     expect(resolveBoardSwatchColors('trace')).toEqual({ rim: boardMaterial.channelBorder, fill: boardMaterial.channel });
