@@ -47,6 +47,8 @@ import {
   shouldWarnAboutServiceWorkerError,
   watchServiceWorkerInstallFailure
 } from './serviceWorkerCacheWarning';
+import { installMazerLazyChunkPrefetch } from './lazyChunkPrefetch';
+import { MAZER_IDLE_PREFETCH_CHUNKS } from './lazyChunks';
 import { installMazerStaleChunkRecovery, isMazerStaleChunkReloadSafe } from './staleChunkRecovery';
 import { installMazerViewportGeometry, syncMazerGameToViewport } from './viewportGeometry';
 import {
@@ -354,6 +356,25 @@ const boot = async (): Promise<void> => {
   });
   gameForUpdateIdleCheck = game;
   registerProductionServiceWorker();
+  // PWA-010 follow-up: hold the lazy chunks in memory before a new build can claim the page, so Help from the in-game
+  // pause (and a notice, the rating popup, Mail) still opens after a deploy (lazyChunkPrefetch.ts).
+  installMazerLazyChunkPrefetch({
+    chunks: MAZER_IDLE_PREFETCH_CHUNKS,
+    setTimer: (listener, ms) => {
+      window.setTimeout(listener, ms);
+    },
+    requestIdle: typeof window.requestIdleCallback === 'function'
+      ? (listener) => {
+        window.requestIdleCallback(() => listener(), { timeout: 2_000 });
+      }
+      : null,
+    isOnline: () => navigator.onLine !== false,
+    addOnlineListener: (listener) => window.addEventListener('online', listener),
+    // Diagnostics only (the update-path proof waits on it); never read by the game.
+    onDone: (result) => {
+      (window as Window & { __MAZER_LAZY_PREFETCH__?: unknown }).__MAZER_LAZY_PREFETCH__ = result;
+    }
+  });
   markMazerBootStatus('game-created');
   // Bounded: if MenuScene never reports in, the splash still comes off so the
   // canvas (or whatever it is showing) is never hidden indefinitely.

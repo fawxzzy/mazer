@@ -1,0 +1,20 @@
+// PWA-010 follow-up: the on-demand chunks the idle prefetch holds in memory (boot/lazyChunkPrefetch.ts).
+//
+// Each specifier is the SAME module the launcher imports, so it is the same chunk URL and the launcher's own import
+// later resolves from the module map with no network. tests/reset/pwa-010-update-path.test.ts fails when an on-demand
+// import anywhere in src is missing from this list (a new lazy chunk would be a dead tap after every deploy).
+import type { MazerLazyChunk } from './lazyChunkPrefetch';
+
+export const MAZER_IDLE_PREFETCH_CHUNKS: readonly MazerLazyChunk[] = [
+  // legacyHelpLauncher.ts: Help from the main menu and from the in-game pause.
+  { id: 'help', load: () => import('../ui/help/helpMount') },
+  // legacyInFlowNoticeHost.ts: notices that show mid-run (shard unlock, first-time cards).
+  { id: 'notice', load: () => import('../ui/notice/inFlowNotice') },
+  // legacyFeedbackLauncher.ts: the rating popup on the return to the menu.
+  { id: 'feedback', load: () => import('../ui/feedback/feedbackMount') },
+  // legacyMailHook.ts and ui/mail/mailSource.ts: the Mail sheet and its update list.
+  { id: 'mail', load: () => import('../ui/mail/mailMount') },
+  { id: 'mail-catalog', load: () => import('../ui/mail/bundledUpdateCatalog') },
+  // legacyModeSelectLayer.ts: also prefetched by the layer itself about 1.2 s after the menu shows (a no-op here then).
+  { id: 'mode-select', load: () => import('../ui/modeSelect/modeSelectMount') }
+];
