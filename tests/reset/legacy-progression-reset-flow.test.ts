@@ -26,6 +26,7 @@ import {
 import { MAZE_CYCLE_TELEMETRY_STORAGE_KEY } from '../../src/legacy-runtime/mazeCycleTelemetry';
 import { LEGACY_REMOTE_COMPLETION_OUTBOX_STORAGE_KEY } from '../../src/legacy-runtime/legacyRemoteProgression';
 import { FIRST_TIME_SEEN_STORAGE_KEY_BASE, resolveFirstTimeSeenStorageKey } from '../../src/legacy-runtime/legacyFirstTimeStore';
+import { FIRST_TIME_REPLAY_KEY_BASE, resolveFirstTimeReplayKey } from '../../src/legacy-runtime/legacyFirstTimeSync';
 import { LEGACY_CONTROL_HINT_DEVICE_ID } from '../../src/legacy-runtime/legacyControlHint';
 import { buildTutorialAckStorageKey } from '../../src/tutorial/tutorialAckStore';
 
@@ -104,11 +105,31 @@ describe('local effects plan', () => {
       LEGACY_PROGRESSION_STORAGE_KEY,
       LEGACY_REMOTE_COMPLETION_OUTBOX_STORAGE_KEY,
       MAZE_CYCLE_TELEMETRY_STORAGE_KEY,
-      FIRST_TIME_SEEN_STORAGE_KEY_BASE
+      FIRST_TIME_SEEN_STORAGE_KEY_BASE,
+      FIRST_TIME_REPLAY_KEY_BASE
     ]);
     for (const effect of LEGACY_PROGRESSION_RESET_LOCAL_EFFECTS) {
       expect(effect.keyBase).not.toMatch(/game-toggles|auth|account-sync|tutorial/);
+      // Coins survive a reset on the device and on the account (server reset touches progression only).
+      expect(effect.keyBase).not.toMatch(/coins/);
     }
+  });
+
+  test('account sync (MAZER-ECON-002): a reset writes the replay time and leaves the coin ledger, coin sync record and seen-sync meta alone', () => {
+    const store = new Map<string, string>([
+      ['mazer.coins.v1:user:abc', 'COINS'],
+      ['mazer.coins.sync.v1:user:abc', 'COIN-SYNC'],
+      ['mazer.firsttime.sync.v1:user:abc', 'SEEN-META']
+    ]);
+    const storage = {
+      removeItem: (key: string) => { store.delete(key); },
+      setItem: (key: string, value: string) => { store.set(key, value); }
+    };
+    expect(applyLegacyProgressionResetLocalEffects(storage, (base) => `${base}:user:abc`, NOW).ok).toBe(true);
+    expect(store.get(resolveFirstTimeReplayKey('user:abc'))).toBe(NOW);
+    expect(store.get('mazer.coins.v1:user:abc')).toBe('COINS');
+    expect(store.get('mazer.coins.sync.v1:user:abc')).toBe('COIN-SYNC');
+    expect(store.get('mazer.firsttime.sync.v1:user:abc')).toBe('SEEN-META');
   });
 
   test('applies only to the scoped progression/outbox/telemetry keys and leaves every other key untouched', () => {
