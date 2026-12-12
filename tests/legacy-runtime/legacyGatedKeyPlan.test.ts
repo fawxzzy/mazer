@@ -36,6 +36,7 @@ import {
   takeLegacyMazeHazardOverlay
 } from '../../src/legacy-runtime/legacyMazeGenerationJob';
 import { createLegacyShardRun } from '../../src/legacy-runtime/legacyShardRun';
+import { findLegacySwitchesOnDeadEnds } from '../../src/legacy-runtime/legacySwitchTileRule';
 
 const board = (rows: string[]): boolean[][] => rows.map((row) => [...row].map((c) => c !== '#'));
 const gate = (axis: 'horizontal' | 'vertical', line: number, x: number, y: number): LegacyBleedGate => ({
@@ -134,6 +135,8 @@ const expectPlanHolds = (maze: LegacyGatedKeyMaze, plan: LegacyGatedKeyPlan, key
   const reserved = resolveLegacyGatedKeyReservedCells(maze, plan.grid, plan.gates);
   for (const key of plan.keys) expect(reserved.has((key.y * maze.width) + key.x), `key ${key.x},${key.y} on a reserved cell`).toBe(false);
   for (const g of plan.gates) expect(plan.grid[g.y]![g.x], 'Switch on floor').toBe(true);
+  // HARD rule (2026-12-12, legacySwitchTileRule.ts): no Switch on a dead end's last tile, walls in, nothing lit.
+  expect(findLegacySwitchesOnDeadEnds(resolveLegacyBleedGateHiddenGrid(plan.grid, plan.gates), plan.gates), 'Switch on a dead end').toEqual([]);
   const solve = solveLitState({ width: maze.width, grid: plan.grid, start: maze.start, goal: maze.goal, gates: plan.gates }, plan.keys);
   expect(solve.solvable).toBe(true);
   expect(solve.deadlocked).toEqual([]);

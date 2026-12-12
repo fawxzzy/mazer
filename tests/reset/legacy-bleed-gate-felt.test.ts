@@ -20,7 +20,27 @@ const REPINNED: Record<string, number[]> = {
   desktop: [24, 34, 42, 46, 53, 57, 59, 73, 76, 78, 82, 84, 91, 93, 94, 95, 97, 103, 109, 110, 112, 136]
 };
 
+// Levels whose golden fingerprint the dead-end Switch rule (2026-12-12, legacySwitchTileRule.ts: a Switch never sits on
+// a dead end's last tile) re-pinned: 64 of 600 entries moved, every one a gate level; no other level changed.
+const REPINNED_SWITCH_TILE_RULE: Record<string, number[]> = {
+  phone: [22, 53, 56, 69, 78, 80, 100, 113, 126, 129, 132, 139, 148, 149, 151, 164, 166, 177, 181, 194, 197, 213, 224, 225,
+    228, 231, 235, 241, 255, 263, 264, 269, 271, 276, 278, 282, 289, 294],
+  desktop: [29, 36, 62, 82, 83, 90, 110, 136, 142, 161, 174, 176, 178, 180, 181, 183, 200, 214, 216, 245, 261, 265, 266, 272,
+    274, 296]
+};
+
 describe('MAZER-GEN-024: gate levels are priced for their gate, other levels are untouched', () => {
+  test('the dead-end Switch rule re-pinned gate levels only', () => {
+    let total = 0;
+    for (const [board, levels] of Object.entries(REPINNED_SWITCH_TILE_RULE)) {
+      for (const level of levels) {
+        total += 1;
+        expect(isBleedGateLevel(level), `${board} ${level}`).toBe(true);
+      }
+    }
+    expect(total).toBe(64);
+  });
+
   test('every re-pinned golden level is a gate level; the golden holds no other change', () => {
     let total = 0;
     for (const [board, levels] of Object.entries(REPINNED)) {
@@ -70,7 +90,13 @@ describe('MAZER-GEN-024: gate levels are priced for their gate, other levels are
       const gate = maze.bleedGates?.[0];
       if (!gate) { continue; }
       expect(placeLegacyBleedGateWithHint(maze, gate)?.gate).toEqual(gate);
-      expect(placeLegacyBleedGateWithHint(maze, { ...gate, x: gate.x + 1, y: gate.y })).toBeNull();
+      // A wall next to the gate is never a gate tile. (Until 2026-12-12 gates preferred dead ends, so x + 1 was always a
+      // wall; a gate now sits on a tile with two open sides, so the test looks the wall up.)
+      const wall = [[1, 0], [-1, 0], [0, 1], [0, -1]]
+        .map(([dx, dy]) => ({ x: gate.x + dx!, y: gate.y + dy! }))
+        .find((cell) => maze.grid[cell.y]?.[cell.x] === false)!;
+      expect(wall).toBeDefined();
+      expect(placeLegacyBleedGateWithHint(maze, { ...gate, ...wall })).toBeNull();
       return;
     }
     throw new Error('no gated level found');

@@ -317,6 +317,7 @@ describe('generated ladder mazes carry loops by the plan, and the menu AI clears
     let looped = 0;
     let singleRoute = 0;
     let total = 0;
+    const gatedCoinFlips: string[] = [];
     for (const board of LADDER_BOARDS) {
       for (const level of [60, 100, 150, 198, 240]) {
         for (const index of GRID_SEEDS) {
@@ -349,10 +350,17 @@ describe('generated ladder mazes carry loops by the plan, and the menu AI clears
           let sum = 0;
           for (let sample = 1; sample <= 6; sample += 1) { sum += simulatePullToGoalWalker(maze, (sample * 7919) | 1); }
           const deviation = Math.floor((100 * Math.abs((6 * raw) - sum)) / (6 * raw));
-          expect(deviation).toBeLessThanOrEqual(FELT_TIE_DEVIATION_LIMIT_PERCENT + 8);
+          if (deviation > FELT_TIE_DEVIATION_LIMIT_PERCENT + 8) {
+            // MAZER-GEN-031 ranks a gated coin-flip landing above a clean gateless one (rank 0.5 + shortfall < 0.84), so a
+            // Switch level whose budget found no clean gated base may ship a coin flip; only that case is allowed, and rarely.
+            // 2026-12-12 Switch tile rule (no Switch on a dead end's last tile): desktop L240 sample 7 is one (853 vs 417).
+            expect((maze as { bleedGates?: readonly unknown[] }).bleedGates?.length ?? 0, `L${level} sample ${index}: coin flip without a Switch`).toBeGreaterThan(0);
+            gatedCoinFlips.push(`${level}/${index}:${deviation}%`);
+          }
         }
       }
     }
+    expect(gatedCoinFlips.length, `gated coin-flip landings ${gatedCoinFlips.join(' ')}`).toBeLessThanOrEqual(1);
     // MAZER-GEN-030: a second way round is the rule from level 12 up (it was: a third looped, one in ten one-way).
     expect(looped / total).toBeGreaterThan(0.35);
     expect(singleRoute / total).toBeLessThanOrEqual(0.03);

@@ -23,6 +23,7 @@ import {
   resolveLegacyBleedGateBorderCells,
   type LegacyBleedGate
 } from './legacyBleedGateState';
+import { findLegacySwitchesOnDeadEnds, isLegacySwitchTileAllowed } from './legacySwitchTileRule';
 
 interface GridPoint {
   x: number;
@@ -174,8 +175,8 @@ export interface LegacyBleedGatePlacement {
 }
 
 // Places the gate of one maze: the bleed path that saves the most (ties: lowest axis/line), then the gate
-// tile: off every shortest route, at least the minimum walking distance from the path's mouths, a dead end
-// when one qualifies, and the one that pays the most for walking to it.
+// tile: off every shortest route, at least the minimum walking distance from the path's mouths, never the last tile
+// of a dead end (legacySwitchTileRule.ts, a hard rule since 2026-12-12), and the one that pays the most for walking to it.
 // Returns null when no path can be gated (none saves a step, hiding it would cut the maze, or no tile is far
 // enough away and still pays for its detour).
 // MAZER-GEN-024: `hint` is the gate the felt tuner priced on an earlier grid of the same maze (the tuner only adds
@@ -253,7 +254,11 @@ const placeLegacyBleedGateWithin = (
       BLEED_GATE_MIN_PATH_DISTANCE,
       Math.ceil(BLEED_GATE_MIN_PATH_DISTANCE_SHARE * hiddenSteps)
     );
-    let best: { index: number; gatedRoute: number; deadEnd: boolean; distance: number } | null = null;
+    // Wrap ladder: hiding this path must not leave an earlier Switch on a dead end's last tile either.
+    if (findLegacySwitchesOnDeadEnds(hidden, taken).length > 0) {
+      continue;
+    }
+    let best: { index: number; gatedRoute: number; distance: number } | null = null;
     for (let index = 0; index < width * height; index += 1) {
       const x = index % width;
       const y = (index - x) / width;
@@ -275,16 +280,17 @@ const placeLegacyBleedGateWithin = (
       if (gatedRoute >= hiddenSteps || gatedRoute <= openSteps || reach + hiddenToGoal[index]! <= hiddenSteps) {
         continue;
       }
-      const deadEnd = inBoardNeighbors(hidden, { x, y }).length === 1;
-      // A dead end first (the gate is a destination); then pays the most; then farther from the path; then
-      // the lowest index (deterministic).
+      // HARD rule (legacySwitchTileRule.ts): never the last tile of a dead end (drawn as a cap). Then pays the most;
+      // then farther from the path; then the lowest index (deterministic).
+      if (!isLegacySwitchTileAllowed(hidden, x, y)) {
+        continue;
+      }
       if (
         best === null
-        || (deadEnd && !best.deadEnd)
-        || (deadEnd === best.deadEnd && gatedRoute < best.gatedRoute)
-        || (deadEnd === best.deadEnd && gatedRoute === best.gatedRoute && distance > best.distance)
+        || gatedRoute < best.gatedRoute
+        || (gatedRoute === best.gatedRoute && distance > best.distance)
       ) {
-        best = { index, gatedRoute, deadEnd, distance };
+        best = { index, gatedRoute, distance };
       }
     }
     if (best !== null) {

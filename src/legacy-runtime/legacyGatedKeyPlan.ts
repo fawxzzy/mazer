@@ -43,6 +43,7 @@ import {
 import { bleedGateKey, resolveLegacyBleedGateBorderCells, type LegacyBleedGate } from './legacyBleedGateState';
 import { isCellInHudKeepOut, type LegacyHudCellRect } from './legacyHudKeepOut';
 import { solveLitState, type LitSolveResult } from './legacyLitStateSolver';
+import { findLegacySwitchesOnDeadEnds, isLegacySwitchTileAllowed } from './legacySwitchTileRule';
 
 interface GridPoint {
   x: number;
@@ -382,33 +383,33 @@ export const resolveLegacyGatedKeyReservedCells = (
   return reserved;
 };
 
-// The in-pocket (chained) Switch tile among `allowed` cells: off every shortest start-to-star route first (so no
-// player lights it by accident), then meeting `minSteps` (walking from the field's source), then a dead end, then the
-// nearest to the minimum. When none meets it, the farthest allowed tile.
+// The in-pocket (chained) Switch tile among `allowed` cells: never the last tile of a dead end (legacySwitchTileRule.ts,
+// on `nothingLit`), then off every shortest start-to-star route first (so no player lights it by accident), then
+// meeting `minSteps` (walking from the field's source), then the nearest to the minimum. When none meets it, the
+// farthest allowed tile.
 const pickSwitchTile = (
-  grid: Grid,
+  nothingLit: Grid,
   fromField: Int32Array,
   allowed: readonly number[],
   minSteps: number,
   onRoute: (cell: number) => boolean
 ): GridPoint | null => {
-  const width = grid[0]?.length ?? 0;
-  let best: { cell: number; off: number; meets: number; dead: number; steps: number } | null = null;
+  const width = nothingLit[0]?.length ?? 0;
+  let best: { cell: number; off: number; meets: number; steps: number } | null = null;
   for (const cell of allowed) {
     const steps = fromField[cell]!;
     if (steps < 1) continue;
-    const off = onRoute(cell) ? 1 : 0;
-    const meets = steps >= minSteps ? 0 : 1;
     const x = cell % width;
     const y = (cell - x) / width;
-    const open = (isOpen(grid, x - 1, y) ? 1 : 0) + (isOpen(grid, x + 1, y) ? 1 : 0) + (isOpen(grid, x, y - 1) ? 1 : 0) + (isOpen(grid, x, y + 1) ? 1 : 0);
-    const dead = open === 1 ? 0 : 1;
+    if (!isLegacySwitchTileAllowed(nothingLit, x, y)) continue;
+    const off = onRoute(cell) ? 1 : 0;
+    const meets = steps >= minSteps ? 0 : 1;
     const wins = best === null
       || off < best.off
       || (off === best.off && meets < best.meets)
       || (off === best.off && meets === best.meets && meets === 1 && steps > best.steps)
-      || (off === best.off && meets === best.meets && meets === 0 && (dead < best.dead || (dead === best.dead && (steps < best.steps || (steps === best.steps && cell < best.cell)))));
-    if (wins) best = { cell, off, meets, dead, steps };
+      || (off === best.off && meets === best.meets && meets === 0 && (steps < best.steps || (steps === best.steps && cell < best.cell)));
+    if (wins) best = { cell, off, meets, steps };
   }
   return best === null ? null : at(width, best.cell);
 };
@@ -420,8 +421,8 @@ const pickSwitchTile = (
  *   - Off every shortest start-to-star route with every wrap open and with nothing lit, so no player lights it by
  *     accident.
  *   - It pays: the walk through it (unlit to the Switch, then lit to the star) is shorter than the unlit walk.
- *   - Then a dead end (the Switch is a destination), then the shortest walk through it, then farther from the mouths,
- *     then the lowest index.
+ *   - Never the last tile of a dead end (legacySwitchTileRule.ts, a hard rule since 2026-12-12).
+ *   - Then the shortest walk through it, then farther from the mouths, then the lowest index.
  * When no off-route tile meets the distance and pays: the same order over the rest (off route first, then paying,
  * then farthest from the mouths); the solver still checks the board. On an uncut board with every tile allowed this
  * picks the generator's own tile (pinned by a test on shipped boards).
@@ -454,6 +455,8 @@ export const pickStartSideSwitchTile = (
   for (const cell of allowed) {
     const reach = unlitFromStart[cell]!;
     if (reach < 1 || cell === goalCell) continue;
+    // HARD rule (legacySwitchTileRule.ts): never the last tile of a dead end.
+    if (!isLegacySwitchTileAllowed(nothingLit, cell % width, Math.floor(cell / width))) continue;
     const distance = fromMouths[cell]! >= 0 ? fromMouths[cell]! : far;
     // As generated: walk to the Switch with nothing lit, then to the star with its wrap open.
     const gatedRoute = litToGoal[cell]! >= 0 ? reach + litToGoal[cell]! : far;
@@ -462,8 +465,7 @@ export const pickStartSideSwitchTile = (
     const off = onLit || onUnlit ? 1 : 0;
     const pays = hiddenSteps < 0 || gatedRoute < hiddenSteps ? 0 : 1;
     const meets = distance >= minDistance && pays === 0 ? 0 : 1;
-    const dead = inBoardNeighbors(nothingLit, at(width, cell)).length === 1 ? 0 : 1;
-    const rank = meets === 0 ? [off, 0, dead, gatedRoute, -distance, cell] : [off, 1, pays, -distance, 0, cell];
+    const rank = meets === 0 ? [off, 0, gatedRoute, -distance, cell] : [off, 1, pays, -distance, cell];
     if (best === null || lexLess(rank, best.rank)) best = { cell, rank };
   }
   return best === null ? null : at(width, best.cell);
@@ -688,7 +690,7 @@ export const resolveLegacyGatedKeyPlan = (
           const litToGoal = measureBleedGateDistanceField(litGrid, [goal]);
           const openSteps = litFromStart[idx(width, goal)]!;
           const onRoute = (i: number): boolean => openSteps >= 0 && litFromStart[i]! >= 0 && litToGoal[i]! >= 0 && litFromStart[i]! + litToGoal[i]! <= openSteps;
-          tile = pickSwitchTile(stepGrid, fromPrevKey, inPrev, GATED_KEY_MIN_WALL_GAP, onRoute);
+          tile = pickSwitchTile(resolveLegacyBleedGateHiddenGrid(litGrid, gates), fromPrevKey, inPrev, GATED_KEY_MIN_WALL_GAP, onRoute);
         }
         chained = tile !== null;
       }
@@ -703,6 +705,8 @@ export const resolveLegacyGatedKeyPlan = (
         if (tile === null) return null;
       }
       const movedGates = gates.map((other, i) => (i === gateIndex ? { ...other, x: tile!.x, y: tile!.y } : other));
+      // HARD rule (legacySwitchTileRule.ts): the wall must not leave any Switch (moved or not) on a dead end's last tile.
+      if (findLegacySwitchesOnDeadEnds(resolveLegacyBleedGateHiddenGrid(litGrid, movedGates), movedGates).length > 0) return null;
       const forbidden = resolveLegacyGatedKeyReservedCells(maze, litGrid, movedGates);
       for (const step of steps) forbidden.add(idx(width, step.key));
       const picked = pickRegionKey(withWallGraph(stepGraph, cell), litGrid, start, goal, region, wall, forbidden, maze.hudKeepOut);
