@@ -11,7 +11,8 @@
  * service worker has already removed the old build's precache, an old page that asks for its OLD name gets whatever the
  * host answers for a file that no longer exists.
  */
-export const LAZY_CHUNK_BASENAMES = Object.freeze(['helpMount', 'feedbackMount', 'modeSelectMount', 'inFlowNotice']);
+// Same set as the app's idle prefetch list, src/boot/lazyChunks.ts (pinned by tests/analysis/update-path-proof.test.mjs).
+export const LAZY_CHUNK_BASENAMES = Object.freeze(['helpMount', 'feedbackMount', 'modeSelectMount', 'inFlowNotice', 'mailMount', 'bundledUpdateCatalog']);
 
 /** `assets/helpMount-AbC_12.js` -> { base: 'helpMount', hash: 'AbC_12' }; anything else -> null. */
 /**

@@ -24,13 +24,19 @@ describe('update path proof helpers (MAZER-PWA-010)', () => {
   test('finds which lazy chunks a deploy renamed', () => {
     const a = ['helpMount-AAAAAAAA.js', 'feedbackMount-BBBBBBBB.js', 'vendor-VVVVVVVV.js', 'inFlowNotice-CCCCCCCC.js'];
     const b = ['helpMount-AAAAAAA2.js', 'feedbackMount-BBBBBBBB.js', 'vendor-VVVVVVVV.js', 'modeSelectMount-DDDDDDDD.js'];
-    expect(diffLazyChunks(a, b)).toEqual([
+    expect(diffLazyChunks(a, b, ['helpMount', 'feedbackMount', 'modeSelectMount', 'inFlowNotice'])).toEqual([
       { base: 'helpMount', a: 'helpMount-AAAAAAAA.js', b: 'helpMount-AAAAAAA2.js', renamed: true },
       { base: 'feedbackMount', a: 'feedbackMount-BBBBBBBB.js', b: 'feedbackMount-BBBBBBBB.js', renamed: false },
       { base: 'modeSelectMount', a: null, b: 'modeSelectMount-DDDDDDDD.js', renamed: false },
       { base: 'inFlowNotice', a: 'inFlowNotice-CCCCCCCC.js', b: null, renamed: false }
     ]);
-    expect(LAZY_CHUNK_BASENAMES).toEqual(['helpMount', 'feedbackMount', 'modeSelectMount', 'inFlowNotice']);
+    expect(LAZY_CHUNK_BASENAMES).toEqual(['helpMount', 'feedbackMount', 'modeSelectMount', 'inFlowNotice', 'mailMount', 'bundledUpdateCatalog']);
+  });
+
+  test('the proof probes exactly the chunks the app prefetches (src/boot/lazyChunks.ts)', () => {
+    const source = readFileSync(resolve(__dirname, '../../src/boot/lazyChunks.ts'), 'utf8');
+    const prefetched = [...source.matchAll(/import\(\s*'[^']*\/([^/']+)'\s*\)/g)].map((match) => match[1]);
+    expect([...prefetched].sort()).toEqual([...LAZY_CHUNK_BASENAMES].sort());
   });
 
   test('classifies what a stale chunk request answered', () => {
