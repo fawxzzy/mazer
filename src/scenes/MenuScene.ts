@@ -2180,6 +2180,8 @@ export class MenuScene extends Phaser.Scene {
   // here any more: boardTileLayer.image (the baked Chip/Trace board) sits right after it.
   // Board tile style flag: Chip by default, ?tileStyle=trace for the alternate.
   private boardTileStyle: BoardTileStyleId = DEFAULT_BOARD_TILE_STYLE;
+  /** Tiles redesign 2026-12-12: the level of the board on screen (the keyline tile tone follows its difficulty band). */
+  private boardTileLevel = 1;
   private boardTileLayer!: BoardTileLayer;
   private boardTileLayerTextureKey: string | null = null;
   /** MAZER-VIS-065: the Pinwheel start mark, one baked strip (startPinwheelLayer.ts). */
@@ -6261,6 +6263,7 @@ export class MenuScene extends Phaser.Scene {
     // Keys behind Switches (manifest v4): a play maze with keys and Switches gets its walls and moved Switches here,
     // before anything reads or draws it (legacyGatedKeyRun.ts; every other maze is returned as-is).
     const gatedKeyLevel = parseLegacyHazardLevel(resolveLegacyGenerationTrack(this.progressionState, this.mode).level);
+    this.boardTileLevel = gatedKeyLevel;
     this.maze = applyLegacyGatedKeys(generationState.maze, {
       mode: this.mode,
       hazardLayerOn: this.shards !== null && this.hazardGates !== null,
@@ -8825,6 +8828,7 @@ export class MenuScene extends Phaser.Scene {
       // A Switch's plate joins the bake on its own contact, together with its arrows (mazeIconReveal.ts).
       gates: resolveBoardTileGates(this.maze.bleedGates, (gate) => isLegacyBleedGateTriggered(this.maze, gate))
         .filter((gate) => !this.iconReveal.plateHidden(gate.x, gate.y)),
+      level: this.boardTileLevel,
       boardLeft: mazeRenderFrame.boardLeft,
       boardTop: mazeRenderFrame.boardTop,
       reveal: this.resolveBoardTileReveal(),
@@ -13015,6 +13019,7 @@ export class MenuScene extends Phaser.Scene {
     cells: Array<{ column: number; row: number }>
   ): void {
     const geometry = resolveChipGridGeometry({ grid, columns, rows, left, top, cellSize });
+    // The Guide shows the reference (explorer band) keyline tone, like its registry icons (mechanicIcons.ts).
     const colors = resolveBoardSwatchColors(this.boardTileStyle);
     for (const cell of cells) {
       drawChipCell(graphics, geometry, left, top, cell.column, cell.row, colors, 1);

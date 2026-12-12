@@ -1,4 +1,4 @@
-// The ASLEEP Switch (not yet walked on), Zac's pick 2026-12-09 (decisions 12 B + F3 D): on a big board the pale plate is
+// The ASLEEP Switch (not yet walked on), Zac's pick 2026-12-09 (decisions 12 B + F3 D): on a big board the sleeping plate is
 // easy to miss, so it draws attention to itself two ways.
 //
 //   Halo (always): a soft tile-shaped glow hugging the plate that slowly swells and fades.
