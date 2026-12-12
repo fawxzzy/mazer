@@ -117,6 +117,8 @@ export const createLegacyCoinStore = (options: LegacyCoinStoreOptions): LegacyCo
   const storage = options.storage ?? null;
   let record: CoinStoreRecord = EMPTY;
   let persisted = storage !== null;
+  // False when the first read threw: the stored balance is unknown, so stay memory-only and never write over it.
+  let readOk = true;
   if (storage !== null) {
     try {
       const raw = storage.getItem(storageKey);
@@ -133,6 +135,7 @@ export const createLegacyCoinStore = (options: LegacyCoinStoreOptions): LegacyCo
       }
     } catch {
       persisted = false;
+      readOk = false;
     }
   }
   const sum = (r: CoinStoreRecord): number => r.ledger.reduce((total, e) => total + e.amount, r.base);
@@ -156,7 +159,7 @@ export const createLegacyCoinStore = (options: LegacyCoinStoreOptions): LegacyCo
       }
       record = { v: COIN_STORE_VERSION, base, ledger, levels: { ...record.levels, [String(lvl)]: (record.levels[String(lvl)] ?? 0) + amount }, seq: record.seq + 1 };
       ids.add(id);
-      if (storage !== null) {
+      if (storage !== null && readOk) {
         try {
           storage.setItem(storageKey, JSON.stringify(record));
           persisted = true;

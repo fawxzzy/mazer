@@ -89,7 +89,7 @@ describe('first-time card registry', () => {
   });
 
   it('keeps every line within the Guide cap and names an existing Guide row', () => {
-    // The Coin row is appended to the Guide only while coins are on (coin lab flag), so it is named here beside the hazard rows.
+    // The Coin row is appended to the Guide only while coins are on (on for every player), so it is named here beside the hazard rows.
     const rowIds = new Set<string>([...LEGACY_GUIDE_ROWS, ...LEGACY_GUIDE_HAZARD_ROWS, LEGACY_GUIDE_COIN_ROW].map((row) => row.id));
     for (const card of LEGACY_FIRST_TIME_CARDS) {
       expect(rowIds.has(card.guideRowId), card.id).toBe(true);
