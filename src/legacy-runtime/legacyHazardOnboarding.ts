@@ -35,6 +35,7 @@ import {
   type LegacyGuideHazardKind,
   type LegacyGuideHazardRowId
 } from './legacyGuideContent';
+import { readLegacyStorageItem } from './legacyStorageRead';
 
 /**
  * The hazard kind type, re-exported so the first-time cards (slices 7 and 8) can name a kind without importing the
@@ -211,17 +212,26 @@ export const resolveHazardGuideKinds = (
 
 export type HazardExposureStorage = Pick<Storage, 'getItem' | 'setItem'>;
 
-/** Guarded read: no storage, a throwing storage or a bad value all give the empty record. */
-export const readHazardExposureRecord = (storage: HazardExposureStorage | null | undefined): HazardExposureRecord => {
+/**
+ * Guarded read that also says when storage threw (`readFailed`): the stored record is then unknown, not empty,
+ * and a caller must not write over it.
+ */
+export const readHazardExposureRecordChecked = (
+  storage: HazardExposureStorage | null | undefined
+): { readonly readFailed: boolean; readonly record: HazardExposureRecord } => {
   if (!storage) {
-    return parseHazardExposureRecord(null);
+    return { readFailed: false, record: parseHazardExposureRecord(null) };
   }
-  try {
-    return parseHazardExposureRecord(storage.getItem(HAZARD_EXPOSURE_STORAGE_KEY));
-  } catch {
-    return parseHazardExposureRecord(null);
-  }
+  const read = readLegacyStorageItem(storage, HAZARD_EXPOSURE_STORAGE_KEY);
+  return read.ok
+    ? { readFailed: false, record: parseHazardExposureRecord(read.raw) }
+    : { readFailed: true, record: parseHazardExposureRecord(null) };
 };
+
+/** Guarded read: no storage, a throwing storage or a bad value all give the empty record. */
+export const readHazardExposureRecord = (storage: HazardExposureStorage | null | undefined): HazardExposureRecord => (
+  readHazardExposureRecordChecked(storage).record
+);
 
 /** Guarded write of the canonical form. Returns false when nothing could be written. */
 export const writeHazardExposureRecord = (
@@ -274,9 +284,14 @@ export const createHazardOnboarding = (options: HazardOnboardingOptions): Hazard
   const write = (next: HazardExposureRecord): void => {
     writeHazardExposureRecord(options.resolveStorage(), next);
   };
+  // A read that threw leaves the stored record unknown: the moment still shows this time, but nothing is written over it.
+  const readForWrite = (): { readonly record: HazardExposureRecord; readonly save: (next: HazardExposureRecord) => void } => {
+    const { readFailed, record } = readHazardExposureRecordChecked(options.resolveStorage());
+    return { record, save: readFailed ? () => undefined : write };
+  };
   return {
     levelStart(level, startOptions) {
-      const record = read();
+      const { record, save } = readForWrite();
       const resolved = resolveHazardLevelMoments({
         enabled: true,
         level,
@@ -289,15 +304,15 @@ export const createHazardOnboarding = (options: HazardOnboardingOptions): Hazard
       const moments = withheld ? { ...resolved, introCard: null } : resolved;
       const next = markHazardMomentsShown(record, moments);
       if (next !== record) {
-        write(next);
+        save(next);
       }
       return moments;
     },
     levelCleared(level) {
-      const record = read();
+      const { record, save } = readForWrite();
       const next = advanceHazardExposureOnClear(record, { clearedLevel: level, saturationLevel: options.saturationLevel });
       if (next !== record) {
-        write(next);
+        save(next);
       }
     },
     exposureStageFor(level) {
