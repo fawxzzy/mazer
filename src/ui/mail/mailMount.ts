@@ -1,7 +1,7 @@
 import '../dom/primitives.css';
 import '../feedback/feedbackPopup.css';
 import './mail.css';
-import { FEEDBACK_SCRIM_CLASS, installFeedbackKeyIsolation } from '../feedback/feedbackKeyIsolation';
+import { FEEDBACK_SCRIM_CLASS, installFeedbackKeyIsolation, trapTabInside } from '../feedback/feedbackKeyIsolation';
 import { applyFeedbackTheme } from '../feedback/feedbackTheme';
 import { createMailSheet, type MailSheetHandle } from './mailSheet';
 import type { MailSource } from './mailSource';
@@ -32,13 +32,6 @@ export interface MailMountHandle {
 }
 
 const FOCUSABLE = 'button:not([disabled]), [href], input:not([disabled]), [tabindex]:not([tabindex="-1"])';
-
-const isVisible = (node: HTMLElement): boolean => {
-  for (let current: HTMLElement | null = node; current; current = current.parentElement) {
-    if (current.hidden) return false;
-  }
-  return true;
-};
 
 export const mountMailSheet = (options: MailMountOptions): MailMountHandle => {
   const doc = options.doc ?? document;
@@ -71,26 +64,7 @@ export const mountMailSheet = (options: MailMountOptions): MailMountHandle => {
     source: options.source
   }, doc);
 
-  installFeedbackKeyIsolation(scrim, { onEscape: () => close(), onTab: (event) => {
-    const items = Array.from(sheet.root.querySelectorAll<HTMLElement>(FOCUSABLE)).filter(isVisible);
-    if (items.length === 0) return;
-    const first = items[0]!;
-    const last = items[items.length - 1]!;
-    const active = doc.activeElement;
-    if (active === null || !sheet.root.contains(active)) {
-      // Focus somehow left the sheet: pull it back instead of letting Tab walk into the game page.
-      event.preventDefault();
-      first.focus();
-      return;
-    }
-    if (event.shiftKey && (active === first || active === sheet.root)) {
-      event.preventDefault();
-      last.focus();
-    } else if (!event.shiftKey && active === last) {
-      event.preventDefault();
-      first.focus();
-    }
-  } });
+  installFeedbackKeyIsolation(scrim, { onEscape: () => close(), onTab: (event) => trapTabInside(sheet.root, event, FOCUSABLE, doc) });
   scrim.addEventListener('click', (event) => {
     if (event.target === scrim) close();
   });

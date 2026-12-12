@@ -1,6 +1,6 @@
 import '../dom/primitives.css';
 import './feedbackPopup.css';
-import { FEEDBACK_SCRIM_CLASS, installFeedbackKeyIsolation } from './feedbackKeyIsolation';
+import { FEEDBACK_SCRIM_CLASS, installFeedbackKeyIsolation, trapTabInside } from './feedbackKeyIsolation';
 import { createFeedbackPopup, type FeedbackPopupHandle } from './feedbackPopup';
 import type { FeedbackDraft, FeedbackSubmitResult } from './feedbackState';
 import { applyFeedbackTheme } from './feedbackTheme';
@@ -86,20 +86,10 @@ export const mountFeedbackPopup = (options: FeedbackMountOptions): FeedbackMount
     }
   }, doc);
 
-  installFeedbackKeyIsolation(scrim, { onEscape: close, onTab: (event) => {
-    const items = Array.from(popup.root.querySelectorAll<HTMLElement>(FOCUSABLE)).filter((node) => !node.hidden);
-    if (items.length === 0) return;
-    const first = items[0];
-    const last = items[items.length - 1];
-    const active = doc.activeElement;
-    if (event.shiftKey && (active === first || active === popup.root)) {
-      event.preventDefault();
-      last.focus();
-    } else if (!event.shiftKey && active === last) {
-      event.preventDefault();
-      first.focus();
-    }
-  } });
+  installFeedbackKeyIsolation(scrim, {
+    onEscape: close,
+    onTab: (event) => trapTabInside(popup.root, event, FOCUSABLE, doc)
+  });
   scrim.addEventListener('click', (event) => {
     if (event.target === scrim && popup.getDraft().phase === 'sent') close();
   });
