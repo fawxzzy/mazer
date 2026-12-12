@@ -115,7 +115,7 @@ describe('first-time card registry', () => {
     expect(gate.coach).toEqual({ target: 'touched-pulse-gate', label: 'Wait for the gap', ring: 'dotted' });
 
     const sw = resolveFirstTimeCard('mechanic.switch');
-    expect(sw.notice).toMatchObject({ heading: 'Switch', body: 'The dark tile with cyan arrows. Walk onto it to open a hidden wrap. A key may wait past it.' });
+    expect(sw.notice).toMatchObject({ heading: 'Switch', body: 'The dark tile with cyan arrows. Step on it to open a hidden wrap. A key may wait past it.' });
     expect(sw.coach).toEqual({ target: 'opened-border-cell', label: 'Open edge', ring: 'none' });
     expect(sw.guideRowId).toBe('bleed-gate');
 

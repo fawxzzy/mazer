@@ -207,7 +207,7 @@ export const LEGACY_GUIDE_ROWS: readonly LegacyGuideRow[] = Object.freeze([
     },
     id: 'bleed-gate',
     // Keys engine (manifest v4, 2026-12-09): on Switch levels a key can sit behind the hidden wrap. The heading names the tile.
-    text: 'The dark tile with cyan arrows. Walk onto it to open a hidden wrap. A key may wait past it.'
+    text: 'The dark tile with cyan arrows. Step on it to open a hidden wrap. A key may wait past it.'
   },
   {
     // The locked gate: the twin-star end tile under a padlock until every key is taken. The icon is the board's own dimmed
