@@ -169,12 +169,21 @@ export const createHelpPopup = (options: HelpPopupOptions = {}, doc: Document = 
   fields.append(chips, messageField, counter, replying);
 
   // The receipt (3B): replaces the form after a send; the reference is the server's, never made up here.
+  // MAZER-FB-003: Send disappears with the form, so focus moves here once a send is saved (focusReceipt below) and a
+  // screen reader reads the title, the reference and the reply line as the receipt's name and description.
   const receipt = el(doc, 'div', 'mazer-help__receipt');
   receipt.setAttribute('role', 'status');
+  receipt.tabIndex = -1;
   const receiptHead = el(doc, 'div', 'mazer-help__receipt-head');
-  receiptHead.append(el(doc, 'span', 'mazer-help__receipt-tick'), el(doc, 'strong', 'mazer-help__receipt-title', HELP_COPY.receiptTitle));
+  const receiptTitle = el(doc, 'strong', 'mazer-help__receipt-title', HELP_COPY.receiptTitle);
+  receiptTitle.id = `${prefix}-receipt-title`;
+  receipt.setAttribute('aria-labelledby', receiptTitle.id);
+  receiptHead.append(el(doc, 'span', 'mazer-help__receipt-tick'), receiptTitle);
   const receiptRef = el(doc, 'div', 'mazer-help__receipt-ref');
+  const receiptRefLabel = el(doc, 'span', 'mazer-help__receipt-ref-label', HELP_COPY.receiptRefLabel);
+  receiptRefLabel.id = `${prefix}-receipt-ref-label`;
   const receiptRefCode = el(doc, 'strong', 'mazer-help__receipt-ref-code');
+  receiptRefCode.id = `${prefix}-receipt-ref-code`;
   const copyButton = createMazerButton({
     label: HELP_COPY.copyButton,
     tone: 'quiet',
@@ -182,8 +191,9 @@ export const createHelpPopup = (options: HelpPopupOptions = {}, doc: Document = 
     onPress: () => copyRef()
   }, doc);
   copyButton.setAttribute('aria-label', HELP_COPY.copyRefLabel);
-  receiptRef.append(el(doc, 'span', 'mazer-help__receipt-ref-label', HELP_COPY.receiptRefLabel), receiptRefCode, copyButton);
+  receiptRef.append(receiptRefLabel, receiptRefCode, copyButton);
   const receiptLine = el(doc, 'p', 'mazer-help__receipt-line');
+  receiptLine.id = `${prefix}-receipt-line`;
   receipt.append(receiptHead, receiptRef, receiptLine);
 
   const noticeSlot = el(doc, 'div', 'mazer-help__notice-slot');
@@ -300,6 +310,9 @@ export const createHelpPopup = (options: HelpPopupOptions = {}, doc: Document = 
       receiptRef.hidden = vm.receipt.ref === null;
       receiptRefCode.textContent = vm.receipt.ref ?? '';
       receiptLine.textContent = vm.receipt.line;
+      receipt.setAttribute('aria-describedby', (vm.receipt.ref === null
+        ? [receiptLine.id]
+        : [receiptRefLabel.id, receiptRefCode.id, receiptLine.id]).join(' '));
       copyButton.textContent = copied ? HELP_COPY.copiedButton : HELP_COPY.copyButton;
     } else {
       copied = false;
@@ -314,8 +327,23 @@ export const createHelpPopup = (options: HelpPopupOptions = {}, doc: Document = 
   };
 
   function dispatch(event: HelpEvent): void {
+    const before = draft.phase;
     draft = reduceHelpDraft(draft, event);
     render();
+    if (before !== 'sent' && draft.phase === 'sent') focusReceipt();
+  }
+
+  /**
+   * MAZER-FB-003: the saved answer hides the form and Send, which held focus, so the browser would park focus on <body>
+   * (keyboard and screen-reader users lose their place, and Tab leaves the sheet). Focus lands on the receipt instead.
+   */
+  function focusReceipt(): void {
+    try {
+      receipt.focus({ preventScroll: true });
+      receipt.scrollIntoView?.({ block: 'nearest' });
+    } catch {
+      // A detached sheet (closed mid-send) has nothing to focus; the receipt still shows next time.
+    }
   }
 
   render();

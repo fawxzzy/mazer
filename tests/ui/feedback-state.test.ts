@@ -12,6 +12,7 @@ import {
   reduceFeedbackDraft,
   shouldOfferFeedbackAfterLevel
 } from '../../src/ui/feedback/feedbackState';
+import { createFeedbackPopup } from '../../src/ui/feedback/feedbackPopup';
 
 const ROOT = resolve(import.meta.dirname, '../..');
 
@@ -149,5 +150,90 @@ describe('feedback popup isolation', () => {
     const back = reduceFeedbackDraft(sending, { type: 'result', result: { status: 'signed_out' } });
     expect(back).toMatchObject({ comment: 'hi', phase: 'editing', rating: 4 });
     expect(back.notice).toEqual({ message: FEEDBACK_COPY.signedOutNotice, tone: 'info' });
+  });
+});
+
+// A small fake document (no jsdom; package.json is frozen): enough DOM for createFeedbackPopup and the kit primitives.
+class FakeNode {
+  readonly attributes = new Map<string, string>();
+  readonly children: FakeNode[] = [];
+  readonly dataset: Record<string, string> = {};
+  readonly style: Record<string, string> & { setProperty: (name: string, value: string) => void } = Object.assign(
+    {} as Record<string, string>,
+    { setProperty: () => {} }
+  );
+  className = '';
+  disabled = false;
+  hidden = false;
+  id = '';
+  type = '';
+  value = '';
+  textContent = '';
+  placeholder = '';
+  name = '';
+  htmlFor = '';
+  maxLength = -1;
+  rows = 0;
+  tabIndex = 0;
+  focused = 0;
+  parentElement: FakeNode | null = null;
+  constructor(readonly tagName: string) {}
+  readonly classList = {
+    add: (name: string): void => { this.classList.toggle(name, true); },
+    remove: (name: string): void => { this.classList.toggle(name, false); },
+    toggle: (name: string, on?: boolean): void => {
+      const names = new Set(this.className.split(/\s+/).filter(Boolean));
+      if (on ?? !names.has(name)) names.add(name); else names.delete(name);
+      this.className = [...names].join(' ');
+    },
+    contains: (name: string): boolean => this.className.split(/\s+/).includes(name)
+  };
+  append(...nodes: FakeNode[]): void { for (const node of nodes) { node.parentElement = this; this.children.push(node); } }
+  appendChild(node: FakeNode): FakeNode { this.append(node); return node; }
+  replaceChildren(...nodes: FakeNode[]): void { this.children.splice(0, this.children.length); this.append(...nodes); }
+  setAttribute(name: string, value: string): void { this.attributes.set(name, value); }
+  getAttribute(name: string): string | null { return this.attributes.get(name) ?? null; }
+  removeAttribute(name: string): void { this.attributes.delete(name); }
+  toggleAttribute(name: string, on?: boolean): void { if (on ?? !this.attributes.has(name)) this.attributes.set(name, ''); else this.attributes.delete(name); }
+  addEventListener(): void {}
+  focus(): void { this.focused += 1; }
+  all(): FakeNode[] { return [this, ...this.children.flatMap((child) => child.all())]; }
+  find(className: string): FakeNode {
+    const hit = this.all().find((node) => node.className.split(/\s+/).includes(className));
+    if (!hit) throw new Error(`no .${className}`);
+    return hit;
+  }
+}
+const fakeFeedbackDocument = (): Document => ({
+  createElement: (tag: string) => new FakeNode(tag.toUpperCase()),
+  createElementNS: (_ns: string, tag: string) => new FakeNode(tag.toUpperCase()),
+  createTextNode: (text: string) => Object.assign(new FakeNode('#text'), { textContent: text })
+}) as unknown as Document;
+
+describe('feedback popup focus after a saved send (same class as MAZER-FB-003)', () => {
+  const sendWith = (status: 'saved' | 'failed' | 'offline') => {
+    const popup = createFeedbackPopup({ layout: 'card', now: () => 0 }, fakeFeedbackDocument());
+    const root = popup.root as unknown as FakeNode;
+    popup.dispatch({ type: 'rate', rating: 4 });
+    popup.dispatch({ type: 'submit' });
+    const before = root.focused;
+    popup.dispatch({ type: 'result', result: { status } });
+    popup.destroy();
+    return { before, root };
+  };
+
+  it('a saved send hides the actions and the card takes focus, so keys stay inside the scrim', () => {
+    const { before, root } = sendWith('saved');
+    expect(root.tabIndex).toBe(-1);
+    expect(root.find('mazer-feedback__actions').hidden).toBe(true);
+    expect(root.focused).toBe(before + 1);
+  });
+
+  it('a failed send keeps the actions and does not move focus', () => {
+    for (const status of ['failed', 'offline'] as const) {
+      const { before, root } = sendWith(status);
+      expect(root.find('mazer-feedback__actions').hidden, status).toBe(false);
+      expect(root.focused, status).toBe(before);
+    }
   });
 });
