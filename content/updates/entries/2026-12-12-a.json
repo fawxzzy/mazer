@@ -1,0 +1,10 @@
+{
+  "id": "2026-12-12-a",
+  "releasedOn": "2026-12-12",
+  "headline": "New maze tiles, clearer Switch",
+  "lines": [
+    "Maze tiles are flat with a thin light edge, and their colour changes as levels get harder.",
+    "A sleeping Switch is now a dark tile with cyan arrows.",
+    "A Switch never sits at the closed end of a dead-end path any more."
+  ]
+}
