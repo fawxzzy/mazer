@@ -1,20 +1,20 @@
 {
   "contract_version": "atlas.project-board.owner-export.v1",
-  "export_id": "pbe_mazer_owner_registry_0f6e30d41988",
+  "export_id": "pbe_mazer_owner_registry_56e975d3c3f9",
   "project_id": "mazer",
   "board_id": "discordos:project-feedback:mazer",
   "owner": "mazer",
   "adapter_id": "mazer-owner-registry-v1",
-  "source_revision": "sha256:0f6e30d41988847497265104a0bdaf144d44a7c038097e637f997fc6830bee4e",
-  "generated_at": "2026-12-10T11:56:12.000Z",
+  "source_revision": "sha256:56e975d3c3f903ac8dc7138a7cbec436a9a21f42a0d7d7f88839535d50a60cbf",
+  "generated_at": "2026-12-12T20:34:26.000Z",
   "sources": [
     {
       "source_id": "mazer-owner-work-registry",
       "kind": "manual-registry",
       "repository": "mazer",
       "path": "repos/mazer/config/mazer-owner-work-registry.json",
-      "revision": "sha256:9d4ae9c94da8e9d3e8392645d28c019eca510742277c9e72d68f107023a42a2f",
-      "observed_at": "2026-12-10T11:56:12.000Z"
+      "revision": "sha256:b6dc73b35161770dcea9dbc1c56f3a6a9af20628207ab49f32cecb85e6efd133",
+      "observed_at": "2026-12-12T20:34:26.000Z"
     },
     {
       "source_id": "mazer-current-truth",
@@ -22,7 +22,7 @@
       "repository": "mazer",
       "path": "repos/mazer/docs/current-truth.md",
       "revision": "sha256:0711eac40bfefe3b09ad1ca24a6d7087edb11c3ba3ee305077327ea4d9cb0fbc",
-      "observed_at": "2026-12-10T11:56:12.000Z"
+      "observed_at": "2026-12-12T20:34:26.000Z"
     },
     {
       "source_id": "mazer-roadmap",
@@ -30,7 +30,7 @@
       "repository": "mazer",
       "path": "repos/mazer/docs/roadmap.md",
       "revision": "sha256:f4e71d182b1d248952c728397cb2a8cfddd0e566d18979bb4c0bee72302dce6d",
-      "observed_at": "2026-12-10T11:56:12.000Z"
+      "observed_at": "2026-12-12T20:34:26.000Z"
     },
     {
       "source_id": "mazer-mobile-plan",
@@ -38,7 +38,7 @@
       "repository": "mazer",
       "path": "repos/mazer/docs/mobile-plan.md",
       "revision": "sha256:9d7c3cf366a2ee073deefdc8b9c4feb165e77c738eb4bb696ce6553620922b33",
-      "observed_at": "2026-12-10T11:56:12.000Z"
+      "observed_at": "2026-12-12T20:34:26.000Z"
     },
     {
       "source_id": "mazer-owner-export-adapter",
@@ -46,7 +46,7 @@
       "repository": "mazer",
       "path": "repos/mazer/scripts/export-project-board-owner.mjs",
       "revision": "sha256:429987f569c280a38c5fb0b638d09d505dfdeca440feadcfb27fe921f8c9324e",
-      "observed_at": "2026-12-10T11:56:12.000Z"
+      "observed_at": "2026-12-12T20:34:26.000Z"
     }
   ],
   "cards": [
@@ -3712,6 +3712,108 @@
       }
     },
     {
+      "idempotency_key": "pbk_mazer_mazer-data-005_v1",
+      "record_kind": "project-work",
+      "record_status": "candidate",
+      "record": {
+        "contract_version": "atlas.card-record.v2",
+        "card_id": "MAZER-DATA-005",
+        "project_id": "mazer",
+        "board_id": "discordos:project-feedback:mazer",
+        "title": "Endless checkpoint store: a failed read must not let a later write replace the record",
+        "description": "A read-failed load in the endless checkpoint store returns a fresh record with writes not blocked, so a later write can replace the stored record. A test pins today's behaviour, so this is a design choice. Found while fixing the coin store in PR 828 (e287e3b8).",
+        "card_type": "bug",
+        "lifecycle": "planning",
+        "priority": "medium",
+        "owner": "mazer",
+        "dependencies": [],
+        "board_version": 1,
+        "updated_at": "2026-12-12T20:34:26.000Z",
+        "source_ref": "repos/mazer/config/mazer-owner-work-registry.json#MAZER-DATA-005",
+        "extensions": {
+          "owner_status": "planning",
+          "public_safe": true
+        }
+      },
+      "source": {
+        "source_id": "mazer-owner-work-registry",
+        "source_ref": "repos/mazer/config/mazer-owner-work-registry.json#MAZER-DATA-005",
+        "source_status": "current",
+        "source_updated_at": "2026-12-12T20:34:26.000Z"
+      },
+      "content": {
+        "summary": "A read-failed load in the endless checkpoint store returns a fresh record with writes not blocked, so a later write can replace the stored record. A test pins today's behaviour, so this is a design choice. Found while fixing the coin store in PR 828 (e287e3b8).",
+        "objective": "A read-failed load in the endless checkpoint store returns a fresh record with writes not blocked, so a later write can replace the stored record. A test pins today's behaviour, so this is a design choice. Found while fixing the coin store in PR 828 (e287e3b8).",
+        "acceptance_criteria": [
+          "A load that failed to read returns a record that blocks writes (or the design choice to keep today's behaviour is written down with the measured risk).",
+          "A later write after a failed read does not replace the stored record.",
+          "The test that pins today's behaviour is updated to the chosen rule."
+        ],
+        "discoveries": [],
+        "next_actions": [],
+        "blockers": [],
+        "evidence": [
+          "repos/mazer/config/mazer-owner-work-registry.json"
+        ]
+      },
+      "relationships": {
+        "parent_card_id": null,
+        "duplicate_of": null,
+        "superseded_by": null
+      }
+    },
+    {
+      "idempotency_key": "pbk_mazer_mazer-data-006_v1",
+      "record_kind": "project-work",
+      "record_status": "candidate",
+      "record": {
+        "contract_version": "atlas.card-record.v2",
+        "card_id": "MAZER-DATA-006",
+        "project_id": "mazer",
+        "board_id": "discordos:project-feedback:mazer",
+        "title": "Rating prompt record: a failed read falls back to a fresh record that a write can replace",
+        "description": "In the rating prompt record a failed read falls back to a fresh record, and a later write replaces the stored one. Minor: worst case the prompt state resets. Same pattern as the coin store fixed in PR 828 (e287e3b8).",
+        "card_type": "bug",
+        "lifecycle": "planning",
+        "priority": "low",
+        "owner": "mazer",
+        "dependencies": [],
+        "board_version": 1,
+        "updated_at": "2026-12-12T20:34:26.000Z",
+        "source_ref": "repos/mazer/config/mazer-owner-work-registry.json#MAZER-DATA-006",
+        "extensions": {
+          "owner_status": "planning",
+          "public_safe": true
+        }
+      },
+      "source": {
+        "source_id": "mazer-owner-work-registry",
+        "source_ref": "repos/mazer/config/mazer-owner-work-registry.json#MAZER-DATA-006",
+        "source_status": "current",
+        "source_updated_at": "2026-12-12T20:34:26.000Z"
+      },
+      "content": {
+        "summary": "In the rating prompt record a failed read falls back to a fresh record, and a later write replaces the stored one. Minor: worst case the prompt state resets. Same pattern as the coin store fixed in PR 828 (e287e3b8).",
+        "objective": "In the rating prompt record a failed read falls back to a fresh record, and a later write replaces the stored one. Minor: worst case the prompt state resets. Same pattern as the coin store fixed in PR 828 (e287e3b8).",
+        "acceptance_criteria": [
+          "A failed read leaves the stored rating prompt record untouched by later writes in the same session.",
+          "A test covers the failed-read then write sequence.",
+          "A normal first read with no stored record still starts a fresh prompt record as before."
+        ],
+        "discoveries": [],
+        "next_actions": [],
+        "blockers": [],
+        "evidence": [
+          "repos/mazer/config/mazer-owner-work-registry.json"
+        ]
+      },
+      "relationships": {
+        "parent_card_id": null,
+        "duplicate_of": null,
+        "superseded_by": null
+      }
+    },
+    {
       "idempotency_key": "pbk_mazer_mazer-debt-001_v1",
       "record_kind": "project-work",
       "record_status": "candidate",
@@ -4022,26 +4124,26 @@
     {
       "idempotency_key": "pbk_mazer_mazer-econ-002_v1",
       "record_kind": "project-work",
-      "record_status": "candidate",
+      "record_status": "active",
       "record": {
         "contract_version": "atlas.card-record.v2",
         "card_id": "MAZER-ECON-002",
         "project_id": "mazer",
         "board_id": "discordos:project-feedback:mazer",
         "title": "Add coin pickups, inventory and a data-driven cosmetic catalog",
-        "description": "Three board cards cover maze coin pickups as cosmetic currency, an inventory with cosmetic unlocks, and a data-driven theme catalog. No code exists for coins or inventory at base. Awaiting the economy contract decision. Board update 2026-11-14: Deferred 2026-11-14: waits on the economy contract.",
+        "description": "Three board cards cover maze coin pickups as cosmetic currency, an inventory with cosmetic unlocks, and a data-driven theme catalog. No code exists for coins or inventory at base. Awaiting the economy contract decision. Board update 2026-11-14: Deferred 2026-11-14: waits on the economy contract. Board update 2026-12-12: Coin slice live in build r4po3nh3b (stamp e5b2035fcc37 in the live bundle): PR 823 (e5b2035f) merged and deployed, Mail text Gold coins in the maze (entry 2026-12-12-b) in the live catalog. PR 828 (e287e3b8: coin store memory-only after a failed first read, stale coin comments fixed) is merged but NOT in that build yet. Headless only, nothing on a real phone; a phone check is open. PR #823 merged (e5b2035f), PR #828 merged (e287e3b8). Deployed: production build r4po3nh3b. Checked only in headless Chromium, not on a real phone.",
         "card_type": "feature",
-        "lifecycle": "intake",
+        "lifecycle": "review",
         "priority": "low",
         "owner": "mazer",
         "dependencies": [
           "MAZER-ECON-001"
         ],
         "board_version": 1,
-        "updated_at": "2026-11-14T08:02:13.000Z",
+        "updated_at": "2026-12-12T20:34:26.000Z",
         "source_ref": "repos/mazer/config/mazer-owner-work-registry.json#MAZER-ECON-002",
         "extensions": {
-          "owner_status": "deferred_candidate",
+          "owner_status": "review",
           "public_safe": true
         }
       },
@@ -4049,11 +4151,11 @@
         "source_id": "mazer-owner-work-registry",
         "source_ref": "repos/mazer/config/mazer-owner-work-registry.json#MAZER-ECON-002",
         "source_status": "current",
-        "source_updated_at": "2026-11-14T08:02:13.000Z"
+        "source_updated_at": "2026-12-12T20:34:26.000Z"
       },
       "content": {
-        "summary": "Three board cards cover maze coin pickups as cosmetic currency, an inventory with cosmetic unlocks, and a data-driven theme catalog. No code exists for coins or inventory at base. Awaiting the economy contract decision. Board update 2026-11-14: Deferred 2026-11-14: waits on the economy contract.",
-        "objective": "Three board cards cover maze coin pickups as cosmetic currency, an inventory with cosmetic unlocks, and a data-driven theme catalog. No code exists for coins or inventory at base. Awaiting the economy contract decision. Board update 2026-11-14: Deferred 2026-11-14: waits on the economy contract.",
+        "summary": "Three board cards cover maze coin pickups as cosmetic currency, an inventory with cosmetic unlocks, and a data-driven theme catalog. No code exists for coins or inventory at base. Awaiting the economy contract decision. Board update 2026-11-14: Deferred 2026-11-14: waits on the economy contract. Board update 2026-12-12: Coin slice live in build r4po3nh3b (stamp e5b2035fcc37 in the live bundle): PR 823 (e5b2035f) merged and deployed, Mail text Gold coins in the maze (entry 2026-12-12-b) in the live catalog. PR 828 (e287e3b8: coin store memory-only after a failed first read, stale coin comments fixed) is merged but NOT in that build yet. Headless only, nothing on a real phone; a phone check is open. PR #823 merged (e5b2035f), PR #828 merged (e287e3b8). Deployed: production build r4po3nh3b. Checked only in headless Chromium, not on a real phone.",
+        "objective": "Three board cards cover maze coin pickups as cosmetic currency, an inventory with cosmetic unlocks, and a data-driven theme catalog. No code exists for coins or inventory at base. Awaiting the economy contract decision. Board update 2026-11-14: Deferred 2026-11-14: waits on the economy contract. Board update 2026-12-12: Coin slice live in build r4po3nh3b (stamp e5b2035fcc37 in the live bundle): PR 823 (e5b2035f) merged and deployed, Mail text Gold coins in the maze (entry 2026-12-12-b) in the live catalog. PR 828 (e287e3b8: coin store memory-only after a failed first read, stale coin comments fixed) is merged but NOT in that build yet. Headless only, nothing on a real phone; a phone check is open. PR #823 merged (e5b2035f), PR #828 merged (e287e3b8). Deployed: production build r4po3nh3b. Checked only in headless Chromium, not on a real phone.",
         "acceptance_criteria": [
           "The owner signs the economy contract",
           "Coins never block core play",
@@ -4287,26 +4389,26 @@
     {
       "idempotency_key": "pbk_mazer_mazer-fb-003_v1",
       "record_kind": "project-work",
-      "record_status": "candidate",
+      "record_status": "active",
       "record": {
         "contract_version": "atlas.card-record.v2",
         "card_id": "MAZER-FB-003",
         "project_id": "mazer",
         "board_id": "discordos:project-feedback:mazer",
         "title": "Help sheet follow-ups: focus after send and reply wording for signed-in players",
-        "description": "Two small items left after the Help redesign. After a successful send the Send button disappears without focus moving anywhere, so keyboard and screen-reader users lose their place; focus should land on the receipt. And the line telling signed-in players how a reply reaches them needs an owner decision, because Mail is about to become the reply channel for signed-in players and the current line promises a reply to their account address.",
+        "description": "Two small items left after the Help redesign. After a successful send the Send button disappears without focus moving anywhere, so keyboard and screen-reader users lose their place; focus should land on the receipt. And the line telling signed-in players how a reply reaches them needs an owner decision, because Mail is about to become the reply channel for signed-in players and the current line promises a reply to their account address. Board update 2026-12-12: PR 826 live in build dz1puphf9: after a saved send the receipt takes focus (rating card too) and Tab stays inside. Reply line unchanged (reply to the account address); the Mail wording is written but hidden until Mail cases go live and the owner has not seen it. Headless only. PR #826 merged (ac688931). Deployed: production build dz1puphf9. Checked only in headless Chromium, not on a real phone.",
         "card_type": "feature",
-        "lifecycle": "planning",
+        "lifecycle": "in-progress",
         "priority": "low",
         "owner": "mazer",
         "dependencies": [
           "MAZER-FB-002"
         ],
         "board_version": 1,
-        "updated_at": "2026-12-08T07:58:53.000Z",
+        "updated_at": "2026-12-12T19:44:24.000Z",
         "source_ref": "repos/mazer/config/mazer-owner-work-registry.json#MAZER-FB-003",
         "extensions": {
-          "owner_status": "planning",
+          "owner_status": "in_progress",
           "public_safe": true
         }
       },
@@ -4314,11 +4416,11 @@
         "source_id": "mazer-owner-work-registry",
         "source_ref": "repos/mazer/config/mazer-owner-work-registry.json#MAZER-FB-003",
         "source_status": "current",
-        "source_updated_at": "2026-12-08T07:58:53.000Z"
+        "source_updated_at": "2026-12-12T19:44:24.000Z"
       },
       "content": {
-        "summary": "Two small items left after the Help redesign. After a successful send the Send button disappears without focus moving anywhere, so keyboard and screen-reader users lose their place; focus should land on the receipt. And the line telling signed-in players how a reply reaches them needs an owner decision, because Mail is about to become the reply channel for signed-in players and the current line promises a reply to their account address.",
-        "objective": "Two small items left after the Help redesign. After a successful send the Send button disappears without focus moving anywhere, so keyboard and screen-reader users lose their place; focus should land on the receipt. And the line telling signed-in players how a reply reaches them needs an owner decision, because Mail is about to become the reply channel for signed-in players and the current line promises a reply to their account address.",
+        "summary": "Two small items left after the Help redesign. After a successful send the Send button disappears without focus moving anywhere, so keyboard and screen-reader users lose their place; focus should land on the receipt. And the line telling signed-in players how a reply reaches them needs an owner decision, because Mail is about to become the reply channel for signed-in players and the current line promises a reply to their account address. Board update 2026-12-12: PR 826 live in build dz1puphf9: after a saved send the receipt takes focus (rating card too) and Tab stays inside. Reply line unchanged (reply to the account address); the Mail wording is written but hidden until Mail cases go live and the owner has not seen it. Headless only. PR #826 merged (ac688931). Deployed: production build dz1puphf9. Checked only in headless Chromium, not on a real phone.",
+        "objective": "Two small items left after the Help redesign. After a successful send the Send button disappears without focus moving anywhere, so keyboard and screen-reader users lose their place; focus should land on the receipt. And the line telling signed-in players how a reply reaches them needs an owner decision, because Mail is about to become the reply channel for signed-in players and the current line promises a reply to their account address. Board update 2026-12-12: PR 826 live in build dz1puphf9: after a saved send the receipt takes focus (rating card too) and Tab stays inside. Reply line unchanged (reply to the account address); the Mail wording is written but hidden until Mail cases go live and the owner has not seen it. Headless only. PR #826 merged (ac688931). Deployed: production build dz1puphf9. Checked only in headless Chromium, not on a real phone.",
         "acceptance_criteria": [
           "After a successful send, keyboard focus moves to the receipt and a screen reader announces it",
           "The reply-channel line for signed-in players matches how replies are really delivered, as decided by the owner",
@@ -6153,6 +6255,109 @@
       }
     },
     {
+      "idempotency_key": "pbk_mazer_mazer-gen-034_v1",
+      "record_kind": "project-work",
+      "record_status": "active",
+      "record": {
+        "contract_version": "atlas.card-record.v2",
+        "card_id": "MAZER-GEN-034",
+        "project_id": "mazer",
+        "board_id": "discordos:project-feedback:mazer",
+        "title": "Levels 4 to 9 end the star on the side opposite the start",
+        "description": "Levels 4 to 9 are built from two legs. The route used to take the star side from the leg count, so these levels ended the star on the same side the player started on, a U shape. The star is now always on the opposite half of the board across the cross axis. The owner picked option B on 2026-12-10. Saved attempts record a generation revision, so a saved attempt on levels 4 to 9 made before the change is not restored (the next Start rolls a new seed); levels 1 to 3 and 10 and up keep theirs. The progression ladder golden was re-derived and only levels 4 to 9 moved.",
+        "card_type": "feature",
+        "lifecycle": "review",
+        "priority": "medium",
+        "owner": "mazer",
+        "dependencies": [],
+        "board_version": 1,
+        "updated_at": "2026-12-11T00:07:29.000Z",
+        "source_ref": "repos/mazer/config/mazer-owner-work-registry.json#MAZER-GEN-034",
+        "extensions": {
+          "owner_status": "review",
+          "public_safe": true
+        }
+      },
+      "source": {
+        "source_id": "mazer-owner-work-registry",
+        "source_ref": "repos/mazer/config/mazer-owner-work-registry.json#MAZER-GEN-034",
+        "source_status": "current",
+        "source_updated_at": "2026-12-11T00:07:29.000Z"
+      },
+      "content": {
+        "summary": "Levels 4 to 9 are built from two legs. The route used to take the star side from the leg count, so these levels ended the star on the same side the player started on, a U shape. The star is now always on the opposite half of the board across the cross axis. The owner picked option B on 2026-12-10. Saved attempts record a generation revision, so a saved attempt on levels 4 to 9 made before the change is not restored (the next Start rolls a new seed); levels 1 to 3 and 10 and up keep theirs. The progression ladder golden was re-derived and only levels 4 to 9 moved.",
+        "objective": "Levels 4 to 9 are built from two legs. The route used to take the star side from the leg count, so these levels ended the star on the same side the player started on, a U shape. The star is now always on the opposite half of the board across the cross axis. The owner picked option B on 2026-12-10. Saved attempts record a generation revision, so a saved attempt on levels 4 to 9 made before the change is not restored (the next Start rolls a new seed); levels 1 to 3 and 10 and up keep theirs. The progression ladder golden was re-derived and only levels 4 to 9 moved.",
+        "acceptance_criteria": [
+          "On levels 4 to 9 the end star is placed on the opposite half of the board across the cross axis from the start, for every seed on phone, small-phone and desktop boards.",
+          "Levels 1 to 3 and levels 10 and up build exactly the mazes they built before this change.",
+          "A saved attempt on levels 4 to 9 made before the change is not restored and the next Start rolls a new seed; levels 1 to 3 and 10 and up keep their saved attempt.",
+          "A real-phone check confirms the star on a two-leg level reads as the far side of the board, not a U-turn back next to the start."
+        ],
+        "discoveries": [],
+        "next_actions": [],
+        "blockers": [],
+        "evidence": [
+          "repos/mazer/config/mazer-owner-work-registry.json"
+        ]
+      },
+      "relationships": {
+        "parent_card_id": null,
+        "duplicate_of": null,
+        "superseded_by": null
+      }
+    },
+    {
+      "idempotency_key": "pbk_mazer_mazer-gen-035_v1",
+      "record_kind": "project-work",
+      "record_status": "candidate",
+      "record": {
+        "contract_version": "atlas.card-record.v2",
+        "card_id": "MAZER-GEN-035",
+        "project_id": "mazer",
+        "board_id": "discordos:project-feedback:mazer",
+        "title": "Switch gate loss at 320 px: 27 of 2131 Switch boards lose their gate on PR 823",
+        "description": "On PR 823 (e5b2035f), measured over levels 1 to 600: 27 of 2131 Switch boards lose their Switch gate and 38 gain one at 320 px wide screens. Three losses are at level 100 or below (L24, L59, L69). Decision for Zac: accept the shift or fix it. Found while checking PR 828 (e287e3b8).",
+        "card_type": "bug",
+        "lifecycle": "planning",
+        "priority": "low",
+        "owner": "mazer",
+        "dependencies": [],
+        "board_version": 1,
+        "updated_at": "2026-12-12T20:34:26.000Z",
+        "source_ref": "repos/mazer/config/mazer-owner-work-registry.json#MAZER-GEN-035",
+        "extensions": {
+          "owner_status": "planning",
+          "public_safe": true
+        }
+      },
+      "source": {
+        "source_id": "mazer-owner-work-registry",
+        "source_ref": "repos/mazer/config/mazer-owner-work-registry.json#MAZER-GEN-035",
+        "source_status": "current",
+        "source_updated_at": "2026-12-12T20:34:26.000Z"
+      },
+      "content": {
+        "summary": "On PR 823 (e5b2035f), measured over levels 1 to 600: 27 of 2131 Switch boards lose their Switch gate and 38 gain one at 320 px wide screens. Three losses are at level 100 or below (L24, L59, L69). Decision for Zac: accept the shift or fix it. Found while checking PR 828 (e287e3b8).",
+        "objective": "On PR 823 (e5b2035f), measured over levels 1 to 600: 27 of 2131 Switch boards lose their Switch gate and 38 gain one at 320 px wide screens. Three losses are at level 100 or below (L24, L59, L69). Decision for Zac: accept the shift or fix it. Found while checking PR 828 (e287e3b8).",
+        "acceptance_criteria": [
+          "Zac decides to accept or fix the 27 lost Switch gates at 320 px.",
+          "If fixed, no Switch board at level 100 or below loses its gate at 320 px, and the generation revision is recorded.",
+          "If accepted, the measured rate (27 lost, 38 gained of 2131) is written down."
+        ],
+        "discoveries": [],
+        "next_actions": [],
+        "blockers": [],
+        "evidence": [
+          "repos/mazer/config/mazer-owner-work-registry.json"
+        ]
+      },
+      "relationships": {
+        "parent_card_id": null,
+        "duplicate_of": null,
+        "superseded_by": null
+      }
+    },
+    {
       "idempotency_key": "pbk_mazer_mazer-gov-001_v1",
       "record_kind": "project-work",
       "record_status": "active",
@@ -6805,6 +7010,159 @@
           "The change is covered by a test or a verify script",
           "Checked in Chromium and WebKit phone emulation",
           "Nothing else in the menu or game changes"
+        ],
+        "discoveries": [],
+        "next_actions": [],
+        "blockers": [],
+        "evidence": [
+          "repos/mazer/config/mazer-owner-work-registry.json"
+        ]
+      },
+      "relationships": {
+        "parent_card_id": null,
+        "duplicate_of": null,
+        "superseded_by": null
+      }
+    },
+    {
+      "idempotency_key": "pbk_mazer_mazer-gov-015_v1",
+      "record_kind": "project-work",
+      "record_status": "candidate",
+      "record": {
+        "contract_version": "atlas.card-record.v2",
+        "card_id": "MAZER-GOV-015",
+        "project_id": "mazer",
+        "board_id": "discordos:project-feedback:mazer",
+        "title": "Board events: refuse a status event for an unknown card when it is appended",
+        "description": "Candidate. A status event for a card that is not on the board and carries no new block anywhere is accepted by the event command, then refuses the whole fold later, so one bad line blocks every pending fact. The event command should check the registry and the pending queue and refuse such an event before it is written, naming the missing new block.",
+        "card_type": "technical-debt",
+        "lifecycle": "planning",
+        "priority": "low",
+        "owner": "mazer",
+        "dependencies": [],
+        "board_version": 1,
+        "updated_at": "2026-12-12T19:43:52.000Z",
+        "source_ref": "repos/mazer/config/mazer-owner-work-registry.json#MAZER-GOV-015",
+        "extensions": {
+          "owner_status": "planning",
+          "public_safe": true
+        }
+      },
+      "source": {
+        "source_id": "mazer-owner-work-registry",
+        "source_ref": "repos/mazer/config/mazer-owner-work-registry.json#MAZER-GOV-015",
+        "source_status": "current",
+        "source_updated_at": "2026-12-12T19:43:52.000Z"
+      },
+      "content": {
+        "summary": "Candidate. A status event for a card that is not on the board and carries no new block anywhere is accepted by the event command, then refuses the whole fold later, so one bad line blocks every pending fact. The event command should check the registry and the pending queue and refuse such an event before it is written, naming the missing new block.",
+        "objective": "Candidate. A status event for a card that is not on the board and carries no new block anywhere is accepted by the event command, then refuses the whole fold later, so one bad line blocks every pending fact. The event command should check the registry and the pending queue and refuse such an event before it is written, naming the missing new block.",
+        "acceptance_criteria": [
+          "The event command refuses a status event for a card that is neither on the board nor created by a pending or same event.",
+          "The refusal names the card and says a new block is needed.",
+          "Events for known cards and events that carry a new block are appended as before."
+        ],
+        "discoveries": [],
+        "next_actions": [],
+        "blockers": [],
+        "evidence": [
+          "repos/mazer/config/mazer-owner-work-registry.json"
+        ]
+      },
+      "relationships": {
+        "parent_card_id": null,
+        "duplicate_of": null,
+        "superseded_by": null
+      }
+    },
+    {
+      "idempotency_key": "pbk_mazer_mazer-gov-016_v1",
+      "record_kind": "project-work",
+      "record_status": "candidate",
+      "record": {
+        "contract_version": "atlas.card-record.v2",
+        "card_id": "MAZER-GOV-016",
+        "project_id": "mazer",
+        "board_id": "discordos:project-feedback:mazer",
+        "title": "Lint: storage wrapper whose read catch returns an empty record while it also writes",
+        "description": "Add a lint (prepush or pin-check) that flags a storage wrapper whose read catch returns an empty record while the same module calls setItem. It would have caught the coin store, the endless checkpoint store and the rating prompt record found in PR 828 (e287e3b8).",
+        "card_type": "technical-debt",
+        "lifecycle": "planning",
+        "priority": "medium",
+        "owner": "mazer",
+        "dependencies": [],
+        "board_version": 1,
+        "updated_at": "2026-12-12T20:34:26.000Z",
+        "source_ref": "repos/mazer/config/mazer-owner-work-registry.json#MAZER-GOV-016",
+        "extensions": {
+          "owner_status": "planning",
+          "public_safe": true
+        }
+      },
+      "source": {
+        "source_id": "mazer-owner-work-registry",
+        "source_ref": "repos/mazer/config/mazer-owner-work-registry.json#MAZER-GOV-016",
+        "source_status": "current",
+        "source_updated_at": "2026-12-12T20:34:26.000Z"
+      },
+      "content": {
+        "summary": "Add a lint (prepush or pin-check) that flags a storage wrapper whose read catch returns an empty record while the same module calls setItem. It would have caught the coin store, the endless checkpoint store and the rating prompt record found in PR 828 (e287e3b8).",
+        "objective": "Add a lint (prepush or pin-check) that flags a storage wrapper whose read catch returns an empty record while the same module calls setItem. It would have caught the coin store, the endless checkpoint store and the rating prompt record found in PR 828 (e287e3b8).",
+        "acceptance_criteria": [
+          "The lint fails on a module whose read catch returns an empty record and which also calls setItem, unless the module marks writes blocked after the failed read.",
+          "The lint passes on the fixed coin store and reports the endless checkpoint store and rating prompt record until MAZER-DATA-005 and MAZER-DATA-006 land.",
+          "The lint runs in prepush or pin-check."
+        ],
+        "discoveries": [],
+        "next_actions": [],
+        "blockers": [],
+        "evidence": [
+          "repos/mazer/config/mazer-owner-work-registry.json"
+        ]
+      },
+      "relationships": {
+        "parent_card_id": null,
+        "duplicate_of": null,
+        "superseded_by": null
+      }
+    },
+    {
+      "idempotency_key": "pbk_mazer_mazer-gov-017_v1",
+      "record_kind": "project-work",
+      "record_status": "candidate",
+      "record": {
+        "contract_version": "atlas.card-record.v2",
+        "card_id": "MAZER-GOV-017",
+        "project_id": "mazer",
+        "board_id": "discordos:project-feedback:mazer",
+        "title": "Seed-pinned some-board-has-property tests should search a level list and assert a minimum",
+        "description": "Tests like rule 8 that pin one seed and assert some board has property X break whenever the HUD footprint changes. They should search a small level and seed list and assert at least N matches. Found around PR 823 and PR 828 (e287e3b8).",
+        "card_type": "technical-debt",
+        "lifecycle": "planning",
+        "priority": "low",
+        "owner": "mazer",
+        "dependencies": [],
+        "board_version": 1,
+        "updated_at": "2026-12-12T20:34:26.000Z",
+        "source_ref": "repos/mazer/config/mazer-owner-work-registry.json#MAZER-GOV-017",
+        "extensions": {
+          "owner_status": "planning",
+          "public_safe": true
+        }
+      },
+      "source": {
+        "source_id": "mazer-owner-work-registry",
+        "source_ref": "repos/mazer/config/mazer-owner-work-registry.json#MAZER-GOV-017",
+        "source_status": "current",
+        "source_updated_at": "2026-12-12T20:34:26.000Z"
+      },
+      "content": {
+        "summary": "Tests like rule 8 that pin one seed and assert some board has property X break whenever the HUD footprint changes. They should search a small level and seed list and assert at least N matches. Found around PR 823 and PR 828 (e287e3b8).",
+        "objective": "Tests like rule 8 that pin one seed and assert some board has property X break whenever the HUD footprint changes. They should search a small level and seed list and assert at least N matches. Found around PR 823 and PR 828 (e287e3b8).",
+        "acceptance_criteria": [
+          "Rule 8 and the other seed-pinned some-board-has-property tests search a small level and seed list and assert at least N matches.",
+          "A HUD footprint change no longer breaks those tests without a real generation regression.",
+          "A short note in the test helper or docs says to search a list, not one seed."
         ],
         "discoveries": [],
         "next_actions": [],
@@ -8652,7 +9010,7 @@
         "project_id": "mazer",
         "board_id": "discordos:project-feedback:mazer",
         "title": "Mail: send help or feedback, case receipt and case thread",
-        "description": "Help and feedback create a case with a receipt message and case id, then a Replied and Resolved thread in Mail. Signed-in players are never asked for contact details. Follows the Help sheet redesign and the database work. Board update 2026-12-09: PR 799 merged (b053e79d): Mail sheet keeps the tapped tab selected and the sheet head no longer jumps between lists. Headless-checked in Chrome and WebKit emulation; merged, not deployed; Help list flag stays off; no phone check. PR #799 merged (b053e79d). Merged, not deployed. Checked only in headless Chromium, not on a real phone. Board update 2026-12-09: Correction: the Mail sheet tab and head fix (PR 799) is now live in production build 2cmqzkq9f (main 11ba9562). Headless only; the Help list flag stays off; no phone check. Deployed: production build 2cmqzkq9f. Checked only in headless Chromium, not on a real phone.",
+        "description": "Help and feedback create a case with a receipt message and case id, then a Replied and Resolved thread in Mail. Signed-in players are never asked for contact details. Follows the Help sheet redesign and the database work. Board update 2026-12-09: PR 799 merged (b053e79d): Mail sheet keeps the tapped tab selected and the sheet head no longer jumps between lists. Headless-checked in Chrome and WebKit emulation; merged, not deployed; Help list flag stays off; no phone check. PR #799 merged (b053e79d). Merged, not deployed. Checked only in headless Chromium, not on a real phone. Board update 2026-12-09: Correction: the Mail sheet tab and head fix (PR 799) is now live in production build 2cmqzkq9f (main 11ba9562). Headless only; the Help list flag stays off; no phone check. Deployed: production build 2cmqzkq9f. Checked only in headless Chromium, not on a real phone. Board update 2026-12-12: Not built in PR 826: the Help case list, thread and signed-in case send wait on the server SQL in PR 782, which is not applied.",
         "card_type": "feature",
         "lifecycle": "review",
         "priority": "high",
@@ -8662,7 +9020,7 @@
           "MAZER-MSG-004"
         ],
         "board_version": 1,
-        "updated_at": "2026-12-09T04:58:35.000Z",
+        "updated_at": "2026-12-12T19:44:29.000Z",
         "source_ref": "repos/mazer/config/mazer-owner-work-registry.json#MAZER-MSG-005",
         "extensions": {
           "owner_status": "review",
@@ -8673,11 +9031,11 @@
         "source_id": "mazer-owner-work-registry",
         "source_ref": "repos/mazer/config/mazer-owner-work-registry.json#MAZER-MSG-005",
         "source_status": "current",
-        "source_updated_at": "2026-12-09T04:58:35.000Z"
+        "source_updated_at": "2026-12-12T19:44:29.000Z"
       },
       "content": {
-        "summary": "Help and feedback create a case with a receipt message and case id, then a Replied and Resolved thread in Mail. Signed-in players are never asked for contact details. Follows the Help sheet redesign and the database work. Board update 2026-12-09: PR 799 merged (b053e79d): Mail sheet keeps the tapped tab selected and the sheet head no longer jumps between lists. Headless-checked in Chrome and WebKit emulation; merged, not deployed; Help list flag stays off; no phone check. PR #799 merged (b053e79d). Merged, not deployed. Checked only in headless Chromium, not on a real phone. Board update 2026-12-09: Correction: the Mail sheet tab and head fix (PR 799) is now live in production build 2cmqzkq9f (main 11ba9562). Headless only; the Help list flag stays off; no phone check. Deployed: production build 2cmqzkq9f. Checked only in headless Chromium, not on a real phone.",
-        "objective": "Help and feedback create a case with a receipt message and case id, then a Replied and Resolved thread in Mail. Signed-in players are never asked for contact details. Follows the Help sheet redesign and the database work. Board update 2026-12-09: PR 799 merged (b053e79d): Mail sheet keeps the tapped tab selected and the sheet head no longer jumps between lists. Headless-checked in Chrome and WebKit emulation; merged, not deployed; Help list flag stays off; no phone check. PR #799 merged (b053e79d). Merged, not deployed. Checked only in headless Chromium, not on a real phone. Board update 2026-12-09: Correction: the Mail sheet tab and head fix (PR 799) is now live in production build 2cmqzkq9f (main 11ba9562). Headless only; the Help list flag stays off; no phone check. Deployed: production build 2cmqzkq9f. Checked only in headless Chromium, not on a real phone.",
+        "summary": "Help and feedback create a case with a receipt message and case id, then a Replied and Resolved thread in Mail. Signed-in players are never asked for contact details. Follows the Help sheet redesign and the database work. Board update 2026-12-09: PR 799 merged (b053e79d): Mail sheet keeps the tapped tab selected and the sheet head no longer jumps between lists. Headless-checked in Chrome and WebKit emulation; merged, not deployed; Help list flag stays off; no phone check. PR #799 merged (b053e79d). Merged, not deployed. Checked only in headless Chromium, not on a real phone. Board update 2026-12-09: Correction: the Mail sheet tab and head fix (PR 799) is now live in production build 2cmqzkq9f (main 11ba9562). Headless only; the Help list flag stays off; no phone check. Deployed: production build 2cmqzkq9f. Checked only in headless Chromium, not on a real phone. Board update 2026-12-12: Not built in PR 826: the Help case list, thread and signed-in case send wait on the server SQL in PR 782, which is not applied.",
+        "objective": "Help and feedback create a case with a receipt message and case id, then a Replied and Resolved thread in Mail. Signed-in players are never asked for contact details. Follows the Help sheet redesign and the database work. Board update 2026-12-09: PR 799 merged (b053e79d): Mail sheet keeps the tapped tab selected and the sheet head no longer jumps between lists. Headless-checked in Chrome and WebKit emulation; merged, not deployed; Help list flag stays off; no phone check. PR #799 merged (b053e79d). Merged, not deployed. Checked only in headless Chromium, not on a real phone. Board update 2026-12-09: Correction: the Mail sheet tab and head fix (PR 799) is now live in production build 2cmqzkq9f (main 11ba9562). Headless only; the Help list flag stays off; no phone check. Deployed: production build 2cmqzkq9f. Checked only in headless Chromium, not on a real phone. Board update 2026-12-12: Not built in PR 826: the Help case list, thread and signed-in case send wait on the server SQL in PR 782, which is not applied.",
         "acceptance_criteria": [
           "Submitting creates a Received message with a case id shown once and never as red inline text",
           "Replied and Resolved appear in the same thread; a reply to a Resolved case reopens it",
@@ -8706,7 +9064,7 @@
         "project_id": "mazer",
         "board_id": "discordos:project-feedback:mazer",
         "title": "Mail: suggested answers before a help message is sent",
-        "description": "After a short pause the Help form can show one matching answer from a fixed list. Sending is never blocked; That fixed it sends nothing; Still need help tags the case with the answer tried. No automatic closing before the owner replies.",
+        "description": "After a short pause the Help form can show one matching answer from a fixed list. Sending is never blocked; That fixed it sends nothing; Still need help tags the case with the answer tried. No automatic closing before the owner replies. Board update 2026-12-12: Not built in PR 826: suggest-before-send is parked by the owner's pick 7.",
         "card_type": "feature",
         "lifecycle": "planning",
         "priority": "medium",
@@ -8715,7 +9073,7 @@
           "MAZER-MSG-005"
         ],
         "board_version": 1,
-        "updated_at": "2026-12-08T03:40:05.000Z",
+        "updated_at": "2026-12-12T19:44:33.000Z",
         "source_ref": "repos/mazer/config/mazer-owner-work-registry.json#MAZER-MSG-006",
         "extensions": {
           "owner_status": "planning",
@@ -8726,11 +9084,11 @@
         "source_id": "mazer-owner-work-registry",
         "source_ref": "repos/mazer/config/mazer-owner-work-registry.json#MAZER-MSG-006",
         "source_status": "current",
-        "source_updated_at": "2026-12-08T03:40:05.000Z"
+        "source_updated_at": "2026-12-12T19:44:33.000Z"
       },
       "content": {
-        "summary": "After a short pause the Help form can show one matching answer from a fixed list. Sending is never blocked; That fixed it sends nothing; Still need help tags the case with the answer tried. No automatic closing before the owner replies.",
-        "objective": "After a short pause the Help form can show one matching answer from a fixed list. Sending is never blocked; That fixed it sends nothing; Still need help tags the case with the answer tried. No automatic closing before the owner replies.",
+        "summary": "After a short pause the Help form can show one matching answer from a fixed list. Sending is never blocked; That fixed it sends nothing; Still need help tags the case with the answer tried. No automatic closing before the owner replies. Board update 2026-12-12: Not built in PR 826: suggest-before-send is parked by the owner's pick 7.",
+        "objective": "After a short pause the Help form can show one matching answer from a fixed list. Sending is never blocked; That fixed it sends nothing; Still need help tags the case with the answer tried. No automatic closing before the owner replies. Board update 2026-12-12: Not built in PR 826: suggest-before-send is parked by the owner's pick 7.",
         "acceptance_criteria": [
           "A fixed rule list with a never-match list that fails closed, covered by tests",
           "Send my message anyway is always available and nothing is lost on dismiss",
@@ -8759,7 +9117,7 @@
         "project_id": "mazer",
         "board_id": "discordos:project-feedback:mazer",
         "title": "Mail: owner reply tooling and case retention clean-up",
-        "description": "A safe owner-run way to read open cases, reply and resolve, plus the retention clean-up for closed cases and one-time contacts.",
+        "description": "A safe owner-run way to read open cases, reply and resolve, plus the retention clean-up for closed cases and one-time contacts. Board update 2026-12-12: Not built in PR 826: the retention scrub and owner alert wait on the server SQL in PR 782 and a scheduled function.",
         "card_type": "automation",
         "lifecycle": "planning",
         "priority": "medium",
@@ -8768,7 +9126,7 @@
           "MAZER-MSG-004"
         ],
         "board_version": 1,
-        "updated_at": "2026-12-08T03:40:06.000Z",
+        "updated_at": "2026-12-12T19:44:38.000Z",
         "source_ref": "repos/mazer/config/mazer-owner-work-registry.json#MAZER-MSG-007",
         "extensions": {
           "owner_status": "planning",
@@ -8779,11 +9137,11 @@
         "source_id": "mazer-owner-work-registry",
         "source_ref": "repos/mazer/config/mazer-owner-work-registry.json#MAZER-MSG-007",
         "source_status": "current",
-        "source_updated_at": "2026-12-08T03:40:06.000Z"
+        "source_updated_at": "2026-12-12T19:44:38.000Z"
       },
       "content": {
-        "summary": "A safe owner-run way to read open cases, reply and resolve, plus the retention clean-up for closed cases and one-time contacts.",
-        "objective": "A safe owner-run way to read open cases, reply and resolve, plus the retention clean-up for closed cases and one-time contacts.",
+        "summary": "A safe owner-run way to read open cases, reply and resolve, plus the retention clean-up for closed cases and one-time contacts. Board update 2026-12-12: Not built in PR 826: the retention scrub and owner alert wait on the server SQL in PR 782 and a scheduled function.",
+        "objective": "A safe owner-run way to read open cases, reply and resolve, plus the retention clean-up for closed cases and one-time contacts. Board update 2026-12-12: Not built in PR 826: the retention scrub and owner alert wait on the server SQL in PR 782 and a scheduled function.",
         "acceptance_criteria": [
           "Reply and resolve scripts work against a scratch database and print nothing private",
           "Retention clean-up removes one-time contacts and old closed cases and reports counts",
@@ -11529,14 +11887,14 @@
         "project_id": "mazer",
         "board_id": "discordos:project-feedback:mazer",
         "title": "Update ready path proven and hardened",
-        "description": "Prove and harden the update ready path so an open installed app gets new builds without a relaunch Board update 2026-12-08: PR 783 merged and live; two-build headless proof in Chromium and WebKit; stale lazy chunk after an update now recovers or shows Update ready; not device-checked PR #783 merged (17c36ebd). Deployed: production build kxto8n1pl. Checked only in headless Chromium, not on a real phone. Board update 2026-12-09: Owner phone pass 2026-12-08: update path reported good on an iPhone installed app; a real two-build update signal on a phone is not separately recorded, so the card stays in review. Checked on a real device: iPhone installed app, owner-reported 2026-12-08.",
+        "description": "Prove and harden the update ready path so an open installed app gets new builds without a relaunch Board update 2026-12-08: PR 783 merged and live; two-build headless proof in Chromium and WebKit; stale lazy chunk after an update now recovers or shows Update ready; not device-checked PR #783 merged (17c36ebd). Deployed: production build kxto8n1pl. Checked only in headless Chromium, not on a real phone. Board update 2026-12-09: Owner phone pass 2026-12-08: update path reported good on an iPhone installed app; a real two-build update signal on a phone is not separately recorded, so the card stays in review. Checked on a real device: iPhone installed app, owner-reported 2026-12-08. Board update 2026-12-12: PR 827 live in build dz1puphf9: lazy chunks held before an update, idle prefetch never loads during a run, second chunk failure offers Update ready; follow-ups tracked as PWA-011 to PWA-015. Headless only, no phone check of this build. PR #827 merged (39303786). Deployed: production build dz1puphf9. Checked only in headless Chromium, not on a real phone.",
         "card_type": "reliability",
         "lifecycle": "review",
         "priority": "medium",
         "owner": "mazer",
         "dependencies": [],
         "board_version": 1,
-        "updated_at": "2026-12-09T01:09:54.000Z",
+        "updated_at": "2026-12-12T19:44:19.000Z",
         "source_ref": "repos/mazer/config/mazer-owner-work-registry.json#MAZER-PWA-010",
         "extensions": {
           "owner_status": "review",
@@ -11547,15 +11905,280 @@
         "source_id": "mazer-owner-work-registry",
         "source_ref": "repos/mazer/config/mazer-owner-work-registry.json#MAZER-PWA-010",
         "source_status": "current",
-        "source_updated_at": "2026-12-09T01:09:54.000Z"
+        "source_updated_at": "2026-12-12T19:44:19.000Z"
       },
       "content": {
-        "summary": "Prove and harden the update ready path so an open installed app gets new builds without a relaunch Board update 2026-12-08: PR 783 merged and live; two-build headless proof in Chromium and WebKit; stale lazy chunk after an update now recovers or shows Update ready; not device-checked PR #783 merged (17c36ebd). Deployed: production build kxto8n1pl. Checked only in headless Chromium, not on a real phone. Board update 2026-12-09: Owner phone pass 2026-12-08: update path reported good on an iPhone installed app; a real two-build update signal on a phone is not separately recorded, so the card stays in review. Checked on a real device: iPhone installed app, owner-reported 2026-12-08.",
-        "objective": "Prove and harden the update ready path so an open installed app gets new builds without a relaunch Board update 2026-12-08: PR 783 merged and live; two-build headless proof in Chromium and WebKit; stale lazy chunk after an update now recovers or shows Update ready; not device-checked PR #783 merged (17c36ebd). Deployed: production build kxto8n1pl. Checked only in headless Chromium, not on a real phone. Board update 2026-12-09: Owner phone pass 2026-12-08: update path reported good on an iPhone installed app; a real two-build update signal on a phone is not separately recorded, so the card stays in review. Checked on a real device: iPhone installed app, owner-reported 2026-12-08.",
+        "summary": "Prove and harden the update ready path so an open installed app gets new builds without a relaunch Board update 2026-12-08: PR 783 merged and live; two-build headless proof in Chromium and WebKit; stale lazy chunk after an update now recovers or shows Update ready; not device-checked PR #783 merged (17c36ebd). Deployed: production build kxto8n1pl. Checked only in headless Chromium, not on a real phone. Board update 2026-12-09: Owner phone pass 2026-12-08: update path reported good on an iPhone installed app; a real two-build update signal on a phone is not separately recorded, so the card stays in review. Checked on a real device: iPhone installed app, owner-reported 2026-12-08. Board update 2026-12-12: PR 827 live in build dz1puphf9: lazy chunks held before an update, idle prefetch never loads during a run, second chunk failure offers Update ready; follow-ups tracked as PWA-011 to PWA-015. Headless only, no phone check of this build. PR #827 merged (39303786). Deployed: production build dz1puphf9. Checked only in headless Chromium, not on a real phone.",
+        "objective": "Prove and harden the update ready path so an open installed app gets new builds without a relaunch Board update 2026-12-08: PR 783 merged and live; two-build headless proof in Chromium and WebKit; stale lazy chunk after an update now recovers or shows Update ready; not device-checked PR #783 merged (17c36ebd). Deployed: production build kxto8n1pl. Checked only in headless Chromium, not on a real phone. Board update 2026-12-09: Owner phone pass 2026-12-08: update path reported good on an iPhone installed app; a real two-build update signal on a phone is not separately recorded, so the card stays in review. Checked on a real device: iPhone installed app, owner-reported 2026-12-08. Board update 2026-12-12: PR 827 live in build dz1puphf9: lazy chunks held before an update, idle prefetch never loads during a run, second chunk failure offers Update ready; follow-ups tracked as PWA-011 to PWA-015. Headless only, no phone check of this build. PR #827 merged (39303786). Deployed: production build dz1puphf9. Checked only in headless Chromium, not on a real phone.",
         "acceptance_criteria": [
           "An installed app left open on the main menu shows the Update ready row and badge after a new build ships, without closing the app",
           "A lazy screen chunk missing after an update reloads into the new build from the bare menu or shows Update ready, and never reloads in a loop",
           "Owner confirms both on a real phone with two builds in a row"
+        ],
+        "discoveries": [],
+        "next_actions": [],
+        "blockers": [],
+        "evidence": [
+          "repos/mazer/config/mazer-owner-work-registry.json"
+        ]
+      },
+      "relationships": {
+        "parent_card_id": null,
+        "duplicate_of": null,
+        "superseded_by": null
+      }
+    },
+    {
+      "idempotency_key": "pbk_mazer_mazer-pwa-011_v1",
+      "record_kind": "project-work",
+      "record_status": "active",
+      "record": {
+        "contract_version": "atlas.card-record.v2",
+        "card_id": "MAZER-PWA-011",
+        "project_id": "mazer",
+        "board_id": "discordos:project-feedback:mazer",
+        "title": "Help from the pause still opens after an update (idle prefetch of on-demand chunks)",
+        "description": "After a deploy the new service worker claims the open page and the old on-demand chunks are gone, so Help from the in-game pause, the in-flow notice and the rating popup could be dead taps until the player returned to the menu. About 2.5 s after the game starts, the app now loads each on-demand chunk once in idle time (Help, in-flow notice, rating popup, Mail, the Mail update list, mode select), only while no run is active, and waits for the network when offline. Cost is about 34 KB of script and 23 KB of styles scoped to each chunk. A test fails when a new on-demand import is neither on the prefetch list nor named safe.",
+        "card_type": "bug",
+        "lifecycle": "review",
+        "priority": "medium",
+        "owner": "mazer",
+        "dependencies": [
+          "MAZER-PWA-010"
+        ],
+        "board_version": 1,
+        "updated_at": "2026-12-12T19:43:52.000Z",
+        "source_ref": "repos/mazer/config/mazer-owner-work-registry.json#MAZER-PWA-011",
+        "extensions": {
+          "owner_status": "review",
+          "public_safe": true
+        }
+      },
+      "source": {
+        "source_id": "mazer-owner-work-registry",
+        "source_ref": "repos/mazer/config/mazer-owner-work-registry.json#MAZER-PWA-011",
+        "source_status": "current",
+        "source_updated_at": "2026-12-12T19:43:52.000Z"
+      },
+      "content": {
+        "summary": "After a deploy the new service worker claims the open page and the old on-demand chunks are gone, so Help from the in-game pause, the in-flow notice and the rating popup could be dead taps until the player returned to the menu. About 2.5 s after the game starts, the app now loads each on-demand chunk once in idle time (Help, in-flow notice, rating popup, Mail, the Mail update list, mode select), only while no run is active, and waits for the network when offline. Cost is about 34 KB of script and 23 KB of styles scoped to each chunk. A test fails when a new on-demand import is neither on the prefetch list nor named safe.",
+        "objective": "After a deploy the new service worker claims the open page and the old on-demand chunks are gone, so Help from the in-game pause, the in-flow notice and the rating popup could be dead taps until the player returned to the menu. About 2.5 s after the game starts, the app now loads each on-demand chunk once in idle time (Help, in-flow notice, rating popup, Mail, the Mail update list, mode select), only while no run is active, and waits for the network when offline. Cost is about 34 KB of script and 23 KB of styles scoped to each chunk. A test fails when a new on-demand import is neither on the prefetch list nor named safe.",
+        "acceptance_criteria": [
+          "Every on-demand chunk is loaded once while idle on the menu and none loads during a run.",
+          "After a second build claims the page, Help opened from the in-game pause shows the Help sheet with no reload.",
+          "A real-phone or installed home-screen app check confirms pause Help opens after an update and the prefetch adds no visible delay."
+        ],
+        "discoveries": [],
+        "next_actions": [],
+        "blockers": [],
+        "evidence": [
+          "repos/mazer/config/mazer-owner-work-registry.json"
+        ]
+      },
+      "relationships": {
+        "parent_card_id": null,
+        "duplicate_of": null,
+        "superseded_by": null
+      }
+    },
+    {
+      "idempotency_key": "pbk_mazer_mazer-pwa-012_v1",
+      "record_kind": "project-work",
+      "record_status": "active",
+      "record": {
+        "contract_version": "atlas.card-record.v2",
+        "card_id": "MAZER-PWA-012",
+        "project_id": "mazer",
+        "board_id": "discordos:project-feedback:mazer",
+        "title": "Correct the update path note on when the mode select and notice chunks load",
+        "description": "The 2026-12-07 update path playbook note said the mode select and in-flow notice chunks load at boot. They do not: mode select loads about 1.2 s after the menu and the notice on its first use. The line now says so, and a new note records the 2026-12-12 follow-ups.",
+        "card_type": "technical-debt",
+        "lifecycle": "completed",
+        "priority": "low",
+        "owner": "mazer",
+        "dependencies": [
+          "MAZER-PWA-010"
+        ],
+        "board_version": 1,
+        "updated_at": "2026-12-12T19:43:52.000Z",
+        "source_ref": "repos/mazer/config/mazer-owner-work-registry.json#MAZER-PWA-012",
+        "extensions": {
+          "owner_status": "completed",
+          "public_safe": true
+        }
+      },
+      "source": {
+        "source_id": "mazer-owner-work-registry",
+        "source_ref": "repos/mazer/config/mazer-owner-work-registry.json#MAZER-PWA-012",
+        "source_status": "current",
+        "source_updated_at": "2026-12-12T19:43:52.000Z"
+      },
+      "content": {
+        "summary": "The 2026-12-07 update path playbook note said the mode select and in-flow notice chunks load at boot. They do not: mode select loads about 1.2 s after the menu and the notice on its first use. The line now says so, and a new note records the 2026-12-12 follow-ups.",
+        "objective": "The 2026-12-07 update path playbook note said the mode select and in-flow notice chunks load at boot. They do not: mode select loads about 1.2 s after the menu and the notice on its first use. The line now says so, and a new note records the 2026-12-12 follow-ups.",
+        "acceptance_criteria": [
+          "The update path note states when the mode select chunk loads.",
+          "The update path note states when the in-flow notice chunk loads.",
+          "The 2026-12-12 follow-up note exists and points at the corrected line."
+        ],
+        "discoveries": [],
+        "next_actions": [],
+        "blockers": [],
+        "evidence": [
+          "repos/mazer/config/mazer-owner-work-registry.json"
+        ]
+      },
+      "relationships": {
+        "parent_card_id": null,
+        "duplicate_of": null,
+        "superseded_by": null
+      }
+    },
+    {
+      "idempotency_key": "pbk_mazer_mazer-pwa-013_v1",
+      "record_kind": "project-work",
+      "record_status": "active",
+      "record": {
+        "contract_version": "atlas.card-record.v2",
+        "card_id": "MAZER-PWA-013",
+        "project_id": "mazer",
+        "board_id": "discordos:project-feedback:mazer",
+        "title": "A second chunk failure after a recovery reload offers Update ready",
+        "description": "When an on-demand chunk failed a second time inside the 60 s reload guard (for example a broken new build), the stale chunk recovery did nothing and the tap stayed dead with no way forward. It still never reloads a second time, but it now marks the update ready so the main menu offers the Update ready row.",
+        "card_type": "bug",
+        "lifecycle": "completed",
+        "priority": "medium",
+        "owner": "mazer",
+        "dependencies": [
+          "MAZER-PWA-010"
+        ],
+        "board_version": 1,
+        "updated_at": "2026-12-12T19:43:52.000Z",
+        "source_ref": "repos/mazer/config/mazer-owner-work-registry.json#MAZER-PWA-013",
+        "extensions": {
+          "owner_status": "completed",
+          "public_safe": true
+        }
+      },
+      "source": {
+        "source_id": "mazer-owner-work-registry",
+        "source_ref": "repos/mazer/config/mazer-owner-work-registry.json#MAZER-PWA-013",
+        "source_status": "current",
+        "source_updated_at": "2026-12-12T19:43:52.000Z"
+      },
+      "content": {
+        "summary": "When an on-demand chunk failed a second time inside the 60 s reload guard (for example a broken new build), the stale chunk recovery did nothing and the tap stayed dead with no way forward. It still never reloads a second time, but it now marks the update ready so the main menu offers the Update ready row.",
+        "objective": "When an on-demand chunk failed a second time inside the 60 s reload guard (for example a broken new build), the stale chunk recovery did nothing and the tap stayed dead with no way forward. It still never reloads a second time, but it now marks the update ready so the main menu offers the Update ready row.",
+        "acceptance_criteria": [
+          "A second chunk failure inside the reload guard window does not reload the page.",
+          "After that second failure the main menu shows the Update ready row.",
+          "A first failure on the bare main menu still reloads once onto the new build."
+        ],
+        "discoveries": [],
+        "next_actions": [],
+        "blockers": [],
+        "evidence": [
+          "repos/mazer/config/mazer-owner-work-registry.json"
+        ]
+      },
+      "relationships": {
+        "parent_card_id": null,
+        "duplicate_of": null,
+        "superseded_by": null
+      }
+    },
+    {
+      "idempotency_key": "pbk_mazer_mazer-pwa-014_v1",
+      "record_kind": "project-work",
+      "record_status": "active",
+      "record": {
+        "contract_version": "atlas.card-record.v2",
+        "card_id": "MAZER-PWA-014",
+        "project_id": "mazer",
+        "board_id": "discordos:project-feedback:mazer",
+        "title": "End-to-end test for mode select and in-flow notice chunk failures after an update",
+        "description": "PR 827 covers mode select and in-flow notice chunk failures through the real launchers and the real stale chunk recovery in integration tests: on the menu a reload, a prefetch failing twice gives one reload then the Update ready row, a notice failing mid-run gives the row and no reload. Not yet covered: a forced mode select or notice chunk failure in a real browser, which races the 1.2 s mode select prefetch and has no cheap notice trigger.",
+        "card_type": "technical-debt",
+        "lifecycle": "in-progress",
+        "priority": "low",
+        "owner": "mazer",
+        "dependencies": [
+          "MAZER-PWA-010"
+        ],
+        "board_version": 1,
+        "updated_at": "2026-12-12T19:43:52.000Z",
+        "source_ref": "repos/mazer/config/mazer-owner-work-registry.json#MAZER-PWA-014",
+        "extensions": {
+          "owner_status": "in_progress",
+          "public_safe": true
+        }
+      },
+      "source": {
+        "source_id": "mazer-owner-work-registry",
+        "source_ref": "repos/mazer/config/mazer-owner-work-registry.json#MAZER-PWA-014",
+        "source_status": "current",
+        "source_updated_at": "2026-12-12T19:43:52.000Z"
+      },
+      "content": {
+        "summary": "PR 827 covers mode select and in-flow notice chunk failures through the real launchers and the real stale chunk recovery in integration tests: on the menu a reload, a prefetch failing twice gives one reload then the Update ready row, a notice failing mid-run gives the row and no reload. Not yet covered: a forced mode select or notice chunk failure in a real browser, which races the 1.2 s mode select prefetch and has no cheap notice trigger.",
+        "objective": "PR 827 covers mode select and in-flow notice chunk failures through the real launchers and the real stale chunk recovery in integration tests: on the menu a reload, a prefetch failing twice gives one reload then the Update ready row, a notice failing mid-run gives the row and no reload. Not yet covered: a forced mode select or notice chunk failure in a real browser, which races the 1.2 s mode select prefetch and has no cheap notice trigger.",
+        "acceptance_criteria": [
+          "Integration tests drive mode select and notice chunk failures through the real launchers and the real recovery.",
+          "A real-browser check forces a mode select chunk failure after a claim and sees the reload on the menu or the Update ready row.",
+          "A real-browser check forces an in-flow notice chunk failure mid-run and sees the Update ready row with no reload."
+        ],
+        "discoveries": [],
+        "next_actions": [],
+        "blockers": [],
+        "evidence": [
+          "repos/mazer/config/mazer-owner-work-registry.json"
+        ]
+      },
+      "relationships": {
+        "parent_card_id": null,
+        "duplicate_of": null,
+        "superseded_by": null
+      }
+    },
+    {
+      "idempotency_key": "pbk_mazer_mazer-pwa-015_v1",
+      "record_kind": "project-work",
+      "record_status": "candidate",
+      "record": {
+        "contract_version": "atlas.card-record.v2",
+        "card_id": "MAZER-PWA-015",
+        "project_id": "mazer",
+        "board_id": "discordos:project-feedback:mazer",
+        "title": "Update proof tap helper waits for menus to settle after every visibility change",
+        "description": "The two-build update proof taps menu rows right after the page is hidden and shown again. The tap helper should wait until the menus have settled after every visibility change before it taps, so a check never taps a row that is still moving or not yet drawn.",
+        "card_type": "technical-debt",
+        "lifecycle": "planning",
+        "priority": "low",
+        "owner": "mazer",
+        "dependencies": [
+          "MAZER-PWA-010"
+        ],
+        "board_version": 1,
+        "updated_at": "2026-12-12T19:43:52.000Z",
+        "source_ref": "repos/mazer/config/mazer-owner-work-registry.json#MAZER-PWA-015",
+        "extensions": {
+          "owner_status": "planning",
+          "public_safe": true
+        }
+      },
+      "source": {
+        "source_id": "mazer-owner-work-registry",
+        "source_ref": "repos/mazer/config/mazer-owner-work-registry.json#MAZER-PWA-015",
+        "source_status": "current",
+        "source_updated_at": "2026-12-12T19:43:52.000Z"
+      },
+      "content": {
+        "summary": "The two-build update proof taps menu rows right after the page is hidden and shown again. The tap helper should wait until the menus have settled after every visibility change before it taps, so a check never taps a row that is still moving or not yet drawn.",
+        "objective": "The two-build update proof taps menu rows right after the page is hidden and shown again. The tap helper should wait until the menus have settled after every visibility change before it taps, so a check never taps a row that is still moving or not yet drawn.",
+        "acceptance_criteria": [
+          "The tap helper waits for the menus to settle after every visibility change before tapping.",
+          "The update proof passes on Chromium and WebKit with the wait in place.",
+          "A test or harness check fails if a tap is sent while a menu is still settling."
         ],
         "discoveries": [],
         "next_actions": [],
@@ -15758,6 +16381,162 @@
       }
     },
     {
+      "idempotency_key": "pbk_mazer_mazer-ui-114_v1",
+      "record_kind": "project-work",
+      "record_status": "active",
+      "record": {
+        "contract_version": "atlas.card-record.v2",
+        "card_id": "MAZER-UI-114",
+        "project_id": "mazer",
+        "board_id": "discordos:project-feedback:mazer",
+        "title": "Start, star, keys and Switch stay clear of the Menu icon and key counter",
+        "description": "The Menu icon and the key counter sit over the top of the board. Before this change the start, the end star, the keys and the Switch could land under them: the old keep-out covered keys only and missed the real counter from level 400 up and on 320 px screens. One footprint built from the real play layout and the maze render frame now feeds every rule that places a marked tile. The plain maze is built first and rebuilt once only when the start or star sits under the HUD, so clear seeds build the same maze as before; key picks on rebuilt seeds can differ. No generation revision bump: a bump would drop every saved attempt to protect the small share that look different on resume. In a 396-maze sample 24 mazes differ (phone 9 of 132, small phone 13 of 132, desktop 2 of 132). The key and Switch rules are soft by design (any other qualifying tile wins), and the rule tests tile centres, so a tile can still touch the HUD; both are follow-ups on MAZER-UI-115, with the measured rates.",
+        "card_type": "bug",
+        "lifecycle": "review",
+        "priority": "medium",
+        "owner": "mazer",
+        "dependencies": [],
+        "board_version": 1,
+        "updated_at": "2026-12-11T00:07:29.000Z",
+        "source_ref": "repos/mazer/config/mazer-owner-work-registry.json#MAZER-UI-114",
+        "extensions": {
+          "owner_status": "review",
+          "public_safe": true
+        }
+      },
+      "source": {
+        "source_id": "mazer-owner-work-registry",
+        "source_ref": "repos/mazer/config/mazer-owner-work-registry.json#MAZER-UI-114",
+        "source_status": "current",
+        "source_updated_at": "2026-12-11T00:07:29.000Z"
+      },
+      "content": {
+        "summary": "The Menu icon and the key counter sit over the top of the board. Before this change the start, the end star, the keys and the Switch could land under them: the old keep-out covered keys only and missed the real counter from level 400 up and on 320 px screens. One footprint built from the real play layout and the maze render frame now feeds every rule that places a marked tile. The plain maze is built first and rebuilt once only when the start or star sits under the HUD, so clear seeds build the same maze as before; key picks on rebuilt seeds can differ. No generation revision bump: a bump would drop every saved attempt to protect the small share that look different on resume. In a 396-maze sample 24 mazes differ (phone 9 of 132, small phone 13 of 132, desktop 2 of 132). The key and Switch rules are soft by design (any other qualifying tile wins), and the rule tests tile centres, so a tile can still touch the HUD; both are follow-ups on MAZER-UI-115, with the measured rates.",
+        "objective": "The Menu icon and the key counter sit over the top of the board. Before this change the start, the end star, the keys and the Switch could land under them: the old keep-out covered keys only and missed the real counter from level 400 up and on 320 px screens. One footprint built from the real play layout and the maze render frame now feeds every rule that places a marked tile. The plain maze is built first and rebuilt once only when the start or star sits under the HUD, so clear seeds build the same maze as before; key picks on rebuilt seeds can differ. No generation revision bump: a bump would drop every saved attempt to protect the small share that look different on resume. In a 396-maze sample 24 mazes differ (phone 9 of 132, small phone 13 of 132, desktop 2 of 132). The key and Switch rules are soft by design (any other qualifying tile wins), and the rule tests tile centres, so a tile can still touch the HUD; both are follow-ups on MAZER-UI-115, with the measured rates.",
+        "acceptance_criteria": [
+          "No start or end star sits under the Menu icon or the key counter on phone, small-phone and desktop boards for the sampled levels and seeds, and a key or the Switch sits under them only when no other qualifying tile exists.",
+          "A seed whose start and star were already clear builds the same grid, start and star as before the change.",
+          "A real-phone check confirms the Menu icon and the key counter never cover the start, the star, a key or the Switch on levels 5, 9, 20, 100 and 283."
+        ],
+        "discoveries": [],
+        "next_actions": [],
+        "blockers": [],
+        "evidence": [
+          "repos/mazer/config/mazer-owner-work-registry.json"
+        ]
+      },
+      "relationships": {
+        "parent_card_id": null,
+        "duplicate_of": null,
+        "superseded_by": null
+      }
+    },
+    {
+      "idempotency_key": "pbk_mazer_mazer-ui-115_v1",
+      "record_kind": "project-work",
+      "record_status": "candidate",
+      "record": {
+        "contract_version": "atlas.card-record.v2",
+        "card_id": "MAZER-UI-115",
+        "project_id": "mazer",
+        "board_id": "discordos:project-feedback:mazer",
+        "title": "HUD keep-out follow-ups: soft key rule, margins, wrap mouths, silent fallback, tests",
+        "description": "Open items from the review of the HUD keep-out (card MAZER-UI-114) and a post-deploy measurement (1,200 mazes, three screens, headless only). 1) The rule tests tile centres, so a tile can pass and still touch: on level 283 seed 777 at 390 by 844 the asleep Switch plate sits about 4 px from the key counter with its halo over the counter end, and 3.3 to 6.5 percent of start and star tiles on phones sit within 8 px of the HUD. 2) The key and Switch rules are soft by design (any other tile wins); 2 of 2,040 sampled keys still sit under the HUD. 3) The key assertion in the HUD keep-out test casts the key cells as numbers, so it passes on NaN and cannot fail. 4) Wrap mouths can sit under the HUD (1 of 92 samples at 390 by 844, 9 of 92 at 320 by 568). 5) A rebuild that cannot clear the HUD falls back silently, retry profiles drop the footprint, and the Menu icon rectangle has no margin of its own. 6) Safe-area, standalone mode and a mid-level resize are not checked. 7) A test should fail when a golden fingerprint changes without a generation revision bump. 8) A margin change is a generation change and needs its own bump decision.",
+        "card_type": "technical-debt",
+        "lifecycle": "planning",
+        "priority": "low",
+        "owner": "mazer",
+        "dependencies": [],
+        "board_version": 1,
+        "updated_at": "2026-12-11T00:07:29.000Z",
+        "source_ref": "repos/mazer/config/mazer-owner-work-registry.json#MAZER-UI-115",
+        "extensions": {
+          "owner_status": "planning",
+          "public_safe": true
+        }
+      },
+      "source": {
+        "source_id": "mazer-owner-work-registry",
+        "source_ref": "repos/mazer/config/mazer-owner-work-registry.json#MAZER-UI-115",
+        "source_status": "current",
+        "source_updated_at": "2026-12-11T00:07:29.000Z"
+      },
+      "content": {
+        "summary": "Open items from the review of the HUD keep-out (card MAZER-UI-114) and a post-deploy measurement (1,200 mazes, three screens, headless only). 1) The rule tests tile centres, so a tile can pass and still touch: on level 283 seed 777 at 390 by 844 the asleep Switch plate sits about 4 px from the key counter with its halo over the counter end, and 3.3 to 6.5 percent of start and star tiles on phones sit within 8 px of the HUD. 2) The key and Switch rules are soft by design (any other tile wins); 2 of 2,040 sampled keys still sit under the HUD. 3) The key assertion in the HUD keep-out test casts the key cells as numbers, so it passes on NaN and cannot fail. 4) Wrap mouths can sit under the HUD (1 of 92 samples at 390 by 844, 9 of 92 at 320 by 568). 5) A rebuild that cannot clear the HUD falls back silently, retry profiles drop the footprint, and the Menu icon rectangle has no margin of its own. 6) Safe-area, standalone mode and a mid-level resize are not checked. 7) A test should fail when a golden fingerprint changes without a generation revision bump. 8) A margin change is a generation change and needs its own bump decision.",
+        "objective": "Open items from the review of the HUD keep-out (card MAZER-UI-114) and a post-deploy measurement (1,200 mazes, three screens, headless only). 1) The rule tests tile centres, so a tile can pass and still touch: on level 283 seed 777 at 390 by 844 the asleep Switch plate sits about 4 px from the key counter with its halo over the counter end, and 3.3 to 6.5 percent of start and star tiles on phones sit within 8 px of the HUD. 2) The key and Switch rules are soft by design (any other tile wins); 2 of 2,040 sampled keys still sit under the HUD. 3) The key assertion in the HUD keep-out test casts the key cells as numbers, so it passes on NaN and cannot fail. 4) Wrap mouths can sit under the HUD (1 of 92 samples at 390 by 844, 9 of 92 at 320 by 568). 5) A rebuild that cannot clear the HUD falls back silently, retry profiles drop the footprint, and the Menu icon rectangle has no margin of its own. 6) Safe-area, standalone mode and a mid-level resize are not checked. 7) A test should fail when a golden fingerprint changes without a generation revision bump. 8) A margin change is a generation change and needs its own bump decision.",
+        "acceptance_criteria": [
+          "The key assertion in the keep-out test iterates the key points, fails on an empty or non-finite input, and names the soft fallback (a key or Switch under the HUD when no other tile qualifies) as allowed with a count, or the rule is made hard.",
+          "A marked tile keeps a stated margin from the visible Menu icon and key counter, including the asleep Switch glow, or the rule that allows less is written down with the measured rate; a margin change comes with a generation revision decision.",
+          "Wrap mouths are kept out from under the Menu icon and the key counter, or the rule that allows them is written down with the measured rate.",
+          "A rebuild that cannot clear the HUD is counted and reported instead of falling back silently, and retry profiles keep the footprint.",
+          "A test fails when a golden fingerprint changes without a generation revision bump, and malformed or future generation values are covered.",
+          "Safe-area, standalone mode and a mid-level resize are checked on phone-sized screens."
+        ],
+        "discoveries": [],
+        "next_actions": [],
+        "blockers": [],
+        "evidence": [
+          "repos/mazer/config/mazer-owner-work-registry.json"
+        ]
+      },
+      "relationships": {
+        "parent_card_id": null,
+        "duplicate_of": null,
+        "superseded_by": null
+      }
+    },
+    {
+      "idempotency_key": "pbk_mazer_mazer-ui-116_v1",
+      "record_kind": "project-work",
+      "record_status": "active",
+      "record": {
+        "contract_version": "atlas.card-record.v2",
+        "card_id": "MAZER-UI-116",
+        "project_id": "mazer",
+        "board_id": "discordos:project-feedback:mazer",
+        "title": "TAP TO PLAY stays off while the menu dropdown or a sub menu is open",
+        "description": "Tapping the board to start a run while the main-menu dropdown or a sub menu (Feedback, Settings and similar) was up could start a run behind the open menu. The tap-to-play trigger now ignores taps while any of those are open, and the menu demo draws the Switch beams like the real game.",
+        "card_type": "bug",
+        "lifecycle": "completed",
+        "priority": "medium",
+        "owner": "mazer",
+        "dependencies": [],
+        "board_version": 1,
+        "updated_at": "2026-12-11T23:29:00.000Z",
+        "source_ref": "repos/mazer/config/mazer-owner-work-registry.json#MAZER-UI-116",
+        "extensions": {
+          "owner_status": "completed",
+          "public_safe": true
+        }
+      },
+      "source": {
+        "source_id": "mazer-owner-work-registry",
+        "source_ref": "repos/mazer/config/mazer-owner-work-registry.json#MAZER-UI-116",
+        "source_status": "current",
+        "source_updated_at": "2026-12-11T23:29:00.000Z"
+      },
+      "content": {
+        "summary": "Tapping the board to start a run while the main-menu dropdown or a sub menu (Feedback, Settings and similar) was up could start a run behind the open menu. The tap-to-play trigger now ignores taps while any of those are open, and the menu demo draws the Switch beams like the real game.",
+        "objective": "Tapping the board to start a run while the main-menu dropdown or a sub menu (Feedback, Settings and similar) was up could start a run behind the open menu. The tap-to-play trigger now ignores taps while any of those are open, and the menu demo draws the Switch beams like the real game.",
+        "acceptance_criteria": [
+          "A tap on the board while the main-menu dropdown is open does not start a run.",
+          "A tap while a sub menu opened from the dropdown is up does not start a run, and tapping the board after closing it starts a run as before.",
+          "The menu demo shows the Switch beams as the game does."
+        ],
+        "discoveries": [],
+        "next_actions": [],
+        "blockers": [],
+        "evidence": [
+          "repos/mazer/config/mazer-owner-work-registry.json"
+        ]
+      },
+      "relationships": {
+        "parent_card_id": null,
+        "duplicate_of": null,
+        "superseded_by": null
+      }
+    },
+    {
       "idempotency_key": "pbk_mazer_mazer-vis-001_v1",
       "record_kind": "project-work",
       "record_status": "active",
@@ -19201,6 +19980,57 @@
       }
     },
     {
+      "idempotency_key": "pbk_mazer_mazer-vis-072_v1",
+      "record_kind": "project-work",
+      "record_status": "active",
+      "record": {
+        "contract_version": "atlas.card-record.v2",
+        "card_id": "MAZER-VIS-072",
+        "project_id": "mazer",
+        "board_id": "discordos:project-feedback:mazer",
+        "title": "Tiles redesign: Keyline by difficulty band, Socket Switch, no Switch on a dead-end cap",
+        "description": "Owner picks of 2026-12-12. Board tiles use the Keyline style by default: a flat face with a thin lighter edge in the same colour, no bevel and no specks. The colour follows six difficulty bands (from levels 1, 2, 9, 19, 30 and 42) along a cool hue ladder. A sleeping Switch is a dark plate with cyan arrows (Socket). Hard generator rule: a Switch never sits on a dead-end last tile; the spur tile before the cap is used instead. In a 600-board census of levels 1 to 300 the share of Switches on a cap went from 333 of 358 to 0 of 361; one board (level 154 phone) lost its Switch and two gained one. The older Starlit, Chip and Trace styles stay selectable for testing.",
+        "card_type": "feature",
+        "lifecycle": "review",
+        "priority": "medium",
+        "owner": "mazer",
+        "dependencies": [],
+        "board_version": 1,
+        "updated_at": "2026-12-12T19:43:52.000Z",
+        "source_ref": "repos/mazer/config/mazer-owner-work-registry.json#MAZER-VIS-072",
+        "extensions": {
+          "owner_status": "review",
+          "public_safe": true
+        }
+      },
+      "source": {
+        "source_id": "mazer-owner-work-registry",
+        "source_ref": "repos/mazer/config/mazer-owner-work-registry.json#MAZER-VIS-072",
+        "source_status": "current",
+        "source_updated_at": "2026-12-12T19:43:52.000Z"
+      },
+      "content": {
+        "summary": "Owner picks of 2026-12-12. Board tiles use the Keyline style by default: a flat face with a thin lighter edge in the same colour, no bevel and no specks. The colour follows six difficulty bands (from levels 1, 2, 9, 19, 30 and 42) along a cool hue ladder. A sleeping Switch is a dark plate with cyan arrows (Socket). Hard generator rule: a Switch never sits on a dead-end last tile; the spur tile before the cap is used instead. In a 600-board census of levels 1 to 300 the share of Switches on a cap went from 333 of 358 to 0 of 361; one board (level 154 phone) lost its Switch and two gained one. The older Starlit, Chip and Trace styles stay selectable for testing.",
+        "objective": "Owner picks of 2026-12-12. Board tiles use the Keyline style by default: a flat face with a thin lighter edge in the same colour, no bevel and no specks. The colour follows six difficulty bands (from levels 1, 2, 9, 19, 30 and 42) along a cool hue ladder. A sleeping Switch is a dark plate with cyan arrows (Socket). Hard generator rule: a Switch never sits on a dead-end last tile; the spur tile before the cap is used instead. In a 600-board census of levels 1 to 300 the share of Switches on a cap went from 333 of 358 to 0 of 361; one board (level 154 phone) lost its Switch and two gained one. The older Starlit, Chip and Trace styles stay selectable for testing.",
+        "acceptance_criteria": [
+          "Board tiles draw in the Keyline style with the colour of the level's difficulty band, and the band starts match the progression table.",
+          "No generated Switch sits on a tile with one or fewer open sides when every wrap is hidden, on phone and desktop boards for levels 1 to 300.",
+          "A real-phone check confirms the Keyline tiles and the Socket Switch read clearly at early, middle and late levels."
+        ],
+        "discoveries": [],
+        "next_actions": [],
+        "blockers": [],
+        "evidence": [
+          "repos/mazer/config/mazer-owner-work-registry.json"
+        ]
+      },
+      "relationships": {
+        "parent_card_id": null,
+        "duplicate_of": null,
+        "superseded_by": null
+      }
+    },
+    {
       "idempotency_key": "pbk_mazer_mazer-world-001_v1",
       "record_kind": "project-work",
       "record_status": "active",
@@ -19256,11 +20086,11 @@
     }
   ],
   "extensions": {
-    "stable_identity_count": 369,
-    "exported_public_card_count": 369,
-    "exported_open_card_count": 143,
-    "exported_completed_card_count": 94,
-    "exported_deferred_card_count": 24,
+    "stable_identity_count": 385,
+    "exported_public_card_count": 385,
+    "exported_open_card_count": 157,
+    "exported_completed_card_count": 97,
+    "exported_deferred_card_count": 23,
     "exported_archived_card_count": 108,
     "imported_research_candidate_count": 0,
     "research_candidate_exported_count": 0,
