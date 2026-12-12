@@ -540,6 +540,9 @@ const runMidRun = async ({ browser, server, distA, distB, engine, checks, findin
   if (afterHide.buttonTexts.includes('Help')) {
     const navigationsBeforeHelp = session.navigations.length;
     const preloadErrorsBefore = await page.evaluate(() => window.__proofPreloadErrors.length);
+    // The pause menu that opens on the return from hidden must settle first: a tap right after the visibility switch
+    // can land before the menu takes input (seen 3 runs in a row on 2026-12-12; one extra evaluate made it pass).
+    await waitForStableButtons(page);
     await tapButton(page, 'Help');
     // The import fails (preload error) or the sheet opens; then let any reload the recovery would start begin.
     await pollPage(page, (count) => window.__proofPreloadErrors.length > count
