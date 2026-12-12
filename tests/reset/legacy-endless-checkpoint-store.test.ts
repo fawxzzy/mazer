@@ -417,6 +417,35 @@ describe('legacy endless checkpoint store persistence', () => {
     expect(store.getRecord().sequence).toBe(1);
   });
 
+  // MAZER-DATA-005: the pin above used to say "a read failure loads a fresh record with writes not blocked", so a
+  // read that threw while writes still worked let the next event replace the stored record with a one-event one.
+  // Player-facing behaviour is kept (events still apply in memory, persisted=false); the stricter contract is that a
+  // read FAILURE, unlike an empty record, never writes: the stored payload is unknown, not absent.
+  test('a read that fails while writes work never overwrites the stored record', () => {
+    const key = LEGACY_ENDLESS_CHECKPOINT_STORAGE_KEY;
+    const seedStorage = createMemoryStorage();
+    const seeded = createLegacyEndlessCheckpointStore(seedStorage, { fallbackRunId: 'stored-run' });
+    expect(seeded.apply({ event: 'start', eventId: 's1' })).toMatchObject({ persisted: true });
+    const stored = seedStorage.data.get(key) as string;
+
+    let failReads = true;
+    const writes: string[] = [];
+    const readFails: LegacyEndlessCheckpointStorage = {
+      getItem(k) { if (failReads) throw new Error('denied'); return k === key ? stored : null; },
+      setItem(_k, v) { writes.push(v); }
+    };
+    const store = createLegacyEndlessCheckpointStore(readFails, { fallbackRunId: 'fresh' });
+    expect(store.getLoadResult()).toMatchObject({
+      persistBlocked: true, reason: 'read-failed', status: 'storage-unavailable', writeBlocked: false
+    });
+    expect(store.apply({ event: 'start', eventId: 'a' })).toMatchObject({ outcome: 'applied', persisted: false });
+    expect(store.apply({ event: 'complete', eventId: 'b' })).toMatchObject({ outcome: 'applied', persisted: false });
+    expect(store.getRecord().sequence).toBe(2);
+    expect(writes).toEqual([]);
+    failReads = false;
+    expect(parseLegacyEndlessCheckpointRecord(readFails.getItem(key)).record?.runId).toBe('stored-run');
+  });
+
   test('a failed write is repaired by the next successful write', () => {
     const storage = createMemoryStorage();
     const store = createLegacyEndlessCheckpointStore(storage, { fallbackRunId: 'r' });
