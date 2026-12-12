@@ -3,6 +3,7 @@ import { readdirSync, readFileSync } from 'node:fs';
 import { dirname, join, resolve } from 'node:path';
 import {
   installMazerLazyChunkPrefetch,
+  MAZER_IDLE_PREFETCH_BUSY_RECHECK_MS,
   MAZER_IDLE_PREFETCH_START_DELAY_MS,
   type MazerLazyChunk
 } from '../../src/boot/lazyChunkPrefetch';
@@ -408,8 +409,8 @@ describe('main.ts wiring (MAZER-PWA-010)', () => {
 // A module that was already imported once resolves from the page's module map with no network, so after the new
 // worker removes the old chunks, Help from the in-game pause (and the rating popup, a notice, Mail) still opens.
 describe('idle prefetch of the lazy chunks (PWA-010 follow-up)', () => {
-  const setupPrefetch = (options: { online?: boolean; idle?: boolean; failIds?: readonly string[] } = {}) => {
-    const state = { online: options.online ?? true };
+  const setupPrefetch = (options: { online?: boolean; idle?: boolean; menu?: boolean; failIds?: readonly string[] } = {}) => {
+    const state = { online: options.online ?? true, menu: options.menu ?? true };
     const timers: Array<{ listener: () => void; ms: number }> = [];
     const idles: Array<() => void> = [];
     const onlineListeners: Array<() => void> = [];
@@ -429,6 +430,7 @@ describe('idle prefetch of the lazy chunks (PWA-010 follow-up)', () => {
       setTimer: (listener, ms) => { timers.push({ listener, ms }); },
       requestIdle: options.idle === false ? null : (listener) => { idles.push(listener); },
       isOnline: () => state.online,
+      isIdle: () => state.menu,
       addOnlineListener: (listener) => { onlineListeners.push(listener); },
       onDone: done
     });
@@ -440,8 +442,105 @@ describe('idle prefetch of the lazy chunks (PWA-010 follow-up)', () => {
         next();
       }
     };
-    return { calls, done, drainIdle, idles, onlineListeners, state, timers };
+    // Fires the pending busy re-check timers (the only non-zero timers after the start delay).
+    const fireBusyRechecks = (): number => {
+      const due = timers.filter((timer) => timer.ms === MAZER_IDLE_PREFETCH_BUSY_RECHECK_MS);
+      for (const timer of due) {
+        timers.splice(timers.indexOf(timer), 1);
+        timer.listener();
+      }
+      return due.length;
+    };
+    return { calls, done, drainIdle, fireBusyRechecks, idles, onlineListeners, state, timers };
   };
+
+  // Reviewer HOLD on #827: the prefetch must never load a chunk during a run (Mazer: no frame cost mid-run).
+  test('(d) a run started before the start delay: nothing loads until the player is back on the menu', async () => {
+    const { calls, done, drainIdle, fireBusyRechecks, state, timers } = setupPrefetch({ menu: false });
+    timers.shift()?.listener();
+    await drainIdle();
+    expect(calls).toEqual([]);
+    expect(timers.map((timer) => timer.ms)).toEqual([MAZER_IDLE_PREFETCH_BUSY_RECHECK_MS]);
+    // Still mid-run at the re-check: one new re-check, still nothing loaded.
+    expect(fireBusyRechecks()).toBe(1);
+    await drainIdle();
+    expect(calls).toEqual([]);
+    state.menu = true;
+    fireBusyRechecks();
+    await drainIdle();
+    expect(calls).toEqual(['help', 'feedback', 'notice']);
+    expect(done).toHaveBeenCalledOnce();
+  });
+
+  test('(c) an idle callback forced by its timeout while a run is active loads nothing', async () => {
+    const { calls, idles, state, timers } = setupPrefetch();
+    timers.shift()?.listener();
+    state.menu = false;
+    idles.shift()?.();
+    await settle();
+    expect(calls).toEqual([]);
+    expect(timers.map((timer) => timer.ms)).toEqual([MAZER_IDLE_PREFETCH_BUSY_RECHECK_MS]);
+  });
+
+  test('(b) without requestIdleCallback (WebKit): one chunk per zero-delay tick, and a run stops it until the menu', async () => {
+    const { calls, fireBusyRechecks, state, timers } = setupPrefetch({ idle: false });
+    timers.shift()?.listener();
+    const tick = async (): Promise<void> => {
+      const zero = timers.filter((timer) => timer.ms === 0);
+      expect(zero.length).toBeLessThanOrEqual(1);
+      if (zero[0]) {
+        timers.splice(timers.indexOf(zero[0]), 1);
+        zero[0].listener();
+      }
+      await settle();
+    };
+    await tick();
+    expect(calls).toEqual(['help']);
+    state.menu = false;
+    await tick();
+    await tick();
+    expect(calls).toEqual(['help']);
+    expect(timers.map((timer) => timer.ms)).toEqual([MAZER_IDLE_PREFETCH_BUSY_RECHECK_MS]);
+    state.menu = true;
+    fireBusyRechecks();
+    await tick();
+    expect(calls).toEqual(['help', 'feedback']);
+    await tick();
+    expect(calls).toEqual(['help', 'feedback', 'notice']);
+  });
+
+  test('(a) offline boot: the online event arriving mid-run loads nothing until the menu', async () => {
+    const { calls, done, drainIdle, fireBusyRechecks, onlineListeners, state, timers } = setupPrefetch({ online: false });
+    timers.shift()?.listener();
+    await drainIdle();
+    state.menu = false;
+    state.online = true;
+    onlineListeners[0]();
+    await drainIdle();
+    expect(calls).toEqual([]);
+    state.menu = true;
+    fireBusyRechecks();
+    await drainIdle();
+    expect(calls).toEqual(['help', 'feedback', 'notice']);
+    expect(done).toHaveBeenCalledOnce();
+  });
+
+  test('an idle check that throws counts as busy', async () => {
+    const timers: Array<{ listener: () => void; ms: number }> = [];
+    const load = vi.fn(() => Promise.resolve({}));
+    installMazerLazyChunkPrefetch({
+      chunks: [{ id: 'help', load }],
+      setTimer: (listener, ms) => { timers.push({ listener, ms }); },
+      requestIdle: (listener) => listener(),
+      isOnline: () => true,
+      isIdle: () => { throw new Error('scene gone'); },
+      addOnlineListener: () => undefined
+    });
+    timers.shift()?.listener();
+    await settle();
+    expect(load).not.toHaveBeenCalled();
+    expect(timers.map((timer) => timer.ms)).toEqual([MAZER_IDLE_PREFETCH_BUSY_RECHECK_MS]);
+  });
 
   test('waits for the start delay, then loads one chunk per idle slot, in order, once', async () => {
     const { calls, done, drainIdle, idles, timers } = setupPrefetch();
@@ -495,6 +594,7 @@ describe('idle prefetch of the lazy chunks (PWA-010 follow-up)', () => {
       setTimer: (listener) => { timers.push(listener); },
       requestIdle: (listener) => listener(),
       isOnline: () => { throw new Error('navigator gone'); },
+      isIdle: () => true,
       addOnlineListener: () => undefined,
       onDone: () => { throw new Error('diagnostics broke'); }
     });
@@ -523,14 +623,24 @@ describe('idle prefetch of the lazy chunks (PWA-010 follow-up)', () => {
     const walk = (dir: string): string[] => readdirSync(dir, { withFileTypes: true }).flatMap((entry) => (
       entry.isDirectory() ? walk(join(dir, entry.name)) : /\.tsx?$/.test(entry.name) ? [join(dir, entry.name)] : []
     ));
+    // An import( the literal regex cannot read (template literal, variable, concatenation) cannot be checked against the
+    // list, so it fails unless its file is named here with the reason (none today).
+    const SAFE_UNREADABLE: Record<string, string> = {};
+    const ANY_IMPORT_CALL = /(?<![\w$.])import\s*\(/g;
     const missing: string[] = [];
+    const unreadable: string[] = [];
     for (const file of walk(srcRoot)) {
       if (resolve(file) === prefetchFile) continue;
+      const rel = file.replace(/\\/g, '/').split('/src/')[1];
       for (const target of targetsIn(file)) {
-        if (!prefetched.has(target) && !(target in SAFE)) missing.push(`${file.replace(/\\/g, '/').split('/src/')[1]} -> ${target}`);
+        if (!prefetched.has(target) && !(target in SAFE)) missing.push(`${rel} -> ${target}`);
       }
+      const literalCount = [...code(file).matchAll(IMPORT)].length;
+      const callCount = [...code(file).matchAll(ANY_IMPORT_CALL)].length;
+      if (callCount > literalCount && !(rel in SAFE_UNREADABLE)) unreadable.push(`${rel}: ${callCount - literalCount} import( not a plain string literal`);
     }
     expect(missing).toEqual([]);
+    expect(unreadable).toEqual([]);
     // And the list really holds the four launcher chunks named in the proof plus Mail.
     for (const name of ['ui/help/helpMount', 'ui/feedback/feedbackMount', 'ui/notice/inFlowNotice', 'ui/modeSelect/modeSelectMount', 'ui/mail/mailMount', 'ui/mail/bundledUpdateCatalog']) {
       expect([...prefetched].some((target) => target.endsWith(`/src/${name}`))).toBe(true);
@@ -541,6 +651,8 @@ describe('idle prefetch of the lazy chunks (PWA-010 follow-up)', () => {
     const main = readFileSync(resolve(__dirname, '../../src/boot/main.ts'), 'utf8');
     expect(main).toContain('installMazerLazyChunkPrefetch({');
     expect(main).toContain('chunks: MAZER_IDLE_PREFETCH_CHUNKS');
+    // Only on the main menu with no run (the same check the deferred update reload uses).
+    expect(main).toContain('isIdle: isGameIdleForUpdate');
     expect(main.indexOf('installMazerLazyChunkPrefetch({')).toBeGreaterThan(main.indexOf('gameForUpdateIdleCheck = game;'));
   });
 });

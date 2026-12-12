@@ -13,10 +13,18 @@
 // app, parsed at idle well after the first menu frame. The CSS of these chunks is
 // scoped to their own roots (.mazer-help, .mazer-mail, ...), so loading it early changes nothing on screen.
 //
-// Rules: nothing starts before MAZER_IDLE_PREFETCH_START_DELAY_MS; one chunk per idle slot (requestIdleCallback, or a
-// zero-delay timer where the engine has none, e.g. WebKit); offline waits for the `online` event (a failed module fetch
-// may be remembered by the engine, so it is not spent on a known-offline page); a failure is never retried here (the
-// launcher's own import still runs on a tap, and the recovery reads the failure); nothing here ever throws.
+// Rules:
+// - nothing starts before MAZER_IDLE_PREFETCH_START_DELAY_MS;
+// - one chunk per slot (requestIdleCallback, or one zero-delay timer per chunk where the engine has none, e.g. WebKit);
+// - a chunk loads ONLY when `isIdle()` says no run is active (MenuScene mode 'menu', the same check the deferred update
+//   reload uses), read at the moment of the load: during a run (a run started before the delay, an idle callback forced
+//   by its timeout, the WebKit timer, the `online` event mid-run) nothing loads and one timer re-checks every
+//   MAZER_IDLE_PREFETCH_BUSY_RECHECK_MS, so a run pays no fetch, parse or style cost from this file;
+// - offline waits for the `online` event (a failed module fetch may be remembered by the engine, so it is not spent
+//   on a known-offline page);
+// - a failure is never retried here (the launcher's own import still runs on a tap, and the recovery reads the
+//   failure; on the bare menu after a claim that is the recovery's capped reload, at most one per 60 s);
+// - nothing here ever throws.
 //
 // Pure: no DOM globals; boot/main.ts injects the runtime and the chunk list (boot/lazyChunks.ts).
 
@@ -28,12 +36,17 @@ export interface MazerLazyChunk {
 /** After the game exists; the mode select's own prefetch runs about 1.2 s after the menu shows, this comes after. */
 export const MAZER_IDLE_PREFETCH_START_DELAY_MS = 2_500;
 
+/** While a run is active, how often the prefetch looks again for the menu (one timer, no work during the run). */
+export const MAZER_IDLE_PREFETCH_BUSY_RECHECK_MS = 2_000;
+
 export interface MazerLazyChunkPrefetchRuntime {
   readonly chunks: readonly MazerLazyChunk[];
   setTimer: (listener: () => void, ms: number) => void;
   /** requestIdleCallback; null where the engine has none (a zero-delay timer stands in). */
   requestIdle: ((listener: () => void) => void) | null;
   isOnline: () => boolean;
+  /** True only when no run is active (main menu); a throw counts as busy. */
+  isIdle: () => boolean;
   addOnlineListener: (listener: () => void) => void;
   /** Optional: told what loaded and what failed (diagnostics). */
   onDone?: (result: { loaded: string[]; failed: string[] }) => void;
@@ -41,9 +54,26 @@ export interface MazerLazyChunkPrefetchRuntime {
 
 export const installMazerLazyChunkPrefetch = (runtime: MazerLazyChunkPrefetchRuntime): void => {
   let started = false;
-  let waitingForOnline = false;
+  let onlineListenerAdded = false;
+  let resumeWhenOnline: (() => void) | null = null;
   const loaded: string[] = [];
   const failed: string[] = [];
+
+  const safely = (read: () => boolean): boolean => {
+    try {
+      return read() === true;
+    } catch {
+      return false;
+    }
+  };
+
+  const setTimer = (listener: () => void, ms: number): void => {
+    try {
+      runtime.setTimer(listener, ms);
+    } catch {
+      // No timer: the launchers still import on a tap.
+    }
+  };
 
   const nextSlot = (listener: () => void): void => {
     try {
@@ -65,55 +95,58 @@ export const installMazerLazyChunkPrefetch = (runtime: MazerLazyChunkPrefetchRun
     }
   };
 
-  const step = (index: number): void => {
+  const waitForOnline = (resume: () => void): void => {
+    resumeWhenOnline = resume;
+    if (onlineListenerAdded) return;
+    onlineListenerAdded = true;
+    try {
+      runtime.addOnlineListener(() => {
+        const pending = resumeWhenOnline;
+        resumeWhenOnline = null;
+        pending?.();
+      });
+    } catch {
+      // No online signal: the launchers still import on a tap.
+    }
+  };
+
+  const load = (index: number): void => {
+    const chunk = runtime.chunks[index];
+    let pending: Promise<unknown>;
+    try {
+      pending = Promise.resolve(chunk.load());
+    } catch (error) {
+      pending = Promise.reject(error);
+    }
+    void pending.then(() => {
+      loaded.push(chunk.id);
+    }, () => {
+      failed.push(chunk.id);
+    }).then(() => schedule(index + 1));
+  };
+
+  // One slot = at most one chunk, and only when online and no run is active at that moment.
+  const schedule = (index: number): void => {
     if (index >= runtime.chunks.length) {
       finish();
       return;
     }
     nextSlot(() => {
-      const chunk = runtime.chunks[index];
-      let pending: Promise<unknown>;
-      try {
-        pending = Promise.resolve(chunk.load());
-      } catch (error) {
-        pending = Promise.reject(error);
+      if (!safely(runtime.isOnline)) {
+        waitForOnline(() => schedule(index));
+        return;
       }
-      void pending.then(() => {
-        loaded.push(chunk.id);
-      }, () => {
-        failed.push(chunk.id);
-      }).then(() => step(index + 1));
+      if (!safely(runtime.isIdle)) {
+        setTimer(() => schedule(index), MAZER_IDLE_PREFETCH_BUSY_RECHECK_MS);
+        return;
+      }
+      load(index);
     });
   };
 
-  const online = (): boolean => {
-    try {
-      return runtime.isOnline();
-    } catch {
-      return false;
-    }
-  };
-
-  const start = (): void => {
+  setTimer(() => {
     if (started) return;
-    if (!online()) {
-      if (!waitingForOnline) {
-        waitingForOnline = true;
-        try {
-          runtime.addOnlineListener(() => start());
-        } catch {
-          // No online signal: the launchers still import on a tap.
-        }
-      }
-      return;
-    }
     started = true;
-    step(0);
-  };
-
-  try {
-    runtime.setTimer(start, MAZER_IDLE_PREFETCH_START_DELAY_MS);
-  } catch {
-    // No timer: nothing is prefetched; the launchers still import on a tap.
-  }
+    schedule(0);
+  }, MAZER_IDLE_PREFETCH_START_DELAY_MS);
 };

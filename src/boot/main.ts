@@ -369,6 +369,8 @@ const boot = async (): Promise<void> => {
       }
       : null,
     isOnline: () => navigator.onLine !== false,
+    // Never during a run (no frame cost mid-run): only on the main menu, the deferred update reload's own check.
+    isIdle: isGameIdleForUpdate,
     addOnlineListener: (listener) => window.addEventListener('online', listener),
     // Diagnostics only (the update-path proof waits on it); never read by the game.
     onDone: (result) => {
