@@ -28,6 +28,7 @@ import { BLEED_GATE_FIRST_LEVEL, isBleedGateLevel } from '../../src/legacy-runti
 import { resetLegacyBleedGates, syncLegacyBleedGatePassOver } from '../../src/legacy-runtime/legacyBleedGateState';
 import { GEOMETRY_BUDGET_WRAP_FADE_TO_LEVEL as GATE_WRAP_FADE_TO_LEVEL } from '../../src/legacy-runtime/legacyGeometryBudget';
 import * as bleedGateRenderer from '../../src/render/bleedGateRenderer';
+import * as bleedGateTileLook from '../../src/render/bleedGateTileLook';
 import * as lockedPadlock from '../../src/render/lockedPadlock';
 import { legacyLoopPlanSize } from '../../src/legacy-runtime/legacyMazeLoops';
 import {
@@ -333,7 +334,10 @@ describe('guide copy only names things that exist', () => {
     resetLegacyBleedGates(maze);
     expect(bleedGateRenderer.drawBleedGatePlan).toBeTypeOf('function');
     expect(row('bleed-gate').heading).toBe('Switch');
-    expect(row('bleed-gate').text).toBe('The pale tile with two arrows. Walk onto it to open a hidden wrap. A key may wait past it.');
+    // Switch look D "Socket" (2026-12-12): the sleeping tile is a dark hole with cyan arrows (it was a pale plate).
+    expect(row('bleed-gate').text).toBe('The dark tile with cyan arrows. Walk on it to open a hidden wrap. A key may wait past it.');
+    expect(bleedGateTileLook.BLEED_GATE_PLATE).toBeLessThan(0x404040);
+    expect(bleedGateRenderer.BLEED_GATE_IDLE_INK).toBe(bleedGateRenderer.BLEED_GATE_LIT);
   });
 
   test('Shard and Pulse Gate (first-time cards slices 7 and 8): the hazard rows are the card bodies, word for word', () => {

@@ -6,7 +6,7 @@
 // fades out under a travelling ring. The board bake already shows the opened path from the moment the gate
 // is lit (legacyBleedGateState.ts, resolveLegacyBleedGateViewGrid), so the cover is what makes it draw in.
 //
-// MAZER-VIS-063 / MAZER-VIS-067: the gate tile's surface is in the board bake (a sleeping gate: the pale plate; a
+// MAZER-VIS-063 / MAZER-VIS-067: the gate tile's surface is in the board bake (a sleeping gate: the dark Socket; a
 // lit gate: the darker floor); a LIT gate's corner brackets (cyan, breathing on the ring's pulse clock) are
 // stroked here, under the ring, on the redraws that already repaint the ring. A sleeping gate has no brackets and
 // its ring is ink on the plate (`lit: false`); a lit gate's ring is the Pulse ring as before.

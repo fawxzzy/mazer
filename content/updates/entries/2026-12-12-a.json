@@ -1,0 +1,9 @@
+{
+  "id": "2026-12-12-a",
+  "releasedOn": "2026-12-12",
+  "headline": "New maze tiles that change colour",
+  "lines": [
+    "The maze has a new tile look, and its colour shifts as you climb through the level bands.",
+    "A Switch is now a dark tile with cyan arrows, and it never sits at the end of a dead end."
+  ]
+}

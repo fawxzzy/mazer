@@ -190,9 +190,10 @@ export const LEGACY_GUIDE_ROWS: readonly LegacyGuideRow[] = Object.freeze([
     text: 'Open edges wrap: walk off one to come back on the far side.'
   },
   {
-    // MAZER-L10: the bleed gate (Gate D "Pulse ring"). MAZER-VIS-067: the icon is the board's own SLEEPING gate: the pale plate and the ink ring, still.
+    // MAZER-L10: the bleed gate (Gate D "Pulse ring"). The icon is the board's own SLEEPING gate, still: since 2026-12-12
+    // Switch look D "Socket" (a dark hole with the arrows in the lit cyan; it was the pale plate with ink arrows).
     // 2026-12-09 Switch picks: plus the board's asleep halo (switchAsleepLook drawSwitchHalo, still), via the icon registry.
-    // The text still holds (the tile is still pale with two arrows; the glow is extra), so the card body is unchanged.
+    // The text names the Socket look (dark tile, cyan arrows); it is also the first-time Switch card body.
     // First-time cards (spec D1, slice 3): the tile is called "Switch" on screen; this row is also the Switch card's body.
     heading: 'Switch',
     icon: {
@@ -206,7 +207,7 @@ export const LEGACY_GUIDE_ROWS: readonly LegacyGuideRow[] = Object.freeze([
     },
     id: 'bleed-gate',
     // Keys engine (manifest v4, 2026-12-09): on Switch levels a key can sit behind the hidden wrap. The heading names the tile.
-    text: 'The pale tile with two arrows. Walk onto it to open a hidden wrap. A key may wait past it.'
+    text: 'The dark tile with cyan arrows. Walk on it to open a hidden wrap. A key may wait past it.'
   },
   {
     // The locked gate: the twin-star end tile under a padlock until every key is taken. The icon is the board's own dimmed

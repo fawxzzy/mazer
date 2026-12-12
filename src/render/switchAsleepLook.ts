@@ -1,5 +1,5 @@
-// The ASLEEP Switch (not yet walked on), Zac's pick 2026-12-09 (decisions 12 B + F3 D): on a big board the pale plate is
-// easy to miss, so it draws attention to itself two ways.
+// The ASLEEP Switch (not yet walked on), Zac's pick 2026-12-09 (decisions 12 B + F3 D): on a big board the sleeping tile
+// (the pale plate then, the dark Socket since 2026-12-12) is easy to miss, so it draws attention to itself two ways.
 //
 //   Halo (always): a soft tile-shaped glow hugging the plate that slowly swells and fades.
 //   Guide line (now and then): a faint line from the Switch to the two board-edge openings it will make, with small signals
