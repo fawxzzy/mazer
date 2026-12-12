@@ -683,7 +683,7 @@ const WRAP_LOST_RANK_PENALTY = 0.75;
 // maze without a gate still beats an off-window one.
 const GATE_MISSED_RANK_PENALTY = 0.6;
 const GATE_MISSED_TIE_RANK_PENALTY = 0.4;
-// Tiles redesign 2026-12-12: a severe coin flip (tie deviation past FELT_TIE_SEVERE_DEVIATION_PERCENT) ranks behind every
+// Tiles redesign 2026-12-12: on a Switch level, a severe coin flip that carries a Switch (tie deviation past FELT_TIE_SEVERE_DEVIATION_PERCENT) ranks behind every
 // clean on-window landing, a gateless one with the whole ladder shortfall included (0.6 + 0.32): a Switch is worth a mild
 // coin flip (MAZER-GEN-031), never a number that is off by half. Found when the no-Switch-on-a-cap rule let a 52 %
 // coin flip with one Switch outrank five clean gateless landings (desktop level 240, loops test).
@@ -961,7 +961,9 @@ const selectLegacyGeometryBudgetMaze = (
       // A landed maze whose number is a coin flip for the explorer (a looped maze that
       // disagrees with its tie-averaged value) is accepted only after a few more bases.
       tieBiased = distance === 0 && tuned.tieDeviationPercent > FELT_TIE_DEVIATION_LIMIT_PERCENT;
-      tieSevere = tieBiased && tuned.tieDeviationPercent > FELT_TIE_SEVERE_DEVIATION_PERCENT;
+      // Only where a Switch buys the coin flip (a Switch level, this base carries one): every other level ranks as on
+      // main, so a wrap level without Switches keeps its exact geometry (review of #825, 2026-12-12).
+      tieSevere = gateLevel && tuned.pricedBleedGates.length > 0 && tieBiased && tuned.tieDeviationPercent > FELT_TIE_SEVERE_DEVIATION_PERCENT;
     }
     // Rank: off-window by its distance; a coin-flip landing just behind a clean one.
     // A base whose wrap spoke could not join the maze was walled back up (MAZER-GEN-005): it is a plain maze

@@ -81,25 +81,43 @@ describe('Switch cap rule (hand-built board)', () => {
   });
 });
 
-describe('Switch cap rule (shipped play boards)', () => {
-  test('no Switch on a drawn dead-end cap on levels 20-140 (phone 390 and 320 sweep viewports)', () => {
-    let switches = 0;
-    const capped: string[] = [];
-    for (let level = 20; level <= 140; level += 8) {
-      for (const viewport of SHARD_SWEEP_VIEWPORTS) {
-        const seed = shardSweepSeed(level, SHARD_SWEEP_VIEWPORTS.indexOf(viewport), 0);
-        const source = runLegacyMazeGenerationJob(createShippedPlayJobInput(level, viewport, seed)) as LegacyMazeSnapshot;
-        const played = applyLegacyGatedKeys(source, { mode: 'play', hazardLayerOn: true, level });
-        const gates = played.bleedGates ?? [];
-        const worst = resolveLegacyBleedGateHiddenGrid(played.grid, gates);
-        switches += gates.length;
-        for (const gate of gates) {
-          if (openDegree(worst, gate.x, gate.y) <= 1) capped.push(`L${level} ${viewport.name} (${gate.x},${gate.y})`);
-        }
+// One shipped board per level and sweep viewport (the board a player really gets, keys-behind-Switches cut included):
+// the Switch count and every Switch that sits on a drawn dead-end cap in the worst lit state.
+const sweepShippedCaps = (levels: readonly number[]): { switches: number; capped: string[] } => {
+  let switches = 0;
+  const capped: string[] = [];
+  for (const level of levels) {
+    for (const viewport of SHARD_SWEEP_VIEWPORTS) {
+      const seed = shardSweepSeed(level, SHARD_SWEEP_VIEWPORTS.indexOf(viewport), 0);
+      const source = runLegacyMazeGenerationJob(createShippedPlayJobInput(level, viewport, seed)) as LegacyMazeSnapshot;
+      const played = applyLegacyGatedKeys(source, { mode: 'play', hazardLayerOn: true, level });
+      const gates = played.bleedGates ?? [];
+      const worst = resolveLegacyBleedGateHiddenGrid(played.grid, gates);
+      switches += gates.length;
+      for (const gate of gates) {
+        if (openDegree(worst, gate.x, gate.y) <= 1) capped.push(`L${level} ${viewport.name} (${gate.x},${gate.y})`);
       }
     }
+  }
+  return { switches, capped };
+};
+const levelsFrom = (from: number, to: number, step: number): number[] => (
+  Array.from({ length: Math.floor((to - from) / step) + 1 }, (_, i) => from + (i * step))
+);
+
+describe('Switch cap rule (shipped play boards)', () => {
+  test('no Switch on a drawn dead-end cap on levels 20-140 (phone 390 and 320 sweep viewports)', () => {
+    const { switches, capped } = sweepShippedCaps(levelsFrom(20, 140, 8));
     // The sweep must actually meet Switches (the old rule capped most of them).
     expect(switches).toBeGreaterThanOrEqual(10);
     expect(capped).toEqual([]);
   }, 120_000);
+
+  // Review of #825 (P2-5): the late game too, where boards are biggest and carry the most Switches; a cheap stride with
+  // the last level included (scripts/analysis/switch-cap-census.ts sweeps every level 1-300: 0 of 361 on a cap).
+  test('no Switch on a drawn dead-end cap on levels 146-300 (every 14th level, plus 300)', () => {
+    const { switches, capped } = sweepShippedCaps([...levelsFrom(146, 286, 14), 300]);
+    expect(switches).toBeGreaterThanOrEqual(10);
+    expect(capped).toEqual([]);
+  }, 180_000);
 });
