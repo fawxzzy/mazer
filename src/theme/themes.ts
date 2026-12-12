@@ -99,6 +99,15 @@ export const sourceRoles: Readonly<Record<string, keyof MazerThemeTokens>> = Obj
   '#17312e': 'shell', // starlit bevel shade / gate sunken ring
   '#1b3532': 'gateFloor', // starlit gate face
   '#f2fbfa': 'accent', // BLEED_GATE_TILE_BRACKET (idle gate ring)
+  // The shipping tile style (C Keyline, boardKeylineTone.ts KEYLINE_BAND_PALETTES, one tone per difficulty band; pinned
+  // by tests/render/boardKeylineTone.test.ts): floor, rim, lit Switch face, sleeping Switch hollow (BLEED_GATE_TILE_PLATE
+  // is band 2's hollow).
+  '#6f7276': 'corridor', '#babcbd': 'corridorEdge', '#333536': 'gateFloor', '#1c1d1d': 'shell', // tutorial
+  '#4a7e4a': 'corridor', '#a5c4a5': 'corridorEdge', '#223a22': 'gateFloor', '#161f16': 'shell', // starter
+  '#487b74': 'corridor', '#a2c2be': 'corridorEdge', '#213936': 'gateFloor', '#161e1d': 'shell', // explorer
+  '#5a7399': 'corridor', '#b2bccc': 'corridorEdge', '#2a3547': 'gateFloor', '#191d22': 'shell', // navigator
+  '#7667b1': 'corridor', '#beb8d5': 'corridorEdge', '#372e5a': 'gateFloor', '#1d1b28': 'shell', // architect
+  '#9759ad': 'corridor', '#cbb4d4': 'corridorEdge', '#472852': 'gateFloor', '#231926': 'shell', // mythic
   '#f1faf6': 'text', // text.primary
   '#ecfff5': 'text', // legacy text.bright
   '#d7f7ee': 'text', // legacy text.soft

@@ -16,6 +16,7 @@ import type Phaser from 'phaser';
 import { drawBoardMarkers } from './boardTileBake';
 import { BLEED_GATE_LIT, drawBleedGatePlan, resolveBleedGateDrawPlan } from './bleedGateRenderer';
 import { BLEED_GATE_PLATE } from './bleedGateTileLook';
+import { KEYLINE_BAND_PALETTES, KEYLINE_REFERENCE_BAND, resolveKeylineTilePalette, type KeylineTilePalette } from './boardKeylineTone';
 import { DEFAULT_BOARD_TILE_STYLE, boardMaterial, clampBoardDevicePixelRatio, planBoardDockSlices, resolveBoardSwatchColors, resolveBoardTileStyle, type BoardTileStyleId } from './boardTileStyle';
 import { drawChipCell, resolveChipGridGeometry } from './chipTileGraphics';
 import { cyberArcadeMaterial } from './cyberArcadeMaterial';
@@ -59,7 +60,18 @@ export interface MechanicIconEnv {
    * live coach mark passes the frame's tone.
    */
   readonly shardTone?: number;
+  /**
+   * Tiles redesign 2026-12-12: the level of the board the icon stands for. The keyline style's tile, dock and Switch
+   * plate colours follow its difficulty band; omitted = the reference (explorer) band, so static icons stay the same.
+   */
+  readonly boardTileLevel?: number;
 }
+
+/** The keyline tone the icon paints in (null for the other styles). */
+const iconKeyline = (env: MechanicIconEnv): KeylineTilePalette | null => {
+  if (env.boardTileStyle !== 'keyline') return null;
+  return env.boardTileLevel === undefined ? KEYLINE_BAND_PALETTES[KEYLINE_REFERENCE_BAND]! : resolveKeylineTilePalette(env.boardTileLevel);
+};
 
 export const DEFAULT_MECHANIC_ICON_ENV: MechanicIconEnv = Object.freeze({
   boardTileStyle: DEFAULT_BOARD_TILE_STYLE,
@@ -153,7 +165,7 @@ const drawChipCells = (
   cells: ReadonlyArray<{ column: number; row: number }>
 ): void => {
   const geometry = resolveChipGridGeometry({ grid, columns, rows, left, top, cellSize });
-  const colors = resolveBoardSwatchColors(env.boardTileStyle);
+  const colors = resolveBoardSwatchColors(env.boardTileStyle, env.boardTileLevel);
   for (const cell of cells) {
     drawChipCell(asPhaserGraphics(g), geometry, left, top, cell.column, cell.row, colors, 1);
   }
@@ -267,7 +279,7 @@ const WRAP_MIN_CELL = 3;
  * board edge into a dock, a lintel bar on the edge then diminishing chip slices fading outward (boardTileBake.ts
  * paintChipDocks). Every number here comes from resolveBoardTileStyle at this cell size (rim clamp, slice length, gap,
  * radius, lintel, alphas), the slice layout from planBoardDockSlices (the board's shared slice rule), and the colours
- * are the board's dock colours (boardMaterial rim and chip, whatever the tile style), so the two cannot drift.
+ * are the board's dock colours (boardMaterial rim and chip; the band's rim and floor under keyline), so the two cannot drift.
  */
 const resolveWrapDock = (env: MechanicIconEnv, cell: number, count: number) => {
   const style = resolveBoardTileStyle(env.boardTileStyle, cell, env.devicePixelRatio);
@@ -280,16 +292,20 @@ const resolveWrapDock = (env: MechanicIconEnv, cell: number, count: number) => {
 const drawWrapDock = (g: IconGraphics, env: MechanicIconEnv, edgeX: number, centerY: number, cell: number, count: number): void => {
   const { style, spec, slices } = resolveWrapDock(env, cell, count);
   const m = style.material;
+  // Keyline: the board's docks take the band's hue (boardTileBake.ts paintChipDocks), so the icon's do too.
+  const keyline = iconKeyline(env);
+  const dockRim = keyline === null ? m.rim : keyline.rim;
+  const dockChip = keyline === null ? m.chip : keyline.floor;
   const top = centerY - (cell / 2);
   const rim = style.rimWidth;
   for (const slice of slices) {
     const x = edgeX + slice.offset;
-    g.fillStyle(m.rim, slice.alpha);
+    g.fillStyle(dockRim, slice.alpha);
     g.fillRoundedRect(x, top, slice.length, cell, spec.sliceRadius);
-    g.fillStyle(m.chip, slice.alpha);
+    g.fillStyle(dockChip, slice.alpha);
     g.fillRoundedRect(x + rim, top + rim, slice.length - (2 * rim), cell - (2 * rim), Math.max(0, spec.sliceRadius - rim));
   }
-  g.fillStyle(m.rim, 1);
+  g.fillStyle(dockRim, 1);
   g.fillRect(edgeX, top, spec.lintel, cell);
 };
 
@@ -331,12 +347,12 @@ export const SWITCH_ICON = Object.freeze({
 });
 
 /**
- * A switch as the board shows it asleep: the pale plate (a disc, to sit in the round badge), the board's own asleep
+ * A switch as the board shows it asleep: the dark Socket plate (a disc, to sit in the round badge), the board's own asleep
  * halo round it (switchAsleepLook drawSwitchHalo, still: the Reduce Motion share) and the board's own sleeping gate draw.
  */
-const drawSwitchGlyph = (g: IconGraphics, centerX: number, centerY: number, badgeRadius: number): void => {
+const drawSwitchGlyph = (g: IconGraphics, env: MechanicIconEnv, centerX: number, centerY: number, badgeRadius: number): void => {
   const plate = badgeRadius * SWITCH_ICON.plateOfBadge;
-  g.fillStyle(BLEED_GATE_PLATE, 1);
+  g.fillStyle(iconKeyline(env)?.hollow ?? BLEED_GATE_PLATE, 1);
   g.fillCircle(centerX, centerY, plate);
   drawSwitchHalo(g, {
     rect: { x: centerX - plate, y: centerY - plate, width: plate * 2, height: plate * 2 },
@@ -426,7 +442,7 @@ export const drawMechanicIconGlyph = (
     case 'player': drawPlayerGlyph(g, env, centerX, centerY, badgeRadius * MECHANIC_ICON_CELL_OF_BADGE); return;
     case 'trail': drawTrailGlyph(g, env, centerX, centerY, badgeRadius); return;
     case 'wrap': drawWrapGlyph(g, env, centerX, centerY, badgeRadius); return;
-    case 'switch': drawSwitchGlyph(g, centerX, centerY, badgeRadius); return;
+    case 'switch': drawSwitchGlyph(g, env, centerX, centerY, badgeRadius); return;
     case 'shard': drawShardGlyph(g, env, centerX, centerY, cell); return;
     case 'locked-star': drawLockedStarGlyph(g, env, centerX, centerY, cell); return;
     case 'pulse-gate': drawPulseGateGlyph(g, env, centerX, centerY, cell); return;

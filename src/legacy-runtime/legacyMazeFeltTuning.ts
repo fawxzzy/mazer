@@ -257,6 +257,10 @@ export const FILL_MAX_EVALS = 500;
 export const FILL_HALL_ROUNDS = 3;
 export const FILL_SPACING = 2;
 export const FELT_TIE_DEVIATION_LIMIT_PERCENT = 12;
+// A coin flip past this (integer percent) never ships while any clean landing exists: the base search ranks it behind
+// every clean on-window landing, a gateless one included (tiles redesign 2026-12-12; the loops test holds every
+// sampled maze to it).
+export const FELT_TIE_SEVERE_DEVIATION_PERCENT = FELT_TIE_DEVIATION_LIMIT_PERCENT + 8;
 
 const createStream = (seed: number): (() => number) => {
   let state = (Math.imul(seed >>> 0, 0x9e3779b1) ^ 0x85ebca6b) >>> 0 || 1;

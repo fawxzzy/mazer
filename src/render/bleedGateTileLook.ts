@@ -8,10 +8,12 @@
 // The chevrons, slide, pulse rings, halo and colours are not touched here (the dashed ring itself was removed
 // 2026-12-08, bleedGateRenderer.ts).
 //
-// MAZER-VIS-067 "Lit cap" (Zac's pick, 2026-11-23) changes the SLEEPING gate only, so it is easy to spot from
-// across the maze while it still reads as a gate: the tile is a pale mint plate (#DFF7F1) over the whole tile,
-// following the corridor's rounded corners, with the Pulse ring and chevrons in ink (#0B1A18) on it, the ring a
-// little smaller (0.34 of the tile, was 0.36) and the chevrons 10 % larger. The sleeping gate's corner brackets are
+// MAZER-VIS-067 (Zac's pick, 2026-11-23) changes the SLEEPING gate only: one plate over the whole tile, following the
+// corridor's rounded corners, with the Pulse ring and chevrons on it, the ring a little smaller (0.34 of the tile, was
+// 0.36) and the chevrons 10 % larger. Switch D "Socket" (tiles redesign, Zac 2026-12-12) replaced the plate's colours:
+// the plate is a dark hollow (palette.ts BLEED_GATE_TILE_PLATE; the Keyline bake uses its level band's hollow) and the
+// chevrons are the lit cyan, so a sleeping Switch reads as an empty socket waiting to light (was a pale mint plate
+// #DFF7F1 with ink #0B1A18). The sleeping gate's corner brackets are
 // dropped (the plate is the marker). A LIT gate keeps the D look above: the dark floor, the cyan brackets that
 // breathe, the cyan ring and its pulse rings.
 //
@@ -30,14 +32,20 @@
 
 import type { BoardCell, BoardTileGate } from './boardTileBake';
 import { mixBleedGateColor, BLEED_GATE_LIT, BLEED_GATE_PULSE_RATE } from './bleedGateRenderer';
-import { BLEED_GATE_TILE_BRACKET, BLEED_GATE_TILE_FLOOR, BLEED_GATE_TILE_PLATE } from './palette';
+import { BLEED_GATE_TILE_FLOOR, BLEED_GATE_TILE_PLATE } from './palette';
 
 /** D: a LIT gate tile's floor (the chip fill inside the rim). The rim keeps the board's normal lit edge. */
 export const BLEED_GATE_FLOOR = BLEED_GATE_TILE_FLOOR;
-/** MAZER-VIS-067 B "Lit cap": a SLEEPING gate tile's plate, painted over the whole tile (rim included). */
+/**
+ * A SLEEPING gate tile's plate, painted over the whole tile (rim included). Switch D "Socket" (tiles redesign
+ * 2026-12-12): the dark hollow of the reference keyline tone; the keyline board bakes its band's own hollow.
+ */
 export const BLEED_GATE_PLATE = BLEED_GATE_TILE_PLATE;
-/** The colour a lit gate's brackets start from (they mix to the lit cyan as the gate's activation runs 0 -> 1). */
-export const BLEED_GATE_BRACKET_IDLE = BLEED_GATE_TILE_BRACKET;
+/**
+ * The colour a lit gate's brackets start from (they mix to the lit cyan as the gate's activation runs 0 -> 1). Switch D
+ * "Socket": the accent itself, so the brackets come up cyan (was the near-white BLEED_GATE_TILE_BRACKET).
+ */
+export const BLEED_GATE_BRACKET_IDLE = BLEED_GATE_LIT;
 /** C: the corner brackets once the gate is lit (the ring's own lit cyan, token semantic.info #6be8e1). */
 export const BLEED_GATE_BRACKET_LIT = BLEED_GATE_LIT;
 
@@ -151,7 +159,7 @@ export const resolveBleedGateBrackets = (input: {
 
 /**
  * Colour and alpha of a LIT gate's brackets (a sleeping gate has none). At activation 0 (the instant the gate
- * lights): the pale idle colour at full alpha. Lit: the colour mixes to cyan
+ * lights): the idle colour (the lit cyan since Switch D "Socket") at full alpha. Lit: the colour mixes to cyan
  * with the ring's activation and the alpha breathes on the ring's pulse clock (brightest as each pulse ring
  * leaves the gate). Reduce Motion: no breathing.
  */

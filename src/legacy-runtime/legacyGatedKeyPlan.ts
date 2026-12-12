@@ -38,7 +38,10 @@ import { createShardPlacementRules, resolveShardDetourRange, resolveShardPlaceme
 import {
   BLEED_GATE_MIN_PATH_DISTANCE,
   BLEED_GATE_MIN_PATH_DISTANCE_SHARE,
+  areLegacyBleedGatesCapSafe,
+  isLegacyBleedGateTileCapSafe,
   measureBleedGateDistanceField,
+  resolveLegacyBleedGateCapSafetyGrid,
   resolveLegacyBleedGateHiddenGrid
 } from './legacyBleedGates';
 import { bleedGateKey, resolveLegacyBleedGateBorderCells, type LegacyBleedGate } from './legacyBleedGateState';
@@ -112,6 +115,11 @@ const inBoardNeighbors = (grid: Grid, cell: GridPoint): GridPoint[] => (
     { x: cell.x, y: cell.y - 1 },
     { x: cell.x, y: cell.y + 1 }
   ].filter((point) => isOpen(grid, point.x, point.y))
+);
+
+/** The tile just before a dead end on `grid`: it has a neighbour with only one open neighbour. */
+const isSpurTile = (grid: Grid, cell: GridPoint): boolean => (
+  inBoardNeighbors(grid, cell).some((next) => inBoardNeighbors(grid, next).length === 1)
 );
 
 const withWall = (grid: Grid, wall: GridPoint): boolean[][] => (
@@ -394,16 +402,17 @@ const pickSwitchTile = (
   onRoute: (cell: number) => boolean
 ): GridPoint | null => {
   const width = grid[0]?.length ?? 0;
+  const capSafety = resolveLegacyBleedGateCapSafetyGrid(grid);
   let best: { cell: number; off: number; meets: number; dead: number; steps: number } | null = null;
   for (const cell of allowed) {
     const steps = fromField[cell]!;
     if (steps < 1) continue;
+    // HARD (tiles redesign 2026-12-12): never a tile the board draws as a dead-end cap.
+    if (!isLegacyBleedGateTileCapSafe(capSafety, at(width, cell))) continue;
     const off = onRoute(cell) ? 1 : 0;
     const meets = steps >= minSteps ? 0 : 1;
-    const x = cell % width;
-    const y = (cell - x) / width;
-    const open = (isOpen(grid, x - 1, y) ? 1 : 0) + (isOpen(grid, x + 1, y) ? 1 : 0) + (isOpen(grid, x, y - 1) ? 1 : 0) + (isOpen(grid, x, y + 1) ? 1 : 0);
-    const dead = open === 1 ? 0 : 1;
+    // A spur (the tile just before a dead end) ranks like the dead end used to: the Switch is still a destination.
+    const dead = isSpurTile(capSafety, at(width, cell)) ? 0 : 1;
     const wins = best === null
       || off < best.off
       || (off === best.off && meets < best.meets)
@@ -421,8 +430,9 @@ const pickSwitchTile = (
  *   - Off every shortest start-to-star route with every wrap open and with nothing lit, so no player lights it by
  *     accident.
  *   - It pays: the walk through it (unlit to the Switch, then lit to the star) is shorter than the unlit walk.
- *   - Then a dead end (the Switch is a destination), then the shortest walk through it, then farther from the mouths,
- *     then the lowest index.
+ *   - Never a tile the board draws as a dead-end cap (HARD, tiles redesign 2026-12-12).
+ *   - Then the tile just before a dead end (the Switch is a destination), then the shortest walk through it, then
+ *     farther from the mouths, then the lowest index.
  * When no off-route tile meets the distance and pays: the same order over the rest (off route first, then paying,
  * then farthest from the mouths); the solver still checks the board. On an uncut board with every tile allowed this
  * picks the generator's own tile (pinned by a test on shipped boards).
@@ -451,10 +461,13 @@ export const pickStartSideSwitchTile = (
     Math.ceil(BLEED_GATE_MIN_PATH_DISTANCE_SHARE * Math.max(0, hiddenSteps >= 0 ? hiddenSteps : cutWalk))
   );
   const far = litFromStart.length;
+  const capSafety = resolveLegacyBleedGateCapSafetyGrid(nothingLit);
   let best: { cell: number; rank: number[] } | null = null;
   for (const cell of allowed) {
     const reach = unlitFromStart[cell]!;
     if (reach < 1 || cell === goalCell) continue;
+    // HARD (tiles redesign 2026-12-12): never a tile the board draws as a dead-end cap.
+    if (!isLegacyBleedGateTileCapSafe(capSafety, at(width, cell))) continue;
     const distance = fromMouths[cell]! >= 0 ? fromMouths[cell]! : far;
     // As generated: walk to the Switch with nothing lit, then to the star with its wrap open.
     const gatedRoute = litToGoal[cell]! >= 0 ? reach + litToGoal[cell]! : far;
@@ -463,7 +476,7 @@ export const pickStartSideSwitchTile = (
     const off = onLit || onUnlit ? 1 : 0;
     const pays = hiddenSteps < 0 || gatedRoute < hiddenSteps ? 0 : 1;
     const meets = distance >= minDistance && pays === 0 ? 0 : 1;
-    const dead = inBoardNeighbors(nothingLit, at(width, cell)).length === 1 ? 0 : 1;
+    const dead = isSpurTile(capSafety, at(width, cell)) ? 0 : 1;
     const rank = meets === 0 ? [off, 0, dead, gatedRoute, -distance, cell] : [off, 1, pays, -distance, 0, cell];
     if (best === null || lexLess(rank, best.rank)) best = { cell, rank };
   }
@@ -499,7 +512,8 @@ const lexLess = (a: readonly number[], b: readonly number[]): boolean => {
 
 /**
  * The solver checks a plan must pass: solvable, the first `ungated` keys need no Switch, gated key j needs Switch
- * `steps[j].gateIndex`, no Switch deadlocked. Returns the solve, or null.
+ * `steps[j].gateIndex`, no Switch deadlocked, and no Switch on a tile the board draws as a dead-end cap with every
+ * Switch unlit (HARD, tiles redesign 2026-12-12). Returns the solve, or null.
  */
 export const checkLegacyGatedKeyPlan = (
   maze: Pick<LegacyGatedKeyMaze, 'width' | 'start' | 'goal'>,
@@ -509,6 +523,7 @@ export const checkLegacyGatedKeyPlan = (
   keys: readonly GridPoint[],
   ungated: number
 ): LitSolveResult | null => {
+  if (!areLegacyBleedGatesCapSafe(grid, gates)) return null;
   const solve = solveLitState({ width: maze.width, grid, start: maze.start, goal: maze.goal, gates }, keys);
   if (!solve.solvable || solve.deadlocked.length > 0 || keys.length !== ungated + steps.length) return null;
   for (let j = 0; j < steps.length; j += 1) {
