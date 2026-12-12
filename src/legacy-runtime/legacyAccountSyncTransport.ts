@@ -37,6 +37,9 @@ export interface LegacyAccountSyncTransport {
 /** Error code the transport reports when no Supabase client can be built (not configured, unknown project). */
 export const LEGACY_ACCOUNT_SYNC_MISSING_CLIENT = 'missing-client';
 
+/** Error message id when the call itself threw (network, aborted). Internal only: never shown to a player. */
+export const LEGACY_ACCOUNT_SYNC_REQUEST_FAILED = 'request-failed';
+
 /**
  * What the sync does with an error:
  *  - `account`:     28000 account mismatch / no session. Stop for this session; never retry under another account.
@@ -60,14 +63,14 @@ export const createLegacyAccountSyncSupabaseTransport = (): LegacyAccountSyncTra
   rpc: async (name, args) => {
     try {
       const client = await getLegacyAuthClient();
-      if (!client) return { data: null, error: { code: LEGACY_ACCOUNT_SYNC_MISSING_CLIENT, message: 'no client' } };
+      if (!client) return { data: null, error: { code: LEGACY_ACCOUNT_SYNC_MISSING_CLIENT, message: LEGACY_ACCOUNT_SYNC_MISSING_CLIENT } };
       const response = await client.rpc(name, { ...args });
       return {
         data: response.data,
         error: response.error ? { code: response.error.code, message: response.error.message } : null
       };
     } catch {
-      return { data: null, error: { message: 'request failed' } };
+      return { data: null, error: { message: LEGACY_ACCOUNT_SYNC_REQUEST_FAILED } };
     }
   }
 });
