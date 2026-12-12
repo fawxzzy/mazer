@@ -2600,7 +2600,7 @@ const createFrameHarness = (overrides: Record<string, unknown> = {}) => {
     'hasLegacyMenuTitleAnimationPendingFrame', 'drawBackdrop', 'drawStaticBoard',
     'drawBoardPaths', 'drawDynamicBoard', 'drawHud', 'rebuildUi',
     'publishVisualDiagnostics', 'publishRuntimeDiagnostics', 'tickLegacyPresence', 'updateHazardWorldClock',
-    'updateHazardMoments'
+    'updateHazardMoments', 'drawLegacyCoinLayer'
   ];
   for (const name of noops) scene[name] = vi.fn();
   const demo = vi.fn();
