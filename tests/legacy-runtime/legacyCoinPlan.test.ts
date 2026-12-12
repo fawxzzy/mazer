@@ -13,7 +13,7 @@ import {
   resolveCoinEligibleCells
 } from '../../src/legacy-runtime/legacyCoinPlan';
 import { createLegacyCoinRun } from '../../src/legacy-runtime/legacyCoinRun';
-import { COIN_LEDGER_MAX, createLegacyCoinStore, parseCoinStoreRecord, resolveCoinStoreKey } from '../../src/legacy-runtime/legacyCoinStore';
+import { COIN_LEDGER_MAX, COIN_STORE_UNREADABLE_SUFFIX, createLegacyCoinStore, parseCoinStoreRecord, resolveCoinStoreKey } from '../../src/legacy-runtime/legacyCoinStore';
 import { resolveLegacyGatedKeyReservedCells } from '../../src/legacy-runtime/legacyGatedKeyPlan';
 import { applyLegacyGatedKeys } from '../../src/legacy-runtime/legacyGatedKeyRun';
 import type { LegacyMazeSnapshot } from '../../src/legacy-runtime/legacyMaze';
@@ -220,6 +220,59 @@ describe('coin store', () => {
       expect(parseCoinStoreRecord(raw).base).toBe(0);
       expect(parseCoinStoreRecord(raw).ledger).toHaveLength(0);
     }
+  });
+
+  test('one bad part of a readable record is dropped on its own; the good parts and the balance are kept (review #823)', () => {
+    const raw = JSON.stringify({
+      v: 1,
+      base: 40,
+      seq: 2,
+      levels: { 2: 2, 3: 'x', 5: -1 },
+      ledger: [
+        { id: 'L2:1:5', kind: 'grant', amount: 1, level: 2, seq: 1 },
+        { id: 1 },
+        { id: 'L2:1:5', kind: 'grant', amount: 1, level: 2, seq: 1 },
+        { id: 'L2:1:9', kind: 'grant', amount: 1, level: 2, seq: 7 },
+        null
+      ]
+    });
+    const record = parseCoinStoreRecord(raw);
+    expect(record.base).toBe(40);
+    expect(record.ledger.map((e) => e.id)).toEqual(['L2:1:5', 'L2:1:9']);
+    expect(record.levels).toEqual({ 2: 2 });
+    // seq stays above every kept event, so the next bank never reuses one.
+    expect(record.seq).toBe(7);
+    // A bad base reads as 0 without wiping the events.
+    const badBase = parseCoinStoreRecord(JSON.stringify({ v: 1, base: 'nope', seq: 1, levels: {}, ledger: [{ id: 'a', kind: 'grant', amount: 1, level: 2, seq: 1 }] }));
+    expect(badBase.base).toBe(0);
+    expect(badBase.ledger).toHaveLength(1);
+    // Through the store: the balance survives the bad entries and the next bank adds to it.
+    const storage = memoryStorage();
+    storage.setItem(resolveCoinStoreKey('guest'), raw);
+    const store = createLegacyCoinStore({ storage, scope: 'guest' });
+    expect(store.balance()).toBe(42);
+    expect(store.bank('L3:1:1', 3)).toBe(true);
+    expect(createLegacyCoinStore({ storage, scope: 'guest' }).balance()).toBe(43);
+  });
+
+  test('a record unreadable as a whole is copied aside once before the first overwrite (review #823)', () => {
+    const storage = memoryStorage();
+    const key = resolveCoinStoreKey('guest');
+    const aside = `${key}${COIN_STORE_UNREADABLE_SUFFIX}`;
+    storage.setItem(key, '{"v":9,"base":500}');
+    const store = createLegacyCoinStore({ storage, scope: 'guest' });
+    expect(store.balance()).toBe(0);
+    expect(storage.data.get(aside)).toBe('{"v":9,"base":500}');
+    store.bank('L2:1:1', 2);
+    // A later unreadable record never replaces the first copy.
+    storage.setItem(key, 'garbage');
+    createLegacyCoinStore({ storage, scope: 'guest' });
+    expect(storage.data.get(aside)).toBe('{"v":9,"base":500}');
+    // A readable or absent record makes no copy.
+    const clean = memoryStorage();
+    createLegacyCoinStore({ storage: clean, scope: 'guest' }).bank('x', 2);
+    createLegacyCoinStore({ storage: clean, scope: 'guest' });
+    expect(clean.data.has(aside)).toBe(false);
   });
 
   test('the ledger folds into base past its cap and the balance stays exact', () => {

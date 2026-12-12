@@ -15880,7 +15880,8 @@ export class MenuScene extends Phaser.Scene {
       gridSize: resolveLegacyBuildGridSize(mode, playScale, grown, aspectRatio),
       keyCount: this.shards !== null && this.hazardGates !== null
         ? resolveLegacyGatedKeyCount(level, this.resolveLegacyHazardExposureStage(mode, level))
-        : 0
+        : 0,
+      level
     });
     return hudKeepOut === undefined ? grown : { ...grown, hudKeepOut };
   }

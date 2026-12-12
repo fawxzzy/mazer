@@ -8,6 +8,7 @@ import { normalizeLegacyMazeGenerationProfile } from '../../src/legacy-runtime/l
 import { runLegacyMazeGenerationJob } from '../../src/legacy-runtime/legacyMazeGenerationJob';
 import { resolveLegacyMazeRenderFrameFor } from '../../src/legacy-runtime/legacyMazeRenderFrame';
 import { resolveHudCellRect, resolveHudPixelRects, resolveLegacyPlayHudKeepOut } from '../../src/render/hudKeepOutFootprint';
+import { COIN_FIRST_LEVEL } from '../../src/legacy-runtime/legacyCoinPlan';
 
 vi.mock('phaser', () => ({ default: { Renderer: { Canvas: { SetTransform: () => true } } } }));
 
@@ -67,13 +68,13 @@ describe('legacy HUD keep-out: the footprint is the real HUD', () => {
         const keyCount = resolveLegacyGatedKeyCount(level);
         const viewport = { width: vp.width, height: vp.height, browserMobileParity: false };
         const layout = resolveLegacyPlayLayoutForGrid(viewport, input.scale, 50, gridSize.width, gridSize.height);
-        const footprint = resolveLegacyPlayHudKeepOut({ viewport, scale: input.scale, boardScaleSetting: 50, gridSize, keyCount });
+        const footprint = resolveLegacyPlayHudKeepOut({ viewport, scale: input.scale, boardScaleSetting: 50, gridSize, keyCount, level });
         expect(footprint).toBeDefined();
         // Cells sit where the scene draws them: in the render frame (safe-inset board), not at the raw layout board (up to 7 px off).
         const frame = resolveLegacyMazeRenderFrameFor(layout.boardLeft, layout.boardTop, layout.boardWidth, layout.boardHeight, gridSize.width, gridSize.height);
         expect(frame.boardTop).toBeGreaterThan(layout.boardTop);
-        const rects = resolveHudPixelRects(layout, keyCount);
-        // The Menu icon, the coin pill (coins are on for everyone) and the key pill when the level has keys.
+        const rects = resolveHudPixelRects(layout, keyCount, undefined, level);
+        // The Menu icon, the coin pill (coins are on for everyone from level 2) and the key pill when the level has keys.
         expect(rects.length).toBe(keyCount > 0 ? 3 : 2);
         let covered = 0;
         for (let y = 0; y < gridSize.height; y += 1) {
@@ -89,6 +90,25 @@ describe('legacy HUD keep-out: the footprint is the real HUD', () => {
       });
     }
   }
+
+  test('level 1 draws no coin pill, so its footprint has no coin rect and matches the pre-coin footprint (no seed shift at L1)', () => {
+    const viewport = { width: PHONE.width, height: PHONE.height, browserMobileParity: false };
+    const input = createShippedPlayJobInput(1, PHONE, 11);
+    const gridSize = resolveLegacyBuildGridSize('play', input.scale, input.profile, input.aspectRatio);
+    const layout = resolveLegacyPlayLayoutForGrid(viewport, input.scale, 50, gridSize.width, gridSize.height);
+    const keyCount = resolveLegacyGatedKeyCount(1);
+    expect(keyCount).toBe(0);
+    // Only the Menu icon at L1; from COIN_FIRST_LEVEL the coin pill joins.
+    expect(resolveHudPixelRects(layout, keyCount, undefined, 1)).toHaveLength(1);
+    expect(resolveHudPixelRects(layout, keyCount, undefined, COIN_FIRST_LEVEL)).toHaveLength(2);
+    const l1 = resolveLegacyPlayHudKeepOut({ viewport, scale: input.scale, boardScaleSetting: 50, gridSize, keyCount, level: 1 });
+    // The same cells the pre-coin arrangement (no coin pill) gives, so level 1 builds the maze it built before coins.
+    const frame = resolveLegacyMazeRenderFrameFor(layout.boardLeft, layout.boardTop, layout.boardWidth, layout.boardHeight, gridSize.width, gridSize.height);
+    const preCoin = resolveHudPixelRects(layout, keyCount, { keyPill: 'menu', coins: false }, 1)
+      .map((r) => resolveHudCellRect(r, frame, gridSize.width, gridSize.height))
+      .filter((r) => r !== null);
+    expect(l1 ?? []).toEqual(preCoin);
+  });
 
   test('cells are placed where the scene draws them: the render frame, checked against a phone capture', () => {
     // Measured in the running game (390x844 touch emulation, ?previewLevel=100&seed=777): the L100 board is 21x45, its start cell
