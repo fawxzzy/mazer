@@ -44,7 +44,7 @@ Phase is derived: `fresh` (no applied events), `active`, or `abandoned`.
 - Idempotency: `eventId` is caller-owned and deterministic. A repeated `eventId` inside the bounded window (last 64 ids) returns the unchanged record. Ids older than the window are not remembered, so callers must not replay events that old.
 - No wall clock, randomness, or id generation. `runId` and `eventId` are always injected. A source-scan test enforces this, including no direct `localStorage`.
 - Serialization is stable: sorted keys, no whitespace, `{ record, schemaVersion }` envelope.
-- Loading never overwrites. A corrupt payload is copied to `<key>.corrupt` (single slot, size-bounded) and a fresh record is returned; the caller's first applied event replaces the original. A payload from a newer schema yields `unsupported-version` with `writeBlocked: true` and is never overwritten.
+- Loading never overwrites. A corrupt payload is copied to `<key>.corrupt` (single slot, size-bounded) and a fresh record is returned; the caller's first applied event replaces the original. A payload from a newer schema yields `unsupported-version` with `writeBlocked: true` and is never overwritten. A read that throws yields `storage-unavailable` with `persistBlocked: true` (and `writeBlocked: false`): events still apply in memory with `persisted: false`, but the store never calls `setItem`, because the stored record is unknown rather than empty (MAZER-DATA-005). An absent record is `empty` and persists as before.
 - Persisting writes the whole record and verifies it by read-back. A failed write reports `persisted: false`, keeps the in-memory record, and is repaired by the next successful write.
 
 ## Private score inputs

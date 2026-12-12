@@ -1,3 +1,4 @@
+import { readLegacyStorageItem } from '../../legacy-runtime/legacyStorageRead';
 import type { MailSeenState } from './mailTypes';
 import { EMPTY_MAIL_SEEN, mergeMailSeen, parseMailSeen } from './mailUnread';
 
@@ -31,22 +32,32 @@ const defaultStorage = (): MailSeenStorageLike | null => {
   }
 };
 
-export const readMailSeen = (scope: string | null, storage: MailSeenStorageLike | null = defaultStorage()): MailSeenState => {
-  const key = mailSeenKey(scope);
+/** Reads the stored markers; `readFailed` is true when storage threw (the stored value is unknown, not empty). */
+const readMailSeenChecked = (
+  key: string,
+  storage: MailSeenStorageLike | null
+): { readonly readFailed: boolean; readonly state: MailSeenState } => {
   const fromMemory = memory.get(key) ?? EMPTY_MAIL_SEEN;
   if (storage === null) {
-    return fromMemory;
+    return { readFailed: false, state: fromMemory };
+  }
+  const read = readLegacyStorageItem(storage, key);
+  if (!read.ok) {
+    return { readFailed: true, state: fromMemory };
+  }
+  if (read.raw === null) {
+    return { readFailed: false, state: fromMemory };
   }
   try {
-    const raw = storage.getItem(key);
-    if (raw === null) {
-      return fromMemory;
-    }
-    return mergeMailSeen(parseMailSeen(JSON.parse(raw) as unknown), fromMemory);
+    return { readFailed: false, state: mergeMailSeen(parseMailSeen(JSON.parse(read.raw) as unknown), fromMemory) };
   } catch {
-    return fromMemory;
+    return { readFailed: false, state: fromMemory };
   }
 };
+
+export const readMailSeen = (scope: string | null, storage: MailSeenStorageLike | null = defaultStorage()): MailSeenState => (
+  readMailSeenChecked(mailSeenKey(scope), storage).state
+);
 
 /** Writes the later marker per field (never moves backwards) and returns what is now current. */
 export const writeMailSeen = (
@@ -55,9 +66,11 @@ export const writeMailSeen = (
   storage: MailSeenStorageLike | null = defaultStorage()
 ): MailSeenState => {
   const key = mailSeenKey(scope);
-  const merged = mergeMailSeen(readMailSeen(scope, storage), parseMailSeen(next));
+  const current = readMailSeenChecked(key, storage);
+  const merged = mergeMailSeen(current.state, parseMailSeen(next));
   memory.set(key, merged);
-  if (storage !== null) {
+  // A read that threw leaves the stored markers unknown: keep this session in memory and never write over them.
+  if (storage !== null && !current.readFailed) {
     try {
       storage.setItem(key, JSON.stringify(merged));
     } catch {

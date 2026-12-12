@@ -1,3 +1,4 @@
+import { readLegacyStorageItem } from '../legacy-runtime/legacyStorageRead.ts';
 import { getTutorialsForTrigger } from './tutorialRegistry.ts';
 import type { TutorialRegistry, TutorialToken, TutorialTrigger } from './tutorialRegistry.ts';
 
@@ -166,25 +167,32 @@ export const createTutorialAckStore = (options: TutorialAckStoreOptions): Tutori
   const overlay = new Map<string, StoredTutorialAck>();
   let storageError = false;
 
-  const readRaw = (): string | null => {
-    try {
-      return storage.getItem(storageKey);
-    } catch {
+  const readRaw = (): { raw: string | null; readFailed: boolean } => {
+    const read = readLegacyStorageItem(storage, storageKey);
+    if (!read.ok) {
       storageError = true;
-      return null;
+      return { raw: null, readFailed: true };
     }
+    return { raw: read.raw, readFailed: false };
   };
 
   const load = () => {
-    const raw = readRaw();
+    const { raw, readFailed } = readRaw();
     const parsed = parseStoredTutorialAcks(raw);
     const merged: Record<string, StoredTutorialAck> = { ...parsed.acks };
     for (const [tokenId, ack] of overlay) merged[tokenId] = ack;
-    return { raw, parsed, merged };
+    return { raw, parsed, merged, readFailed };
   };
 
-  const persist = (raw: string | null, status: TutorialAckLoadStatus, merged: Record<string, StoredTutorialAck>): boolean => {
+  const persist = (
+    raw: string | null,
+    status: TutorialAckLoadStatus,
+    merged: Record<string, StoredTutorialAck>,
+    readFailed: boolean
+  ): boolean => {
     if (status === 'future-version') return false;
+    // A read that threw says nothing about what is stored: never write a record over it (the overlay keeps this session).
+    if (readFailed) return false;
     try {
       // Keep unreadable bytes recoverable before they are replaced by a clean value.
       if (status === 'recovered' && raw !== null) storage.setItem(corruptBackupKey, raw);
@@ -211,7 +219,7 @@ export const createTutorialAckStore = (options: TutorialAckStoreOptions): Tutori
     },
 
     acknowledge(token) {
-      const { raw, parsed, merged } = load();
+      const { raw, parsed, merged, readFailed } = load();
       const existing = merged[token.id];
       if (token.repeat === 'once' && existing !== undefined && existing.revision >= token.revision) {
         return { changed: false, persisted: false };
@@ -224,7 +232,7 @@ export const createTutorialAckStore = (options: TutorialAckStoreOptions): Tutori
         lastAckedAt: timestamp
       };
       merged[token.id] = next;
-      const persisted = persist(raw, parsed.status, merged);
+      const persisted = persist(raw, parsed.status, merged, readFailed);
       if (persisted) overlay.clear();
       else overlay.set(token.id, next);
       return { changed: true, persisted };

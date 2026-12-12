@@ -1,3 +1,4 @@
+import { readLegacyStorageItem } from '../../legacy-runtime/legacyStorageRead';
 import { isValidUpdateId } from './mailUpdateValidator';
 
 /**
@@ -42,19 +43,29 @@ const union = (a: readonly string[], b: readonly string[]): readonly string[] =>
   [...new Set([...a, ...b])].sort().slice(-MAIL_CLEARED_MAX)
 );
 
-export const readMailCleared = (scope: string | null, storage: MailClearedStorageLike | null = defaultStorage()): ReadonlySet<string> => {
-  const key = mailClearedKey(scope);
+/** Reads the cleared ids; `readFailed` is true when storage threw (the stored list is unknown, not empty). */
+const readMailClearedChecked = (
+  key: string,
+  storage: MailClearedStorageLike | null
+): { readonly ids: ReadonlySet<string>; readonly readFailed: boolean } => {
   const fromMemory = memory.get(key) ?? [];
   if (storage === null) {
-    return new Set(fromMemory);
+    return { ids: new Set(fromMemory), readFailed: false };
+  }
+  const read = readLegacyStorageItem(storage, key);
+  if (!read.ok) {
+    return { ids: new Set(fromMemory), readFailed: true };
   }
   try {
-    const raw = storage.getItem(key);
-    return new Set(raw === null ? fromMemory : union(parseMailCleared(JSON.parse(raw) as unknown), fromMemory));
+    return { ids: new Set(read.raw === null ? fromMemory : union(parseMailCleared(JSON.parse(read.raw) as unknown), fromMemory)), readFailed: false };
   } catch {
-    return new Set(fromMemory);
+    return { ids: new Set(fromMemory), readFailed: false };
   }
 };
+
+export const readMailCleared = (scope: string | null, storage: MailClearedStorageLike | null = defaultStorage()): ReadonlySet<string> => (
+  readMailClearedChecked(mailClearedKey(scope), storage).ids
+);
 
 /** Adds ids to the cleared set (never removes one) and returns what is now cleared. */
 export const addMailCleared = (
@@ -63,9 +74,11 @@ export const addMailCleared = (
   storage: MailClearedStorageLike | null = defaultStorage()
 ): ReadonlySet<string> => {
   const key = mailClearedKey(scope);
-  const merged = union([...readMailCleared(scope, storage)], ids.filter(isValidUpdateId));
+  const current = readMailClearedChecked(key, storage);
+  const merged = union([...current.ids], ids.filter(isValidUpdateId));
   memory.set(key, merged);
-  if (storage !== null) {
+  // A read that threw leaves the stored list unknown: keep this session in memory and never write over it.
+  if (storage !== null && !current.readFailed) {
     try {
       storage.setItem(key, JSON.stringify({ ids: merged }));
     } catch {

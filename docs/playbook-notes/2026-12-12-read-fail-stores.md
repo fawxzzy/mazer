@@ -1,0 +1,8 @@
+# 2026-12-12 - Read-fail stores: a failed read never writes over the stored record (MAZER-DATA-005, MAZER-DATA-006)
+
+- WHAT changed: new `src/legacy-runtime/legacyStorageRead.ts` (`readLegacyStorageItem`: stored / absent / read FAILED). The endless checkpoint store (`persistBlocked` on the load result, no `setItem` after a failed read, events still apply in memory with `persisted: false`), the rating prompt gate (per-account `unreadable` set, memory keeps the session, writes resume once a read works and merge keeps the further-along facts), the hazard exposure record, the tutorial acknowledgement store and the Mail seen and cleared markers use it. The pinned checkpoint test ("throwing storage degrades...") keeps its assertions and gains a stricter sibling: a read that fails while writes work never overwrites.
+- WHY it changed: same class as the coin store in #828. A thrown `getItem` was folded into an empty record and the next write replaced whatever the browser still held.
+- Rule: a storage wrapper that cannot read its record must not write one; "could not look" is not "nothing there". Corrupt (readable but unparseable) payloads are still recovered as before.
+- Failure Mode: read-modify-write stores whose read catch returns the empty value. Open siblings (follow-ups, not fixed here): progression state, maze cycle telemetry history, remote completion outbox, game toggle settings.
+- Evidence: `tests/legacy-runtime/legacyReadFailStores.test.ts` (getItem throws, setItem spy never called, plus a control for each that an absent record still writes); `tests/reset/legacy-endless-checkpoint-store.test.ts`; tsc.
+- Status: source only until merged and deployed.
