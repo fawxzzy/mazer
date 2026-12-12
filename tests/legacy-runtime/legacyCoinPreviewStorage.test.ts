@@ -32,4 +32,16 @@ describe('preview writes nothing', () => {
     expect(store.balance()).toBe(1);
     expect(store.persisted).toBe(false);
   });
+
+  test('a read that throws while writes work stays memory-only and never overwrites the stored balance', () => {
+    const writes: string[] = [];
+    const readFails = { getItem: () => { throw new Error('denied'); }, setItem: (_k: string, v: string) => { writes.push(v); } };
+    const store = createLegacyCoinStore({ storage: readFails, scope: 'guest' });
+    expect(store.persisted).toBe(false);
+    expect(store.bank('a', 2)).toBe(true);
+    expect(store.bank('b', 2)).toBe(true);
+    expect(store.balance()).toBe(2);
+    expect(store.persisted).toBe(false);
+    expect(writes).toEqual([]);
+  });
 });
