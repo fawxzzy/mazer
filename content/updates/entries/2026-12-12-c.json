@@ -4,7 +4,7 @@
   "headline": "Coins follow your account",
   "lines": [
     "Signed in, your coins and the tips you have seen now save to your account.",
-    "Coins from this device join your account once. A coin is never counted twice.",
+    "Coins you earned signed in on this device join your account once.",
     "Offline, everything saves on this device and catches up when you reconnect."
   ]
 }
