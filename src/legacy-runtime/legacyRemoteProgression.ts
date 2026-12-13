@@ -11,6 +11,7 @@ import {
   readLegacyAuthSessionSnapshot
 } from './legacyAuth';
 import type { LegacyAuthSessionSnapshot } from './legacyAuth';
+import { adoptLegacyGuestCoins } from './legacyCoinSync';
 import {
   LEGACY_DEFAULTS,
   type LegacySettings
@@ -523,6 +524,8 @@ export const bootstrapLegacyRemoteAccountState = async (
   const localProgression = !hasProgressionCycles(accountProgression) && hasProgressionCycles(guestProgression)
     ? guestProgression
     : accountProgression;
+  // The guest's progress becomes the account's: its coins move with it (MAZER-ECON-002 coin sync, union by coin id).
+  if (localProgression === guestProgression) adoptLegacyGuestCoins(storage, snapshot.userId);
   const localSettings = readLegacyGameToggleSettings(settingsStorage, LEGACY_DEFAULTS);
   const metadata = readAccountSyncMetadata(storage, snapshot.userId);
   const hasPendingCompletions = readRemoteCompletionOutbox(completionOutboxStorage).entries.length > 0;

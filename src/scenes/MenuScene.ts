@@ -7988,7 +7988,8 @@ export class MenuScene extends Phaser.Scene {
       level,
       avoid: this.resolveLegacyMenuDemoShardCells(),
       storage: this.resolveBrowserLocalStorage(),
-      scope: resolveLegacyAuthStorageScope({ userId: this.authSnapshot?.userId ?? null })
+      scope: resolveLegacyAuthStorageScope({ userId: this.authSnapshot?.userId ?? null }),
+      account: { snapshot: this.authSnapshot ?? null, preview: this.levelPreviewStorage !== null }
     });
     if (count > 0) {
       noteLegacyFirstTimeCoinTouch(this, 'coin-level-start');

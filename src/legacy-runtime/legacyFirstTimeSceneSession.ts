@@ -11,10 +11,13 @@ import { resolveLegacyAuthStorageScope } from './legacyAuth';
 import type { FirstTimeCardId } from './legacyFirstTimeCards';
 import { createLegacyFirstTimeSession, type LegacyFirstTimeSession } from './legacyFirstTimeSession';
 import { mergeLegacyFirstTimeGuestRecord } from './legacyFirstTimeStore';
+import { resolveLegacyFirstTimeAccountSync } from './legacyAccountSync';
+import { writeFirstTimeReplay, type LegacyFirstTimeAccountSync } from './legacyFirstTimeSync';
+import type { LegacyAuthSessionSnapshot } from './legacyAuth';
 
 /** The scene members the session reads (structural: MenuScene keeps them private). */
 export interface LegacyFirstTimeSessionSceneView {
-  readonly authSnapshot?: { userId?: string | null } | null;
+  readonly authSnapshot?: { userId?: string | null; status?: LegacyAuthSessionSnapshot['status'] } | null;
   resolveBrowserLocalStorage?(): TutorialStorage | undefined;
   /** The hazard exposure record (auth-scoped); null/absent while the hazard layer is off. */
   readonly hazardOnboarding?: { record(): { readonly introsShown: readonly HazardUnitKind[] } } | null;
@@ -72,12 +75,48 @@ export const resolveLegacyFirstTimeSceneSession = (scene: object): LegacyFirstTi
     // R5: the old shard hint / Pulse Gate intro card in the (auth-scoped) hazard exposure record counts as seen.
     isSeenElsewhere: (card) => isLegacyFirstTimeCardSeenByHazardRecord(card.id, view.hazardOnboarding?.record().introsShown)
   });
+  let result = session;
   if (session.enabled && !session.preview) {
     const storage = view.resolveBrowserLocalStorage?.();
     if (storage) mergeLegacyFirstTimeGuestRecord(storage, scope);
+    result = withLegacyFirstTimeAccountSync(session, resolveLegacyFirstTimeAccountSync({
+      snapshot: view.authSnapshot?.status !== undefined && view.authSnapshot.userId !== undefined
+        ? { status: view.authSnapshot.status, userId: view.authSnapshot.userId }
+        : null,
+      preview: session.preview,
+      storage,
+      scope
+    }), storage);
   }
-  sceneSessions.set(scene, { scope, session });
-  return session;
+  sceneSessions.set(scene, { scope, session: result });
+  return result;
+};
+
+/**
+ * Account sync for the first-time record (MAZER-ECON-002, Zac 2026-12-12: cards follow the account). With no sync (guest,
+ * preview, sync off) the session is returned unchanged. Otherwise a level start asks for a sync (throttled; it pushes what
+ * changed and pulls the account's markers) and "Show tips again" also writes the replay time, so the cleared cards stay
+ * cleared on this device instead of coming back from the account (legacyFirstTimeSync.ts).
+ */
+export const withLegacyFirstTimeAccountSync = (
+  session: LegacyFirstTimeSession,
+  sync: LegacyFirstTimeAccountSync | null,
+  storage: TutorialStorage | null | undefined
+): LegacyFirstTimeSession => {
+  if (sync === null) return session;
+  sync.schedule();
+  return {
+    ...session,
+    startLevel: (nowMs) => {
+      const event = session.startLevel(nowMs);
+      sync.schedule();
+      return event;
+    },
+    showTipsAgain: () => {
+      writeFirstTimeReplay(storage, sync.scope, new Date().toISOString());
+      session.showTipsAgain();
+    }
+  };
 };
 
 /** Scene shutdown: the next scene starts a fresh session. */

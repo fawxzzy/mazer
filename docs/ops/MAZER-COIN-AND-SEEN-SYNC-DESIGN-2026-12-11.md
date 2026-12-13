@@ -208,6 +208,44 @@ The privacy/data page should mention "coin balance and tutorial progress are sav
 - **PostgreSQL 17.6 on production, 17.9 on scratch.** Minor releases of 17 share catalog and SQL semantics; nothing
   here uses a feature changed between them. The fresh preimage records the live version again.
 
+## 10c. Client as built (2026-12-12, branch claude/coin-sync-app-20261212)
+
+Modules: `src/legacy-runtime/legacyAccountSyncTransport.ts` (the three RPC calls through `getLegacyAuthClient()`,
+error classes), `legacyCoinSync.ts`, `legacyFirstTimeSync.ts`, `legacyAccountSync.ts` (gate + per-account registry).
+The pure stores (`legacyCoinStore.ts`, `legacyFirstTimeStore.ts`) are unchanged.
+
+- **Gate (all must hold):** signed-in account the progression code accepts, remote progression on, not Level Preview,
+  no `?accountSync=off`, build default `LEGACY_ACCOUNT_SYNC_BUILD_DEFAULT = true`. Otherwise the scene gets today's
+  device store and no transport object is built, so a guest makes no new network call (tested).
+- **Coin merge rule = union by coin id** (the server primary key). On first sign-in on a device the account's local
+  ledger is copied once into the queue (`mazer.coins.sync.v1:user:<id>`, `migrated: true`); the ledger's folded `base`
+  (entries beyond the 400-entry cap, no ids left) becomes `legacyBase`, counted on that device only because the server
+  cannot dedupe coins with no id. Displayed balance: the device balance until the first server answer, then
+  `server.balance + queued coins + legacyBase`. A push answer replaces the server balance and removes the answered ids
+  in the same write, so a coin is never counted twice; replaying a coin id answers `duplicate`. Per-level count shown
+  to the coin plan = max(device count, server count + queued on that level).
+- **Statuses:** `applied`, `duplicate`, `quota`, `invalid` leave the queue (quota/invalid settle the balance down to
+  the server number, as section 10 says); `level_ahead`, `rate_limited` stay queued and retry in 5 min.
+- **Triggers:** a maze install (at most one state read per 60 s per account), a bank (1.5 s debounce), the browser
+  `online` event. Calls are split to at most 100 coins / 200 markers and under the 16384-byte limit measured in the
+  server's `jsonb::text` form (`countLegacyAccountSyncBatch`), so a full queue never earns a 22023. Deviation from section 10: there is no explicit "after the completion outbox" ordering; a coin sent
+  before `player_level` catches up answers `level_ahead` and is retried, so nothing is lost.
+- **Failures:** network / 5xx / unknown = back off 2 s to 5 min with jitter, coins stay local and queued. 28000
+  (account mismatch) or a missing function (PGRST202 / 42883) = stop for this page load, keep everything local. A 22023
+  payload refusal also stops (a bug, never retried in a loop). No error is shown on screen and nothing is logged.
+- **Storage that throws on the first read** = memory only for the whole page: no migration, no writes (tested).
+- **Guest coins on sign-in:** moved into the account ledger only when guest progression is adopted
+  (`bootstrapLegacyRemoteAccountState`), guest record emptied only after the account write persisted.
+- **Seen markers:** union, revision max. Pushed markers are remembered in `mazer.firsttime.sync.v1:user:<id>`, so only
+  changes are sent; pulled markers merge as revision max, first-seen min. A record the store marks `future-version` or
+  `recovered` is never pushed from or written over.
+- **Reset and "Show tips again":** device behaviour is unchanged (spec D7: the cards show again on this device). The
+  account keeps its markers (server reset never touched them). The reset and Show tips again write
+  `mazer.firsttime.replay.v1:user:<id>` = now; a pull skips markers first seen at or before that time, so the cleared
+  cards do not come straight back from the account. Coins are never cleared by a reset, on the device or the account.
+- **Known limits:** `legacyBase` coins show on their own device only; a device clock far off the server clock moves
+  the replay cut; another device's reset does not replay cards here (open decision 6 below).
+
 ## 11. OPEN DECISIONS (Zac)
 
 1. **Seen markers on reset.** Recommend: survive reset for signed-in players (spec D7 says reset clears). If cleared
@@ -222,6 +260,10 @@ The privacy/data page should mention "coin balance and tutorial progress are sav
    level) sees the balance settle down to the server number after sync. The generous curve keeps this rare for one
    device. Recommend as proposed.
 5. **Coin reset semantics.** Recommend A (keep balance and quota).
+6. **(added 2026-12-12 with the client) Reset across devices.** The client keeps today's device behaviour: a reset or
+   Show tips again replays the cards on the device where it was pressed only; the player's other devices keep their
+   cards hidden. Recommend keeping it (no server clear RPC). Alternative: a v2 server replay time so every device
+   replays.
 
 ## 12. Risks
 

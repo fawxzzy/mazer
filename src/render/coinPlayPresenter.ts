@@ -6,15 +6,17 @@
  * It does not depend on the hazard / shard presenter: coins stand alone, and never force the dynamic board or trail to
  * rebuild (the board coins are sprites on one shared spin frame; see coinSpinSprites.ts).
  *
- * Balance seam: the balance and the first-time card are DEVICE-LOCAL (legacyCoinStore.ts, localStorage). Account sync plugs in
- * behind the LegacyCoinStore interface (createLegacyCoinStore is the one factory this presenter calls); nothing here talks to a
- * server.
+ * Balance seam: the store comes from createLegacyCoinStoreForScene (legacyAccountSync.ts). A guest, a Level Preview or a build
+ * with sync off gets the plain DEVICE-LOCAL store (legacyCoinStore.ts, no network); an eligible signed-in player gets the account
+ * store (legacyCoinSync.ts: the same device ledger, with the balance following the account). Nothing here talks to a server.
  */
 import type Phaser from 'phaser';
 import { resolveLegacyHeaderControlFrame } from '../legacy-runtime/legacyHeaderControl';
 import { createLegacyCoinRun, type LegacyCoinPickup, type LegacyCoinRun } from '../legacy-runtime/legacyCoinRun';
 import { COIN_FIRST_LEVEL, type CoinPlanMaze } from '../legacy-runtime/legacyCoinPlan';
-import { createLegacyCoinStore, type CoinStoreStorage, type LegacyCoinStore } from '../legacy-runtime/legacyCoinStore';
+import type { CoinStoreStorage, LegacyCoinStore } from '../legacy-runtime/legacyCoinStore';
+import { createLegacyCoinStoreForScene } from '../legacy-runtime/legacyAccountSync';
+import type { LegacyAuthSessionSnapshot } from '../legacy-runtime/legacyAuth';
 import { CoinSceneLayer, type CoinHudFrame } from './coinSceneLayer';
 import { resolveCoinSpinIndex } from './coinSpin';
 import { createCoinSpinIcons, type CoinSpinIcons } from './coinSpinSprites';
@@ -45,6 +47,8 @@ export interface CoinInstallOptions {
   readonly storage?: CoinStoreStorage | null;
   /** `user:<id>` or `guest`. */
   readonly scope: string;
+  /** The scene's auth snapshot and preview state: an eligible signed-in, non-preview player's balance follows the account. Omit = device-local. */
+  readonly account?: { readonly snapshot: Pick<LegacyAuthSessionSnapshot, 'status' | 'userId'> | null; readonly preview: boolean };
 }
 
 export interface CoinFrameInput {
@@ -108,7 +112,12 @@ export class CoinPlayPresenter {
 
   /** A new maze is final (after the keys): plan and show its coins. Returns the number of coins on the board. */
   install(maze: CoinPlanMaze, options: CoinInstallOptions): number {
-    this.store = createLegacyCoinStore({ storage: options.storage ?? null, scope: options.scope });
+    this.store = createLegacyCoinStoreForScene({
+      storage: options.storage ?? null,
+      scope: options.scope,
+      snapshot: options.account?.snapshot ?? null,
+      preview: options.account?.preview ?? true
+    });
     this.layer.reset();
     return this.run.install(maze, {
       level: options.level,
