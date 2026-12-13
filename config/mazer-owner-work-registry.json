@@ -4,21 +4,21 @@
   "boardId": "discordos:project-feedback:mazer",
   "owner": "mazer",
   "state": "active",
-  "updatedAt": "2026-12-12T20:34:26.000Z",
+  "updatedAt": "2026-12-13T01:01:56.000Z",
   "provenance": {
     "immutableParent": "182d86a062b74d720c521e7451153d6e51257b19",
     "immutableParentTree": "450915cc55f2949bbfe66bd9c53c0a63eff2783c",
-    "stableIdentityCount": 385,
+    "stableIdentityCount": 391,
     "researchCandidateImportCount": 0,
     "discordosRole": "provenance-and-board-identity-only",
-    "openCardCount": 157,
-    "completedCardCount": 97,
+    "openCardCount": 161,
+    "completedCardCount": 99,
     "deferredCardCount": 23,
     "harvest": "2026-11-10 owner-requested backfill: cards harvested from the owner tracker, final audit ledger, the previous board reconciliation, merged and open pull requests, chat closeouts and project notes; internal-only and unevidenced items were left out.",
     "boardSync": {
-      "at": "2026-12-12T20:34:26.000Z",
-      "appliedEventCount": 684,
-      "lastEventId": "8e9171f40646"
+      "at": "2026-12-13T01:01:56.000Z",
+      "appliedEventCount": 694,
+      "lastEventId": "0d61a5b42eff"
     },
     "archivedCardCount": 108
   },
@@ -2369,11 +2369,11 @@
     {
       "id": "MAZER-ECON-002",
       "status": "review",
-      "updatedAt": "2026-12-12T20:34:26.000Z",
+      "updatedAt": "2026-12-13T01:01:31.000Z",
       "sourceId": "mazer-owner-work-registry",
       "sourceRef": "config/mazer-owner-work-registry.json#MAZER-ECON-002",
       "title": "Add coin pickups, inventory and a data-driven cosmetic catalog",
-      "description": "Three board cards cover maze coin pickups as cosmetic currency, an inventory with cosmetic unlocks, and a data-driven theme catalog. No code exists for coins or inventory at base. Awaiting the economy contract decision. Board update 2026-11-14: Deferred 2026-11-14: waits on the economy contract. Board update 2026-12-12: Coin slice live in build r4po3nh3b (stamp e5b2035fcc37 in the live bundle): PR 823 (e5b2035f) merged and deployed, Mail text Gold coins in the maze (entry 2026-12-12-b) in the live catalog. PR 828 (e287e3b8: coin store memory-only after a failed first read, stale coin comments fixed) is merged but NOT in that build yet. Headless only, nothing on a real phone; a phone check is open. PR #823 merged (e5b2035f), PR #828 merged (e287e3b8). Deployed: production build r4po3nh3b. Checked only in headless Chromium, not on a real phone.",
+      "description": "Three board cards cover maze coin pickups as cosmetic currency, an inventory with cosmetic unlocks, and a data-driven theme catalog. No code exists for coins or inventory at base. Awaiting the economy contract decision. Board update 2026-12-12: Coin slice live in build r4po3nh3b (stamp e5b2035fcc37 in the live bundle): PR 823 (e5b2035f) merged and deployed, Mail text Gold coins in the maze (entry 2026-12-12-b) in the live catalog. PR 828 (e287e3b8: coin store memory-only after a failed first read, stale coin comments fixed) is merged but NOT in that build yet. Headless only, nothing on a real phone; a phone check is open. PR #823 merged (e5b2035f), PR #828 merged (e287e3b8). Deployed: production build r4po3nh3b. Checked only in headless Chromium, not on a real phone. Board update 2026-12-13: Coin account sync live in build 4pa93ytd6: signed-in coins and seen first-time cards follow the account. Phone check pending. PR #831 merged (ab9bb96d). Deployed: production build 4pa93ytd6. Checked only in headless Chromium, not on a real phone. Board update 2026-12-13: Coin store no longer writes after a failed read; first live in build 4pa93ytd6 (an earlier event listed it under r4po3nh3b by mistake). PR #828 merged (e287e3b8). Deployed: production build 4pa93ytd6. Checked only in headless Chromium, not on a real phone.",
       "cardType": "feature",
       "priority": "low",
       "dependencies": [
@@ -6884,12 +6884,12 @@
     },
     {
       "id": "MAZER-DATA-005",
-      "status": "planning",
-      "updatedAt": "2026-12-12T20:34:26.000Z",
+      "status": "completed",
+      "updatedAt": "2026-12-13T01:01:35.000Z",
       "sourceId": "mazer-owner-work-registry",
       "sourceRef": "config/mazer-owner-work-registry.json#MAZER-DATA-005",
       "title": "Endless checkpoint store: a failed read must not let a later write replace the record",
-      "description": "A read-failed load in the endless checkpoint store returns a fresh record with writes not blocked, so a later write can replace the stored record. A test pins today's behaviour, so this is a design choice. Found while fixing the coin store in PR 828 (e287e3b8).",
+      "description": "A read-failed load in the endless checkpoint store returns a fresh record with writes not blocked, so a later write can replace the stored record. A test pins today's behaviour, so this is a design choice. Found while fixing the coin store in PR 828 (e287e3b8). Board update 2026-12-13: Endless checkpoint store: a failed read no longer lets a later write replace the record. Live in build 4pa93ytd6. PR #830 merged (03839b02). Deployed: production build 4pa93ytd6. No device surface.",
       "cardType": "bug",
       "priority": "medium",
       "dependencies": [],
@@ -6901,12 +6901,12 @@
     },
     {
       "id": "MAZER-DATA-006",
-      "status": "planning",
-      "updatedAt": "2026-12-12T20:34:26.000Z",
+      "status": "completed",
+      "updatedAt": "2026-12-13T01:01:39.000Z",
       "sourceId": "mazer-owner-work-registry",
       "sourceRef": "config/mazer-owner-work-registry.json#MAZER-DATA-006",
       "title": "Rating prompt record: a failed read falls back to a fresh record that a write can replace",
-      "description": "In the rating prompt record a failed read falls back to a fresh record, and a later write replaces the stored one. Minor: worst case the prompt state resets. Same pattern as the coin store fixed in PR 828 (e287e3b8).",
+      "description": "In the rating prompt record a failed read falls back to a fresh record, and a later write replaces the stored one. Minor: worst case the prompt state resets. Same pattern as the coin store fixed in PR 828 (e287e3b8). Board update 2026-12-13: Rating prompt record: a failed read no longer lets a later write replace it. Live in build 4pa93ytd6. PR #830 merged (03839b02). Deployed: production build 4pa93ytd6. No device surface.",
       "cardType": "bug",
       "priority": "low",
       "dependencies": [],
@@ -6965,6 +6965,108 @@
         "Rule 8 and the other seed-pinned some-board-has-property tests search a small level and seed list and assert at least N matches.",
         "A HUD footprint change no longer breaks those tests without a real generation regression.",
         "A short note in the test helper or docs says to search a list, not one seed."
+      ]
+    },
+    {
+      "id": "MAZER-DATA-007",
+      "status": "planning",
+      "updatedAt": "2026-12-13T01:01:56.000Z",
+      "sourceId": "mazer-owner-work-registry",
+      "sourceRef": "config/mazer-owner-work-registry.json#MAZER-DATA-007",
+      "title": "Progression state: a failed read can let a write replace the core level record",
+      "description": "The progression state reader and the cycle record writers fall back to a fresh record when getItem throws, and a later write replaces the stored level record. Same class as the coin store (PR 828) and the five stores fixed in PR 830. The fix needs the MenuScene wiring to read the failed-read flag, so it needs its own lane.",
+      "cardType": "bug",
+      "priority": "medium",
+      "dependencies": [],
+      "acceptanceCriteria": [
+        "A failed read leaves the stored progression record untouched by later writes in the session.",
+        "A test covers getItem throwing then a cycle write with setItem never called.",
+        "A normal first read with no stored record still starts a fresh record as before."
+      ]
+    },
+    {
+      "id": "MAZER-DATA-008",
+      "status": "planning",
+      "updatedAt": "2026-12-13T01:01:56.000Z",
+      "sourceId": "mazer-owner-work-registry",
+      "sourceRef": "config/mazer-owner-work-registry.json#MAZER-DATA-008",
+      "title": "Remote completion outbox: a failed read could drop unsent completions",
+      "description": "The remote completion outbox enqueue and remove steps rebuild the outbox from a read that can fail, so an unsent completion could be replaced. Callers read persisted:false today. Needs a small design for what callers do on a blocked write.",
+      "cardType": "bug",
+      "priority": "medium",
+      "dependencies": [],
+      "acceptanceCriteria": [
+        "After a failed read the outbox keeps unsent completions in memory and never replaces the stored list.",
+        "A test covers getItem throwing then enqueue and remove with setItem never called.",
+        "Callers that read persisted:false have a written behaviour."
+      ]
+    },
+    {
+      "id": "MAZER-DATA-009",
+      "status": "planning",
+      "updatedAt": "2026-12-13T01:01:56.000Z",
+      "sourceId": "mazer-owner-work-registry",
+      "sourceRef": "config/mazer-owner-work-registry.json#MAZER-DATA-009",
+      "title": "Game toggle settings: the menu writes defaults back after a failed read",
+      "description": "The game toggle preferences and the menu scene write the default toggle set back after a read that threw, replacing the stored toggles. Low impact (a few switches reset). MenuScene is a hot file, so it needs its own lane.",
+      "cardType": "bug",
+      "priority": "low",
+      "dependencies": [],
+      "acceptanceCriteria": [
+        "A failed read leaves the stored toggles untouched by later writes in the session.",
+        "A test covers getItem throwing then a toggle write with setItem never called.",
+        "The menu still shows defaults in memory after a failed read."
+      ]
+    },
+    {
+      "id": "MAZER-DATA-010",
+      "status": "planning",
+      "updatedAt": "2026-12-13T01:01:56.000Z",
+      "sourceId": "mazer-owner-work-registry",
+      "sourceRef": "config/mazer-owner-work-registry.json#MAZER-DATA-010",
+      "title": "Maze cycle telemetry: a failed read can replace the local learning record",
+      "description": "The maze cycle telemetry store falls back to an empty record after a failed read and a later write replaces the stored one. Local learning data only, no player-facing state, so low priority.",
+      "cardType": "bug",
+      "priority": "low",
+      "dependencies": [],
+      "acceptanceCriteria": [
+        "A failed read leaves the stored telemetry untouched by later writes in the session.",
+        "A test covers getItem throwing then a write with setItem never called.",
+        "A normal first read with no stored record still starts a fresh record as before."
+      ]
+    },
+    {
+      "id": "MAZER-ECON-005",
+      "status": "planning",
+      "updatedAt": "2026-12-13T01:01:56.000Z",
+      "sourceId": "mazer-owner-work-registry",
+      "sourceRef": "config/mazer-owner-work-registry.json#MAZER-ECON-005",
+      "title": "Coin sync: a second device can briefly over-show an already-banked coin",
+      "description": "Until the first server answer the shown balance is the device balance, so a coin that another device already banked can show twice on a second device for a moment. It corrects itself on the first push answer; no coin is lost or double counted in the stored balance.",
+      "cardType": "bug",
+      "priority": "low",
+      "dependencies": [],
+      "acceptanceCriteria": [
+        "The shown balance never counts a coin twice, including before the first server answer, or the brief over-show is accepted and written down with the measured window.",
+        "A test covers a second device holding the same coin id as a banked coin.",
+        "The coin HUD and pickup look stay identical."
+      ]
+    },
+    {
+      "id": "MAZER-ECON-006",
+      "status": "planning",
+      "updatedAt": "2026-12-13T01:01:56.000Z",
+      "sourceId": "mazer-owner-work-registry",
+      "sourceRef": "config/mazer-owner-work-registry.json#MAZER-ECON-006",
+      "title": "Account sync for the shard unlock notice, tutorial acks and the endless checkpoint",
+      "description": "The shard unlock notice and the tutorial acks are seen markers that can ride the existing seen-marker sync. The endless checkpoint is progress-like and needs a server table. Dark mode, floating anchor, watch-pass preferences and mail cleared stay on the device on purpose.",
+      "cardType": "feature",
+      "priority": "low",
+      "dependencies": [],
+      "acceptanceCriteria": [
+        "Shard notice and tutorial acks are sent as seen markers or the card records why they are not.",
+        "The endless checkpoint design names its server table and merge rule before any build.",
+        "Device-only stores stay device-only."
       ]
     }
   ]
