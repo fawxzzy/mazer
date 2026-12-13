@@ -3,17 +3,17 @@
   "generatedFrom": {
     "registry": "config/mazer-owner-work-registry.json",
     "ledger": "config/mazer-work-ledger.json",
-    "registryUpdatedAt": "2026-12-12T20:34:26.000Z",
+    "registryUpdatedAt": "2026-12-13T01:01:56.000Z",
     "boardSync": {
-      "at": "2026-12-12T20:34:26.000Z",
-      "appliedEventCount": 684,
-      "lastEventId": "8e9171f40646"
+      "at": "2026-12-13T01:01:56.000Z",
+      "appliedEventCount": 694,
+      "lastEventId": "0d61a5b42eff"
     }
   },
   "counters": {
-    "total": 385,
-    "open": 157,
-    "completed": 205,
+    "total": 391,
+    "open": 161,
+    "completed": 207,
     "deferred": 23,
     "buckets": {
       "needs-you": 32,
@@ -21,9 +21,9 @@
       "blocked": 9,
       "ready": 1,
       "in-progress": 3,
-      "unclassified": 20,
+      "unclassified": 24,
       "deferred": 23,
-      "completed": 205
+      "completed": 207
     },
     "needsYou": {
       "decisions": 5,
@@ -33,7 +33,7 @@
       "device": 11,
       "headless": 104,
       "source-only": 35,
-      "no-device-surface": 55,
+      "no-device-surface": 57,
       "unrecorded": 0
     },
     "blockedByGroup": {
@@ -2411,6 +2411,28 @@
     ],
     "no-device-surface": [
       {
+        "id": "MAZER-DATA-006",
+        "title": "Rating prompt record: a failed read falls back to a fresh record that a write can replace",
+        "status": "completed",
+        "priority": "low",
+        "date": "2026-12-13",
+        "tier": "no-device-surface",
+        "prs": "#828, #830",
+        "deployedBuild": "4pa93ytd6",
+        "updatedAt": "2026-12-13T01:01:39.000Z"
+      },
+      {
+        "id": "MAZER-DATA-005",
+        "title": "Endless checkpoint store: a failed read must not let a later write replace the record",
+        "status": "completed",
+        "priority": "medium",
+        "date": "2026-12-13",
+        "tier": "no-device-surface",
+        "prs": "#828, #830",
+        "deployedBuild": "4pa93ytd6",
+        "updatedAt": "2026-12-13T01:01:35.000Z"
+      },
+      {
         "id": "MAZER-PWA-012",
         "title": "Correct the update path note on when the mode select and notice chunks load",
         "status": "completed",
@@ -4072,8 +4094,15 @@
   ],
   "unclassified": [
     {
-      "id": "MAZER-DATA-005",
-      "title": "Endless checkpoint store: a failed read must not let a later write replace the record",
+      "id": "MAZER-DATA-007",
+      "title": "Progression state: a failed read can let a write replace the core level record",
+      "status": "planning",
+      "priority": "medium",
+      "lane": null
+    },
+    {
+      "id": "MAZER-DATA-008",
+      "title": "Remote completion outbox: a failed read could drop unsent completions",
       "status": "planning",
       "priority": "medium",
       "lane": null
@@ -4114,8 +4143,15 @@
       "lane": null
     },
     {
-      "id": "MAZER-DATA-006",
-      "title": "Rating prompt record: a failed read falls back to a fresh record that a write can replace",
+      "id": "MAZER-DATA-009",
+      "title": "Game toggle settings: the menu writes defaults back after a failed read",
+      "status": "planning",
+      "priority": "low",
+      "lane": null
+    },
+    {
+      "id": "MAZER-DATA-010",
+      "title": "Maze cycle telemetry: a failed read can replace the local learning record",
       "status": "planning",
       "priority": "low",
       "lane": null
@@ -4130,6 +4166,20 @@
     {
       "id": "MAZER-ECON-004",
       "title": "Offer the saved skin designs as shop unlockables",
+      "status": "planning",
+      "priority": "low",
+      "lane": null
+    },
+    {
+      "id": "MAZER-ECON-005",
+      "title": "Coin sync: a second device can briefly over-show an already-banked coin",
+      "status": "planning",
+      "priority": "low",
+      "lane": null
+    },
+    {
+      "id": "MAZER-ECON-006",
+      "title": "Account sync for the shard unlock notice, tutorial acks and the endless checkpoint",
       "status": "planning",
       "priority": "low",
       "lane": null
@@ -5734,12 +5784,12 @@
       "sub": null
     },
     "MAZER-DATA-005": {
-      "bucket": "unclassified",
-      "sub": null
+      "bucket": "completed",
+      "sub": "no-device-surface"
     },
     "MAZER-DATA-006": {
-      "bucket": "unclassified",
-      "sub": null
+      "bucket": "completed",
+      "sub": "no-device-surface"
     },
     "MAZER-GEN-035": {
       "bucket": "unclassified",
@@ -5750,6 +5800,30 @@
       "sub": null
     },
     "MAZER-GOV-017": {
+      "bucket": "unclassified",
+      "sub": null
+    },
+    "MAZER-DATA-007": {
+      "bucket": "unclassified",
+      "sub": null
+    },
+    "MAZER-DATA-008": {
+      "bucket": "unclassified",
+      "sub": null
+    },
+    "MAZER-DATA-009": {
+      "bucket": "unclassified",
+      "sub": null
+    },
+    "MAZER-DATA-010": {
+      "bucket": "unclassified",
+      "sub": null
+    },
+    "MAZER-ECON-005": {
+      "bucket": "unclassified",
+      "sub": null
+    },
+    "MAZER-ECON-006": {
       "bucket": "unclassified",
       "sub": null
     }
