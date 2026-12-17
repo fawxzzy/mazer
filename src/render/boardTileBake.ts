@@ -169,7 +169,7 @@ export interface BoardTileBakeInput {
   gates?: readonly BoardTileGate[];
   /**
    * Tiles redesign 2026-12-12: the player level the board is for. Only the 'keyline' style reads it (its tone is the
-   * level's difficulty band, boardKeylineTone.ts); omitted = level 1.
+   * level's place on the colour ramp, boardKeylineTone.ts); omitted = level 1.
    */
   level?: number;
   /**
@@ -319,7 +319,7 @@ export const computeBoardTileBakeHash = (input: BoardTileBakeInput): string => {
     cellSignature(n.goal),
     // Only when there are gates, so every gateless board keeps the hash it had before gates were baked.
     ...(n.gates.length > 0 ? [gateSignature(n.gates)] : []),
-    // Only for the keyline style (its tone follows the level's band), so the other styles keep their hashes.
+    // Only for the keyline style (its tone follows the level's colour ramp), so the other styles keep their hashes.
     ...(n.style === 'keyline' ? [`k=${n.keyline.floor.toString(16)}`] : [])
   ].join('|'));
 };

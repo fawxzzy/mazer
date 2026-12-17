@@ -22,7 +22,7 @@ import { LEGACY_GUIDE_HAZARD_ROWS, LEGACY_GUIDE_ROWS, type LegacyGuideRow } from
 import { LEGACY_GUIDE_SHEET_SIZES } from '../../src/legacy-runtime/legacyGuideSheetPlan';
 import { BOARD_TILE_STYLE_IDS, boardMaterial, cssRgb, planBoardDockSlices, resolveBoardSwatchColors, resolveBoardTileStyle } from '../../src/render/boardTileStyle';
 import { bakeBoardTiles, drawBoardMarkers } from '../../src/render/boardTileBake';
-import { KEYLINE_BAND_PALETTES, KEYLINE_BAND_START_LEVELS, KEYLINE_REFERENCE_BAND } from '../../src/render/boardKeylineTone';
+import { KEYLINE_BAND_PALETTES, KEYLINE_REFERENCE_BAND, KEYLINE_REFERENCE_LEVEL } from '../../src/render/boardKeylineTone';
 import { createRecordingSurface, inputFor, wrapDockMaze } from './support/boardTileFixtures';
 import { drawChipCell, resolveChipGridGeometry } from '../../src/render/chipTileGraphics';
 import { drawHazardGatesToCanvasContext } from '../../src/render/hazardGateLayer';
@@ -152,7 +152,7 @@ describe('the Wrap icon dock is the board dock (boardTileBake paintChipDocks), p
     const { grid, docks } = wrapDockMaze();
     const right = docks.find((d) => d.side === 'right')!;
     const surface = createRecordingSurface();
-    bakeBoardTiles(inputFor(grid, { docks: [{ ...right, lengthPx: dockLength }], style: keyline ? 'keyline' : 'chip', level: KEYLINE_BAND_START_LEVELS[KEYLINE_REFERENCE_BAND], tileSize: cell, devicePixelRatio }), surface.factory);
+    bakeBoardTiles(inputFor(grid, { docks: [{ ...right, lengthPx: dockLength }], style: keyline ? 'keyline' : 'chip', level: KEYLINE_REFERENCE_LEVEL, tileSize: cell, devicePixelRatio }), surface.factory);
     const log = surface.rec.log;
     const from = log.findIndex((e) => e.startsWith('set globalAlpha=') && Number(e.split('=')[1]) < 1);
     const to = log.findIndex((e, i) => i > from && e.startsWith('fillRect('));

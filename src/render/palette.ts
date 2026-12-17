@@ -891,7 +891,8 @@ export const KEYLINE_TILE_SATURATION_SHARE = Object.freeze({ floor: 1, rim: 0.8,
  * Colour rotation D1 B "Difficulty band" x D2 B "Cool ladder" (Zac's picks via "do what you recommend", 2026-12-12): one
  * tone per difficulty band (legacyProgression.ts tutorial, starter, explorer, navigator, architect, mythic), hue in
  * degrees and HSL saturation. Neighbouring stops are >= ~15 dE apart on the tile face, so a new colour reads as a
- * harder band. The explorer stop (172, 0.26) is the old teal.
+ * harder band. The explorer stop (172, 0.26) is the old teal. Since 2026-12-17 these are the stops of a gradual ramp
+ * (boardKeylineTone.ts: hold, blend one small step per level, cycle forever), no longer hard cuts at band starts.
  */
 export const KEYLINE_COOL_LADDER = Object.freeze([
   Object.freeze({ hue: 210, sat: 0.03 }),

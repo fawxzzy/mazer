@@ -62,7 +62,7 @@ export interface MechanicIconEnv {
   readonly shardTone?: number;
   /**
    * Tiles redesign 2026-12-12: the level of the board the icon stands for. The keyline style's tile, dock and Switch
-   * plate colours follow its difficulty band; omitted = the reference (explorer) band, so static icons stay the same.
+   * plate colours follow its place on the colour ramp; omitted = the reference (explorer) band, so static icons stay the same.
    */
   readonly boardTileLevel?: number;
 }
