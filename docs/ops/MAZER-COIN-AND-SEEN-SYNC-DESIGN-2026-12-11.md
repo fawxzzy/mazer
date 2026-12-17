@@ -239,12 +239,19 @@ The pure stores (`legacyCoinStore.ts`, `legacyFirstTimeStore.ts`) are unchanged.
 - **Seen markers:** union, revision max. Pushed markers are remembered in `mazer.firsttime.sync.v1:user:<id>`, so only
   changes are sent; pulled markers merge as revision max, first-seen min. A record the store marks `future-version` or
   `recovered` is never pushed from or written over.
-- **Reset and "Show tips again":** device behaviour is unchanged (spec D7: the cards show again on this device). The
-  account keeps its markers (server reset never touched them). The reset and Show tips again write
-  `mazer.firsttime.replay.v1:user:<id>` = now; a pull skips markers first seen at or before that time, so the cleared
-  cards do not come straight back from the account. Coins are never cleared by a reset, on the device or the account.
-- **Known limits:** `legacyBase` coins show on their own device only; a device clock far off the server clock moves
-  the replay cut; another device's reset does not replay cards here (open decision 6 below).
+- **Reset and "Show tips again" (account epoch, 2026-12-17, Zac: "Everything should be account based"):** the cards
+  show again on EVERY device of the account (spec D7). No SQL: the epoch rides the same `mazer_seen_sync_v1` marker set.
+  The reset and Show tips again write `mazer.firsttime.replay.v1:user:<id>` (a replay request). The next sync pulls,
+  reads the account epoch S (the highest marker `epoch.<N>`), opens epoch E = max(local, S) + 1, stores it in
+  `mazer.firsttime.epoch.v1:user:<id>` and pushes `epoch.<E>`. In epoch E >= 1 a local id travels as `e<E>.<id>`
+  (`met/e<E>.<id>`, `guide-viewed/e<E>.<row>`); epoch 0 is the bare id, so nothing changes until the first reset. A
+  device that pulls a higher epoch clears its local record, adopts it and merges only that epoch's markers. Old markers
+  stay on the server (monotonic, no delete). Coins are never cleared by a reset, on the device or the account.
+- **Known limits:** `legacyBase` coins show on their own device only. The server caps an account at 512 markers; an
+  epoch costs one marker per card, met and Guide row seen (about 25-42 today), so roughly 11-19 resets fit. Past the
+  cap the epoch marker answers `limit` and the reset replays on the pressing device only (the old behaviour). A client
+  from before 2026-12-17 ignores epochs: it keeps showing the old (epoch 0) state and stores the new ids as unused
+  entries.
 
 ## 11. OPEN DECISIONS (Zac)
 
@@ -260,10 +267,10 @@ The pure stores (`legacyCoinStore.ts`, `legacyFirstTimeStore.ts`) are unchanged.
    level) sees the balance settle down to the server number after sync. The generous curve keeps this rare for one
    device. Recommend as proposed.
 5. **Coin reset semantics.** Recommend A (keep balance and quota).
-6. **(added 2026-12-12 with the client) Reset across devices.** The client keeps today's device behaviour: a reset or
-   Show tips again replays the cards on the device where it was pressed only; the player's other devices keep their
-   cards hidden. Recommend keeping it (no server clear RPC). Alternative: a v2 server replay time so every device
-   replays.
+6. **(added 2026-12-12 with the client) Reset across devices. DECIDED 2026-12-17 (Zac: "Everything should be account
+   based ... never device based"):** a reset or Show tips again replays the cards on every device of the account, via
+   the account epoch in section 10 (no server change). If the 512-marker cap starts to bite, a v2 RPC that prunes old
+   epochs is the follow-up.
 
 ## 12. Risks
 

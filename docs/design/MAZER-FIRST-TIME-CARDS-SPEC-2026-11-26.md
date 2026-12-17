@@ -21,7 +21,7 @@ Zac answered the ten questions of section 11. Items 5, 8, 9 and 10 were delegate
 | D4 | Curve and schedule | **Approved:** locked-gate chance 30% at L100 rising to 100% at L283 (curve A), plus hazard manifest v2 (the shard entry moves from 60 to 100, with the chance layer). | 3, 9 |
 | D5 | Veterans / backfill (delegated) | **No skip, no backfill.** Every card fires once, on the account's **first interaction with the mechanic (first touch)**, veterans included. The stacking caps handle bursts. A veteran past L140 who never touches a wrap never sees the wrap card. | 4, 5, 9 |
 | D6 | Account sync | **Later.** Ship the device-local ack store first. The settings-key design stays documented, not built. | 6, 9 |
-| D7 | Progress reset | **Cards show again:** a progress reset clears this account's first-time seen list. The level-1 control hint (a device fact) is not cleared. | 6, 10 |
+| D7 | Progress reset | **Cards show again:** a progress reset (or Show tips again) clears this account's first-time seen list, on every device of the account (2026-12-17, Zac: "Everything should be account based"; account epoch in `legacyFirstTimeSync.ts` and `docs/ops/MAZER-COIN-AND-SEEN-SYNC-DESIGN-2026-12-11.md` section 10). A guest record stays on its device. The level-1 control hint (a device fact) is not cleared. | 6, 10 |
 | D8 | Hidden-path clash K3 (delegated) | **Shard placement treats the wrap path behind an unlit Switch as BLOCKED.** It never relies on an unlit route, so every locked-gate level is solvable without the Switch. Exact change point and the 81-level test: section 3, K3. | 3, 9, 10 |
 | D9 | Guide rows (delegated) | **Hide a mechanic's Guide row until its card has been seen or the mechanic touched,** so the Guide never spoils. Help keeps a link to the full list. `legacyGuideContent.ts` and the drift tests change in the same PR. | 7, 8, 9 |
 | D10 | Caps (delegated) | **Keep:** at most 1 card per level and 2 per app session. | 5 |
@@ -294,7 +294,7 @@ Result: each card at the moment it is needed, at most one per level and two per 
   - After a reset the Guide hides the wrap and Switch rows again until they are touched (D9). That matches "cards show again".
 - **P5 Flag.** `?lab=firsttime`, remembered in `mazer.lab.firsttime.v1`, with build default `false`, mirroring `legacyHazardLayerFlag.ts`, plus a live-cards list (like `HAZARD_ONBOARDING_LIVE_KINDS`). Each slice adds its card id to the list. With the flag off, the system holds nothing, reads no storage and draws nothing; the reset still removes the (absent) key, which is harmless.
 
-**Account sync: LATER (D6). Documented here, not built. NO schema change, NO SQL, client code only.** When it is picked up, a progress reset must also clear the remote key, to keep D7 true across devices.
+**Account sync: built 2026-12-12 as `mazer_seen_sync_v1` markers (MAZER-ECON-002), not the settings key sketched below.** Since 2026-12-17 a reset keeps D7 true across devices through the account epoch (see D7). The sketch below is kept as history.
 
 - New key inside `mazer_profiles.settings`: `firstTimeSeen: { "<cardId>": <revision> }` (well under 200 bytes).
 - The column is a jsonb object with only a `jsonb_typeof = 'object'` check (F21), so the key fits as is (repo migration; U4 live check outstanding).

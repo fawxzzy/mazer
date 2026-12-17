@@ -1,0 +1,7 @@
+# 2026-12-17 account-wide tips replay + sticky tip cards
+
+- WHAT changed: tip cards (first-time cards and the level-1 control-hint card) no longer close on a timer or on the first move; only "Got it" closes them for good (a level end or a replaced card puts them back unread). Reset and "Show tips again" now replay the cards on every device of the signed-in account: the replay request opens a new account epoch (`epoch.<N>` marker in the existing `mazer_seen_sync_v1` set, ids sent as `e<N>.<id>` from epoch 1). No SQL, no server change.
+- WHY it changed: Zac 2026-12-17: "Everything should be account based ... never device based" and "they are disappearing after a few seconds, we need to ensure they remain on the screen until users click the 'got it' or 'ok' button".
+- Rule: account state that the server keeps monotonic (union, max revision) is cleared by moving to a new namespace (epoch) inside the same store, never by a delete; the client reads only the newest namespace.
+- Evidence: tests/reset/legacy-first-time-account-sync.test.ts (two devices on one fake server: reset on A replays on B, a card seen after the reset on A stays seen on B; old replay time migrates; 512-cap path; mid-flight reset); tests/legacy-runtime/legacy-control-hint.test.ts and tests/tutorial/first-time-*.test.ts (no timeout, no move dismissal). Sweep of every persisted key: worktree tmp/account-state-sweep-20261217.md (not committed).
+- Status: in review (PR open, not merged, not deployed).
