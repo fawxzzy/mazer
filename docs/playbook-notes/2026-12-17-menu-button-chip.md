@@ -10,4 +10,6 @@ Decision (delegated): chip over pill ("MEN" clipped at 320 px) and beacon (fille
 
 Evidence: 6 new unit tests plus the 72 pin tests; captures at 320x568, 375x667, 390x844 (menu, L13, L60, L150; closed and open) and the Guide row in the worktree's gitignored `tmp/menubtn-evidence/`. Generation, trail cost and hazard code are not touched.
 
+Follow-up: the unread Mail envelope used to overlap the chip corner; it now sits left of the plate on the same row (`resolveMailSymbolPlan` `plateSize`), pinned by a no-overlap test in `tests/render/mail-art.test.ts`; captures at 320, 375, 390 in `tmp/menubtn-evidence/mail/`.
+
 Status: source change; CI pending at time of writing. Not verified on a real phone.
