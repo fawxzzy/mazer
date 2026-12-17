@@ -701,7 +701,7 @@ const GATE_PLAIN_FALLBACK_BASES = 4;
 // (MAZER-GEN-035 follow-up). A rescue base takes a Switch at about the same rate at any position (89 of 191 runs, spread
 // evenly over the 24), so stopping early saves little. Asking each rescue base for the lone wrap instead left more
 // boards gateless; cycling the step-down shapes cost up to 8.1 s for one board.
-const GATE_RESCUE_BASES = 24;
+export const GATE_RESCUE_BASES = 24;
 // The rescue's cost cap: a base costs about cells^1.5 (desktop: ~6 ms at 19x35, ~100-140 ms at 49x89 and 55x101, more
 // than 2 s at 69x149), so a board of up to GATE_RESCUE_FULL_CELLS cells tries every rescue base and a bigger one
 // GATE_RESCUE_BASES x (GATE_RESCUE_FULL_CELLS / cells)^1.5 of them (8 at 2000 cells, 1 at 5555, none past ~8300).
@@ -1020,8 +1020,12 @@ const selectLegacyGeometryBudgetMaze = (
     const rank = (tieSevere ? distance + TIE_SEVERE_RANK_PENALTY : tieBiased ? distance + 0.5 : distance) + (wrapLost ? WRAP_LOST_RANK_PENALTY : gateRankPenalty) + shortfallRankPenalty;
     // A Switch rescue base is taken only when it lands in its window with a Switch (a severe coin flip excepted, as in the
     // rank above), whatever its shortfall: the Switch is what it was tried for, and any other landing would only re-roll a
-    // gateless maze into another gateless one.
-    const rescueTaken = gateRescue && distance === 0 && !wrapLost && !gateMissed && !tieSevere;    if (gateRescue ? rescueTaken : (selectedMaze === null || rank < selectedRank)) {
+    // gateless maze into another gateless one. The two breaks below still end the Switch rescue early (a clean landing
+    // not taken for its severe coin flip, or a short landing already selected): measured on the 294 boards main left
+    // without a Switch, letting the rescue run on past them gained 1 board and cost up to 0.6 s on boards near L30 that
+    // can never carry a Switch, so they stay.
+    const rescueTaken = gateRescue && distance === 0 && !wrapLost && !gateMissed && !tieSevere;
+    if (gateRescue ? rescueTaken : (selectedMaze === null || rank < selectedRank)) {
       // Only a maze that becomes the selection is assembled (route, wrap diagnostics): a base that
       // missed its window or floor is discarded for the price of the tuning alone.
       selectedMaze = tuned === null ? base : assembleTunedMaze(base, tuned, baseProfile, reverseFloor, gateLevel);
