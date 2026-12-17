@@ -220,4 +220,102 @@ describe('legacy control hint (MAZER-FLOW-001)', () => {
       });
     }
   });
+
+  describe('the card stays up until "Got it" (Zac 2026-12-17)', () => {
+    const DEVICE_KEY = 'mazer.tutorial.acks:device';
+    const cardPage = () => {
+      const stored = new Map<string, string>();
+      const listeners = new Map<string, (event: unknown) => void>();
+      let tick: () => void = () => undefined;
+      let now = 0;
+      const win = {
+        location: { search: '?lab=firsttime' },
+        localStorage: { getItem: (k: string) => stored.get(k) ?? null, setItem: (k: string, v: string) => { stored.set(k, v); }, removeItem: (k: string) => { stored.delete(k); } },
+        document: { body: { append: () => undefined }, createElement: () => ({ style: {}, setAttribute: () => undefined, append: () => undefined }) },
+        navigator: { maxTouchPoints: 0, userAgent: 'test' },
+        matchMedia: () => ({ matches: false }),
+        performance: { now: () => now },
+        innerWidth: 390,
+        innerHeight: 844,
+        requestAnimationFrame: (fn: () => void) => { fn(); return 1; },
+        setInterval: (fn: () => void) => { tick = fn; return 1; },
+        clearInterval: () => undefined,
+        setTimeout: (fn: () => void) => { fn(); return 1; },
+        addEventListener: (type: string, fn: (event: unknown) => void) => { listeners.set(type, fn); },
+        removeEventListener: (type: string) => { listeners.delete(type); }
+      };
+      const scene = {
+        mode: 'play', overlay: 'none', progressionState: { tracks: { player: { level: '1' } } },
+        maze: { grid: [[true, true, true]], goal: { x: 2, y: 0 } },
+        player: { x: 0, y: 0 },
+        boardZoomContainer: { getWorldTransformMatrix: () => ({ transformPoint: (x: number, y: number) => ({ x, y }) }) },
+        layout: { width: 390 },
+        boardTileLayer: { tileSize: 20, snappedOrigin: { x: 0, y: 0 } }
+      };
+      let open = false;
+      let onAction: () => void = () => undefined;
+      const follows: unknown[] = [];
+      const dispose = installLegacyControlHint(
+        win as never,
+        { scene: { getScene: () => scene }, canvas: { getBoundingClientRect: () => ({ left: 0, top: 0, width: 390 }) } },
+        {
+          createCard: (action) => {
+            onAction = action;
+            return {
+              offer: () => { open = true; return true; },
+              isOpen: () => open,
+              follow: (view) => { follows.push(view?.keepClear[0] ?? null); },
+              close: () => { open = false; },
+              destroy: () => { open = false; }
+            };
+          }
+        }
+      );
+      return {
+        stored, follows, dispose, scene,
+        isOpen: () => open,
+        tick: () => tick(),
+        advance: (ms: number) => { now += ms; },
+        key: (key: string) => listeners.get('keydown')?.({ key, isTrusted: true, target: null }),
+        drag: () => {
+          listeners.get('pointerdown')?.({ pointerType: 'touch', clientX: 0, clientY: 0 });
+          listeners.get('pointermove')?.({ clientX: 0, clientY: 80 });
+        },
+        gotIt: () => { open = false; onAction(); }
+      };
+    };
+
+    it('a move key, a drag and 20 s never close or ack the card; it follows the player instead', () => {
+      const page = cardPage();
+      page.tick();
+      expect(page.isOpen()).toBe(true);
+      page.key('ArrowUp');
+      page.drag();
+      page.advance(20_000);
+      page.tick();
+      page.tick();
+      expect(page.isOpen()).toBe(true);
+      expect(page.stored.has(DEVICE_KEY)).toBe(false);
+      expect(page.follows.length).toBeGreaterThan(0);
+      expect(page.follows.at(-1)).not.toBeNull();
+      page.dispose();
+    });
+
+    it('"Got it" acks it once; leaving level 1 before that takes it off unacked and it comes back', () => {
+      const page = cardPage();
+      page.tick();
+      page.scene.progressionState.tracks.player.level = '2';
+      page.tick();
+      expect(page.isOpen()).toBe(false);
+      expect(page.stored.has(DEVICE_KEY)).toBe(false);
+      page.scene.progressionState.tracks.player.level = '1';
+      page.tick();
+      expect(page.isOpen()).toBe(true);
+      page.gotIt();
+      expect(page.stored.get(DEVICE_KEY)).toContain(LEGACY_CONTROL_HINT_TOKEN.id);
+      page.tick();
+      expect(page.isOpen()).toBe(false);
+      page.dispose();
+    });
+  });
 });

@@ -95,8 +95,9 @@ export const resolveLegacyFirstTimeSceneSession = (scene: object): LegacyFirstTi
 /**
  * Account sync for the first-time record (MAZER-ECON-002, Zac 2026-12-12: cards follow the account). With no sync (guest,
  * preview, sync off) the session is returned unchanged. Otherwise a level start asks for a sync (throttled; it pushes what
- * changed and pulls the account's markers) and "Show tips again" also writes the replay time, so the cleared cards stay
- * cleared on this device instead of coming back from the account (legacyFirstTimeSync.ts).
+ * changed and pulls the account's markers). "Show tips again" also writes the replay request and asks for a sync, which
+ * opens the next account epoch, so the cards replay on EVERY device of the account (Zac 2026-12-17: "Everything should be
+ * account based"; legacyFirstTimeSync.ts).
  */
 export const withLegacyFirstTimeAccountSync = (
   session: LegacyFirstTimeSession,
@@ -115,6 +116,7 @@ export const withLegacyFirstTimeAccountSync = (
     showTipsAgain: () => {
       writeFirstTimeReplay(storage, sync.scope, new Date().toISOString());
       session.showTipsAgain();
+      sync.schedule();
     }
   };
 };

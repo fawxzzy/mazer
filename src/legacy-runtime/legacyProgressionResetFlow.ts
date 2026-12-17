@@ -127,10 +127,11 @@ export const LEGACY_PROGRESSION_RESET_LOCAL_EFFECTS = Object.freeze([
   // First-time cards spec D7: a reset clears this account's seen + met record, so the cards show again.
   // FIRST_TIME_SEEN_STORAGE_KEY_BASE in legacyFirstTimeStore.ts (a test pins equality).
   Object.freeze({ action: 'remove' as const, keyBase: 'mazer.firsttime.seen.v1' }),
-  // Account sync keeps the server's seen markers through a reset (MAZER-ECON-002, 2026-12-12): the replay time makes a pull
-  // skip markers first seen before the reset, so D7 still holds on this device. FIRST_TIME_REPLAY_KEY_BASE in
-  // legacyFirstTimeSync.ts (a test pins equality). Coins are NOT here: a reset never clears coins (device or account).
-  Object.freeze({ action: 'write-now' as const, keyBase: 'mazer.firsttime.replay.v1' })
+  // The server keeps its seen markers through a reset; this replay request makes the next sync open a new account epoch,
+  // so the cards replay on every device of the account (D7, Zac 2026-12-17). FIRST_TIME_REPLAY_KEY_BASE in
+  // legacyFirstTimeSync.ts (a test pins equality; v2, since builds from 2026-12-12 left a device-only v1 time behind).
+  // Coins are NOT here: a reset never clears coins (device or account).
+  Object.freeze({ action: 'write-now' as const, keyBase: 'mazer.firsttime.replay.v2' })
 ]);
 
 export interface LegacyResetStorage {

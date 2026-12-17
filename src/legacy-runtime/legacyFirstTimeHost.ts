@@ -406,7 +406,6 @@ export const createLegacyFirstTimeCardController = (deps: LegacyFirstTimeCardCon
   let pending: { card: FirstTimeCard; anchor: LegacyPoint | null } | null = null;
   let shownCardId: FirstTimeCardId | null = null;
   let coach: CoachState | null = null;
-  let visibleMs = 0;
   let lastNowMs = 0;
   /** When the open card was last recoloured to the shard tone (shard-tone cards only). */
   let lastToneMs = 0;
@@ -448,11 +447,10 @@ export const createLegacyFirstTimeCardController = (deps: LegacyFirstTimeCardCon
     knownLitSwitches = null;
     lastStep = null;
     if (previous === null) return;
-    // A new level: a card still up ends as a level end (acked only if it was up 800 ms, S5); the coach goes too.
+    // A new level: a card still up ends as a level end (unacked: it comes back at the next touch); the coach goes too.
     ensureSession().startLevel(nowMs);
     closeNotice();
     coach = null;
-    visibleMs = 0;
   };
 
   const onNoticeDismiss = (reason: InFlowNoticeDismissReason): void => {
@@ -510,7 +508,6 @@ export const createLegacyFirstTimeCardController = (deps: LegacyFirstTimeCardCon
       ...(shardTone === null ? {} : { accent: shardToneCss(shardTone), iconShardTone: shardTone })
     };
     shownCardId = card.id;
-    visibleMs = 0;
     lastToneMs = input.nowMs;
     deps.notices.show(FIRST_TIME_NOTICE_KEY, props);
   };
@@ -556,14 +553,7 @@ export const createLegacyFirstTimeCardController = (deps: LegacyFirstTimeCardCon
       const s = ensureSession();
       syncLevel(current, nowMs);
       if (coach !== null && samePoint(to, coach.anchor)) coach = null; // R4: the anchor was reached.
-      if (s.activeCard() !== null) {
-        // R3: the first move at least 800 ms after the card showed acks it; an earlier move leaves it up.
-        const event = s.dismiss('move', nowMs);
-        if (event !== null && event.outcome !== 'kept') {
-          closeNotice();
-          lingerCoach(nowMs);
-        }
-      }
+      // R3 (2026-12-17): a move never closes a card; it stays until "Got it" (it dims while the player walks under it).
       // Every mechanic this one step touched, with the cell its coach mark rings; the session picks by priority (S1).
       const touches: FirstTimeTouchKind[] = [];
       const anchors = new Map<FirstTimeCoachTarget, LegacyPoint | null>();
@@ -594,7 +584,6 @@ export const createLegacyFirstTimeCardController = (deps: LegacyFirstTimeCardCon
     },
     frame: (input) => {
       if (destroyed) return null;
-      const dt = Math.max(0, input.nowMs - lastNowMs);
       lastNowMs = input.nowMs;
       const s = ensureSession();
       syncLevel(input.level, input.nowMs);
@@ -618,20 +607,13 @@ export const createLegacyFirstTimeCardController = (deps: LegacyFirstTimeCardCon
       if (visible) deps.notices.yieldTo?.(input.player ? input.cellRect(input.player) : null);
       // A card with a coach mark waits until the mark has been drawn once, so its label pill can be kept clear.
       if (visible && (coach === null || coach.drawn)) showPending(input);
-      if (shownCardId !== null && s.activeCard() !== null && visible) {
-        visibleMs += dt;
-        if (!input.reducedMotion && input.nowMs - lastToneMs >= FIRST_TIME_SHARD_TONE_REFRESH_MS) {
-          const tone = resolveLegacyFirstTimeCardShardTone(shownCardId, input.nowMs, false);
-          if (tone !== null) {
-            lastToneMs = input.nowMs;
-            deps.notices.setShardTone?.(FIRST_TIME_NOTICE_KEY, tone);
-          }
-        }
-        // R3: 4500 ms of the card on screen (a pause does not count), then it goes and counts as seen.
-        if (visibleMs >= FIRST_TIME_AUTO_DISMISS_MS) {
-          s.dismiss('timeout', input.nowMs);
-          closeNotice();
-          lingerCoach(input.nowMs);
+      // R3 (2026-12-17, Zac): no timeout. The card stays on screen until the player presses "Got it".
+      if (shownCardId !== null && s.activeCard() !== null && visible && !input.reducedMotion
+        && input.nowMs - lastToneMs >= FIRST_TIME_SHARD_TONE_REFRESH_MS) {
+        const tone = resolveLegacyFirstTimeCardShardTone(shownCardId, input.nowMs, false);
+        if (tone !== null) {
+          lastToneMs = input.nowMs;
+          deps.notices.setShardTone?.(FIRST_TIME_NOTICE_KEY, tone);
         }
       }
       if (coach !== null && coach.until !== null && input.nowMs >= coach.until) coach = null;
@@ -905,7 +887,7 @@ export const armLegacyFirstTimeHost = (scene: Phaser.Scene): void => {
 };
 
 /**
- * Slice 9: the level-1 control hint card went away (Got it, the first move, or its own timeout). The goal coach
+ * Slice 9: the level-1 control hint card was acked ("Got it", its only ack since 2026-12-17). The goal coach
  * ("Reach these" on the twin stars) is offered on the next frame. Called by the DOM hint presenter
  * (src/render/legacyControlHintOverlay.ts) through legacyFirstTimeHintSignal.ts, only while `?lab=firsttime` is on; flag
  * off it installs nothing.

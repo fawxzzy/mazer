@@ -16,7 +16,7 @@ export const setLegacyFirstTimeHintListener = (next: LegacyFirstTimeHintListener
   };
 };
 
-/** The level-1 control hint card went away (Got it, the first move, or its timeout) while `?lab=firsttime` is on. */
+/** The level-1 control hint card was acked with "Got it" (its only ack since 2026-12-17) while `?lab=firsttime` is on. */
 export const emitLegacyFirstTimeControlHintDismissed = (scene: object | null): void => {
   if (scene !== null) listener?.(scene);
 };

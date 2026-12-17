@@ -128,7 +128,7 @@ describe('Level Preview writes nothing', () => {
     expect(session.dismiss('action', 1000)?.outcome).toBe('acked');
     session.startLevel(1000);
     session.touch(['switch-trigger', 'wrap-step'], 1100);
-    session.dismiss('timeout', 6000);
+    session.dismiss('action', 6000);
     session.store()!.markGuideRowsViewed(['wrap']);
     session.showTipsAgain();
     expect(device.writes()).toEqual([]);
@@ -182,8 +182,10 @@ describe('Coin card (mechanic.coin): once per account, never in the preview stor
     const session = open(device);
     session.startLevel(0);
     expect(session.touch(['coin-level-start'], 0)?.id).toBe('mechanic.coin');
-    // Auto-dismiss after its visible window counts as seen (R3): a late look at the screen finds the card gone, by design.
-    expect(session.dismiss('timeout', FIRST_TIME_AUTO_DISMISS_MS)?.outcome).toBe('acked');
+    // R3 (2026-12-17): time never closes it; only "Got it" counts it as seen.
+    expect(session.dismiss('timeout', FIRST_TIME_AUTO_DISMISS_MS)?.outcome).toBe('kept');
+    expect(session.store()!.isSeen(coin.token)).toBe(false);
+    expect(session.dismiss('action', FIRST_TIME_AUTO_DISMISS_MS + 1)?.outcome).toBe('acked');
     expect(device.writes()).toContain(`set:${resolveFirstTimeSeenStorageKey('guest')}`);
     // The second level start and a pickup touch do not re-show it.
     session.startLevel(6000);
@@ -203,7 +205,7 @@ describe('Coin card (mechanic.coin): once per account, never in the preview stor
     expect(session.preview).toBe(true);
     session.startLevel(0);
     expect(session.touch(['coin-level-start'], 0)?.id).toBe('mechanic.coin');
-    expect(session.dismiss('timeout', FIRST_TIME_AUTO_DISMISS_MS)?.outcome).toBe('acked');
+    expect(session.dismiss('action', FIRST_TIME_AUTO_DISMISS_MS)?.outcome).toBe('acked');
     // Seen inside the sandbox for the rest of the visit (no re-show on the next level) ...
     session.startLevel(6000);
     expect(session.touch(['coin-level-start'], 6000)).toBeNull();
