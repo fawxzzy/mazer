@@ -7,7 +7,8 @@
  *
  * Placement: the shared text card rule, bottom band first, never above the HUD line, never over the player, the end
  * star, a Switch or a wrap mouth. The card is placed once, when the board has stopped moving (two polls with the same
- * keep-clear rects), so it never has to jump. The player does not move while it is up: the first move dismisses it.
+ * keep-clear rects), so it never has to jump. It stays up until "Got it" (Zac 2026-12-17); while it is up the player can
+ * walk, and the card dims while the player is under it (`follow`, the notice host's yield rule).
  */
 import { resolveFirstTimeCard } from '../legacy-runtime/legacyFirstTimeCards.ts';
 import { resolveLegacyControlHintCardCopy, type LegacyControlHintInput } from '../legacy-runtime/legacyControlHint.ts';
@@ -83,13 +84,15 @@ export interface LegacyControlHintCard {
   /** Offers the card for this board view; it mounts once the view has held still for one poll. Returns true once up. */
   offer(view: TextCardBoardView, input: LegacyControlHintInput, page: { width: number; height: number }, reducedMotion: boolean): boolean;
   isOpen(): boolean;
+  /** Once per poll while open: dims the card while the player (keepClear[0]) is under it. Null view = player unknown. */
+  follow(view: TextCardBoardView | null): void;
   close(): void;
   destroy(): void;
 }
 
 /**
- * The card's lifecycle for the hint presenter. `onDismiss` fires once per card the player dismissed with "Got it"
- * ('action'); the presenter handles moves and the 12 s timeout itself.
+ * The card's lifecycle for the hint presenter. `onAction` fires once per card the player dismissed with "Got it"
+ * ('action'), the only thing that acks it; nothing here closes it on a move or a timer.
  */
 export const createLegacyControlHintCard = (deps: {
   readonly onAction: () => void;
@@ -123,6 +126,9 @@ export const createLegacyControlHintCard = (deps: {
       return true;
     },
     isOpen: () => open,
+    follow: (view) => {
+      if (open) notices.yieldTo?.(view?.keepClear[0] ?? null);
+    },
     close: () => {
       if (!open) return;
       open = false;

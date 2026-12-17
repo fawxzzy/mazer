@@ -56,7 +56,7 @@ export interface LegacyFirstTimeSession {
   readonly enabled: boolean;
   readonly source: FirstTimeCardsSource;
   readonly preview: boolean;
-  /** A level starts: a card still up ends as a level end (acked only if it was up 800 ms), the level slot frees. */
+  /** A level starts: a card still up ends as a level end (unacked: only "Got it" acks), the level slot frees. */
   startLevel(nowMs: number): LegacyFirstTimeDismissEvent | null;
   /** The player touched one or more mechanics on one step. Returns the card to show now, or null. */
   touch(touches: readonly FirstTimeTouchKind[], nowMs: number): FirstTimeCard | null;

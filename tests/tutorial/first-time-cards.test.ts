@@ -3,8 +3,6 @@ import { describe, expect, it } from 'vitest';
 import {
   FIRST_TIME_AUTO_DISMISS_MS,
   FIRST_TIME_COPY_MAX_CHARS,
-  FIRST_TIME_MIN_SHOWN_MS,
-  FIRST_TIME_MOVE_DISMISS_MS,
   FIRST_TIME_SESSION_CARD_CAP,
   LEGACY_FIRST_TIME_CARDS,
   LEGACY_FIRST_TIME_LIVE_CARD_IDS,
@@ -190,7 +188,7 @@ describe('first-time card state machine', () => {
     const d = driver();
     expect(d.touch('wrap-step')?.id).toBe('mechanic.wrap');
     d.advance(FIRST_TIME_AUTO_DISMISS_MS);
-    expect(d.dismiss('timeout')).toBe('acked');
+    expect(d.dismiss('action')).toBe('acked');
     d.nextLevel();
     expect(d.touch('wrap-step')).toBeNull();
   });
@@ -254,40 +252,41 @@ describe('first-time card state machine', () => {
     expect(d.state.sessionCardsCounted).toBe(2);
   });
 
-  it('R3 (tuned 2026-12-01): a move closes the card only once it has been up 3 s, so walking on never flashes it away', () => {
-    expect(FIRST_TIME_MOVE_DISMISS_MS).toBeGreaterThanOrEqual(3000);
-    expect(FIRST_TIME_MOVE_DISMISS_MS).toBeLessThan(FIRST_TIME_AUTO_DISMISS_MS);
+  it('R3 (2026-12-17, Zac): only "Got it" acks; moves and time keep the card up, however long it has been shown', () => {
     const d = driver();
     d.touch('wrap-step');
-    // The old 800 ms rule closed it here (reproduced on level 12: a card up 845 ms while the player walked on).
-    d.advance(FIRST_TIME_MIN_SHOWN_MS + 45);
-    expect(d.dismiss('move')).toBe('kept');
-    d.advance(FIRST_TIME_MOVE_DISMISS_MS - FIRST_TIME_MIN_SHOWN_MS - 46);
-    expect(d.dismiss('move')).toBe('kept');
-    expect(d.state.active?.cardId).toBe('mechanic.wrap');
-    d.advance(1);
-    expect(d.dismiss('move')).toBe('acked');
+    for (const ms of [45, 3000, 4500, 60_000]) {
+      d.advance(ms);
+      expect(d.dismiss('move')).toBe('kept');
+      expect(d.dismiss('timeout')).toBe('kept');
+      expect(d.state.active?.cardId).toBe('mechanic.wrap');
+    }
+    expect(d.seen.has('mechanic.wrap')).toBe(false);
+    expect(d.dismiss('action')).toBe('acked');
     expect(d.seen.has('mechanic.wrap')).toBe(true);
   });
 
-  it('S5: a level end under 800 ms leaves the card unacked and refunds its session slot; it fires again next touch', () => {
-    const d = driver();
-    d.touch('wrap-step');
-    d.advance(FIRST_TIME_MIN_SHOWN_MS - 1);
-    expect(d.nextLevel()).toBe('unacked');
-    expect(d.seen.has('mechanic.wrap')).toBe(false);
-    expect(d.state.sessionCardsCounted).toBe(0);
-    expect(d.touch('wrap-step')?.id).toBe('mechanic.wrap');
+  it('S5: a level end leaves the card unacked (however long it was up) and refunds its slot; it fires again next touch', () => {
+    for (const upMs of [100, 800, 30_000]) {
+      const d = driver();
+      d.touch('wrap-step');
+      d.advance(upMs);
+      expect(d.nextLevel()).toBe('unacked');
+      expect(d.seen.has('mechanic.wrap')).toBe(false);
+      expect(d.state.sessionCardsCounted).toBe(0);
+      expect(d.touch('wrap-step')?.id).toBe('mechanic.wrap');
+    }
   });
 
-  it('a level end after 800 ms counts as seen; closing the app never does', () => {
+  it('closing the app or replacing the card never counts as seen', () => {
     const d = driver();
-    d.touch('wrap-step');
-    d.advance(FIRST_TIME_MIN_SHOWN_MS);
-    expect(d.nextLevel()).toBe('acked');
     d.touch('switch-trigger');
     d.advance(5000);
     expect(d.dismiss('closed')).toBe('unacked');
+    expect(d.seen.has('mechanic.switch')).toBe(false);
+    d.nextLevel();
+    expect(d.touch('switch-trigger')?.id).toBe('mechanic.switch');
+    expect(d.dismiss('replaced')).toBe('unacked');
     expect(d.seen.has('mechanic.switch')).toBe(false);
   });
 
@@ -306,14 +305,14 @@ describe('first-time card state machine', () => {
     expect(d.nextLevel()).toBeNull();
     // 2. Shard pickup: locked-gate card, session card 1.
     expect(d.touch('shard-pickup')?.id).toBe('mechanic.locked-gate');
-    d.advance(FIRST_TIME_MOVE_DISMISS_MS); expect(d.dismiss('move')).toBe('acked');
+    d.advance(3000); expect(d.dismiss('move')).toBe('kept'); expect(d.dismiss('action')).toBe('acked');
     // 3. Switch later in L200: deferred (level used its card), but met.
     expect(d.touch('switch-trigger')).toBeNull();
     expect(d.met.has('mechanic.switch')).toBe(true);
     // 4. L201: next to a Pulse Gate: session card 2.
     d.nextLevel();
     expect(d.touch('pulse-gate-adjacent')?.id).toBe('mechanic.pulse-gate');
-    d.advance(4500); expect(d.dismiss('timeout')).toBe('acked');
+    d.advance(4500); expect(d.dismiss('timeout')).toBe('kept'); expect(d.dismiss('action')).toBe('acked');
     // 5. Session cap hit: the Switch waits for a later session.
     d.nextLevel();
     expect(d.touch('switch-trigger')).toBeNull();
