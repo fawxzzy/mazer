@@ -50,7 +50,7 @@ const setup = (soundEnabled: boolean) => {
   const select = vi.fn();
   const drawIcon = vi.fn();
   const host: MenuDropdownHost<LegacyMainMenuRowId> = {
-    blinkAlpha: () => 1,
+    ringPhase: () => 0.3,
     drawIcon,
     fontFamily: 'test',
     now: () => 1000,

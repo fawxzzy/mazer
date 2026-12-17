@@ -23,6 +23,7 @@ import {
 } from '../render/boardTileLayer';
 import { StartPinwheelLayer, usesStartPinwheelLayer } from '../render/startPinwheelLayer';
 import { withCosmeticColours } from '../theme/cosmeticScope';
+import { themeIconColor } from '../theme/themes';
 import { readDarkModePreference, writeDarkModePreference } from '../legacy-runtime/legacyDarkModePreference';
 import { HUD_ICON_CELL_PX, HUD_ICON_GLYPH_BOX } from '../render/hudIconAtlas';
 import { MazeRevealDriver, resolveMazeMarkerAlpha, type MazeRevealClock } from '../render/mazeRevealDriver';
@@ -421,7 +422,7 @@ import {
   resolveMazerAccountActionStep
 } from '../legacy-runtime/legacyAccountActionHandoff';
 import { MENU_DROPDOWN_ACCENT, MENU_DROPDOWN_FOREGROUND } from '../render/menuDropdownArt';
-import { drawMenuToggle } from '../render/menuToggleArt';
+import { drawMenuToggle, resolveMenuToggleRingPhase } from '../render/menuToggleArt';
 import { drawPresenceDot } from '../render/presenceCounterView';
 import { LeaderboardOnlineCounterView, paintLeaderboardModeHeader, type LeaderboardSheetHeaderHost } from '../render/leaderboardSheetHeaderView';
 import {
@@ -12003,16 +12004,15 @@ export class MenuScene extends Phaser.Scene {
     });
   }
 
-  // MAZER-UI-095: the in-game Menu button. The main menu's closed toggle draw (drawMenuToggle: dark chip plate, accent
-  // keyline that carries the header blink, glyph never dims; held still under Reduced Motion) at the old cog's visual
-  // footprint, centred in `rect`, the real touch hit target (tuned for thumb reach, bigger than the glyph). While the
-  // run is paused the play-menu controller draws the same chip, open as an X, at the same frame
-  // (resolveLegacyPlayMenuToggleFrame).
+  // MAZER-UI-095: the in-game Menu button. The main menu's closed toggle draw (drawMenuToggle: the Beacon, a filled
+  // accent block with the three lines in the dark control ink, a soft ring that carries the header blink; the ring is
+  // held still under Reduced Motion) at the old cog's visual footprint, centred in `rect`, the real touch hit target
+  // (tuned for thumb reach, bigger than the glyph). While the run is paused the play-menu controller draws the same
+  // Beacon, open as an X, at the same frame (resolveLegacyPlayMenuToggleFrame).
   private drawLegacyPlayMenuControl(
     rect: ReturnType<typeof resolveTouchControlLayout>['controls']['pause'],
     time: number
   ): void {
-    const phase = resolveMenuBlinkPhase(time, LEGACY_MENU_BLINK_PULSE_MS, this.prefersLegacyReducedMotion());
     const frame = this.resolveLegacyPlayMenuToggleFrame(rect);
     drawMenuToggle(
       this.hudGraphics,
@@ -12020,8 +12020,8 @@ export class MenuScene extends Phaser.Scene {
       frame.centerY,
       frame.width,
       0,
-      MENU_DROPDOWN_FOREGROUND,
-      { blink: phase }
+      themeIconColor(MENU_DROPDOWN_ACCENT),
+      { ring: resolveMenuToggleRingPhase(time, this.prefersLegacyReducedMotion(), LEGACY_MENU_BLINK_PULSE_MS) }
     );
   }
 
@@ -13026,8 +13026,8 @@ export class MenuScene extends Phaser.Scene {
         return;
       }
       case 'menu-burger':
-        // The header menu button's own chip + three-line draw (src/render/menuToggleArt.ts), closed.
-        drawMenuToggle(graphics, centerX, centerY, badgeRadius * 1.3, 0, MENU_DROPDOWN_FOREGROUND, { plateSize: badgeRadius * 1.7 });
+        // The header menu button's own Beacon + three-line draw (src/render/menuToggleArt.ts), closed, no ring (the pulse would spill out of the badge).
+        drawMenuToggle(graphics, centerX, centerY, badgeRadius * 1.3, 0, themeIconColor(MENU_DROPDOWN_ACCENT), { plateSize: badgeRadius * 1.7, ring: 1 });
         return;
       case 'menu-pause':
         // The in-maze row: the icon set's pause bars, so it does not repeat the burger the Menu row shows.
@@ -14687,11 +14687,7 @@ export class MenuScene extends Phaser.Scene {
   // (menuRowIcons.ts). Each screen adds only its row list (legacyMenuRows.ts) and what its rows do.
   private resolveLegacyMenuDropdownSharedHost<TId extends LegacyMenuRowId>(): Omit<MenuDropdownHost<TId>, 'select'> {
     return {
-      blinkAlpha: (time, active) => clamp(
-        0.22 + (resolveMenuBlinkPhase(time, LEGACY_MENU_BLINK_PULSE_MS, this.prefersLegacyReducedMotion()) * 0.78) + (active ? 0.08 : 0),
-        0.14,
-        1
-      ),
+      ringPhase: (time) => resolveMenuToggleRingPhase(time, this.prefersLegacyReducedMotion(), LEGACY_MENU_BLINK_PULSE_MS),
       drawIcon: (graphics, id, centerX, centerY, size, alpha, lit) => {
         drawMenuRowVectorIcon(graphics, id, centerX, centerY, size, alpha, { soundEnabled: this.settings.soundEnabled }, lit);
       },

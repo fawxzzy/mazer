@@ -221,11 +221,11 @@ describe('menu toggle: the hamburger-to-X morph is unchanged, only its look is C
     expect(resolveLegacyMenuDropdownProgress(closed, 2000, true)).toBe(0);
   });
 
-  test('the toggle redraws only when progress, open, pressed or the 0.1-quantised blink changes (bake-once cost)', () => {
+  test('the toggle redraws only when progress, open, pressed or the quantised ring phase changes (bake-once cost)', () => {
     const buttons = read('src/render/menuDropdownButtons.ts');
-    expect(buttons).toContain('const key = `${progress.toFixed(3)}|${open}|${pressed}|${blink.toFixed(2)}`;');
-    expect(buttons).toContain('const blink = Math.round(rawBlink * MENU_TOGGLE_BLINK_STEPS) / MENU_TOGGLE_BLINK_STEPS;');
-    expect(buttons).toContain('drawMenuToggle(graphics, 0, 0, size, progress, themeIconColor(MENU_DROPDOWN_FOREGROUND), { blink, pressed });');
+    expect(buttons).toContain('const key = `${progress.toFixed(3)}|${open}|${pressed}|${ring.toFixed(2)}`;');
+    expect(buttons).toContain('const ring = this.state.open || pressed ? MENU_TOGGLE_RING_REDUCED_PHASE : this.host.ringPhase(time);');
+    expect(buttons).toContain('drawMenuToggle(graphics, 0, 0, size, progress, themeIconColor(MENU_DROPDOWN_ACCENT), { pressed, ring });');
   });
 });
 
@@ -250,7 +250,7 @@ describe('Guide icons follow the icon set', () => {
     expect(new Set(rows.map((r) => r.icon.glyph)).size).toBe(rows.length);
   });
 
-  test('the Menu row passes the live toggle ink, so the guide and the button stay one draw', () => {
-    expect(read('src/scenes/MenuScene.ts')).toContain('drawMenuToggle(graphics, centerX, centerY, badgeRadius * 1.3, 0, MENU_DROPDOWN_FOREGROUND, { plateSize: badgeRadius * 1.7 });');
+  test('the Menu row passes the live toggle block colour, so the guide and the button stay one draw', () => {
+    expect(read('src/scenes/MenuScene.ts')).toContain('drawMenuToggle(graphics, centerX, centerY, badgeRadius * 1.3, 0, themeIconColor(MENU_DROPDOWN_ACCENT), { plateSize: badgeRadius * 1.7, ring: 1 });');
   });
 });

@@ -27,7 +27,7 @@ import {
   drawMenuDropdownPanel
 } from './menuDropdownArt';
 import { drawMenuQuickButtonPlate, resolveMenuQuickPlatePlan } from './menuQuickButtonArt';
-import { MENU_TOGGLE_PLATE_PX, drawMenuToggle } from './menuToggleArt';
+import { MENU_TOGGLE_PLATE_PX, MENU_TOGGLE_RING_REDUCED_PHASE, drawMenuToggle } from './menuToggleArt';
 import {
   resolveLegacyMenuQuickAlpha,
   resolveLegacyMenuQuickLayout,
@@ -98,8 +98,8 @@ export interface MenuDropdownHost<TId extends string = LegacyMenuDropdownItemId>
   readonly fontFamily: string;
   now(): number;
   reducedMotion(): boolean;
-  /** Header-family blink alpha for the closed toggle (the same pulse the old corner icons used). */
-  blinkAlpha(time: number, active: boolean): number;
+  /** The Beacon ring's phase 0..1 for the closed toggle (resolveMenuToggleRingPhase: one sweep per header blink loop, quantised, held still by Reduced Motion). */
+  ringPhase(time: number): number;
   /** Texture for a row's icon image; null = the row has no image (it is painted by `drawIcon`). */
   textureKey(id: TId): string | null;
   /** Optional named frame on that texture (the HUD atlas glyphs). */
@@ -184,8 +184,6 @@ export const MENU_DROPDOWN_PANEL_DEPTH = 6;
 export const MENU_DROPDOWN_ROW_DEPTH = 7;
 /** How long the toggle keeps its pressed look after a tap (a quick touch tap is otherwise a single frame). */
 export const MENU_TOGGLE_PRESS_FLASH_MS = 180;
-/** Steps of the closed toggle's keyline blink (the draw key quantises to these, so it redraws about 10 times a cycle, not per frame). */
-const MENU_TOGGLE_BLINK_STEPS = 10;
 
 const hitRect = (rect: LegacyMenuDropdownRect): LegacyHitRect => ({
   bottom: rect.top + rect.height,
@@ -371,20 +369,19 @@ export class LegacyMenuDropdownController<TId extends string = LegacyMenuDropdow
       const progress = this.progress();
       const open = progress > 0.4;
       const pressed = active || this.host.now() < pressedUntil;
-      // The chip's keyline follows the header blink (the lines never dim), so the blink level is part of the draw key.
-      // Quantised to 0.1 (a 0.045 keyline alpha step on a 1 px line is not visible) so the plate and glyph are not
-      // cleared and redrawn on every frame; the drawn value is the quantised one, so key and picture always agree.
-      const rawBlink = this.state.open || pressed ? 1 : Math.max(0, Math.min(1, (this.host.blinkAlpha(time, active) - 0.22) / 0.78));
-      const blink = Math.round(rawBlink * MENU_TOGGLE_BLINK_STEPS) / MENU_TOGGLE_BLINK_STEPS;
-      const key = `${progress.toFixed(3)}|${open}|${pressed}|${blink.toFixed(2)}`;
+      // The Beacon's ring sweeps once per header blink loop (the lines never dim), so the ring phase is part of the draw key.
+      // The host hands it already quantised to MENU_TOGGLE_RING_STEPS, so the block and glyph are redrawn about 8 times a
+      // second, not on every frame; open / pressed hold it (the ring is not drawn then), so those states never redraw for it.
+      const ring = this.state.open || pressed ? MENU_TOGGLE_RING_REDUCED_PHASE : this.host.ringPhase(time);
+      const key = `${progress.toFixed(3)}|${open}|${pressed}|${ring.toFixed(2)}`;
       if (key !== drawnKey) {
         drawnKey = key;
         graphics.clear();
-        // MAZER-UI-097: one ink for the lines in both states, like C (menu / menuOpen); the X is marked by its cyan dust
-        // dot. The ink stays the foreground the Guide's Menu row passes, so the guide and the button remain one draw.
-        drawMenuToggle(graphics, 0, 0, size, progress, themeIconColor(MENU_DROPDOWN_FOREGROUND), { blink, pressed });
+        // MAZER-UI-097: one ink for the lines in both states, like C (menu / menuOpen); the X is marked by its dust dot. The
+        // block takes the theme's accent, the same one the Guide's Menu row passes, so the guide and the button remain one draw.
+        drawMenuToggle(graphics, 0, 0, size, progress, themeIconColor(MENU_DROPDOWN_ACCENT), { pressed, ring });
       }
-      // The chip never fades as a whole: the header blink lives in its keyline (menuToggleArt.ts), so the lines hold contrast.
+      // The Beacon never fades as a whole: the header pulse lives in its ring (menuToggleArt.ts), so the lines hold contrast.
       graphics.setAlpha(1).setScale(1);
       openLabel?.setAlpha(progress).setVisible(this.state.open && progress > 0.01);
       if (badgeGraphics !== null) {
