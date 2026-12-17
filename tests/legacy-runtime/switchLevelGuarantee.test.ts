@@ -4,6 +4,7 @@ import { isBleedGateLevel } from '../../src/legacy-runtime/legacyBleedGates';
 import { applyLegacyGatedKeys } from '../../src/legacy-runtime/legacyGatedKeyRun';
 import type { LegacyMazeSnapshot } from '../../src/legacy-runtime/legacyMaze';
 import { runLegacyMazeGenerationJob } from '../../src/legacy-runtime/legacyMazeGenerationJob';
+import { yieldToRunner } from '../fixtures/yieldToRunner';
 
 // MAZER-GEN-035: a Switch level (isBleedGateLevel) should carry its Switch on every phone board. The base search is
 // best-effort: when no base of the budget lands in its window with a Switch, the best gateless landing ships. The Switch
@@ -47,10 +48,11 @@ describe('MAZER-GEN-035 Switch levels keep their Switch', () => {
     }
   });
 
-  it('sampled census, Switch levels 20-100 on 320/390/430 phones: no board outside the known list ships without a Switch', () => {
+  it('sampled census, Switch levels 20-100 on 320/390/430 phones: no board outside the known list ships without a Switch', async () => {
     const missing: string[] = [];
     for (let level = 20; level <= 100; level += 1) {
       if (!isBleedGateLevel(level)) { continue; }
+      await yieldToRunner(); // a long synchronous loop must let the runner answer its RPC (MAZER-GOV-009)
       for (const phone of Object.keys(PHONES) as Phone[]) {
         const seed = shardSweepSeed(level, 0, 0);
         const key = `L${level}@${phone}#${seed}`;

@@ -38,6 +38,7 @@ import {
   summarizeLegacyProgressionDiagnostics
 } from '../../src/legacy-runtime/legacyProgression';
 import { createMazeCycleTelemetryReceipt } from '../../src/legacy-runtime/mazeCycleTelemetry';
+import { yieldToRunner } from '../fixtures/yieldToRunner';
 
 class MemoryStorage {
   public values = new Map<string, string>();
@@ -303,7 +304,7 @@ describe('geometry budget felt tuning (realized felt difficulty)', () => {
   const SEEDS: Record<keyof typeof VIEWPORTS, number> = { phone: 3000, desktop: 1000, square: 4000 };
 
   for (const [name, viewport] of Object.entries(VIEWPORTS) as [keyof typeof VIEWPORTS, (typeof VIEWPORTS)[keyof typeof VIEWPORTS]][]) {
-    test(`realized felt difficulty is strictly increasing for levels 2..${GEOMETRY_BUDGET_FELT_SATURATION_LEVEL}, holds the top target with an exact rising fringe up to ${GEOMETRY_BUDGET_SATURATION_LEVEL} and after (${name})`, () => {
+    test(`realized felt difficulty is strictly increasing for levels 2..${GEOMETRY_BUDGET_FELT_SATURATION_LEVEL}, holds the top target with an exact rising fringe up to ${GEOMETRY_BUDGET_SATURATION_LEVEL} and after (${name})`, async () => {
       const realized: number[] = [];
       const proxies: number[] = [];
       const dimensions = new Set<string>();
@@ -311,6 +312,9 @@ describe('geometry budget felt tuning (realized felt difficulty)', () => {
       let previousWidth = 0;
       let previousHeight = 0;
       for (const level of [...Array.from({ length: GEOMETRY_BUDGET_SATURATION_LEVEL - 1 }, (_, index) => index + 2), 1000]) {
+        // MAZER-GEN-035: with the Switch rescue one viewport's sweep runs past 60 s without a yield, which ends the run
+        // with `Timeout calling "onTaskUpdate"` although every assertion passed (MAZER-GOV-009).
+        await yieldToRunner();
         const track = trackForLevel(level);
         // MAZER-UI-098: exactly what MenuScene does for a play board: the scale and the size rule from one detail,
         // the rule carried on the profile (rule 3, like rule 2, lets the small early boards keep a short axis under 25).
