@@ -29,6 +29,8 @@ export const MENU_TOGGLE_FILL_ALPHA = 0.92;
 export const MENU_TOGGLE_FILL_ALPHA_PRESSED = 0.75;
 /** How far (css px) the ring travels beyond the block's edge, and its alpha when it starts. */
 export const MENU_TOGGLE_RING_GROW_PX = 10;
+/** The ring's outermost reach past the block's edge: the grow plus half its 2 px stroke. Anything beside the block (the Mail envelope) clears all of it. */
+export const MENU_TOGGLE_RING_REACH_PX = MENU_TOGGLE_RING_GROW_PX + 1;
 export const MENU_TOGGLE_RING_ALPHA_MAX = 0.5;
 /** Reduced Motion holds the ring at this phase: a still, soft ring 3 px out. */
 export const MENU_TOGGLE_RING_REDUCED_PHASE = 0.3;

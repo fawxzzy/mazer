@@ -29,18 +29,30 @@ describe('mail symbol plan', () => {
 });
 
 describe('Mail symbol beside the Menu Beacon (no overlap)', () => {
-  it.each([[320, 568], [375, 667], [390, 844]])('the envelope and its unread dot clear the 40 px plate at %ix%i', async (width) => {
-    const { MENU_TOGGLE_PLATE_PX } = await import('../../src/render/menuToggleArt');
-    const { MAIL_SYMBOL_LEFT_EXTENT_PX } = await import('../../src/render/mailArt');
-    const centerX = width - 14 - 24;
-    const centerY = 14 + 24;
-    for (const side of ['right', 'left'] as const) {
+  // The unread dot is the envelope's rightmost ink: it reaches 7.5 + 4.2 px right of the envelope centre.
+  const DOT_RIGHT_PX = 7.5 + 4.2;
+
+  it('the envelope and its unread dot clear the block AND the whole reach of its ring, whichever side is asked for', async () => {
+    const { MENU_TOGGLE_PLATE_PX, MENU_TOGGLE_RING_GROW_PX, MENU_TOGGLE_RING_REACH_PX } = await import('../../src/render/menuToggleArt');
+    const centerX = 352;
+    const centerY = 38;
+    // The ring's stroke is 2 px wide, so its outer edge at the far end of the sweep is grow + 1 px past the block.
+    expect(MENU_TOGGLE_RING_REACH_PX).toBe(MENU_TOGGLE_RING_GROW_PX + 1);
+    const ringLeft = centerX - (MENU_TOGGLE_PLATE_PX / 2) - MENU_TOGGLE_RING_REACH_PX;
+    for (const side of [undefined, 'right', 'left'] as const) {
       const plan = resolveMailSymbolPlan({ centerX, centerY, size: 48, panelOpen: false, openProgress: 0, side, plateSize: MENU_TOGGLE_PLATE_PX });
-      const plateLeft = centerX - (MENU_TOGGLE_PLATE_PX / 2);
-      // The unread dot reaches 7.5 + 4.2 px right of the envelope centre.
-      expect(plan.x + 7.5 + 4.2).toBeLessThanOrEqual(plateLeft);
-      expect(plan.x - MAIL_SYMBOL_LEFT_EXTENT_PX).toBeGreaterThanOrEqual(0);
+      expect(plan.x + DOT_RIGHT_PX).toBeLessThanOrEqual(ringLeft);
       expect(plan.y).toBe(centerY);
     }
+  });
+
+  it.each([320, 375, 390])('at %i px wide the envelope stays on screen and keeps a gap to the ring', async (width) => {
+    const { MENU_TOGGLE_PLATE_PX, MENU_TOGGLE_RING_REACH_PX } = await import('../../src/render/menuToggleArt');
+    const { MAIL_SYMBOL_LEFT_EXTENT_PX } = await import('../../src/render/mailArt');
+    const centerX = width - 14 - 24;
+    const plan = resolveMailSymbolPlan({ centerX, centerY: 38, size: 48, panelOpen: false, openProgress: 0, plateSize: MENU_TOGGLE_PLATE_PX });
+    const ringLeft = centerX - (MENU_TOGGLE_PLATE_PX / 2) - MENU_TOGGLE_RING_REACH_PX;
+    expect(ringLeft - (plan.x + DOT_RIGHT_PX)).toBeGreaterThanOrEqual(1);
+    expect(plan.x - MAIL_SYMBOL_LEFT_EXTENT_PX).toBeGreaterThanOrEqual(0);
   });
 });

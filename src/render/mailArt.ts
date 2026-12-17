@@ -22,6 +22,7 @@ import {
   type IconPoint
 } from './buttonIcons';
 import { MENU_DROPDOWN_ACCENT } from './menuDropdownArt';
+import { MENU_TOGGLE_RING_REACH_PX } from './menuToggleArt';
 
 const VOID = cssHexToNumber(designTokens.color['bg.canvas']);
 const HAIRLINE = cssHexToNumber(designTokens.color['line.subtle']);
@@ -29,8 +30,7 @@ export const MAIL_ACCENT: number = MENU_DROPDOWN_ACCENT;
 
 /** Envelope ink extends 11.7 px right of its centre (the unread dot); keep this much clear of the Menu Beacon block. */
 export const MAIL_SYMBOL_RIGHT_EXTENT_PX = 12;
-export const MAIL_SYMBOL_PLATE_GAP_PX = 2;
-/** Left extent of the envelope's dark backing plate from its centre. */
+export const MAIL_SYMBOL_PLATE_GAP_PX = 2;/** Left extent of the envelope's dark backing plate from its centre. */
 export const MAIL_SYMBOL_LEFT_EXTENT_PX = 9.5;
 
 /** The one-time attention pulse of a notable update: one soft ring that grows and fades. */
@@ -71,7 +71,7 @@ export const resolveMailSymbolPlan = (input: {
     visible: alpha > 0.01,
     x: input.plateSize === undefined
       ? Math.round(input.centerX + (input.size * (input.side === 'left' ? -0.42 : 0.42)))
-      : Math.round(input.centerX - (input.plateSize / 2) - MAIL_SYMBOL_PLATE_GAP_PX - MAIL_SYMBOL_RIGHT_EXTENT_PX),
+      : Math.round(input.centerX - (input.plateSize / 2) - MENU_TOGGLE_RING_REACH_PX - MAIL_SYMBOL_PLATE_GAP_PX - MAIL_SYMBOL_RIGHT_EXTENT_PX),
     y: input.plateSize === undefined ? Math.round(input.centerY - (input.size * 0.34)) : Math.round(input.centerY)
   };
 };

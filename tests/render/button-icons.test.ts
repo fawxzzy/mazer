@@ -227,6 +227,12 @@ describe('menu toggle: the hamburger-to-X morph is unchanged, only its look is t
     expect(buttons).toContain('const ring = this.state.open || pressed ? MENU_TOGGLE_RING_REDUCED_PHASE : this.host.ringPhase(time);');
     expect(buttons).toContain('drawMenuToggle(graphics, 0, 0, size, progress, themeIconColor(MENU_DROPDOWN_ACCENT), { pressed, ring });');
   });
+
+  test('the scene feeds the toggle only the QUANTISED ring phase (a raw sawtooth would redraw every frame), in both header paths', () => {
+    const scene = read('src/scenes/MenuScene.ts');
+    expect(scene).toContain('ringPhase: (time) => resolveMenuToggleRingPhase(time, this.prefersLegacyReducedMotion(), LEGACY_MENU_BLINK_PULSE_MS),');
+    expect(scene).toContain('{ ring: resolveMenuToggleRingPhase(time, this.prefersLegacyReducedMotion(), LEGACY_MENU_BLINK_PULSE_MS) }');
+  });
 });
 
 describe('Guide icons follow the icon set', () => {
@@ -251,6 +257,6 @@ describe('Guide icons follow the icon set', () => {
   });
 
   test('the Menu row passes the live toggle block colour, so the guide and the button stay one draw', () => {
-    expect(read('src/scenes/MenuScene.ts')).toContain('drawMenuToggle(graphics, centerX, centerY, badgeRadius * 1.3, 0, themeIconColor(MENU_DROPDOWN_ACCENT), { plateSize: badgeRadius * 1.7, ring: 1 });');
+    expect(read('src/scenes/MenuScene.ts')).toContain('drawMenuToggle(graphics, centerX, centerY, badgeRadius * 1.3, 0, themeIconColor(MENU_DROPDOWN_ACCENT), { plateSize: badgeRadius * 1.5, ring: 1 });');
   });
 });

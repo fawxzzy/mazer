@@ -13027,7 +13027,7 @@ export class MenuScene extends Phaser.Scene {
       }
       case 'menu-burger':
         // The header menu button's own Beacon + three-line draw (src/render/menuToggleArt.ts), closed, no ring (the pulse would spill out of the badge).
-        drawMenuToggle(graphics, centerX, centerY, badgeRadius * 1.3, 0, themeIconColor(MENU_DROPDOWN_ACCENT), { plateSize: badgeRadius * 1.7, ring: 1 });
+        drawMenuToggle(graphics, centerX, centerY, badgeRadius * 1.3, 0, themeIconColor(MENU_DROPDOWN_ACCENT), { plateSize: badgeRadius * 1.5, ring: 1 });
         return;
       case 'menu-pause':
         // The in-maze row: the icon set's pause bars, so it does not repeat the burger the Menu row shows.

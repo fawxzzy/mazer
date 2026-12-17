@@ -44,6 +44,7 @@ import * as edgeMarkers from '../../src/render/edgeMarkers';
 import * as chipTileGraphics from '../../src/render/chipTileGraphics';
 import * as boardTileStyleModule from '../../src/render/boardTileStyle';
 import * as menuDropdownArt from '../../src/render/menuDropdownArt';
+import * as menuToggleArt from '../../src/render/menuToggleArt';
 import { LEGACY_MENU_DROPDOWN_ITEMS } from '../../src/legacy-runtime/legacyMenuDropdown';
 import { LEGACY_MENU_QUICK_IDS, LEGACY_MENU_ROW_LABELS, buildLegacyMenuRows, resolveLegacyMenuRowIds } from '../../src/legacy-runtime/legacyMenuRows';
 import { HELP_SCREEN_BUILD_DEFAULT } from '../../src/legacy-runtime/legacyHelpFlag';
@@ -78,6 +79,7 @@ const exportsOf = (module: string): Record<string, unknown> | null => {
   if (module === 'src/render/edgeMarkers.ts') return edgeMarkers as Record<string, unknown>;
   if (module === 'src/render/sparkPlayerSkin.ts') return sparkPlayerSkin as Record<string, unknown>;
   if (module === 'src/render/menuDropdownArt.ts') return menuDropdownArt as Record<string, unknown>;
+  if (module === 'src/render/menuToggleArt.ts') return menuToggleArt as Record<string, unknown>;
   if (module === 'src/render/presenceCounterView.ts') return presenceCounterView as Record<string, unknown>;
   if (module === 'src/render/bleedGateRenderer.ts') return bleedGateRenderer as Record<string, unknown>;
   if (module === 'src/render/lockedPadlock.ts') return lockedPadlock as Record<string, unknown>;

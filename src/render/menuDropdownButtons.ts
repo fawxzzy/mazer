@@ -408,7 +408,7 @@ export class LegacyMenuDropdownController<TId extends string = LegacyMenuDropdow
           centerY,
           openProgress: progress,
           panelOpen: this.state.open,
-          side: input.toggle?.updateBadge === true ? 'left' as const : 'right' as const,
+          // The envelope always sits left of the Beacon (plateSize), so it never meets the Update-ready badge on the right.
           plateSize: MENU_TOGGLE_PLATE_PX,
           size
         };
