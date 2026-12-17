@@ -1,5 +1,6 @@
 import { resolveLegacyAuthScopedStorageKey, type LegacyAuthSessionSnapshot } from './legacyAuth';
 import { LEGACY_BOARD_SIZE_RULE_LATEST, type LegacyBoardSizeRule } from './legacyBoardScale';
+import { isBleedGateLevel } from './legacyBleedGates';
 import { resolveGeometryBudgetJourneyLegs } from './legacyGeometryBudget';
 
 // MAZER-FLOW-016: the maze seed of the current play attempt, so quitting or reloading mid-level resumes
@@ -19,8 +20,10 @@ export interface LegacyAttemptSeedStorage {
 // under an older revision is not restored for the levels that change took (the next Start rolls a new seed instead
 // of showing the old seed as a different maze). An attempt saved before this field existed is revision 1.
 //   2 (2026-12-10): the goal of a 2-leg journey (L4-9) moved to the side opposite the start (planLegacyJourney).
+//   3 (2026-12-17, MAZER-GEN-035): a Switch level (isBleedGateLevel) whose search ended without a Switch tries the Switch
+//     rescue bases, so its gateless mazes may re-roll into one that carries a Switch. Every other level is unchanged.
 // Add the next revision's level range to `isAttemptGenerationCurrent`; levels a change does not touch keep their attempt.
-export const LEGACY_ATTEMPT_GENERATION_LATEST = 2;
+export const LEGACY_ATTEMPT_GENERATION_LATEST = 3;
 
 const resolveSavedGeneration = (value: unknown): number => (
   typeof value === 'number' && Number.isInteger(value) && value >= 1 ? value : 1
@@ -32,8 +35,15 @@ export const isAttemptGenerationCurrent = (savedGeneration: number, level: numbe
     return true;
   }
   const ordinal = Number(level);
+  if (!Number.isFinite(ordinal)) {
+    return true;
+  }
   // Revision 2 took exactly the two-leg levels (resolveGeometryBudgetJourneyLegs === 2, L4-9).
-  return !(Number.isFinite(ordinal) && resolveGeometryBudgetJourneyLegs(ordinal) === 2);
+  if (savedGeneration < 2 && resolveGeometryBudgetJourneyLegs(ordinal) === 2) {
+    return false;
+  }
+  // Revision 3 took the Switch levels (only their gateless mazes changed, but a saved seed does not say which it was).
+  return !isBleedGateLevel(ordinal);
 };
 
 export interface LegacyAttemptSeedContext {
