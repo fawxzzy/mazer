@@ -11937,7 +11937,7 @@ export class MenuScene extends Phaser.Scene {
     }
 
     const { controls } = touchControlLayout;
-    // MAZER-UI-095: the Menu button (three lines, the main menu's own glyph and blink) where the Settings cog was.
+    // MAZER-UI-095: the Menu button (three lines, the main menu's own Beacon button) where the Settings cog was.
     // Same fixed hit region and the same 'pause' touch route, which returns before any stick/anchor drag can start.
     this.drawLegacyPlayMenuControl(controls.pause, time);
 

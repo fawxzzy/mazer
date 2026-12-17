@@ -11,7 +11,8 @@ import {
 /**
  * L6 "Menu A: Dropdown panel" art: the three-line toggle that turns into an X and the glass panel. Phaser Graphics only
  * (exact positions, no flooring), drawn from the pure geometry in legacyMenuDropdown.ts. The Guide's Menu row icon calls
- * drawMenuBurgerGlyph too, so the guide and the button cannot drift apart.
+ * drawMenuToggle (menuToggleArt.ts), which draws the three lines through drawMenuBurgerGlyph, so the guide and the button
+ * cannot drift apart.
  */
 
 /** Toggle lines (closed and open, MAZER-UI-097) and row labels. */

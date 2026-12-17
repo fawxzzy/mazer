@@ -4,7 +4,7 @@ WHY it changed: Measured baseline: the bare glyph inked 5-7% of its hit box and 
 
 Rule: a control that blinks must pulse its frame, never its only glyph; give any glyph that sits over the board a solid ground.
 
-Failure Mode: a whole-graphics alpha blink also dims the glyph, so the contrast floor is the trough, not the peak. A per-frame sawtooth ring would redraw Graphics every frame; the phase is quantised to 20 steps per loop (about 8 redraws a second).
+Failure Mode: a whole-graphics alpha blink also dims the glyph, so the contrast floor is the trough, not the peak. A per-frame sawtooth ring would redraw Graphics every frame; the phase is quantised to 20 steps per loop (about 8 redraws a second on the main-menu dropdown). In play without Reduced Motion the HUD is already redrawn every frame (main did the same with the old blink), so the quantised ring saves nothing there; it only stops the ring adding redraws where the HUD would otherwise be still.
 
 Decision: Zac picked Beacon from the chip / pill / beacon options page on 2026-12-17. The earlier chip build (PR #835 head 04f6bd3e) was replaced; the pill ("MEN" clipped at 320 px) was not built. Differences from the options-page lab, on purpose: the ring pulse is always on (the lab's "first sessions only" has no session-count source), it is held still under Reduced Motion, the block colour follows the theme accent, and the Mail envelope stays left of the block instead of overlapping its corner.
 

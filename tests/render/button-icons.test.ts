@@ -228,7 +228,7 @@ describe('menu toggle: the hamburger-to-X morph is unchanged, only its look is t
     expect(buttons).toContain('drawMenuToggle(graphics, 0, 0, size, progress, themeIconColor(MENU_DROPDOWN_ACCENT), { pressed, ring });');
   });
 
-  test('the scene feeds the toggle only the QUANTISED ring phase (a raw sawtooth would redraw every frame), in both header paths', () => {
+  test('the scene feeds the toggle only the QUANTISED ring phase (a raw sawtooth would redraw every frame wherever the header is otherwise still), in both header paths', () => {
     const scene = read('src/scenes/MenuScene.ts');
     expect(scene).toContain('ringPhase: (time) => resolveMenuToggleRingPhase(time, this.prefersLegacyReducedMotion(), LEGACY_MENU_BLINK_PULSE_MS),');
     expect(scene).toContain('{ ring: resolveMenuToggleRingPhase(time, this.prefersLegacyReducedMotion(), LEGACY_MENU_BLINK_PULSE_MS) }');

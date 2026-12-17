@@ -46,6 +46,7 @@ import {
 } from './updateReadyArt';
 import {
   MAIL_ACCENT,
+  MAIL_SYMBOL_LEFT_EXTENT_PX,
   drawMailRowIcon,
   drawMailRowTone,
   drawMailSymbol,
@@ -59,6 +60,8 @@ import {
 /** Invisible hit zones (alpha 0.001 so Phaser still hit-tests them); the colour is a theme token, never seen. */
 const HIT_ZONE_FILL = MENU_DROPDOWN_PANEL_FILL;
 const HIT_ZONE_ALPHA = 0.001;
+/** Slack left of the Mail envelope's ink that still counts as a tap on it. */
+const MAIL_HIT_PAD_PX = 4;
 /** Gap between the open toggle's X and its optional visible label (no screen passes one since 2026-12-09). */
 const OPEN_TOGGLE_LABEL_GAP_PX = 6;
 /** Glyph size inside a header quick button (the touch target stays 44 px). */
@@ -340,7 +343,21 @@ export class LegacyMenuDropdownController<TId extends string = LegacyMenuDropdow
         }
       }
       : panelLayout;
-    const hit = widen ? hitRect(layout.toggle) : input.toggleHit;
+    // While closed with the Mail envelope showing, the envelope is part of the Menu target too (it used to sit on the toggle's
+    // corner; it now sits left of the Beacon, inside the front door's no-start margin, so an uncovered tap there did nothing).
+    const mailHitLeft = input.toggle?.mailSymbol === true && !this.state.open
+      ? Math.floor(resolveMailSymbolPlan({ centerX, centerY, openProgress: 0, panelOpen: false, plateSize: MENU_TOGGLE_PLATE_PX, size }).x
+        - MAIL_SYMBOL_LEFT_EXTENT_PX) - MAIL_HIT_PAD_PX
+      : null;
+    const baseHit = mailHitLeft !== null && mailHitLeft < input.toggleHit.left
+      ? hitRect({
+        height: input.toggleHit.height,
+        left: mailHitLeft,
+        top: input.toggleHit.top,
+        width: (input.toggleHit.left + input.toggleHit.width) - mailHitLeft
+      })
+      : input.toggleHit;
+    const hit = widen ? hitRect(layout.toggle) : baseHit;
     const background = scene.add.rectangle(hit.centerX, hit.centerY, hit.width, hit.height, HIT_ZONE_FILL, HIT_ZONE_ALPHA);
     background.setInteractive({ useHandCursor: true });
     background.setDepth(MENU_DROPDOWN_TOGGLE_DEPTH);
@@ -371,7 +388,7 @@ export class LegacyMenuDropdownController<TId extends string = LegacyMenuDropdow
       const pressed = active || this.host.now() < pressedUntil;
       // The Beacon's ring sweeps once per header blink loop (the lines never dim), so the ring phase is part of the draw key.
       // The host hands it already quantised to MENU_TOGGLE_RING_STEPS, so the block and glyph are redrawn about 8 times a
-      // second, not on every frame; open / pressed hold it (the ring is not drawn then), so those states never redraw for it.
+      // second on a still header (in play the HUD already redraws every frame), not on every frame; open / pressed hold it (the ring is not drawn then), so those states never redraw for it.
       const ring = this.state.open || pressed ? MENU_TOGGLE_RING_REDUCED_PHASE : this.host.ringPhase(time);
       const key = `${progress.toFixed(3)}|${open}|${pressed}|${ring.toFixed(2)}`;
       if (key !== drawnKey) {

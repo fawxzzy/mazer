@@ -30,7 +30,9 @@ export const MAIL_ACCENT: number = MENU_DROPDOWN_ACCENT;
 
 /** Envelope ink extends 11.7 px right of its centre (the unread dot); keep this much clear of the Menu Beacon block. */
 export const MAIL_SYMBOL_RIGHT_EXTENT_PX = 12;
-export const MAIL_SYMBOL_PLATE_GAP_PX = 2;/** Left extent of the envelope's dark backing plate from its centre. */
+/** Clear gap between the Beacon ring's reach and the envelope's right-hand ink. */
+export const MAIL_SYMBOL_PLATE_GAP_PX = 2;
+/** Left extent of the envelope's dark backing plate from its centre. */
 export const MAIL_SYMBOL_LEFT_EXTENT_PX = 9.5;
 
 /** The one-time attention pulse of a notable update: one soft ring that grows and fades. */
@@ -45,7 +47,7 @@ export interface MailSymbolPlan {
   readonly pulse: number | null;
 }
 
-/** Same corner as the Update-ready badge, same fade rule: hidden while the panel is open, follows 1 - openProgress. */
+/** Beacon button: the envelope sits left of the block and its ring. Fade rule: hidden while the panel is open, follows 1 - openProgress. */
 export const resolveMailSymbolPlan = (input: {
   readonly centerX: number;
   readonly centerY: number;
