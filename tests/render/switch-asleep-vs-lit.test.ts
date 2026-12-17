@@ -4,9 +4,10 @@
 //   - asleep only: the pale halo (switchAsleepLook.ts drawSwitchHalo), high contrast on the hollow and far from the lit cyan,
 //     still drawn under Reduce Motion;
 //   - lit only: the corner brackets and pulse rings, which come up in the lit cyan (bleedGateTileLook.ts);
-//   - and the lit face stays lighter than the sleeping hollow in every keyline band (never the same colour).
+//   - and the lit face stays lighter than the sleeping hollow at every keyline ramp colour (never the same colour;
+//     every band stop and every in-between level of the 2026-12-17 ramp).
 import { describe, expect, test } from 'vitest';
-import { KEYLINE_BAND_PALETTES } from '../../src/render/boardKeylineTone';
+import { KEYLINE_BAND_PALETTES, listKeylineRampPalettes } from '../../src/render/boardKeylineTone';
 import { BLEED_GATE_LIT } from '../../src/render/bleedGateRenderer';
 import { BLEED_GATE_FLOOR, BLEED_GATE_PLATE, resolveBleedGateBracketStyle } from '../../src/render/bleedGateTileLook';
 import { SWITCH_ASLEEP, SWITCH_ASLEEP_COLOR, drawSwitchHalo } from '../../src/render/switchAsleepLook';
@@ -40,7 +41,8 @@ const haloStrokes = (reducedMotion: boolean, nowMs = 0): { width: number; color:
 
 describe('a sleeping Socket Switch is told apart from a lit one', () => {
   test('the asleep halo is pale, stands out on every band hollow, and is not the lit cyan', () => {
-    for (const p of KEYLINE_BAND_PALETTES) {
+    expect(listKeylineRampPalettes().length).toBeGreaterThan(KEYLINE_BAND_PALETTES.length);
+    for (const p of listKeylineRampPalettes()) {
       expect(contrast(SWITCH_ASLEEP_COLOR, p.hollow)).toBeGreaterThanOrEqual(7);
     }
     expect(contrast(SWITCH_ASLEEP_COLOR, BLEED_GATE_PLATE)).toBeGreaterThanOrEqual(7);
@@ -70,7 +72,7 @@ describe('a sleeping Socket Switch is told apart from a lit one', () => {
   });
 
   test('the lit face is lighter than the sleeping hollow in every band, never the same tile colour', () => {
-    for (const p of KEYLINE_BAND_PALETTES) {
+    for (const p of listKeylineRampPalettes()) {
       expect(p.gate).not.toBe(p.hollow);
       expect(luminance(p.gate)).toBeGreaterThan(luminance(p.hollow));
       expect(contrast(p.gate, p.hollow)).toBeGreaterThanOrEqual(1.25);
