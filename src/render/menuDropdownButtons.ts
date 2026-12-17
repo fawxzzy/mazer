@@ -27,7 +27,7 @@ import {
   drawMenuDropdownPanel
 } from './menuDropdownArt';
 import { drawMenuQuickButtonPlate, resolveMenuQuickPlatePlan } from './menuQuickButtonArt';
-import { drawMenuToggle } from './menuToggleArt';
+import { MENU_TOGGLE_PLATE_PX, drawMenuToggle } from './menuToggleArt';
 import {
   resolveLegacyMenuQuickAlpha,
   resolveLegacyMenuQuickLayout,
@@ -407,6 +407,7 @@ export class LegacyMenuDropdownController<TId extends string = LegacyMenuDropdow
           openProgress: progress,
           panelOpen: this.state.open,
           side: input.toggle?.updateBadge === true ? 'left' as const : 'right' as const,
+          plateSize: MENU_TOGGLE_PLATE_PX,
           size
         };
         const visible = resolveMailSymbolPlan(base).visible;

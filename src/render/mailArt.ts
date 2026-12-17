@@ -27,6 +27,12 @@ const VOID = cssHexToNumber(designTokens.color['bg.canvas']);
 const HAIRLINE = cssHexToNumber(designTokens.color['line.subtle']);
 export const MAIL_ACCENT: number = MENU_DROPDOWN_ACCENT;
 
+/** Envelope ink extends 11.7 px right of its centre (the unread dot); keep this much clear of the Menu chip plate. */
+export const MAIL_SYMBOL_RIGHT_EXTENT_PX = 12;
+export const MAIL_SYMBOL_PLATE_GAP_PX = 2;
+/** Left extent of the envelope's dark backing plate from its centre. */
+export const MAIL_SYMBOL_LEFT_EXTENT_PX = 9.5;
+
 /** The one-time attention pulse of a notable update: one soft ring that grows and fades. */
 export const MAIL_PULSE_MS = 1800;
 
@@ -50,6 +56,11 @@ export const resolveMailSymbolPlan = (input: {
   readonly side?: 'right' | 'left';
   /** Milliseconds since the one-time pulse started, or null for none. */
   readonly pulseElapsedMs?: number | null;
+  /**
+   * Side length of the Menu chip plate centred on (centerX, centerY). When given, the envelope sits LEFT of the plate, centred
+   * on its row, clear of the plate and its keyline (the old corner spot overlapped the chip; MAZER-UI-095 follow-up).
+   */
+  readonly plateSize?: number;
 }): MailSymbolPlan => {
   const progress = Math.min(1, Math.max(0, input.openProgress));
   const alpha = input.panelOpen ? 0 : 1 - progress;
@@ -58,8 +69,10 @@ export const resolveMailSymbolPlan = (input: {
     alpha,
     pulse: elapsed !== null && elapsed >= 0 && elapsed < MAIL_PULSE_MS ? elapsed / MAIL_PULSE_MS : null,
     visible: alpha > 0.01,
-    x: Math.round(input.centerX + (input.size * (input.side === 'left' ? -0.42 : 0.42))),
-    y: Math.round(input.centerY - (input.size * 0.34))
+    x: input.plateSize === undefined
+      ? Math.round(input.centerX + (input.size * (input.side === 'left' ? -0.42 : 0.42)))
+      : Math.round(input.centerX - (input.plateSize / 2) - MAIL_SYMBOL_PLATE_GAP_PX - MAIL_SYMBOL_RIGHT_EXTENT_PX),
+    y: input.plateSize === undefined ? Math.round(input.centerY - (input.size * 0.34)) : Math.round(input.centerY)
   };
 };
 

@@ -27,3 +27,20 @@ describe('mail symbol plan', () => {
     expect(resolveMailSymbolPlan({ ...base, pulseElapsedMs: MAIL_PULSE_MS + 1 }).pulse).toBeNull();
   });
 });
+
+describe('Mail symbol beside the Menu chip (no overlap)', () => {
+  it.each([[320, 568], [375, 667], [390, 844]])('the envelope and its unread dot clear the 40 px plate at %ix%i', async (width) => {
+    const { MENU_TOGGLE_PLATE_PX } = await import('../../src/render/menuToggleArt');
+    const { MAIL_SYMBOL_LEFT_EXTENT_PX } = await import('../../src/render/mailArt');
+    const centerX = width - 14 - 24;
+    const centerY = 14 + 24;
+    for (const side of ['right', 'left'] as const) {
+      const plan = resolveMailSymbolPlan({ centerX, centerY, size: 48, panelOpen: false, openProgress: 0, side, plateSize: MENU_TOGGLE_PLATE_PX });
+      const plateLeft = centerX - (MENU_TOGGLE_PLATE_PX / 2);
+      // The unread dot reaches 7.5 + 4.2 px right of the envelope centre.
+      expect(plan.x + 7.5 + 4.2).toBeLessThanOrEqual(plateLeft);
+      expect(plan.x - MAIL_SYMBOL_LEFT_EXTENT_PX).toBeGreaterThanOrEqual(0);
+      expect(plan.y).toBe(centerY);
+    }
+  });
+});
