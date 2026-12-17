@@ -7,8 +7,6 @@ vi.mock('phaser', () => ({ default: { Renderer: { Canvas: { SetTransform: () => 
 import {
   FIRST_TIME_AUTO_DISMISS_MS,
   FIRST_TIME_COACH_LINGER_MS,
-  FIRST_TIME_MIN_SHOWN_MS,
-  FIRST_TIME_MOVE_DISMISS_MS,
   LEGACY_FIRST_TIME_CARDS,
   LEGACY_FIRST_TIME_LIVE_CARD_IDS,
   type FirstTimeCard,
@@ -308,19 +306,19 @@ describe('first-time host: the wrap card', () => {
     expect(high.notices.shown[0]!.bottomPx).toBeGreaterThan(0);
   });
 
-  it('a move before 3 s keeps the card; the first move after acks it and the ring lingers 4 s', () => {
+  it('R3 (2026-12-17, Zac): moves never close the card, at any age; only "Got it" does, then the ring lingers 4 s', () => {
     const r = rig();
     r.frame();
     r.wrapLeft();
     r.show();
-    r.advance(FIRST_TIME_MIN_SHOWN_MS + 100);
-    r.step({ x: 8, y: 6 });
-    expect(r.notices.isOpen()).toBe(true);
-    r.advance(FIRST_TIME_MOVE_DISMISS_MS - FIRST_TIME_MIN_SHOWN_MS - 200);
-    r.step({ x: 8, y: 6 });
-    expect(r.notices.isOpen()).toBe(true);
-    r.advance(200);
-    r.step({ x: 8, y: 5 });
+    for (const ms of [900, 3000, 10_000]) {
+      r.advance(ms);
+      r.step({ x: 8, y: 6 });
+      r.step({ x: 8, y: 5 });
+      expect(r.notices.isOpen()).toBe(true);
+      expect(r.controller.describe().activeCardId).toBe('mechanic.wrap');
+    }
+    r.notices.tap();
     expect(r.notices.isOpen()).toBe(false);
     expect(r.frame()).not.toBeNull();
     r.advance(FIRST_TIME_COACH_LINGER_MS + 1);
@@ -332,12 +330,12 @@ describe('first-time host: the wrap card', () => {
     r.frame();
     r.wrapLeft();
     r.show();
-    r.advance(FIRST_TIME_MIN_SHOWN_MS + 1);
+    r.advance(801);
     r.step({ x: 0, y: 7 });
     expect(r.frame()).toBeNull();
   });
 
-  it('counts only visible time toward the 4.5 s auto-dismiss: a pause holds the card', () => {
+  it('no auto-dismiss (2026-12-17): the card is still up after 10 s hidden and 10 s visible; a pause only hides it', () => {
     const r = rig();
     r.frame();
     r.wrapLeft();
@@ -351,13 +349,12 @@ describe('first-time host: the wrap card', () => {
     r.advance(16);
     r.frame();
     expect(r.notices.isHidden()).toBe(false);
-    for (let i = 0; i < 5; i += 1) {
+    for (let i = 0; i < 10; i += 1) {
       r.advance(1000);
       r.frame();
     }
-    expect(r.notices.isOpen()).toBe(false);
-    expect(r.controller.describe().activeCardId).toBeNull();
-    expect(FIRST_TIME_AUTO_DISMISS_MS).toBeLessThan(5000);
+    expect(r.notices.isOpen()).toBe(true);
+    expect(r.controller.describe().activeCardId).toBe('mechanic.wrap');
   });
 
   it('a tap on "Got it" acks the card and keeps the ring for its linger', () => {
@@ -591,8 +588,10 @@ describe('first-time host: the Shard card (slice 7)', () => {
     const r = rig();
     const shards = fakeShards(SHARDS);
     r.show({ shards });
-    r.advance(FIRST_TIME_MOVE_DISMISS_MS + 100);
-    r.step({ x: 1, y: 7 }, { shards }); // a move after the on-screen floor acks it
+    r.advance(3100);
+    r.step({ x: 1, y: 7 }, { shards }); // a move never closes it (2026-12-17)
+    expect(r.notices.isOpen()).toBe(true);
+    r.notices.tap(); // "Got it" acks it
     r.frame({ shards });
     r.frame({ shards });
     expect(r.notices.shown).toHaveLength(1);
@@ -612,7 +611,8 @@ describe('first-time host: the Shard card (slice 7)', () => {
     const r = rig();
     r.show({ shards: fakeShards(SHARDS) });
     expect(r.notices.shown).toHaveLength(1);
-    r.newLevel(); // gone inside the minimum on-screen time: not acked
+    r.advance(20_000);
+    r.newLevel(); // a level end without "Got it": not acked, however long it was up (2026-12-17)
     r.show({ shards: fakeShards(SHARDS) });
     expect(r.notices.shown).toHaveLength(2);
   });

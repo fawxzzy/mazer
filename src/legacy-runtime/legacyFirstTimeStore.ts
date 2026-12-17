@@ -1,5 +1,6 @@
 /**
- * First-time cards seen + met record (spec slice 1, P1-P4). Device-local for now (D6: account sync is later).
+ * First-time cards seen + met record (spec slice 1, P1-P4). Signed in, the record follows the account
+ * through legacyFirstTimeSync.ts (seen markers + account epoch); a guest record stays on the device.
  *
  * - One key per auth scope: `mazer.firsttime.seen.v1:<scope>`, scope `user:<id>` or `guest`, the same scope string
  *   the progression keys use (resolveLegacyAuthStorageScope in legacyAuth.ts). The host passes the scope in.

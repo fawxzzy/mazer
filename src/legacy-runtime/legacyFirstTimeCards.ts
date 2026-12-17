@@ -7,8 +7,9 @@
  * - Caps (D10, S1-S5): at most one card per level and two per app session, one card on screen at a time; a capped
  *   card is deferred (stays unacked and fires at the next touch), never dropped. A touch marks the mechanic met even
  *   when its card is deferred (S7), and the Guide reads met (legacyFirstTimeGuide.ts).
- * - Ack (R3, S5): "Got it", the 4500 ms timeout, the first move at least 800 ms after the card showed, or a level end
- *   at least 800 ms after it showed. Anything shorter, or the app closing, leaves the card unacked: it comes back.
+ * - Ack (R3 as amended 2026-12-17, Zac: "ensure they remain on the screen until users click the 'got it'"): ONLY
+ *   "Got it" acks a card. Time and moves never close it (no timeout, no move dismissal). A level end, a replacement or the
+ *   app closing takes it off the screen UNACKED, so it comes back at the next touch.
  *
  * Card look (Zac 2026-11-27): a two-line card, heading + body, with a small "New" marker and a "Got it" action, plus
  * an optional dotted-ring coach mark on a board target. The host (legacyFirstTimeHost.ts) feeds this copy into the
@@ -111,16 +112,10 @@ export interface FirstTimeCard {
 export const FIRST_TIME_CARD_REVISION = 1;
 export const FIRST_TIME_LEVEL_CARD_CAP = 1;
 export const FIRST_TIME_SESSION_CARD_CAP = 2;
-/** S5: a card is only acked by a level end once it has been up this long. */
-export const FIRST_TIME_MIN_SHOWN_MS = 800;
 /**
- * R3 tuning (2026-12-01, the spec left it "for the build"): a move closes the card only once it has been up this long.
- * At 800 ms a player who keeps walking saw cards flash in and vanish (reproduced: "Your trail" up 845 ms on level 12),
- * which read as a glitch. A card now holds at least 3 s through moves, then the next move closes it; the 4.5 s timeout
- * still closes it when the player stands still.
+ * On-screen time of the pieces WITHOUT a "Got it" button only: the coach-only ring (the level-1 goal coach) and the
+ * shard unlock toast. A card with "Got it" never uses it: it stays until the player presses the button (2026-12-17).
  */
-export const FIRST_TIME_MOVE_DISMISS_MS = 3000;
-/** R3: the notice dismisses itself after this long (and that counts as seen). */
 export const FIRST_TIME_AUTO_DISMISS_MS = 4500;
 /** R4: the coach mark outlives a dismissed notice by this long (or until the anchor is reached / the level ends). */
 export const FIRST_TIME_COACH_LINGER_MS = 4000;
@@ -372,7 +367,7 @@ export const decideFirstTimeTouch = (state: FirstTimeCardsState, input: FirstTim
 
 export type FirstTimeDismissReason = 'action' | 'timeout' | 'move' | 'level-end' | 'replaced' | 'closed';
 
-/** acked = mark seen; kept = the card stays up (a move too soon); unacked = gone, but it comes back at the next touch. */
+/** acked = mark seen ("Got it"); kept = the card stays up (a move or time); unacked = gone, but it comes back at the next touch. */
 export type FirstTimeDismissOutcome = 'acked' | 'kept' | 'unacked';
 
 export interface FirstTimeDismissResult {
@@ -384,17 +379,17 @@ export interface FirstTimeDismissResult {
 export const resolveFirstTimeDismiss = (
   state: FirstTimeCardsState,
   reason: FirstTimeDismissReason,
-  nowMs: number
+  // Kept for the callers' shape; the outcome no longer depends on how long the card was up (2026-12-17).
+  _nowMs: number
 ): FirstTimeDismissResult => {
   const active = state.active;
   if (active === null) return { state, cardId: null, outcome: null };
-  const shownMs = nowMs - active.shownAtMs;
-  const shownLongEnough = shownMs >= FIRST_TIME_MIN_SHOWN_MS;
+  // 2026-12-17 (Zac): a card stays until "Got it". A move or time never closes it; a level end, a replacement or a close
+  // takes it off the screen unacked (the player did not press the button), so it comes back at the next touch.
   let outcome: FirstTimeDismissOutcome;
-  if (reason === 'action' || reason === 'timeout') outcome = 'acked';
-  else if (reason === 'move') outcome = shownMs >= FIRST_TIME_MOVE_DISMISS_MS ? 'acked' : 'kept';
-  else if (reason === 'level-end') outcome = shownLongEnough ? 'acked' : 'unacked'; // S5: no flash-and-gone.
-  else outcome = 'unacked'; // replaced / closed: the player may not have read it.
+  if (reason === 'action') outcome = 'acked';
+  else if (reason === 'move' || reason === 'timeout') outcome = 'kept';
+  else outcome = 'unacked';
 
   if (outcome === 'kept') return { state, cardId: active.cardId, outcome };
   // An unacked card gives its session slot back: it was not really seen, and it must not push a later card out.
@@ -406,7 +401,7 @@ export const resolveFirstTimeDismiss = (
   };
 };
 
-/** A new level: any card still up ends as a level end (S5), then the per-level slot frees. */
+/** A new level: any card still up ends as a level end (unacked: it comes back), then the per-level slot frees. */
 export const beginFirstTimeLevel = (state: FirstTimeCardsState, nowMs: number): FirstTimeDismissResult => {
   const ended = resolveFirstTimeDismiss(state, 'level-end', nowMs);
   return { ...ended, state: { ...ended.state, levelCardFired: false } };

@@ -10,8 +10,11 @@
  * above it (re-checked every poll while visible, so the board reveal and zoom are followed).
  *
  * First-time cards slice 9 (`?lab=firsttime` only): the hint is a card instead (legacyControlHintCard.ts: the in-flow
- * notice, "Move", the twin-stars goal line, "Got it"), dismissed the same ways (Got it, the first move, 12 s), and its
- * dismissal offers the "Reach these" goal coach (legacyFirstTimeHintSignal.ts). Flag off nothing here changes.
+ * notice, "Move", the twin-stars goal line, "Got it"), and its dismissal offers the "Reach these" goal coach
+ * (legacyFirstTimeHintSignal.ts). The card stays up until "Got it" (Zac 2026-12-17: tips stay until the player presses
+ * the button): a move, a drag or time never closes it; it dims while the player walks under it, like every first-time
+ * card. Leaving level 1 or opening a menu takes it off unacked, so it comes back. The pill (no button, flag off) keeps
+ * the old rules: the first move or 12 s acks it.
  */
 import { createTutorialAckStore, type TutorialAckStore, type TutorialStorage } from '../tutorial/tutorialAckStore.ts';
 import {
@@ -146,7 +149,12 @@ const readFirstTimeCardsOn = (win: Window): boolean => {
   }
 };
 
-export const installLegacyControlHint = (win: Window, game: LegacyControlHintHost): (() => void) => {
+export interface LegacyControlHintInstallDeps {
+  /** Test seam: builds the card (flag on only). Default createLegacyControlHintCard on the shared notice host. */
+  readonly createCard?: (onAction: () => void) => LegacyControlHintCard;
+}
+
+export const installLegacyControlHint = (win: Window, game: LegacyControlHintHost, deps: LegacyControlHintInstallDeps = {}): (() => void) => {
   const storage = safeStorage(win);
   // No storage means we cannot honour "one time", so show nothing rather than nag every load.
   if (storage === null) {
@@ -163,7 +171,8 @@ export const installLegacyControlHint = (win: Window, game: LegacyControlHintHos
   let anchorInset: number | null = null;
   let placedTop: number | null = null;
   // Slice 9: the card replaces the pill only while the first-time cards flag is on.
-  const card: LegacyControlHintCard | null = readFirstTimeCardsOn(win) ? createLegacyControlHintCard({ onAction: () => hide(true) }) : null;
+  const createCard = deps.createCard ?? ((onAction: () => void) => createLegacyControlHintCard({ onAction }));
+  const card: LegacyControlHintCard | null = readFirstTimeCardsOn(win) ? createCard(() => hide(true)) : null;
   const showing = (): boolean => el !== null || card?.isOpen() === true;
 
   const media = (query: string): boolean => {
@@ -285,14 +294,15 @@ export const installLegacyControlHint = (win: Window, game: LegacyControlHintHos
     // Capture phase runs before the feedback scrim can stop the event: a key typed into the note is not game input.
     if (isInsideFeedbackPopup(event.target)) return;
     if (event.isTrusted && event.key.length > 0 && event.key !== 'Unidentified') noteInput('keys');
-    if (showing() && isLegacyControlHintMoveKey(event.key)) hide(true);
+    // Only the pill closes on a move; the card waits for "Got it".
+    if (card === null && showing() && isLegacyControlHintMoveKey(event.key)) hide(true);
   };
   const onDown = (event: PointerEvent): void => {
     noteInput(classifyLegacyControlHintPointer(event.pointerType));
     dragStart = { x: event.clientX, y: event.clientY };
   };
   const onMove = (event: PointerEvent): void => {
-    if (!showing() || dragStart === null) return;
+    if (card !== null || !showing() || dragStart === null) return;
     if (isLegacyControlHintDrag(event.clientX - dragStart.x, event.clientY - dragStart.y)) hide(true);
   };
   const onUp = (): void => { dragStart = null; };
@@ -309,7 +319,13 @@ export const installLegacyControlHint = (win: Window, game: LegacyControlHintHos
       show();
     } else if (showing() && !wanted) {
       hide(false);
-    } else if (showing() && win.performance.now() - shownAt >= LEGACY_CONTROL_HINT_MAX_VISIBLE_MS) {
+    } else if (card !== null && card.isOpen()) {
+      // No timeout for the card; it dims while the player walks under it (the player rect is keepClear[0]).
+      const canvas = game.canvas;
+      if (typeof canvas?.getBoundingClientRect === 'function') {
+        card.follow(resolveTextCardBoardView(scene() as TextCardBoardScene | null, canvas.getBoundingClientRect()));
+      }
+    } else if (card === null && showing() && win.performance.now() - shownAt >= LEGACY_CONTROL_HINT_MAX_VISIBLE_MS) {
       hide(true);
     } else if (el !== null) {
       place(el);
