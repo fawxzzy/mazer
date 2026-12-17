@@ -54,7 +54,10 @@ export const resolveMailSymbolPlan = (input: {
   readonly size: number;
   readonly panelOpen: boolean;
   readonly openProgress: number;
-  /** 'left' when the gold Update-ready ring already holds the top-right corner (both can show at once). */
+  /**
+   * LEGACY corner placement, honoured only when `plateSize` is absent ('left' when the gold Update-ready ring already held
+   * the top-right corner). The Menu button passes `plateSize`, so nothing live reads this; only tests/render/mail-art.test.ts does.
+   */
   readonly side?: 'right' | 'left';
   /** Milliseconds since the one-time pulse started, or null for none. */
   readonly pulseElapsedMs?: number | null;

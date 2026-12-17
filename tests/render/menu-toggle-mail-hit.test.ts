@@ -29,7 +29,7 @@ const fake = (): Record<string, unknown> => {
   return proxy;
 };
 
-const firstHitRect = (mailSymbol: boolean) => {
+const firstHitRect = (mailSymbol: boolean, options: { readonly open?: boolean; readonly updateBadge?: boolean } = {}) => {
   const rectangle = vi.fn(() => fake());
   const add = { graphics: fake, image: fake, rectangle, text: fake };
   const host: MenuDropdownHost<LegacyMainMenuRowId> = {
@@ -46,10 +46,14 @@ const firstHitRect = (mailSymbol: boolean) => {
     select: vi.fn(),
     textureKey: () => null
   };
-  new LegacyMenuDropdownController<LegacyMainMenuRowId>(host).buildButtons({
+  const controller = new LegacyMenuDropdownController<LegacyMainMenuRowId>(host);
+  if (options.open === true) {
+    controller.open();
+  }
+  controller.buildButtons({
     items: buildLegacyMenuRows('main', { helpAvailable: true, profileAvailable: true, soundEnabled: true }),
     quick: buildMenuQuickInput<LegacyMainMenuRowId>({ soundEnabled: true }),
-    toggle: { mailSymbol },
+    toggle: { mailSymbol, updateBadge: options.updateBadge === true },
     toggleFrame: TOGGLE_FRAME,
     toggleHit: TOGGLE_HIT,
     viewport: { height: 844, width: 390 }
@@ -77,5 +81,19 @@ describe('the Mail envelope is part of the Menu tap target', () => {
     const hit = firstHitRect(false);
     expect(hit.left).toBe(TOGGLE_HIT.left);
     expect(hit.right).toBe(TOGGLE_HIT.right);
+  });
+
+  test('while the Menu is open the envelope is hidden, so the zone is the toggle zone again (the X must not grow a dead strip)', () => {
+    const hit = firstHitRect(true, { open: true });
+    expect(hit.left).toBe(TOGGLE_HIT.left);
+    expect(hit.right).toBe(TOGGLE_HIT.right);
+  });
+
+  test('the gold Update-ready ring does not change the zone: envelope plus ring covers the same strip as the envelope alone', () => {
+    const both = firstHitRect(true, { updateBadge: true });
+    const mailOnly = firstHitRect(true);
+    expect(both.left).toBe(mailOnly.left);
+    expect(both.right).toBe(mailOnly.right);
+    expect(firstHitRect(false, { updateBadge: true }).left).toBe(TOGGLE_HIT.left);
   });
 });
