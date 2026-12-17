@@ -172,7 +172,7 @@ describe('HUD bake (BootScene, once at boot)', () => {
   });
 });
 
-describe('menu toggle: the hamburger-to-X morph is unchanged, only its look is C', () => {
+describe('menu toggle: the hamburger-to-X morph is unchanged, only its look is the Beacon', () => {
   const size = 44;
   const lineCalls = (progress: number, pressed = false): GraphicsCall[] => {
     const { calls, graphics } = recordingGraphics();

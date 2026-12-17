@@ -27,7 +27,7 @@ const VOID = cssHexToNumber(designTokens.color['bg.canvas']);
 const HAIRLINE = cssHexToNumber(designTokens.color['line.subtle']);
 export const MAIL_ACCENT: number = MENU_DROPDOWN_ACCENT;
 
-/** Envelope ink extends 11.7 px right of its centre (the unread dot); keep this much clear of the Menu chip plate. */
+/** Envelope ink extends 11.7 px right of its centre (the unread dot); keep this much clear of the Menu Beacon block. */
 export const MAIL_SYMBOL_RIGHT_EXTENT_PX = 12;
 export const MAIL_SYMBOL_PLATE_GAP_PX = 2;
 /** Left extent of the envelope's dark backing plate from its centre. */
@@ -57,8 +57,8 @@ export const resolveMailSymbolPlan = (input: {
   /** Milliseconds since the one-time pulse started, or null for none. */
   readonly pulseElapsedMs?: number | null;
   /**
-   * Side length of the Menu chip plate centred on (centerX, centerY). When given, the envelope sits LEFT of the plate, centred
-   * on its row, clear of the plate and its keyline (the old corner spot overlapped the chip; MAZER-UI-095 follow-up).
+   * Side length of the Menu Beacon block centred on (centerX, centerY). When given, the envelope sits LEFT of the plate, centred
+   * on its row, clear of the block and its ring (the old corner spot overlapped the toggle; MAZER-UI-095 follow-up).
    */
   readonly plateSize?: number;
 }): MailSymbolPlan => {

@@ -28,7 +28,7 @@ describe('mail symbol plan', () => {
   });
 });
 
-describe('Mail symbol beside the Menu chip (no overlap)', () => {
+describe('Mail symbol beside the Menu Beacon (no overlap)', () => {
   it.each([[320, 568], [375, 667], [390, 844]])('the envelope and its unread dot clear the 40 px plate at %ix%i', async (width) => {
     const { MENU_TOGGLE_PLATE_PX } = await import('../../src/render/menuToggleArt');
     const { MAIL_SYMBOL_LEFT_EXTENT_PX } = await import('../../src/render/mailArt');
