@@ -24,10 +24,10 @@ import {
   MENU_DROPDOWN_ACCENT,
   MENU_DROPDOWN_FOREGROUND,
   MENU_DROPDOWN_PANEL_FILL,
-  drawMenuBurgerGlyph,
   drawMenuDropdownPanel
 } from './menuDropdownArt';
 import { drawMenuQuickButtonPlate, resolveMenuQuickPlatePlan } from './menuQuickButtonArt';
+import { drawMenuToggle } from './menuToggleArt';
 import {
   resolveLegacyMenuQuickAlpha,
   resolveLegacyMenuQuickLayout,
@@ -369,20 +369,18 @@ export class LegacyMenuDropdownController<TId extends string = LegacyMenuDropdow
       const progress = this.progress();
       const open = progress > 0.4;
       const pressed = active || this.host.now() < pressedUntil;
-      const key = `${progress.toFixed(3)}|${open}|${pressed}`;
+      // The chip's keyline follows the header blink (the lines never dim), so the blink level is part of the draw key.
+      const blink = this.state.open || pressed ? 1 : Math.max(0, Math.min(1, (this.host.blinkAlpha(time, active) - 0.22) / 0.78));
+      const key = `${progress.toFixed(3)}|${open}|${pressed}|${blink.toFixed(2)}`;
       if (key !== drawnKey) {
         drawnKey = key;
         graphics.clear();
         // MAZER-UI-097: one ink for the lines in both states, like C (menu / menuOpen); the X is marked by its cyan dust
         // dot. The ink stays the foreground the Guide's Menu row passes, so the guide and the button remain one draw.
-        drawMenuBurgerGlyph(graphics, 0, 0, size, progress, themeIconColor(MENU_DROPDOWN_FOREGROUND), 1, pressed);
+        drawMenuToggle(graphics, 0, 0, size, progress, themeIconColor(MENU_DROPDOWN_FOREGROUND), { blink, pressed });
       }
-      if (this.state.open) {
-        graphics.setAlpha(1).setScale(1);
-      } else {
-        // MAZER-UI-097: a pressed toggle holds full alpha so C's pressed ring and cyan lines read through the blink.
-        graphics.setAlpha(pressed ? 1 : Math.max(this.host.blinkAlpha(time, active), progress)).setScale(1);
-      }
+      // The chip never fades as a whole: the header blink lives in its keyline (menuToggleArt.ts), so the lines hold contrast.
+      graphics.setAlpha(1).setScale(1);
       openLabel?.setAlpha(progress).setVisible(this.state.open && progress > 0.01);
       if (badgeGraphics !== null) {
         const plan = resolveUpdateReadyBadgePlan({

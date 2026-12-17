@@ -420,7 +420,8 @@ import {
   peekMazerPendingAccountAction,
   resolveMazerAccountActionStep
 } from '../legacy-runtime/legacyAccountActionHandoff';
-import { MENU_DROPDOWN_ACCENT, MENU_DROPDOWN_FOREGROUND, drawMenuBurgerGlyph } from '../render/menuDropdownArt';
+import { MENU_DROPDOWN_ACCENT, MENU_DROPDOWN_FOREGROUND } from '../render/menuDropdownArt';
+import { drawMenuToggle } from '../render/menuToggleArt';
 import { drawPresenceDot } from '../render/presenceCounterView';
 import { LeaderboardOnlineCounterView, paintLeaderboardModeHeader, type LeaderboardSheetHeaderHost } from '../render/leaderboardSheetHeaderView';
 import {
@@ -12002,25 +12003,25 @@ export class MenuScene extends Phaser.Scene {
     });
   }
 
-  // MAZER-UI-095: the in-game Menu button. The main menu's closed toggle draw (drawMenuBurgerGlyph, same colour, same
-  // header blink alpha, held still under Reduced Motion) at the old cog's visual footprint, centred in `rect`, the real
-  // touch hit target (tuned for thumb reach, bigger than the glyph). While the run is paused the play-menu controller
-  // draws the same glyph, open as an X, at the same frame (resolveLegacyPlayMenuToggleFrame).
+  // MAZER-UI-095: the in-game Menu button. The main menu's closed toggle draw (drawMenuToggle: dark chip plate, accent
+  // keyline that carries the header blink, glyph never dims; held still under Reduced Motion) at the old cog's visual
+  // footprint, centred in `rect`, the real touch hit target (tuned for thumb reach, bigger than the glyph). While the
+  // run is paused the play-menu controller draws the same chip, open as an X, at the same frame
+  // (resolveLegacyPlayMenuToggleFrame).
   private drawLegacyPlayMenuControl(
     rect: ReturnType<typeof resolveTouchControlLayout>['controls']['pause'],
     time: number
   ): void {
     const phase = resolveMenuBlinkPhase(time, LEGACY_MENU_BLINK_PULSE_MS, this.prefersLegacyReducedMotion());
-    const blinkAlpha = clamp(0.22 + (phase * 0.78), 0.14, 1);
     const frame = this.resolveLegacyPlayMenuToggleFrame(rect);
-    drawMenuBurgerGlyph(
+    drawMenuToggle(
       this.hudGraphics,
       frame.centerX,
       frame.centerY,
       frame.width,
       0,
       MENU_DROPDOWN_FOREGROUND,
-      blinkAlpha
+      { blink: phase }
     );
   }
 
@@ -13025,8 +13026,8 @@ export class MenuScene extends Phaser.Scene {
         return;
       }
       case 'menu-burger':
-        // The header menu button's own three-line draw (src/render/menuDropdownArt.ts), closed.
-        drawMenuBurgerGlyph(graphics, centerX, centerY, badgeRadius * 1.3, 0, MENU_DROPDOWN_FOREGROUND);
+        // The header menu button's own chip + three-line draw (src/render/menuToggleArt.ts), closed.
+        drawMenuToggle(graphics, centerX, centerY, badgeRadius * 1.3, 0, MENU_DROPDOWN_FOREGROUND, { plateSize: badgeRadius * 1.7 });
         return;
       case 'menu-pause':
         // The in-maze row: the icon set's pause bars, so it does not repeat the burger the Menu row shows.

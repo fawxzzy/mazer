@@ -547,8 +547,8 @@ describe('the scene paints exactly what the guide data declares', () => {
     expect(method('private drawLegacyOptionsGuidePlayerGlyph(')).toContain('resolveSparkFrame(');
     expect(method('private fillLegacyPlayerMarkerTile(')).toContain('drawSparkPlayer(this.boardDynamicGraphics, frame, {');
     // menu (L6): the header menu button's own three-line draw, the same export the toggle paints with.
-    expect(icon).toContain('drawMenuBurgerGlyph(graphics, centerX, centerY,');
-    expect(read('src/render/menuDropdownButtons.ts')).toContain('drawMenuBurgerGlyph(graphics, 0, 0, size, progress,');
+    expect(icon).toContain('drawMenuToggle(graphics, centerX, centerY,');
+    expect(read('src/render/menuDropdownButtons.ts')).toContain('drawMenuToggle(graphics, 0, 0, size, progress,');
     expect(method('private rebuildUi(): void')).toContain('this.uiButtons.push(...this.buildLegacyMenuDropdownButtons());');
     // move mirrors the Halo ring controller (MAZER-CTRL-006): the icon and the board share the look module.
     expect(method('private drawLegacyOptionsGuideMoveGlyph(')).toContain('drawControllerHaloGuideGlyph(graphics, centerX, centerY, size)');
