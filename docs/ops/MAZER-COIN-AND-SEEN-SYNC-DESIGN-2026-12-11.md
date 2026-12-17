@@ -241,9 +241,13 @@ The pure stores (`legacyCoinStore.ts`, `legacyFirstTimeStore.ts`) are unchanged.
   `recovered` is never pushed from or written over.
 - **Reset and "Show tips again" (account epoch, 2026-12-17, Zac: "Everything should be account based"):** the cards
   show again on EVERY device of the account (spec D7). No SQL: the epoch rides the same `mazer_seen_sync_v1` marker set.
-  The reset and Show tips again write `mazer.firsttime.replay.v1:user:<id>` (a replay request). The next sync pulls,
+  The reset and Show tips again write `mazer.firsttime.replay.v2:user:<id>` (a replay request). The next sync pulls,
   reads the account epoch S (the highest marker `epoch.<N>`), opens epoch E = max(local, S) + 1, stores it in
-  `mazer.firsttime.epoch.v1:user:<id>` and pushes `epoch.<E>`. In epoch E >= 1 a local id travels as `e<E>.<id>`
+  `mazer.firsttime.epoch.v1:user:<id>`, re-reads the local record and pushes it with `epoch.<E>`; the request is removed
+  only if it is unchanged (a second reset during the pull leaves its request for the next sync, which opens E + 1). The
+  2026-12-12 key `mazer.firsttime.replay.v1` (a device-only replay time, never deleted by those builds) is never read as
+  a request: while its device is in epoch 0 it still hides server markers first seen at or before it, and it is removed
+  once the device is in epoch >= 1. In epoch E >= 1 a local id travels as `e<E>.<id>`
   (`met/e<E>.<id>`, `guide-viewed/e<E>.<row>`); epoch 0 is the bare id, so nothing changes until the first reset. A
   device that pulls a higher epoch clears its local record, adopts it and merges only that epoch's markers. Old markers
   stay on the server (monotonic, no delete). Coins are never cleared by a reset, on the device or the account.
@@ -251,7 +255,9 @@ The pure stores (`legacyCoinStore.ts`, `legacyFirstTimeStore.ts`) are unchanged.
   epoch costs one marker per card, met and Guide row seen (about 25-42 today), so roughly 11-19 resets fit. Past the
   cap the epoch marker answers `limit` and the reset replays on the pressing device only (the old behaviour). A client
   from before 2026-12-17 ignores epochs: it keeps showing the old (epoch 0) state and stores the new ids as unused
-  entries.
+  entries. A device that adopts a newer epoch starts from an empty record, so a card it acked between the other device's
+  reset and this sync (and a guest card merged at sign-in in that window) shows once more; its old-epoch marker does not
+  count in the new epoch (accepted: one extra showing, never a lost reset).
 
 ## 11. OPEN DECISIONS (Zac)
 

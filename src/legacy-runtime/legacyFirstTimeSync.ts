@@ -13,9 +13,12 @@
  *  - The server set carries `epoch.<N>` markers; the account epoch is the highest N (0 when there is none).
  *  - Markers seen in epoch N >= 1 travel as `e<N>.<id>` (`met/e<N>.<id>`, `guide-viewed/e<N>.<row>`). Epoch 0 is the bare id,
  *    so every marker written before this change stays valid. The local record keeps bare ids; only this file encodes.
- *  - Reset / Show tips again clear the local record and write the replay key (`mazer.firsttime.replay.v1:user:<id>`), now a
+ *  - Reset / Show tips again clear the local record and write the replay key (`mazer.firsttime.replay.v2:user:<id>`), a
  *    "bump the epoch" request: the next sync pulls, takes E = max(local, account) + 1, pushes `epoch.E`, and from then on
- *    only epoch-E markers count, here and on every other device.
+ *    only epoch-E markers count, here and on every other device. The 2026-12-12 key `replay.v1` (a device-only replay time)
+ *    never bumps: it keeps hiding older epoch-0 markers on its device and is removed once the device is in epoch >= 1.
+ *  - Adopting a newer epoch starts from an empty record: a card acked here between the other device's reset and this sync
+ *    (or a guest card merged at sign-in in that window) shows once more (accepted limit).
  *  - A pull that finds a higher account epoch than this device's clears the local record and adopts it: the cards replay.
  *  - Limit: the server keeps at most 512 markers per account (apply.sql). One epoch costs about 25-40, so after roughly a
  *    dozen resets new markers answer `limit`; the reset then replays on this device only (the old behaviour), never breaks.
@@ -38,8 +41,17 @@ import {
 } from './legacyAccountSyncTransport';
 
 export const FIRST_TIME_SYNC_KEY_BASE = 'mazer.firsttime.sync.v1';
-/** Literal value of the reset local effect in legacyProgressionResetFlow.ts (a test pins equality). */
-export const FIRST_TIME_REPLAY_KEY_BASE = 'mazer.firsttime.replay.v1';
+/**
+ * Literal value of the reset local effect in legacyProgressionResetFlow.ts (a test pins equality). v2 = "bump the account
+ * epoch" request. It is NOT v1: builds since 2026-12-12 wrote v1 (a device-only replay time) on every Reset / Show tips again
+ * and never deleted it, so reading v1 as a bump would open a new account epoch on every such device after the deploy.
+ */
+export const FIRST_TIME_REPLAY_KEY_BASE = 'mazer.firsttime.replay.v2';
+/**
+ * The 2026-12-12 device-only replay time. Never a bump request: while this device is in epoch 0 it still hides server markers
+ * first seen at or before it (the old promise to this device); it is removed once the device is in epoch >= 1.
+ */
+export const LEGACY_FIRST_TIME_REPLAY_KEY_BASE = 'mazer.firsttime.replay.v1';
 export const SEEN_SYNC_BATCH_MAX = 200;
 export const SEEN_SYNC_REVISION_MAX = 1000;
 /** The server's marker id shape (apply.sql, mazer_seen_sync_v1). */
@@ -57,6 +69,13 @@ export const SEEN_SYNC_ACCOUNT_MARKER_CAP = 512;
 export const resolveFirstTimeSyncKey = (scope: string): string => `${FIRST_TIME_SYNC_KEY_BASE}:${scope}`;
 export const resolveFirstTimeReplayKey = (scope: string): string => `${FIRST_TIME_REPLAY_KEY_BASE}:${scope}`;
 export const resolveFirstTimeEpochKey = (scope: string): string => `${FIRST_TIME_EPOCH_KEY_BASE}:${scope}`;
+export const resolveLegacyFirstTimeReplayKey = (scope: string): string => `${LEGACY_FIRST_TIME_REPLAY_KEY_BASE}:${scope}`;
+
+/** Pure: drops markers first seen at or before the legacy replay time (no or unreadable time = keep all). */
+export const dropSeenMarkersAtOrBefore = (markers: readonly SeenServerMarker[], cutIso: string | null): SeenServerMarker[] => {
+  const cut = cutIso !== null && Number.isFinite(Date.parse(cutIso)) ? Date.parse(cutIso) : null;
+  return cut === null ? [...markers] : markers.filter((m) => Date.parse(m.firstSeenAt) > cut);
+};
 
 const EPOCH_MARKER = /^epoch\.([1-9][0-9]{0,8})$/;
 const ENCODED_REST = /^e([1-9][0-9]{0,8})\.(.+)$/;
@@ -247,6 +266,7 @@ export const createLegacyFirstTimeAccountSync = (options: LegacyFirstTimeAccount
   const metaKey = resolveFirstTimeSyncKey(scope);
   const replayKey = resolveFirstTimeReplayKey(scope);
   const epochKey = resolveFirstTimeEpochKey(scope);
+  const legacyReplayKey = resolveLegacyFirstTimeReplayKey(scope);
   let stoppedBy: string | null = null;
   let timer: unknown = null;
   let lastRunAt = Number.NEGATIVE_INFINITY;
@@ -294,16 +314,26 @@ export const createLegacyFirstTimeAccountSync = (options: LegacyFirstTimeAccount
       return answer;
     };
     let epoch = parseSeenEpoch(storage.getItem(epochKey));
-    if (storage.getItem(replayKey) !== null) {
+    let acks = parsed.acks;
+    const request = storage.getItem(replayKey);
+    if (request !== null) {
       // Reset / Show tips again on this device: learn the account epoch first, then open the next one for every device.
       // The local record was already cleared by the reset; cards seen since then stay and travel in the new epoch.
       const before = await call([]);
       if (before === null) return;
       epoch = Math.max(epoch, resolveSeenAccountEpoch(before)) + 1;
       storage.setItem(epochKey, String(epoch));
+      // Another reset while that call was out: leave its request (the next sync opens the epoch above this one) and push
+      // nothing now; the record read before the call may hold cards that reset cleared.
+      if (storage.getItem(replayKey) !== request) return;
       storage.removeItem(replayKey);
+      // Re-read: cards acked (or cleared) while the call was out are what this epoch starts from.
+      const fresh = parseStoredTutorialAcks(storage.getItem(seenKey));
+      if (fresh.status === 'future-version' || fresh.status === 'recovered') return;
+      acks = fresh.acks;
     }
-    const pending = selectSeenMarkersToPush(encodeSeenAcksForEpoch(parsed.acks, epoch), pushed);
+    if (epoch >= 1) storage.removeItem(legacyReplayKey);
+    const pending = selectSeenMarkersToPush(encodeSeenAcksForEpoch(acks, epoch), pushed);
     let markers: SeenServerMarker[] | null = null;
     let offset = 0;
     do {
@@ -333,7 +363,12 @@ export const createLegacyFirstTimeAccountSync = (options: LegacyFirstTimeAccount
       adopted = true;
     }
     // accountEpoch < epoch only when the epoch marker hit the server cap: this device keeps its own epoch (local replay).
-    const merged = mergeSeenServerMarkers(base, selectSeenEpochMarkers(markers ?? [], epoch));
+    // Known limit: adopting sets base = {}, so a card acked here between the other device's reset and this sync (and guest
+    // cards merged at sign-in in that window) shows once more; its pushed epoch-old marker does not count in the new epoch.
+    let fromServer = selectSeenEpochMarkers(markers ?? [], epoch);
+    if (epoch >= 1) storage.removeItem(legacyReplayKey);
+    else fromServer = dropSeenMarkersAtOrBefore(fromServer, storage.getItem(legacyReplayKey));
+    const merged = mergeSeenServerMarkers(base, fromServer);
     if (merged !== null || adopted) storage.setItem(seenKey, serializeTutorialAcks(merged ?? base));
     backoffMs = 0;
   };

@@ -9,6 +9,7 @@ import {
   resolveFirstTimeEpochKey,
   resolveFirstTimeReplayKey,
   resolveFirstTimeSyncKey,
+  resolveLegacyFirstTimeReplayKey,
   selectSeenMarkersToPush,
   SEEN_SYNC_ACCOUNT_MARKER_CAP,
   SEEN_SYNC_ENCODED_ID_PATTERN,
@@ -135,9 +136,9 @@ describe('reset / Show tips again replay on every device of the account (D7, Zac
     const acks = { ...parseStoredTutorialAcks(storage.getItem(seenKey)).acks, [id]: ack(1, '2026-12-17T10:00:00.000Z') };
     storage.setItem(seenKey, serializeTutorialAcks(acks));
   };
-  const reset = (storage: ReturnType<typeof memoryStorage>): void => {
+  const reset = (storage: ReturnType<typeof memoryStorage>, at = '2026-12-17T11:00:00.000Z'): void => {
     storage.removeItem(seenKey); // legacyProgressionResetFlow 'remove' + session.showTipsAgain()
-    writeFirstTimeReplay(storage, SCOPE, '2026-12-17T11:00:00.000Z');
+    writeFirstTimeReplay(storage, SCOPE, at);
   };
 
   test('two devices: a reset on A replays the cards on B; a card seen after the reset on A stays seen on B', async () => {
@@ -196,12 +197,79 @@ describe('reset / Show tips again replay on every device of the account (D7, Zac
     expect(server.markers.has('epoch.4')).toBe(true);
   });
 
-  test('an old replay time (pre-epoch client) is read as a replay request', async () => {
-    const server = fakeSeenServer({ 'mechanic.wrap': { revision: 1, first_seen_at: '2026-12-10T00:00:00.000Z' } });
-    const a = device(server, { [resolveFirstTimeReplayKey(SCOPE)]: '2026-12-12T12:00:00.000Z' });
+  test('the 2026-12-12 replay time (replay.v1) never opens an epoch; it keeps its device-only cut until the account moves on', async () => {
+    expect(resolveLegacyFirstTimeReplayKey(SCOPE)).not.toBe(resolveFirstTimeReplayKey(SCOPE));
+    const server = fakeSeenServer({
+      'mechanic.wrap': { revision: 1, first_seen_at: '2026-12-10T00:00:00.000Z' }, // before the old reset: stays hidden here
+      'mechanic.gate': { revision: 1, first_seen_at: '2026-12-14T00:00:00.000Z' } // after it: merges
+    });
+    const legacyKey = resolveLegacyFirstTimeReplayKey(SCOPE);
+    const a = device(server, {
+      [legacyKey]: '2026-12-12T12:00:00.000Z',
+      [seenKey]: serializeTutorialAcks({ 'mechanic.coin': ack(1, '2026-12-13T10:00:00.000Z') }) // cards already re-seen locally
+    });
+    const b = device(server, { [seenKey]: serializeTutorialAcks({ 'tip.trail': ack(1, '2026-12-11T10:00:00.000Z') }) });
     await a.sync.sync();
-    expect(seenIds(a.storage)).toEqual([]);
+    expect(a.storage.getItem(resolveFirstTimeEpochKey(SCOPE))).toBeNull(); // no epoch opened
+    expect([...server.markers.keys()].some((id) => id.startsWith('epoch.'))).toBe(false);
+    expect(server.calls[0]).toEqual([{ id: 'mechanic.coin', revision: 1 }]); // bare epoch-0 id, no bump pull first
+    expect(seenIds(a.storage)).toEqual(['mechanic.coin', 'mechanic.gate']);
+    expect(a.storage.getItem(legacyKey)).toBe('2026-12-12T12:00:00.000Z');
+    await b.sync.sync();
+    expect(seenIds(b.storage)).toEqual(['mechanic.coin', 'mechanic.gate', 'mechanic.wrap', 'tip.trail']); // B does not replay
+
+    // A real reset on B moves the account to epoch 1: A adopts it and drops the old time.
+    reset(b.storage);
+    await b.sync.sync();
+    await a.sync.sync();
     expect(a.storage.getItem(resolveFirstTimeEpochKey(SCOPE))).toBe('1');
+    expect(a.storage.getItem(legacyKey)).toBeNull();
+    expect(seenIds(a.storage)).toEqual([]);
+  });
+
+  test('a second reset that lands during the epoch pull is not undone: nothing stale is pushed, the next sync opens the next epoch', async () => {
+    const server = fakeSeenServer({ 'mechanic.wrap': { revision: 1, first_seen_at: '2026-12-10T00:00:00.000Z' } });
+    const storage = memoryStorage();
+    reset(storage, '2026-12-17T11:00:00.000Z');
+    let first = true;
+    const transport: LegacyAccountSyncTransport = {
+      rpc: async (name, args) => {
+        const answer = await server.transport.rpc(name, args);
+        if (first) {
+          first = false;
+          see(storage, 'mechanic.coin'); // seen after the first reset ...
+          reset(storage, '2026-12-17T11:00:05.000Z'); // ... then cleared by a second one while the pull is out
+        }
+        return answer;
+      }
+    };
+    const sync = createLegacyFirstTimeAccountSync({ userId: USER, storage, transport, scheduler: scheduler() });
+    await sync.sync();
+    expect(server.calls).toEqual([[]]); // only the pull; nothing pushed from the pre-call record
+    expect(storage.getItem(resolveFirstTimeReplayKey(SCOPE))).toBe('2026-12-17T11:00:05.000Z');
+    expect(seenIds(storage)).toEqual([]);
+    await sync.sync();
+    expect(storage.getItem(resolveFirstTimeEpochKey(SCOPE))).toBe('2');
+    expect(storage.getItem(resolveFirstTimeReplayKey(SCOPE))).toBeNull();
+    expect(seenIds(storage)).toEqual([]);
+    expect([...server.markers.keys()].filter((id) => id.includes('mechanic.coin'))).toEqual([]);
+  });
+
+  test('a card acked while the epoch pull is out travels in the new epoch (record re-read after the bump)', async () => {
+    const server = fakeSeenServer();
+    const storage = memoryStorage();
+    reset(storage);
+    let first = true;
+    const transport: LegacyAccountSyncTransport = {
+      rpc: async (name, args) => {
+        const answer = await server.transport.rpc(name, args);
+        if (first) { first = false; see(storage, 'mechanic.coin'); }
+        return answer;
+      }
+    };
+    await createLegacyFirstTimeAccountSync({ userId: USER, storage, transport, scheduler: scheduler() }).sync();
+    expect(server.markers.has('e1.mechanic.coin')).toBe(true);
+    expect(seenIds(storage)).toEqual(['mechanic.coin']);
   });
 
   test('a reset while the call is out is not undone by that call', async () => {
