@@ -3,27 +3,27 @@
   "generatedFrom": {
     "registry": "config/mazer-owner-work-registry.json",
     "ledger": "config/mazer-work-ledger.json",
-    "registryUpdatedAt": "2026-12-13T01:01:56.000Z",
+    "registryUpdatedAt": "2026-12-17T19:07:01.000Z",
     "boardSync": {
-      "at": "2026-12-13T01:01:56.000Z",
-      "appliedEventCount": 694,
-      "lastEventId": "0d61a5b42eff"
+      "at": "2026-12-17T19:07:01.000Z",
+      "appliedEventCount": 705,
+      "lastEventId": "49c92310c5c0"
     }
   },
   "counters": {
-    "total": 391,
-    "open": 161,
-    "completed": 207,
+    "total": 399,
+    "open": 167,
+    "completed": 209,
     "deferred": 23,
     "buckets": {
       "needs-you": 32,
-      "in-review": 92,
+      "in-review": 93,
       "blocked": 9,
       "ready": 1,
       "in-progress": 3,
-      "unclassified": 24,
+      "unclassified": 29,
       "deferred": 23,
-      "completed": 207
+      "completed": 209
     },
     "needsYou": {
       "decisions": 5,
@@ -31,7 +31,7 @@
     },
     "completedByTier": {
       "device": 11,
-      "headless": 104,
+      "headless": 106,
       "source-only": 35,
       "no-device-surface": 57,
       "unrecorded": 0
@@ -877,6 +877,28 @@
       }
     ],
     "headless": [
+      {
+        "id": "MAZER-DATA-011",
+        "title": "Tips follow the account and tip cards stay until Got it",
+        "status": "completed",
+        "priority": "medium",
+        "date": "2026-12-17",
+        "tier": "headless",
+        "prs": "#834",
+        "deployedBuild": "l3y7kgfvi",
+        "updatedAt": "2026-12-17T19:07:01.000Z"
+      },
+      {
+        "id": "MAZER-VIS-073",
+        "title": "Keyline tile colour ramps level by level and cycles forever",
+        "status": "completed",
+        "priority": "medium",
+        "date": "2026-12-17",
+        "tier": "headless",
+        "prs": "#833",
+        "deployedBuild": "l3y7kgfvi",
+        "updatedAt": "2026-12-17T19:07:00.000Z"
+      },
       {
         "id": "MAZER-PWA-013",
         "title": "A second chunk failure after a recovery reload offers Update ready",
@@ -3690,6 +3712,14 @@
       "note": ""
     },
     {
+      "id": "MAZER-GEN-035",
+      "title": "Switch gate loss at 320 px: 27 of 2131 Switch boards lose their gate on PR 823",
+      "status": "review",
+      "priority": "low",
+      "prs": "#828, #836",
+      "note": ""
+    },
+    {
       "id": "MAZER-HAZ-009",
       "title": "Shards core for hazard levels",
       "status": "review",
@@ -4108,6 +4138,13 @@
       "lane": null
     },
     {
+      "id": "MAZER-GEN-036",
+      "title": "Guarantee a Switch on L22-36 and L70-100",
+      "status": "planning",
+      "priority": "medium",
+      "lane": null
+    },
+    {
       "id": "MAZER-GOV-013",
       "title": "Dispatch the Board sync workflow once on GitHub and record the run",
       "status": "planning",
@@ -4157,6 +4194,20 @@
       "lane": null
     },
     {
+      "id": "MAZER-DATA-012",
+      "title": "Account-follow for dark mode, floating anchor, rating prompt and last mode",
+      "status": "planning",
+      "priority": "low",
+      "lane": null
+    },
+    {
+      "id": "MAZER-DATA-013",
+      "title": "Mail read-state account storage",
+      "status": "planning",
+      "priority": "low",
+      "lane": null
+    },
+    {
       "id": "MAZER-DOC-020",
       "title": "Update the current-truth doc: player ranks removed in PR 722",
       "status": "planning",
@@ -4192,8 +4243,22 @@
       "lane": null
     },
     {
-      "id": "MAZER-GEN-035",
-      "title": "Switch gate loss at 320 px: 27 of 2131 Switch boards lose their gate on PR 823",
+      "id": "MAZER-GEN-037",
+      "title": "Skip Switch rescue on boards that can never take a Switch",
+      "status": "planning",
+      "priority": "low",
+      "lane": null
+    },
+    {
+      "id": "MAZER-GEN-038",
+      "title": "Wrap-less L18-30 boards still gateless",
+      "status": "planning",
+      "priority": "low",
+      "lane": null
+    },
+    {
+      "id": "MAZER-GEN-039",
+      "title": "Empty gated-key plan on 10 of 248 boards",
       "status": "planning",
       "priority": "low",
       "lane": null
@@ -5792,7 +5857,7 @@
       "sub": "no-device-surface"
     },
     "MAZER-GEN-035": {
-      "bucket": "unclassified",
+      "bucket": "in-review",
       "sub": null
     },
     "MAZER-GOV-016": {
@@ -5826,6 +5891,38 @@
     "MAZER-ECON-006": {
       "bucket": "unclassified",
       "sub": null
+    },
+    "MAZER-GEN-036": {
+      "bucket": "unclassified",
+      "sub": null
+    },
+    "MAZER-GEN-037": {
+      "bucket": "unclassified",
+      "sub": null
+    },
+    "MAZER-GEN-038": {
+      "bucket": "unclassified",
+      "sub": null
+    },
+    "MAZER-GEN-039": {
+      "bucket": "unclassified",
+      "sub": null
+    },
+    "MAZER-DATA-012": {
+      "bucket": "unclassified",
+      "sub": null
+    },
+    "MAZER-DATA-013": {
+      "bucket": "unclassified",
+      "sub": null
+    },
+    "MAZER-VIS-073": {
+      "bucket": "completed",
+      "sub": "headless"
+    },
+    "MAZER-DATA-011": {
+      "bucket": "completed",
+      "sub": "headless"
     }
   }
 }

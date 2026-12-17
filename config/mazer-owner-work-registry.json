@@ -4,21 +4,21 @@
   "boardId": "discordos:project-feedback:mazer",
   "owner": "mazer",
   "state": "active",
-  "updatedAt": "2026-12-13T01:01:56.000Z",
+  "updatedAt": "2026-12-17T19:07:01.000Z",
   "provenance": {
     "immutableParent": "182d86a062b74d720c521e7451153d6e51257b19",
     "immutableParentTree": "450915cc55f2949bbfe66bd9c53c0a63eff2783c",
-    "stableIdentityCount": 391,
+    "stableIdentityCount": 399,
     "researchCandidateImportCount": 0,
     "discordosRole": "provenance-and-board-identity-only",
-    "openCardCount": 161,
-    "completedCardCount": 99,
+    "openCardCount": 167,
+    "completedCardCount": 101,
     "deferredCardCount": 23,
     "harvest": "2026-11-10 owner-requested backfill: cards harvested from the owner tracker, final audit ledger, the previous board reconciliation, merged and open pull requests, chat closeouts and project notes; internal-only and unevidenced items were left out.",
     "boardSync": {
-      "at": "2026-12-13T01:01:56.000Z",
-      "appliedEventCount": 694,
-      "lastEventId": "0d61a5b42eff"
+      "at": "2026-12-17T19:07:01.000Z",
+      "appliedEventCount": 705,
+      "lastEventId": "49c92310c5c0"
     },
     "archivedCardCount": 108
   },
@@ -6918,12 +6918,12 @@
     },
     {
       "id": "MAZER-GEN-035",
-      "status": "planning",
-      "updatedAt": "2026-12-12T20:34:26.000Z",
+      "status": "review",
+      "updatedAt": "2026-12-17T19:05:19.000Z",
       "sourceId": "mazer-owner-work-registry",
       "sourceRef": "config/mazer-owner-work-registry.json#MAZER-GEN-035",
       "title": "Switch gate loss at 320 px: 27 of 2131 Switch boards lose their gate on PR 823",
-      "description": "On PR 823 (e5b2035f), measured over levels 1 to 600: 27 of 2131 Switch boards lose their Switch gate and 38 gain one at 320 px wide screens. Three losses are at level 100 or below (L24, L59, L69). Decision for Zac: accept the shift or fix it. Found while checking PR 828 (e287e3b8).",
+      "description": "On PR 823 (e5b2035f), measured over levels 1 to 600: 27 of 2131 Switch boards lose their Switch gate and 38 gain one at 320 px wide screens. Three losses are at level 100 or below (L24, L59, L69). Decision for Zac: accept the shift or fix it. Found while checking PR 828 (e287e3b8). Board update 2026-12-17: Evidence: PR 836 merged and deployed in build l3y7kgfvi. Partial, 294 to 168 of 2424 gateless; stays in review. Headless only, device not checked. PR #836 merged (13da3448). Deployed: production build l3y7kgfvi. Checked only in headless Chromium, not on a real phone. Board update 2026-12-17: Switch rescue merged (PR 836) and deployed in build l3y7kgfvi. Partial: gateless Switch boards fell from 294 to 168 of 2424, so acceptance is not met. Headless only, not checked on a real phone. Board update 2026-12-17: Follow-up cards opened: MAZER-GEN-036 to 039, MAZER-DATA-012, MAZER-DATA-013.",
       "cardType": "bug",
       "priority": "low",
       "dependencies": [],
@@ -7067,6 +7067,142 @@
         "Shard notice and tutorial acks are sent as seen markers or the card records why they are not.",
         "The endless checkpoint design names its server table and merge rule before any build.",
         "Device-only stores stay device-only."
+      ]
+    },
+    {
+      "id": "MAZER-GEN-036",
+      "status": "planning",
+      "updatedAt": "2026-12-17T19:05:13.000Z",
+      "sourceId": "mazer-owner-work-registry",
+      "sourceRef": "config/mazer-owner-work-registry.json#MAZER-GEN-036",
+      "title": "Guarantee a Switch on L22-36 and L70-100",
+      "description": "Switch rescue is a capped search, not a guarantee. A real guarantee needs a generator change that alters difficulty on L22-36 (wrap as a shortcut) and L70-100 (priced wrap). Needs a Zac decision first.",
+      "cardType": "bug",
+      "priority": "medium",
+      "dependencies": [],
+      "acceptanceCriteria": [
+        "Zac decides whether difficulty may change on L22-36 and L70-100.",
+        "If yes, every Switch level in those ranges carries a Switch, proven by the census script.",
+        "If no, the remaining gateless count is recorded as accepted."
+      ]
+    },
+    {
+      "id": "MAZER-GEN-037",
+      "status": "planning",
+      "updatedAt": "2026-12-17T19:05:14.000Z",
+      "sourceId": "mazer-owner-work-registry",
+      "sourceRef": "config/mazer-owner-work-registry.json#MAZER-GEN-037",
+      "title": "Skip Switch rescue on boards that can never take a Switch",
+      "description": "On L22-36 the rescue pays up to 24 extra bases per Start for boards that can never take a Switch. Phone timing is unmeasured.",
+      "cardType": "bug",
+      "priority": "low",
+      "dependencies": [],
+      "acceptanceCriteria": [
+        "Boards that can never take a Switch skip the rescue search.",
+        "Phone generation timing is measured before and after.",
+        "The census shows no new gateless boards."
+      ]
+    },
+    {
+      "id": "MAZER-GEN-038",
+      "status": "planning",
+      "updatedAt": "2026-12-17T19:05:15.000Z",
+      "sourceId": "mazer-owner-work-registry",
+      "sourceRef": "config/mazer-owner-work-registry.json#MAZER-GEN-038",
+      "title": "Wrap-less L18-30 boards still gateless",
+      "description": "Some L18-30 boards have no wrap, so the Switch rescue cannot place a Switch there. Cause and fix to be measured.",
+      "cardType": "bug",
+      "priority": "low",
+      "dependencies": [],
+      "acceptanceCriteria": [
+        "The wrap-less L18-30 boards are counted by the census.",
+        "Each is fixed or recorded as accepted with a reason.",
+        "No difficulty change without a Zac decision."
+      ]
+    },
+    {
+      "id": "MAZER-GEN-039",
+      "status": "planning",
+      "updatedAt": "2026-12-17T19:05:16.000Z",
+      "sourceId": "mazer-owner-work-registry",
+      "sourceRef": "config/mazer-owner-work-registry.json#MAZER-GEN-039",
+      "title": "Empty gated-key plan on 10 of 248 boards",
+      "description": "The gated-key plan is empty on 10 of 248 sampled boards, so those boards carry no gated key. Find the cause.",
+      "cardType": "bug",
+      "priority": "low",
+      "dependencies": [],
+      "acceptanceCriteria": [
+        "The cause of the empty plan is named.",
+        "Affected boards get a plan or the gap is recorded as accepted.",
+        "A test pins the chosen behaviour."
+      ]
+    },
+    {
+      "id": "MAZER-DATA-012",
+      "status": "planning",
+      "updatedAt": "2026-12-17T19:05:17.000Z",
+      "sourceId": "mazer-owner-work-registry",
+      "sourceRef": "config/mazer-owner-work-registry.json#MAZER-DATA-012",
+      "title": "Account-follow for dark mode, floating anchor, rating prompt and last mode",
+      "description": "Dark mode, the floating anchor, the rating prompt state and the last mode are device-only. Make them follow the account with no SQL change (MenuScene Wave 5C).",
+      "cardType": "feature",
+      "priority": "low",
+      "dependencies": [],
+      "acceptanceCriteria": [
+        "Each of the four settings follows the account across devices.",
+        "No SQL change is needed.",
+        "Device-only stores stay device-only."
+      ]
+    },
+    {
+      "id": "MAZER-DATA-013",
+      "status": "planning",
+      "updatedAt": "2026-12-17T19:05:18.000Z",
+      "sourceId": "mazer-owner-work-registry",
+      "sourceRef": "config/mazer-owner-work-registry.json#MAZER-DATA-013",
+      "title": "Mail read-state account storage",
+      "description": "Mail read state is stored on the device only. Account storage needs a SQL change, which needs Zac yes first.",
+      "cardType": "feature",
+      "priority": "low",
+      "dependencies": [],
+      "acceptanceCriteria": [
+        "Zac says yes or no to the SQL change.",
+        "If yes, read state follows the account with a scratch-tested SQL and rollback file.",
+        "Local-only behaviour stays the fallback."
+      ]
+    },
+    {
+      "id": "MAZER-VIS-073",
+      "status": "completed",
+      "updatedAt": "2026-12-17T19:07:00.000Z",
+      "sourceId": "mazer-owner-work-registry",
+      "sourceRef": "config/mazer-owner-work-registry.json#MAZER-VIS-073",
+      "title": "Keyline tile colour ramps level by level and cycles forever",
+      "description": "Keyline tile colours no longer cut at band starts: each level moves a small even step toward the next Cool-ladder stop, holds, then moves on, cycling forever from L55 (period 120 levels). Zac 2026-12-17.",
+      "cardType": "feature",
+      "priority": "medium",
+      "dependencies": [],
+      "acceptanceCriteria": [
+        "Tile colour changes in small even steps per level with no hard cut.",
+        "The colour cycles forever for any level, with a bounded cache.",
+        "Dark mode still shows one corridor colour."
+      ]
+    },
+    {
+      "id": "MAZER-DATA-011",
+      "status": "completed",
+      "updatedAt": "2026-12-17T19:07:01.000Z",
+      "sourceId": "mazer-owner-work-registry",
+      "sourceRef": "config/mazer-owner-work-registry.json#MAZER-DATA-011",
+      "title": "Tips follow the account and tip cards stay until Got it",
+      "description": "Tip cards stay up until Got it; Reset and Show tips again replay on every device of the account.",
+      "cardType": "feature",
+      "priority": "medium",
+      "dependencies": [],
+      "acceptanceCriteria": [
+        "A tip card stays up until Got it is pressed.",
+        "Reset and Show tips again replay on every device of the account.",
+        "No new database change beyond what shipped."
       ]
     }
   ]
