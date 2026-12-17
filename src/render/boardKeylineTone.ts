@@ -89,7 +89,7 @@ export const KEYLINE_BAND_PALETTES: readonly KeylineTilePalette[] = Object.freez
  * becoming the next color, then it can stay like that for a little bit ... no hard cuts ... continues on forever").
  *
  * The tone HOLDS on a ladder stop, then BLENDS one small step per level into the next stop (hue on the shorter arc and
- * saturation, both linear in the level), arrives fully, holds, blends on. Every role is then solved at its fixed
+ * saturation, spaced so each level moves the floor the same OKLab distance; see arcTable), arrives fully, holds, blends on. Every role is then solved at its fixed
  * luminance (buildKeylineTilePalette), so floor/wall, rim/floor, gate/floor and plate/arrow contrast never move.
  *
  * First pass (L1..L54) follows the difficulty bands: each band's tone is held inside its own band (tutorial L1, starter
