@@ -221,9 +221,10 @@ describe('menu toggle: the hamburger-to-X morph is unchanged, only its look is C
     expect(resolveLegacyMenuDropdownProgress(closed, 2000, true)).toBe(0);
   });
 
-  test('the toggle redraws only when progress, open or pressed changes (bake-once cost)', () => {
+  test('the toggle redraws only when progress, open, pressed or the 0.1-quantised blink changes (bake-once cost)', () => {
     const buttons = read('src/render/menuDropdownButtons.ts');
     expect(buttons).toContain('const key = `${progress.toFixed(3)}|${open}|${pressed}|${blink.toFixed(2)}`;');
+    expect(buttons).toContain('const blink = Math.round(rawBlink * MENU_TOGGLE_BLINK_STEPS) / MENU_TOGGLE_BLINK_STEPS;');
     expect(buttons).toContain('drawMenuToggle(graphics, 0, 0, size, progress, themeIconColor(MENU_DROPDOWN_FOREGROUND), { blink, pressed });');
   });
 });

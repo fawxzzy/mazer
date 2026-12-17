@@ -4,6 +4,6 @@
   "headline": "A clearer Menu button",
   "lines": [
     "The Menu button now sits on a dark plate with a glowing edge, so it is easy to spot.",
-    "It stays readable on every board colour, and it still blinks softly."
+    "It stays readable on every board colour, and it blinks softly unless Reduced Motion is on."
   ]
 }

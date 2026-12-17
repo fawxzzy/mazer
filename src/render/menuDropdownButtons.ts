@@ -184,6 +184,8 @@ export const MENU_DROPDOWN_PANEL_DEPTH = 6;
 export const MENU_DROPDOWN_ROW_DEPTH = 7;
 /** How long the toggle keeps its pressed look after a tap (a quick touch tap is otherwise a single frame). */
 export const MENU_TOGGLE_PRESS_FLASH_MS = 180;
+/** Steps of the closed toggle's keyline blink (the draw key quantises to these, so it redraws about 10 times a cycle, not per frame). */
+const MENU_TOGGLE_BLINK_STEPS = 10;
 
 const hitRect = (rect: LegacyMenuDropdownRect): LegacyHitRect => ({
   bottom: rect.top + rect.height,
@@ -370,7 +372,10 @@ export class LegacyMenuDropdownController<TId extends string = LegacyMenuDropdow
       const open = progress > 0.4;
       const pressed = active || this.host.now() < pressedUntil;
       // The chip's keyline follows the header blink (the lines never dim), so the blink level is part of the draw key.
-      const blink = this.state.open || pressed ? 1 : Math.max(0, Math.min(1, (this.host.blinkAlpha(time, active) - 0.22) / 0.78));
+      // Quantised to 0.1 (a 0.045 keyline alpha step on a 1 px line is not visible) so the plate and glyph are not
+      // cleared and redrawn on every frame; the drawn value is the quantised one, so key and picture always agree.
+      const rawBlink = this.state.open || pressed ? 1 : Math.max(0, Math.min(1, (this.host.blinkAlpha(time, active) - 0.22) / 0.78));
+      const blink = Math.round(rawBlink * MENU_TOGGLE_BLINK_STEPS) / MENU_TOGGLE_BLINK_STEPS;
       const key = `${progress.toFixed(3)}|${open}|${pressed}|${blink.toFixed(2)}`;
       if (key !== drawnKey) {
         drawnKey = key;
