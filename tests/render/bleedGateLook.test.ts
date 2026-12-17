@@ -34,7 +34,7 @@ import {
   computeBoardTileBakeHash,
   type BoardTileBakeInput
 } from '../../src/render/boardTileBake';
-import { KEYLINE_BAND_PALETTES } from '../../src/render/boardKeylineTone';
+import { KEYLINE_BAND_PALETTES, resolveKeylineTilePalette } from '../../src/render/boardKeylineTone';
 import { BOARD_CHIP_FILL, cssRgb } from '../../src/render/boardTileStyle';
 import { contrast, corridorGrid, createRecordingSurface, inputFor, luminance } from './support/boardTileFixtures';
 
@@ -297,9 +297,12 @@ describe('board bake: sleeping plate, lit floor, no baked brackets', () => {
     });
   }
 
-  // Keyline (the default since 2026-12-12) paints the sleeping hollow and the lit face in its level's band tone.
-  test.each([[undefined, 0], [13, 2], [60, 5]] as const)('keyline style at level %s: the sleeping plate is the band %i hollow (last fill), the lit face its gate tone', (level, band) => {
-    const tone = KEYLINE_BAND_PALETTES[band]!;
+  // Keyline (the default since 2026-12-12) paints the sleeping hollow and the lit face in its level's ramp tone (band stops
+  // on a hold; band -1 = a mid-blend level, whose tone is no band stop, 2026-12-17).
+  test.each([[undefined, 0], [13, 2], [50, 5], [10, -1], [60, -1], [999, -1]] as const)('keyline style at level %s: the sleeping plate is the band %i hollow (last fill), the lit face its gate tone', (level, band) => {
+    const tone = band >= 0 ? KEYLINE_BAND_PALETTES[band]! : resolveKeylineTilePalette(level);
+    if (band < 0) expect(KEYLINE_BAND_PALETTES).not.toContain(tone);
+    if (band >= 0) expect(resolveKeylineTilePalette(level)).toBe(tone);
     const hollowFill = `set fillStyle=${cssRgb(tone.hollow)}`;
     const asleep = bake(inputFor(grid, { gates: [gate], style: 'keyline', level })).log;
     const last = asleep.lastIndexOf(hollowFill);
@@ -312,10 +315,12 @@ describe('board bake: sleeping plate, lit floor, no baked brackets', () => {
     expect(lit).not.toContain(whiteStroke);
   });
 
-  test('keyline bakes per band: a band change changes the hash, a level inside the band does not', () => {
+  test('keyline bakes per ramp colour: every blend step changes the hash, levels on one hold share it', () => {
     const at = (level: number) => computeBoardTileBakeHash(inputFor(grid, { gates: [gate], style: 'keyline', level }));
-    expect(at(9)).toBe(at(18));
+    expect(at(12)).toBe(at(18));
     expect(at(18)).not.toBe(at(19));
+    for (let level = 9; level <= 12; level += 1) expect(at(level)).not.toBe(at(level - 1));
+    expect(at(55)).toBe(at(55 + 120));
     expect(computeBoardTileBakeHash(inputFor(grid, { style: 'chip', level: 9 }))).toBe(computeBoardTileBakeHash(inputFor(grid, { style: 'chip', level: 60 })));
   });
 

@@ -15,6 +15,7 @@
  *
  * Installed only when the dark theme is selected at boot; with the default theme nothing here runs.
  */
+import { listKeylineRampPalettes } from '../render/boardKeylineTone';
 import { isCosmeticColourScopeActive } from './cosmeticScope';
 import { mazerThemes, sourceRoles, type MazerThemeTokens } from './themes';
 import { listCssCustomProperties } from './tokens';
@@ -62,6 +63,14 @@ export interface ThemeColorMapper {
 export const createThemeColorMapper = (tokens: MazerThemeTokens): ThemeColorMapper => {
   const t = Object.fromEntries(Object.entries(tokens).map(([k, v]) => [k, hexToRgb(v)])) as Record<keyof MazerThemeTokens, Rgb>;
   const exact = new Map<number, Rgb>();
+  // Keyline tile colours follow a per-level ramp (boardKeylineTone.ts), so every ramp colour gets its tile role here;
+  // the hand-listed sourceRoles below win where a value is shared.
+  for (const palette of listKeylineRampPalettes()) {
+    exact.set(palette.floor, t.corridor);
+    exact.set(palette.rim, t.corridorEdge);
+    exact.set(palette.gate, t.gateFloor);
+    exact.set(palette.hollow, t.shell);
+  }
   for (const [hex, role] of Object.entries(sourceRoles)) {
     const [r, g, b] = hexToRgb(hex);
     exact.set((r << 16) | (g << 8) | b, t[role]);

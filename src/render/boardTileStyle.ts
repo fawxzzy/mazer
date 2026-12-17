@@ -154,7 +154,7 @@ export type BoardMaterial = typeof boardMaterial;
 
 /**
  * Rim and fill of a flat tile swatch (the Guide's tile icons) in the board's own tile colours for `style`. Keyline
- * follows the difficulty band of `level` (the explorer band's teal when no level is given).
+ * follows the colour ramp at `level` (the explorer band's teal when no level is given).
  */
 export const resolveBoardSwatchColors = (style: BoardTileStyleId, level?: number): { rim: number; fill: number } => {
   if (style === 'trace') return { rim: boardMaterial.channelBorder, fill: boardMaterial.channel };
