@@ -690,6 +690,26 @@ const GATE_MISSED_TIE_RANK_PENALTY = 0.4;
 const TIE_SEVERE_RANK_PENALTY = 0.95;
 // Bases at the end of the budget that stay plain on a gate level that keeps its wrap.
 const GATE_PLAIN_FALLBACK_BASES = 4;
+// MAZER-GEN-035 Switch rescue: a searching Switch level whose whole budget ended without a Switch (no base landed in its
+// window carrying one) tries up to GATE_RESCUE_BASES more bases, wrapped with the level's whole shape and on fresh seeds,
+// and takes the first that lands in its window with a Switch. A board that had a Switch never reaches them, so its maze
+// is unchanged (a board whose first build was gateless and that the HUD keep-out rebuilt may differ: 5 of 2424 measured,
+// all still with a Switch); a board no rescue base lands keeps its maze too. Measured (every Switch level 1-600, 2 seeds,
+// 320/390/430 boards, shipped HUD): the budget alone left 294 of 2424 boards without a Switch; this rescue 168 (uncapped
+// 111). The rest are at levels 22-36, where the wrap a landed base carries saves no step so no Switch can guard it, at
+// 70-100, where a wrapped base runs out of room before its target, and big late boards the cost cap below leaves alone
+// (MAZER-GEN-035 follow-up). A rescue base takes a Switch at about the same rate at any position (89 of 191 runs, spread
+// evenly over the 24), so stopping early saves little. Asking each rescue base for the lone wrap instead left more
+// boards gateless; cycling the step-down shapes cost up to 8.1 s for one board.
+export const GATE_RESCUE_BASES = 24;
+// The rescue's cost cap: a base costs about cells^1.5 (desktop: ~6 ms at 19x35, ~100-140 ms at 49x89 and 55x101, more
+// than 2 s at 69x149), so a board of up to GATE_RESCUE_FULL_CELLS cells tries every rescue base and a bigger one
+// GATE_RESCUE_BASES x (GATE_RESCUE_FULL_CELLS / cells)^1.5 of them (8 at 2000 cells, 1 at 5555, none past ~8300).
+const GATE_RESCUE_FULL_CELLS = 1000;
+// First candidate index of the rescue bases. Indexes below 2 x GEOMETRY_BUDGET_BASE_CANDIDATES are the budget's base seeds
+// and their tune seeds (GEOMETRY_BUDGET_BASE_CANDIDATES + index), so a rescue base never reuses one while
+// GATE_RESCUE_BASES <= GEOMETRY_BUDGET_BASE_CANDIDATES.
+const GATE_RESCUE_SEED_INDEX = 2 * GEOMETRY_BUDGET_BASE_CANDIDATES;
 // Wrap ladder: rank penalty per wrap or Switch a landed base is short of its shape, capped so a short landing still
 // outranks a gateless one (GATE_MISSED_RANK_PENALTY) and every on-window landing outranks an off-window one.
 const LADDER_SHORTFALL_RANK_PENALTY = 0.08;
@@ -906,19 +926,28 @@ const selectLegacyGeometryBudgetMaze = (
   // Usually the first base maze tunes into the window and the loop ends after one
   // build. A base can miss when its wrap corridors give the explorer a shortcut
   // the tuner cannot lengthen enough (its capacity is below the target), so the
-  // next mixed-seed base is tried, up to GEOMETRY_BUDGET_BASE_CANDIDATES.
-  for (let step = 0; step < GEOMETRY_BUDGET_BASE_CANDIDATES + rescueBases; step += 1) {
-    const rescue = step >= GEOMETRY_BUDGET_BASE_CANDIDATES;
-    if (rescue && selectedDistance === 0) { break; }
-    const index = rescue ? step - GEOMETRY_BUDGET_BASE_CANDIDATES : step;
+  // next mixed-seed base is tried, up to GEOMETRY_BUDGET_BASE_CANDIDATES. Then the wrap ladder rescue, then the Switch
+  // rescue (GATE_RESCUE_BASES), each only when what came before left the maze off its window or without a Switch.
+  const gateRescueFrom = GEOMETRY_BUDGET_BASE_CANDIDATES + rescueBases;
+  const gateRescueBases = gateSearch && shapeSearch && ladderGrid !== null
+    ? Math.min(GATE_RESCUE_BASES, Math.floor(GATE_RESCUE_BASES * ((GATE_RESCUE_FULL_CELLS / Math.max(1, ladderGrid.width * ladderGrid.height)) ** 1.5)))
+    : 0;
+  for (let step = 0; step < gateRescueFrom + gateRescueBases; step += 1) {
+    const gateRescue = step >= gateRescueFrom;
+    if (gateRescue && (selectedMaze?.bleedGates?.length ?? 0) > 0) { break; }
+    const rescue = !gateRescue && step >= GEOMETRY_BUDGET_BASE_CANDIDATES;
+    if (rescue && selectedDistance === 0) { continue; }
+    const index = gateRescue
+      ? GATE_RESCUE_SEED_INDEX + (step - gateRescueFrom)
+      : (rescue ? step - GEOMETRY_BUDGET_BASE_CANDIDATES : step);
     const candidateSeed = resolveGeometryBudgetCandidateSeed(seed, feltLevel, index);
     // The rolled wraps are tried on the first few bases only; a base that cannot land
     // with them (priced, they raise the raw target) is retried plain.
     // MAZER-GEN-031: a gate level that must keep its wrap tries wrapped bases for most of the budget (the last few
     // bases stay plain so the ladder can still land when no wrapped base does). MAZER-GEN-033: so does a searching
     // gate level below the fade start.
-    const wrappedBase = !rescue && wrapRungs > 0 && index < wrappedBaseCount;
-    const baseShape: WrapLadderShape = wrappedBase ? shapeForBase(index) : { horizontal: 0, vertical: 0 };
+    const wrappedBase = !rescue && wrapRungs > 0 && (gateRescue || index < wrappedBaseCount);
+    const baseShape: WrapLadderShape = gateRescue ? wrapShape : (wrappedBase ? shapeForBase(index) : { horizontal: 0, vertical: 0 });
     const baseRungs = countWrapLadderShape(baseShape);
     // Wrap ladder: past the wrapped bases, a landing already selected that is only short of its shape ends the search
     // (a plain base is short of the whole shape, so it cannot outrank it). Before the ladder such a landing broke the
@@ -989,7 +1018,14 @@ const selectLegacyGeometryBudgetMaze = (
     const shortfall = ladderShortfall === null || !shapeSearch ? 0 : ladderShortfall.wraps + ladderShortfall.switches;
     const shortfallRankPenalty = Math.min(LADDER_SHORTFALL_RANK_CAP, shortfall * LADDER_SHORTFALL_RANK_PENALTY);
     const rank = (tieSevere ? distance + TIE_SEVERE_RANK_PENALTY : tieBiased ? distance + 0.5 : distance) + (wrapLost ? WRAP_LOST_RANK_PENALTY : gateRankPenalty) + shortfallRankPenalty;
-    if (selectedMaze === null || rank < selectedRank) {
+    // A Switch rescue base is taken only when it lands in its window with a Switch (a severe coin flip excepted, as in the
+    // rank above), whatever its shortfall: the Switch is what it was tried for, and any other landing would only re-roll a
+    // gateless maze into another gateless one. The two breaks below still end the Switch rescue early (a clean landing
+    // not taken for its severe coin flip, or a short landing already selected): measured on the 294 boards main left
+    // without a Switch, letting the rescue run on past them gained 1 board and cost up to 0.6 s on boards near L30 that
+    // can never carry a Switch, so they stay.
+    const rescueTaken = gateRescue && distance === 0 && !wrapLost && !gateMissed && !tieSevere;
+    if (gateRescue ? rescueTaken : (selectedMaze === null || rank < selectedRank)) {
       // Only a maze that becomes the selection is assembled (route, wrap diagnostics): a base that
       // missed its window or floor is discarded for the price of the tuning alone.
       selectedMaze = tuned === null ? base : assembleTunedMaze(base, tuned, baseProfile, reverseFloor, gateLevel);
@@ -1002,10 +1038,8 @@ const selectLegacyGeometryBudgetMaze = (
     if (distance === 0 && !wrapLost && !gateMissed && (baseRungs === 0 || shortfall === 0) && (!tieBiased || index >= GEOMETRY_BUDGET_TIE_RETRY_BASES - 1)) {
       break;
     }
-    // A rescue base ends the search as soon as anything lands in its window.
-    if (rescue && selectedDistance === 0) {
-      break;
-    }
+    // A rescue base ends the search as soon as anything lands in its window (the remaining rescue bases are skipped at
+    // the top of the loop; only the Switch rescue below can follow).
     // Wrap ladder: once the shape search budget is spent, a clean landing already selected (in its window, wrap
     // joined, at least one Switch where the level has them) is taken even if it is short of the whole shape.
     if (selectedShortLanding && wrapRungs > 0 && index >= LADDER_SHAPE_SEARCH_BASES - 1) {

@@ -11,6 +11,7 @@ import {
   writeLegacyAttemptSeed,
   writeScopedLegacyAttemptSeed
 } from '../../src/legacy-runtime/legacyAttemptSeed';
+import { isBleedGateLevel } from '../../src/legacy-runtime/legacyBleedGates';
 
 const makeStorage = () => {
   const map = new Map<string, string>();
@@ -55,7 +56,6 @@ describe('legacyAttemptSeed', () => {
     expect(readLegacyAttemptSeed(storage, KEY, { ...ctx, sizeRule: 2 })).toBe(555);
   });
   it('generation 2 (2026-12-10): an attempt saved before the 2-leg goal moved is not restored on L4-9, and only there', () => {
-    expect(LEGACY_ATTEMPT_GENERATION_LATEST).toBe(2);
     const storage = makeStorage();
     // What every attempt saved before this change looks like: no generation field, built under size rule 3.
     const legacy = (level: number, seed: number) => JSON.stringify({ aspect: 0.49, completedCycles: 2, level, seed, sizeRule: 3 });
@@ -63,8 +63,9 @@ describe('legacyAttemptSeed', () => {
       storage.setItem(KEY, legacy(level, 111));
       expect(readLegacyAttemptSeed(storage, KEY, { ...ctx, level }), `L${level}`).toBeNull();
     }
-    // Levels whose maze did not change keep their attempt: 1-leg (L1-3) and 3-leg (L10+).
-    for (const level of [1, 2, 3, 10, 11, 50, 600]) {
+    // Levels whose maze did not change keep their attempt: 1-leg (L1-3) and 3-leg (L10+) that are not Switch levels
+    // (revision 3 took those).
+    for (const level of [1, 2, 3, 10, 11, 50, 99]) {
       storage.setItem(KEY, legacy(level, 222));
       expect(readLegacyAttemptSeed(storage, KEY, { ...ctx, level }), `L${level}`).toBe(222);
     }
@@ -74,13 +75,35 @@ describe('legacyAttemptSeed', () => {
     // A new attempt records the revision and restores under it, on every level.
     for (const level of [4, 9, 12]) {
       writeLegacyAttemptSeed(storage, KEY, { ...ctx, level }, 444);
-      expect(JSON.parse(storage.getItem(KEY)!).generation).toBe(2);
+      expect(JSON.parse(storage.getItem(KEY)!).generation).toBe(LEGACY_ATTEMPT_GENERATION_LATEST);
       expect(readLegacyAttemptSeed(storage, KEY, { ...ctx, level })).toBe(444);
     }
     expect(isAttemptGenerationCurrent(1, 5)).toBe(false);
     expect(isAttemptGenerationCurrent(1, 12)).toBe(true);
     expect(isAttemptGenerationCurrent(2, 5)).toBe(true);
     expect(isAttemptGenerationCurrent(1, 'not-a-level')).toBe(true);
+  });
+  it('generation 3 (2026-12-17, MAZER-GEN-035): an attempt saved before the Switch rescue is not restored on a Switch level, and only there', () => {
+    expect(LEGACY_ATTEMPT_GENERATION_LATEST).toBe(3);
+    expect(isBleedGateLevel(24) && isBleedGateLevel(59) && isBleedGateLevel(600)).toBe(true);
+    expect(isBleedGateLevel(23) || isBleedGateLevel(50) || isBleedGateLevel(99)).toBe(false);
+    const storage = makeStorage();
+    const saved = (level: number, generation: number) => JSON.stringify({ aspect: 0.49, completedCycles: 2, level, seed: 777, sizeRule: 3, generation });
+    for (const level of [24, 59, 600]) {
+      storage.setItem(KEY, saved(level, 2));
+      expect(readLegacyAttemptSeed(storage, KEY, { ...ctx, level }), `L${level}`).toBeNull();
+      storage.setItem(KEY, saved(level, 3));
+      expect(readLegacyAttemptSeed(storage, KEY, { ...ctx, level }), `L${level} rev 3`).toBe(777);
+    }
+    for (const level of [5, 23, 50, 99]) {
+      storage.setItem(KEY, saved(level, 2));
+      expect(readLegacyAttemptSeed(storage, KEY, { ...ctx, level }), `L${level}`).toBe(777);
+    }
+    expect(isAttemptGenerationCurrent(2, 24)).toBe(false);
+    expect(isAttemptGenerationCurrent(2, '24')).toBe(false);
+    expect(isAttemptGenerationCurrent(1, 24)).toBe(false);
+    expect(isAttemptGenerationCurrent(2, 23)).toBe(true);
+    expect(isAttemptGenerationCurrent(3, 24)).toBe(true);
   });
   it('clear removes the attempt', () => {
     const storage = makeStorage();
