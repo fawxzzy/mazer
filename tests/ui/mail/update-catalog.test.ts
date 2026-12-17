@@ -103,8 +103,9 @@ describe('the catalog compiled from content/updates/entries', () => {
     expect(BUNDLED_UPDATE_CATALOG.length).toBe(Math.min(names.length, UPDATE_CATALOG_DEFAULT_LIMIT));
   });
 
-  it('ships the current-release example entry', () => {
-    expect(BUNDLED_UPDATE_CATALOG.some((e) => e.id === '2026-12-08-a')).toBe(true);
+  it('ships the newest entry in the folder (not a fixed id: the catalog keeps only the newest UPDATE_CATALOG_DEFAULT_LIMIT, so a fixed old id ages out)', () => {
+    const newestId = names.map((name) => name.replace(/\.json$/, '')).sort().at(-1);
+    expect(BUNDLED_UPDATE_CATALOG.some((e) => e.id === newestId)).toBe(true);
   });
 });
 
