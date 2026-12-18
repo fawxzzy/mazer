@@ -16027,7 +16027,7 @@ export class MenuScene extends Phaser.Scene {
     if (mode === 'menu') {
       return resolveLegacyMenuDemoMazeGenerationProfileForProgression(track, { fraction, sizeRule });
     }
-    // Level 1 redo (lab flag `?level1=bend|fork`, legacyLevelOneShape.ts): a no-op for every other level and without the flag.
+    // Level 1 redo, option C (`?level1=bend` or the build default, legacyLevelOneShape.ts): a no-op for every other level.
     const profile = applyLegacyLevelOneShape(
       resolveLegacyMazeGenerationProfileForProgression(track, { fraction, sizeRule }),
       typeof window === 'undefined' ? '' : window.location.search
