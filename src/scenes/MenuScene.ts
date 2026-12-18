@@ -1846,6 +1846,9 @@ const visualRectFromBounds = (rect: { left: number; top: number; width: number; 
 
 const copyPoint = (point: LegacyPoint): LegacyPoint => ({ x: point.x, y: point.y });
 
+/** Body text of the Settings confirm cards (Reset progress, Delete account): one literal shared, not a copy per card. */
+const LEGACY_CONFIRM_CARD_BODY_COLOR = '#d9fff5';
+
 export class MenuScene extends Phaser.Scene {
   private settings: LegacySettings = copyLegacySettings(LEGACY_DEFAULTS);
   private optionFieldDrafts: LegacyOptionFieldDrafts = createLegacyOptionFieldDrafts(LEGACY_DEFAULTS);
@@ -12616,7 +12619,7 @@ export class MenuScene extends Phaser.Scene {
       panel.centerX,
       cursorY + ((bodyLines * bodyLineHeight) / 2),
       innerWidth,
-      '#d9fff5',
+      LEGACY_CONFIRM_CARD_BODY_COLOR,
       bodyFontSize,
       14,
       bodyLines + 1,
@@ -13983,7 +13986,7 @@ export class MenuScene extends Phaser.Scene {
     }
     const bodyColor = state.phase === 'failed' || state.phase === 'blocked'
       ? '#ffb4c4'
-      : state.phase === 'done' ? '#72e0bf' : '#d9fff5';
+      : state.phase === 'done' ? '#72e0bf' : LEGACY_CONFIRM_CARD_BODY_COLOR;
     const body = this.addLegacySheetWrappedText(
       bodyCopy,
       panel.centerX,
