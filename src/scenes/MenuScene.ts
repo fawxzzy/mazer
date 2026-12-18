@@ -25,6 +25,9 @@ import { StartPinwheelLayer, usesStartPinwheelLayer } from '../render/startPinwh
 import { withCosmeticColours } from '../theme/cosmeticScope';
 import { themeIconColor } from '../theme/themes';
 import { readDarkModePreference, writeDarkModePreference } from '../legacy-runtime/legacyDarkModePreference';
+import { raiseColourBlindAsked, readColourBlindAsked, readColourBlindPreference, writeColourBlindPreference } from '../legacy-runtime/legacyColourBlindPreference';
+import { createColourBlindPromptGate } from '../legacy-runtime/legacyColourBlindPrompt';
+import { resolveColourBlindLabStateFromWindow } from '../theme/colourBlind/colourBlindLab';
 import { claimLegacyPreferenceReload, resolveLegacyPulledPreferenceEffects } from '../legacy-runtime/legacyPreferenceApply';
 import { forgetLegacyPreferenceSceneSync, notifyLegacyPreferenceChanged, pollLegacyPreferenceSync } from '../legacy-runtime/legacyPreferenceSceneBridge';
 import { HUD_ICON_CELL_PX, HUD_ICON_GLYPH_BOX } from '../render/hudIconAtlas';
@@ -625,6 +628,7 @@ import {
   isLegacyBootPlayMazeCheapToBuildInline,
   shouldStartLegacyBootPlayMazeEarly
 } from '../legacy-runtime/legacyBootPlayMazeHold';
+import { applyLegacyLevelOneShape } from '../legacy-runtime/legacyLevelOneShape';
 import {
   createLegacyAuthScopedStorage,
   createLegacyGuestAuthSnapshot,
@@ -2035,6 +2039,8 @@ export class MenuScene extends Phaser.Scene {
   // MAZER-UI-102: Settings > Dark mode. The theme itself is installed at boot (src/theme/themeBoot.ts); this mirrors the
   // stored switch for the row, and flipping it saves and reloads so every baked piece is built under one theme.
   private darkModeEnabled = false;
+  // MAZER-A11Y-001: colour-blind mode (default off, lab-gated); the account-synced device copy.
+  private colourBlindEnabled = false;
   /** MAZER-DATA-012: the account switched dark mode on this device; reload (once) when the menu is idle. */
   private darkReloadPending = false;
   // MAZER-FB-001: the 1-5 star rating popup (a DOM modal, loaded on demand). No Menu row (Zac, 2026-11-25): the rating
@@ -2072,6 +2078,12 @@ export class MenuScene extends Phaser.Scene {
   // MAZER-MODE-002 look D: the game-mode selector is a DOM layer over the dimmed menu canvas (loaded on demand).
   private readonly modeSelectLayer = createLegacyModeSelectLayer({ onUnavailable: () => this.startModeSelectFallback() });
   private readonly ratingPromptGate = createLegacyRatingPromptGate({ storage: () => this.resolveBrowserLocalStorage() });
+  // MAZER-A11Y-001: the one-time skippable colour-blind question after sign-up (lab-gated, default off; legacyColourBlindPrompt.ts).
+  private readonly colourBlindPromptGate = createColourBlindPromptGate({
+    labEnabled: () => resolveColourBlindLabStateFromWindow().enabled,
+    alreadyAsked: () => readColourBlindAsked(this.resolveBrowserLocalStorage()) || this.resolveBrowserLocalStorage() === undefined
+  });
+  private colourBlindPromptOpen = false;
   private readonly floatingAnchor = createFloatingAnchorController(resolveFloatingAnchorConfig({
     coarsePointer: true,
     devicePixelRatio: 3
@@ -2612,6 +2624,7 @@ export class MenuScene extends Phaser.Scene {
     this.loadPersistedLegacyGameToggleSettings();
     this.floatingAnchorEnabled = readLegacyFloatingAnchorPreference(this.resolveBrowserLocalStorage());
     this.darkModeEnabled = readDarkModePreference(this.resolveBrowserLocalStorage());
+    this.colourBlindEnabled = readColourBlindPreference(this.resolveBrowserLocalStorage());
     this.loadPersistedMazeCycleTelemetryHistory();
     this.loadPersistedLegacyProgressionState();
     this.applyBootstrappedLegacyAccountState();
@@ -3625,6 +3638,7 @@ export class MenuScene extends Phaser.Scene {
     }
     this.consumePendingMazerAccountAction();
     this.syncLegacyRatingPrompt(time);
+    this.syncLegacyColourBlindPrompt(time);
     this.syncLegacyPreferences();
     this.syncLegacyAuthOpeningTimeout(time);
     this.syncLegacyAuthGateLoadingScreen(time);
@@ -5382,6 +5396,12 @@ export class MenuScene extends Phaser.Scene {
         this.floatingAnchor.up();
         this.uiDirty = true;
       }
+      if (effects.colourBlind && readColourBlindPreference(storage) !== this.colourBlindEnabled) {
+        // The palette is applied at boot like the theme, so a pulled change takes the same bounded reload.
+        this.colourBlindEnabled = readColourBlindPreference(storage);
+        this.darkReloadPending = true;
+        this.uiDirty = true;
+      }
       if (effects.dark && readDarkModePreference(storage) !== this.darkModeEnabled) {
         this.darkModeEnabled = readDarkModePreference(storage);
         this.darkReloadPending = true;
@@ -5393,6 +5413,17 @@ export class MenuScene extends Phaser.Scene {
       this.darkReloadPending = false;
       window.location.reload();
     }
+  }
+
+  private toggleLegacyColourBlind(): void {
+    const next = !this.colourBlindEnabled;
+    if (!writeColourBlindPreference(this.resolveBrowserLocalStorage(), next)) {
+      return;
+    }
+    this.colourBlindEnabled = next;
+    this.uiDirty = true;
+    notifyLegacyPreferenceChanged(this);
+    this.time.delayedCall(160, () => window.location.reload());
   }
 
   private toggleLegacyDarkMode(): void {
@@ -12377,7 +12408,8 @@ export class MenuScene extends Phaser.Scene {
       signedIn: this.authSnapshot.status === 'authenticated',
       width: this.layout.width,
       // MAZER-FLOW-019: build stamp from the page's own bundle name + the build-time sha, no network call.
-      buildStamp: resolveLegacyBuildStampText()
+      buildStamp: resolveLegacyBuildStampText(),
+      colourBlindRow: resolveColourBlindLabStateFromWindow().enabled
     });
     this.overlayMovementSpeedSliderBounds = null;
 
@@ -12560,6 +12592,17 @@ export class MenuScene extends Phaser.Scene {
             onClick: () => this.toggleLegacyFloatingAnchor(),
             rect,
             stateText: (this.floatingAnchorEnabled ? model.onLabel : model.offLabel) ?? ''
+          }));
+          return;
+        }
+        if (model.settingKey === 'colourBlind') {
+          this.uiButtons.push(this.createToggleSwitchRow({
+            checked: this.colourBlindEnabled,
+            item,
+            label: model.label,
+            onClick: () => this.toggleLegacyColourBlind(),
+            rect,
+            stateText: (this.colourBlindEnabled ? model.onLabel : model.offLabel) ?? ''
           }));
           return;
         }
@@ -14907,6 +14950,42 @@ export class MenuScene extends Phaser.Scene {
     }
   }
 
+  // MAZER-A11Y-001: the colour-blind question, once per account, on an idle main menu (never over the rating popup).
+  private syncLegacyColourBlindPrompt(time: number): void {
+    const step = this.colourBlindPromptGate.poll({
+      authResolved: !this.authGateAwaitingResolution,
+      nowMs: time,
+      onMainMenu: this.mode === 'menu',
+      sandbox: this.levelPreviewLevel !== null,
+      signedIn: this.authSnapshot.status === 'authenticated',
+      surfaceIdle: this.isRatingPromptSurfaceIdle() && !this.feedbackLauncher.isOpen() && !this.colourBlindPromptOpen
+    });
+    if (step.action !== 'offer') {
+      return;
+    }
+    this.colourBlindPromptOpen = true;
+    void import('../ui/colourBlind/colourBlindPrompt').then(({ mountColourBlindPrompt }) => {
+      mountColourBlindPrompt({
+        onAnswer: (turnOn) => {
+          const storage = this.resolveBrowserLocalStorage();
+          raiseColourBlindAsked(storage);
+          this.colourBlindPromptOpen = false;
+          this.colourBlindPromptGate.closed();
+          if (turnOn && writeColourBlindPreference(storage, true)) {
+            this.colourBlindEnabled = true;
+            this.time.delayedCall(160, () => window.location.reload());
+          }
+          this.uiDirty = true;
+          notifyLegacyPreferenceChanged(this);
+        }
+      });
+    }, () => {
+      // The chunk failed to load: leave the flag down so a later visit asks again.
+      this.colourBlindPromptOpen = false;
+      this.colourBlindPromptGate.closed();
+    });
+  }
+
   // Idle main menu: not in a game, not the level preview sandbox, nothing on top (no overlay such as the mode-select
   // sheet, no open dropdown). Asked again right before the popup mounts, because its first load is asynchronous.
   private isRatingPromptSurfaceIdle(): boolean {
@@ -15890,7 +15969,11 @@ export class MenuScene extends Phaser.Scene {
     if (mode === 'menu') {
       return resolveLegacyMenuDemoMazeGenerationProfileForProgression(track, { fraction, sizeRule });
     }
-    const profile = resolveLegacyMazeGenerationProfileForProgression(track, { fraction, sizeRule });
+    // Level 1 redo (lab flag `?level1=bend|fork`, legacyLevelOneShape.ts): a no-op for every other level and without the flag.
+    const profile = applyLegacyLevelOneShape(
+      resolveLegacyMazeGenerationProfileForProgression(track, { fraction, sizeRule }),
+      typeof window === 'undefined' ? '' : window.location.search
+    );
     // MAZER-UI-101 full height: grow the played grid until it fills the screen height (legacyBoardFullHeight.ts).
     const geometry = readMazerViewportGeometry();
     const playScale = this.resolveLegacyProgressionScaleForMode(mode);

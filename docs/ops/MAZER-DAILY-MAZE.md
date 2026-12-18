@@ -1,6 +1,6 @@
 # Daily maze (MAZER-CHAL-001)
 
-Status: PR 1 of 3 (deterministic core + replay verifier). Nothing is wired into the game yet; no player-visible change.
+Status: PR 1 of 3 (deterministic core + replay verifier) and PR 2 of 3 (SQL proposal + Edge Function source, NOT applied, NOT deployed). Nothing is wired into the game yet; no player-visible change.
 
 ## Spec (Zac, 2026-12-18)
 - One shared maze per day; the day changes at 00:00 UTC.
@@ -11,9 +11,9 @@ Status: PR 1 of 3 (deterministic core + replay verifier). Nothing is wired into 
 - The server replays the submitted move list to verify a finish. Everything is keyed on the account, never the device.
 
 ## Delivery split
-1. **Core (this PR):** `src/legacy-runtime/dailyMazeCore.ts`, tests in `tests/legacy-runtime/dailyMazeCore.test.ts`.
-2. **Database proposal:** tables, RLS, RPCs, indexes, rollback file and a scratch test, plus the Edge Function source that runs the replay. Proposal only: Zac sees the SQL (sha256 of the exact apply file) before anything is applied, per `docs/ops/MAZER-SQL-CHANGE-PROCESS.md`.
 3. **UI:** options page first (`daily-options.html` + `daily-preview.html`, dev only; daily screen, results card, share grid text in `src/ui/daily/`), then the build behind a flag that stays off until the SQL is applied.
+1. **Core (this PR):** `src/legacy-runtime/dailyMazeCore.ts`, tests in `tests/legacy-runtime/dailyMazeCore.test.ts`.
+2. **Database proposal:** tables, RLS, RPCs, indexes, rollback file and a scratch test, plus the Edge Function source that runs the replay. Proposal only: Zac sees the SQL (sha256 of the exact apply file) before anything is applied, per `docs/ops/MAZER-SQL-CHANGE-PROCESS.md`. Proposal folder: `docs/ops/sql-proposals/mazer-daily-maze-20261218/` (PROPOSED, NOT APPLIED; its README lists the open checklist items and Zac's decisions).
 
 ## Core contract
 - Zero imports, no clock, no random source: every output is a pure function of the UTC date key (`YYYY-MM-DD`). A test pins this, so the server copy can run the same bytes.

@@ -12,6 +12,8 @@ export const MAZER_IDLE_PREFETCH_CHUNKS: readonly MazerLazyChunk[] = [
   { id: 'notice', load: () => import('../ui/notice/inFlowNotice') },
   // legacyFeedbackLauncher.ts: the rating popup on the return to the menu.
   { id: 'feedback', load: () => import('../ui/feedback/feedbackMount') },
+  // MenuScene.syncLegacyColourBlindPrompt: the one-time colour-blind question (lab-gated, dormant until the build default flips).
+  { id: 'colour-blind-prompt', load: () => import('../ui/colourBlind/colourBlindPrompt') },
   // legacyMailHook.ts and ui/mail/mailSource.ts: the Mail sheet and its update list.
   { id: 'mail', load: () => import('../ui/mail/mailMount') },
   { id: 'mail-catalog', load: () => import('../ui/mail/bundledUpdateCatalog') },
