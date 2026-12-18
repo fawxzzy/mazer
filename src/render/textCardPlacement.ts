@@ -210,18 +210,27 @@ export interface TextCardBoardView {
   readonly hudBottom: number;
 }
 
+/** Cell to page px for the board as drawn (the same mapping the keep-clear rects use). */
+export interface TextCardCellMapper {
+  /** The cell's centre in page (CSS) px. */
+  readonly toPage: (cell: LegacyPoint) => { x: number; y: number };
+  /** One cell's edge length in page px. */
+  readonly cellPx: number;
+  /** Scene-to-page scale. */
+  readonly scale: number;
+}
+
 /**
- * Reads the keep-clear rects off the live scene and maps them from scene px into page px through the canvas box
- * (`canvasLeft/Top`, scene-to-page `scale`). Null when there is no board in play yet (the caller keeps its default).
+ * The cell mapper for the live board, or null when there is no board in play yet. Shared by the keep-clear rects below
+ * and the level-1 guide (legacyLevelOneGuide.ts), which draws along the route.
  */
-export const resolveTextCardBoardView = (
+export const resolveTextCardCellMapper = (
   scene: TextCardBoardScene | null,
   canvas: { readonly left: number; readonly top: number; readonly width: number }
-): TextCardBoardView | null => {
-  const maze = scene?.maze;
+): TextCardCellMapper | null => {
   const matrix = scene?.boardZoomContainer?.getWorldTransformMatrix?.();
   const viewWidth = scene?.layout?.width ?? 0;
-  if (!scene || scene.mode !== 'play' || !maze || !matrix || !(viewWidth > 0)) return null;
+  if (!scene || scene.mode !== 'play' || !scene.maze || !matrix || !(viewWidth > 0)) return null;
   // The board as drawn (board tile layer) first: it exists in every play. The hazard lab layout is only a fallback.
   const lab = scene.hazardGateLayout;
   const tileSize = scene.boardTileLayer?.tileSize ?? lab?.tileSize ?? 0;
@@ -234,6 +243,22 @@ export const resolveTextCardBoardView = (
     const p = matrix.transformPoint(x, y);
     return { x: canvas.left + (p.x * s), y: canvas.top + (p.y * s) };
   };
+  const a = toPage({ x: 0, y: 0 });
+  return { toPage, cellPx: Math.abs(toPage({ x: 1, y: 0 }).x - a.x), scale: s };
+};
+
+/**
+ * Reads the keep-clear rects off the live scene and maps them from scene px into page px through the canvas box
+ * (`canvasLeft/Top`, scene-to-page `scale`). Null when there is no board in play yet (the caller keeps its default).
+ */
+export const resolveTextCardBoardView = (
+  scene: TextCardBoardScene | null,
+  canvas: { readonly left: number; readonly top: number; readonly width: number }
+): TextCardBoardView | null => {
+  const maze = scene?.maze;
+  const mapper = resolveTextCardCellMapper(scene, canvas);
+  if (!scene || !maze || mapper === null) return null;
+  const { toPage, scale: s } = mapper;
   const rect = (cell: LegacyPoint | null | undefined, haloOfTile = 0): TextCardRect | null => {
     if (!cell) return null;
     const a = toPage(cell);

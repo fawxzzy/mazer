@@ -45,7 +45,9 @@ import { emitLegacyFirstTimeControlHintDismissed } from '../legacy-runtime/legac
 import { createLegacyLevelPreviewStorage, isLegacyLevelPreviewRoute } from '../legacy-runtime/legacyLevelPreview.ts';
 import { isInsideFeedbackPopup } from '../ui/feedback/feedbackKeyIsolation.ts';
 import { NEON_TEXT_SKIN, neonRgba, resolveNeonPanelStyle } from '../ui/skin/neonTextSkin.ts';
+import { isLegacyLevelOneWordless, resolveLegacyLevelOneVariant } from '../legacy-runtime/legacyLevelOneShape.ts';
 import { createLegacyControlHintCard, type LegacyControlHintCard } from './legacyControlHintCard.ts';
+import { installLegacyLevelOneGuide } from './legacyLevelOneGuide.ts';
 import { paintMechanicIconCanvas, resolveMechanicIconAccentCss } from './mechanicIcons.ts';
 import {
   resolveTextCardBoardView,
@@ -163,6 +165,8 @@ export interface LegacyControlHintInstallDeps {
 }
 
 export const installLegacyControlHint = (win: Window, game: LegacyControlHintHost, deps: LegacyControlHintInstallDeps = {}): (() => void) => {
+  // Level 1 redo (lab flag `?level1=guide|bend|fork`): the wordless guide replaces the text hint. No flag = the hint below.
+  if (isLegacyLevelOneWordless(resolveLegacyLevelOneVariant(win.location?.search))) return installLegacyLevelOneGuide(win, game);
   const storage = safeStorage(win);
   // No storage means we cannot honour "one time", so show nothing rather than nag every load.
   if (storage === null) {
