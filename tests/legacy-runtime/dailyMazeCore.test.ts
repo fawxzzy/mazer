@@ -13,6 +13,7 @@ import {
   dailySeedForDate,
   dailyWeekday,
   isPlausibleDailyTime,
+  isValidDailySalt,
   isValidDailyDateKey,
   replayDailyMoves,
   type DailyMaze,
@@ -87,9 +88,22 @@ describe('daily maze: dates and seeds', () => {
 
   it('gives each day its own seed and the same seed every time', () => {
     const keys = dateKeys('2026-01-01', 366);
-    const seeds = keys.map(dailySeedForDate);
+    const seeds = keys.map((key) => dailySeedForDate(key));
     expect(new Set(seeds).size).toBe(keys.length);
-    expect(keys.map(dailySeedForDate)).toEqual(seeds);
+    expect(keys.map((key) => dailySeedForDate(key))).toEqual(seeds);
+  });
+
+  it('salts the day: a server salt gives a different maze, the same salt the same maze', () => {
+    const plain = dailyMazeFingerprint(buildDailyMaze('2026-12-20'));
+    const salted = dailyMazeFingerprint(buildDailyMaze('2026-12-20', '9f2c41ab'));
+    expect(salted).not.toBe(plain);
+    expect(dailyMazeFingerprint(buildDailyMaze('2026-12-20', '9f2c41ab'))).toBe(salted);
+    expect(buildDailyMaze('2026-12-20', '9f2c41ab').salt).toBe('9f2c41ab');
+    expect(dailySeedForDate('2026-12-20', '')).toBe(dailySeedForDate('2026-12-20'));
+    for (const bad of ['XYZ', '9F2C', 'a'.repeat(65), ' ']) {
+      expect(isValidDailySalt(bad), bad).toBe(false);
+      expect(() => buildDailyMaze('2026-12-20', bad)).toThrow();
+    }
   });
 });
 

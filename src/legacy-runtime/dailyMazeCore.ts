@@ -11,6 +11,11 @@
 // Sunday; a Switch on Thursday to Sunday; first try per day is scored by time, moves break ties; the server replays
 // the moves. Account based (the server keys attempts on the account), never device based.
 //
+// Day salt: the server hands out a random salt for the day when the player starts the day's try
+// (mazer_daily_start_v1). The salt is part of the seed, so nobody can build (and pre-solve) the day's maze before
+// their scored try starts; the server ranks by its own start-to-finish clock. Salt '' is the unsalted maze (tests,
+// previews, offline).
+//
 // Grid model: grid[y][x] === true is floor, false is wall; size is odd and the outer ring is wall. A move is one tile
 // step: 'U' (y - 1), 'D' (y + 1), 'L' (x - 1), 'R' (x + 1). The client records only steps that moved the player.
 //
@@ -48,6 +53,7 @@ export interface DailyPoint {
 export interface DailyMaze {
   version: number;
   dateKey: string;
+  salt: string;
   weekday: number;
   seed: number;
   attempt: number;
@@ -75,6 +81,7 @@ export type DailyReplayResult =
   | { ok: true; moves: number; switchLit: boolean; switchLitAtMove: number | null }
   | { ok: false; reason: DailyReplayFailure; index: number };
 
+const SALT_PATTERN = /^[0-9a-f]{0,64}$/;
 const DATE_KEY_PATTERN = /^(\d{4})-(\d{2})-(\d{2})$/;
 const DAY_MS = 86_400_000;
 
@@ -123,9 +130,14 @@ export const dailyHash32 = (text: string): number => {
   return hash >>> 0;
 };
 
-export const dailySeedForDate = (dateKey: string): number => {
+export const isValidDailySalt = (salt: string): boolean => typeof salt === 'string' && SALT_PATTERN.test(salt);
+
+export const dailySeedForDate = (dateKey: string, salt = ''): number => {
   dateKeyToUtcMs(dateKey);
-  return dailyHash32(`mazer-daily-v${DAILY_MAZE_VERSION}:${dateKey}`);
+  if (!isValidDailySalt(salt)) {
+    throw new Error('Invalid daily salt');
+  }
+  return dailyHash32(`mazer-daily-v${DAILY_MAZE_VERSION}:${dateKey}${salt === '' ? '' : `:${salt}`}`);
 };
 
 const attemptSeed = (seed: number, attempt: number): number => (seed ^ Math.imul(attempt, 0x9e3779b9)) >>> 0;
@@ -316,8 +328,8 @@ const farthestCell = (dist: Int32Array, size: number): DailyPoint => {
 
 // ---------------------------------------------------------------- the day's maze
 
-export const buildDailyMaze = (dateKey: string): DailyMaze => {
-  const seed = dailySeedForDate(dateKey);
+export const buildDailyMaze = (dateKey: string, salt = ''): DailyMaze => {
+  const seed = dailySeedForDate(dateKey, salt);
   const weekday = dailyWeekday(dateKey);
   const size = dailySizeForDate(dateKey);
   const wantsSwitch = dailyHasSwitch(dateKey);
@@ -336,7 +348,7 @@ export const buildDailyMaze = (dateKey: string): DailyMaze => {
     const goal = farthestCell(fromStart, size);
     const plain = fromStart[(goal.y * size) + goal.x] as number;
     if (!wantsSwitch) {
-      return { version: DAILY_MAZE_VERSION, dateKey, weekday, seed, attempt, size, grid, start, goal, switchTile: null, doorTile: null, plainRouteMoves: plain, parMoves: plain };
+      return { version: DAILY_MAZE_VERSION, dateKey, salt, weekday, seed, attempt, size, grid, start, goal, switchTile: null, doorTile: null, plainRouteMoves: plain, parMoves: plain };
     }
     const fromGoal = distancesFrom(grid, size, goal.x, goal.y);
     const pick = pickSwitch(grid, size, start, goal, plain, fromStart, fromGoal);
@@ -344,6 +356,7 @@ export const buildDailyMaze = (dateKey: string): DailyMaze => {
       return {
         version: DAILY_MAZE_VERSION,
         dateKey,
+        salt,
         weekday,
         seed,
         attempt,
@@ -365,7 +378,7 @@ export const buildDailyMaze = (dateKey: string): DailyMaze => {
 export const dailyMazeFingerprint = (maze: DailyMaze): string => {
   const rows = maze.grid.map((row) => row.map((open) => (open ? '1' : '0')).join('')).join('/');
   const point = (p: DailyPoint | null): string => (p ? `${p.x},${p.y}` : '-');
-  const body = `v${maze.version}|${maze.dateKey}|${maze.size}|${rows}|s${point(maze.start)}|g${point(maze.goal)}|w${point(maze.switchTile)}|d${point(maze.doorTile)}`;
+  const body = `v${maze.version}|${maze.dateKey}${maze.salt === '' ? '' : `:${maze.salt}`}|${maze.size}|${rows}|s${point(maze.start)}|g${point(maze.goal)}|w${point(maze.switchTile)}|d${point(maze.doorTile)}`;
   return `${dailyHash32(body).toString(16).padStart(8, '0')}${dailyHash32(`${body}#2`).toString(16).padStart(8, '0')}`;
 };
 

@@ -17,12 +17,13 @@ Status: PR 1 of 3 (deterministic core + replay verifier). Nothing is wired into 
 
 ## Core contract
 - Zero imports, no clock, no random source: every output is a pure function of the UTC date key (`YYYY-MM-DD`). A test pins this, so the server copy can run the same bytes.
-- Seed: FNV-1a 32 of `mazer-daily-v<version>:<date>`; RNG: mulberry32. `DAILY_MAZE_VERSION` re-keys every seed: bump it only with the server copy and the golden fingerprints in the test.
+- Seed: FNV-1a 32 of `mazer-daily-v<version>:<date>[:<salt>]`; RNG: mulberry32.
+- Day salt: the server hands out a random salt for the day when the player starts the scored try (PR 2). The maze depends on it, so nobody can build or pre-solve the day's maze before their try starts. Salt `''` is the unsalted maze (tests, previews, offline). `DAILY_MAZE_VERSION` re-keys every seed: bump it only with the server copy and the golden fingerprints in the test.
 - Sizes (Mon..Sun): 15, 17, 19, 21, 21, 23, 25 tiles (odd, walled ring). Thursday and Friday share 21 because the lattice needs odd sizes.
 - Maze: depth-first carve, then `floor(size / 4)` loops; start in a seeded corner, goal at the farthest cell.
 - Switch days: one wall tile (the door) opens once the player has stood on the Switch tile. The Switch is off the plain shortest route, at least 8 steps from either side of the door and never next to it, and it always pays (Switch route strictly shorter than the plain route). Among paying Switches the one whose saving is nearest 20% of the plain route wins, so the Switch does not flatten the size ramp. A carve with no paying Switch is re-carved from the next attempt seed (GEN-036/037 rule: a guarantee is a ranked search, never a looser filter). Census over 730 days: every Switch day found one on the first carve; slowest build 24 ms.
 - Moves: a string of `U`, `D`, `L`, `R`, one tile per character, only steps that moved the player. Replay rejects a blocked step, an unknown code, an unfinished run, any step after the goal, an empty list and a list longer than `size * size * 8`.
-- Time rule (server side): a claimed time is plausible only if it is at least `moves * 40 ms` (`isPlausibleDailyTime`); PR 2 also bounds it by the server's own start-to-submit time.
+- Time rule: the server ranks by its OWN start-to-finish clock (PR 2), not the client's timer; a time below `moves * 40 ms` is not plausible (`isPlausibleDailyTime`).
 - Order: time, then moves, then the earlier server finish (`compareDailyResults`).
 
 ## Why a separate small generator, not the level generator
