@@ -14925,10 +14925,8 @@ export class MenuScene extends Phaser.Scene {
         notifyLegacyPreferenceChanged(this);
       },
       onSubmitResult: (result, auth) => {
-        if (result.status === 'saved') {
-          this.ratingPromptGate.markSubmitted(auth.userId);
-          notifyLegacyPreferenceChanged(this);
-        }
+        if (result.status === 'saved') this.ratingPromptGate.markSubmitted(auth.userId);
+        notifyLegacyPreferenceChanged(this);
       }
     });
     if (opened) {
