@@ -27,6 +27,17 @@ describe('web share metadata (MAZER-SHARE-001)', () => {
     expect(tag('property', 'og:description')).toBeTruthy();
   });
 
+  test('description says what the player does, is short, and matches meta + manifest', () => {
+    const desc = tag('property', 'og:description') as string;
+    const metaName = tag('name', 'description');
+    const manifest = JSON.parse(readFileSync(resolve(root, 'public', 'manifest.webmanifest'), 'utf8'));
+    expect(desc.length).toBeLessThanOrEqual(155);
+    expect(desc).not.toMatch(/pwa|mobile-clean|installable/i);
+    expect(desc).toMatch(/maze/i);
+    expect(metaName).toBe(desc);
+    expect(manifest.description).toBe(desc);
+  });
+
   test('every share image URL is absolute, on the production origin, and the dedicated preview (not the app icon)', () => {
     const urls = [
       tag('property', 'og:image'),
