@@ -48,3 +48,42 @@
 .mazer-daily--hero .mazer-daily__chip { background: none; border: 0; border-bottom: 1px solid var(--mazer-token-color-line-subtle); border-radius: 0; padding: 6px 0; }
 .mazer-daily--hero .mazer-daily__result-time { font-size: 40px; }
 .mazer-daily--hero .mazer-daily__share-grid { font-size: 28px; }
+
+/* Done images (lab, dailyDoneImage.ts): the finished state's picture, in the game's colours. */
+.mazer-daily-done { display: grid; gap: 10px; justify-items: center; margin: 0; }
+.mazer-daily-done__cap { display: grid; gap: 2px; justify-items: center; text-align: center; }
+.mazer-daily-done__cap span { color: var(--mazer-token-color-text-muted); font-size: 13px; }
+.mazer-daily-done__maze { aspect-ratio: 1; filter: drop-shadow(0 0 14px color-mix(in srgb, var(--mazer-token-color-semantic-energy) 18%, transparent)); width: min(100%, 236px); }
+.mazer-daily-done__ring { width: 148px; }
+.mazer-daily-done__track { stroke: var(--mazer-token-color-line-subtle); }
+.mazer-daily-done__arc { stroke: var(--mazer-token-color-semantic-energy); }
+.mazer-daily-done__arc.is-gold { stroke: var(--mazer-token-color-semantic-reward); }
+.mazer-daily-done__ring-big { fill: var(--mazer-token-color-text-primary); font-family: var(--mazer-token-font-ui, "Space Grotesk", sans-serif); font-size: 26px; font-weight: 700; }
+.mazer-daily-done__ring-big.is-long { font-size: 19px; }
+.mazer-daily-done__ring-small { fill: var(--mazer-token-color-text-muted); font-family: var(--mazer-token-font-ui, "Space Grotesk", sans-serif); font-size: 12px; }
+.mazer-daily-done__streak { align-items: center; display: grid; gap: 6px; justify-items: center; }
+.mazer-daily-done__dots { display: flex; gap: 6px; }
+.mazer-daily-done__dots i { background: var(--mazer-token-color-bg-shell); border: 1px solid var(--mazer-token-color-line-subtle); border-radius: 3px; display: block; height: 14px; width: 14px; }
+.mazer-daily-done__dots i.is-lit { background: var(--mazer-token-color-semantic-reward); border-color: var(--mazer-token-color-semantic-reward); box-shadow: 0 0 8px color-mix(in srgb, var(--mazer-token-color-semantic-reward) 55%, transparent); }
+.mazer-daily-done__dots i.is-today { outline: 2px solid var(--mazer-token-color-text-primary); outline-offset: 1px; }
+.mazer-daily-done__streak-label { color: var(--mazer-token-color-text-muted); font-size: 13px; }
+.mazer-daily-done--ticket { justify-items: stretch; }
+.mazer-daily-done__ticket { background: var(--mazer-token-color-bg-shell); border: 1px solid var(--mazer-token-color-line-normal); border-radius: 12px; display: grid; grid-template-columns: 64px 1fr; overflow: hidden; position: relative; }
+.mazer-daily-done__stub { align-content: center; border-right: 2px dashed var(--mazer-token-color-line-subtle); display: grid; font-size: 12px; gap: 4px; justify-items: center; padding: 12px 4px; }
+.mazer-daily-done__stub b { color: var(--mazer-token-color-semantic-reward); font-size: 16px; letter-spacing: 0.08em; }
+.mazer-daily-done__stub span { color: var(--mazer-token-color-text-muted); }
+.mazer-daily-done__ticket-main { align-items: center; display: grid; gap: 10px; grid-template-columns: 1fr 84px; padding: 12px; }
+.mazer-daily-done__stats { display: grid; gap: 6px; }
+.mazer-daily-done__stat { align-items: baseline; display: flex; justify-content: space-between; gap: 8px; }
+.mazer-daily-done__stat span { color: var(--mazer-token-color-text-muted); font-size: 12px; text-transform: uppercase; letter-spacing: 0.06em; }
+.mazer-daily-done__stat b { font-size: 17px; font-variant-numeric: tabular-nums; }
+.mazer-daily-done__shape { width: 84px; }
+
+/* The in-game lab layer (dailyLabMount.ts): fixed over the menu / mode selector, scrolls on short screens. */
+.mazer-daily-lab { background: var(--mazer-token-color-bg-shell); inset: 0; overflow-y: auto; overscroll-behavior: contain; position: fixed; z-index: 46; }
+.mazer-daily-lab .mazer-daily { background: none; min-height: 0; padding-bottom: 12px; }
+.mazer-daily-lab__bar { border-top: 1px dashed var(--mazer-token-color-line-subtle); display: grid; gap: 8px; margin: 0 auto; max-width: 420px; padding: 10px 16px max(16px, env(safe-area-inset-bottom, 0px)); }
+.mazer-daily-lab__tag { color: var(--mazer-token-color-text-muted); font-size: 12px; margin: 0; }
+.mazer-daily-lab__row { display: flex; flex-wrap: wrap; gap: 6px; }
+.mazer-daily-lab__row button { flex: 1 1 64px; min-height: 44px; }
+.mazer-daily-lab__row button[aria-pressed="true"] { border-color: var(--mazer-token-color-brand-mint); color: var(--mazer-token-color-brand-mint); }
