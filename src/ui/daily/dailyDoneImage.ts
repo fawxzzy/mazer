@@ -112,9 +112,11 @@ const createMedalImage = (doc: Document, rank: number, field: number, streak: nu
     class: inTop ? 'mazer-daily-done__arc is-gold' : 'mazer-daily-done__arc', cx: 60, cy: 60, fill: 'none', filter: 'url(#mdd-ring-glow)', r,
     'stroke-dasharray': `${(len * beat).toFixed(2)} ${len.toFixed(2)}`, 'stroke-linecap': 'round', 'stroke-width': 7, transform: 'rotate(-90 60 60)'
   }));
-  const big = shape(doc, 'text', { class: inTop ? 'mazer-daily-done__ring-big' : 'mazer-daily-done__ring-big is-long', 'text-anchor': 'middle', x: 60, y: 64 });
+  // Ring text sizes are SVG user units of the 120-unit viewBox (they scale with the ring), not CSS px, so they live
+  // here as attributes rather than as px font sizes in the stylesheet (the type-scale ratchet covers CSS px only).
+  const big = shape(doc, 'text', { class: 'mazer-daily-done__ring-big', 'font-size': inTop ? 26 : 19, 'text-anchor': 'middle', x: 60, y: 64 });
   big.textContent = inTop ? `#${rank}` : `Top ${top}%`;
-  const small = shape(doc, 'text', { class: 'mazer-daily-done__ring-small', 'text-anchor': 'middle', x: 60, y: 84 });
+  const small = shape(doc, 'text', { class: 'mazer-daily-done__ring-small', 'font-size': 12, 'text-anchor': 'middle', x: 60, y: 84 });
   small.textContent = inTop ? `of ${field.toLocaleString('en-US')}` : `#${rank}`;
   pic.append(big, small);
   const cap = el(doc, 'figcaption', 'mazer-daily-done__cap');

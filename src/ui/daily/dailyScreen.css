@@ -58,9 +58,8 @@
 .mazer-daily-done__track { stroke: var(--mazer-token-color-line-subtle); }
 .mazer-daily-done__arc { stroke: var(--mazer-token-color-semantic-energy); }
 .mazer-daily-done__arc.is-gold { stroke: var(--mazer-token-color-semantic-reward); }
-.mazer-daily-done__ring-big { fill: var(--mazer-token-color-text-primary); font-family: var(--mazer-token-font-ui, "Space Grotesk", sans-serif); font-size: 26px; font-weight: 700; }
-.mazer-daily-done__ring-big.is-long { font-size: 19px; }
-.mazer-daily-done__ring-small { fill: var(--mazer-token-color-text-muted); font-family: var(--mazer-token-font-ui, "Space Grotesk", sans-serif); font-size: 12px; }
+.mazer-daily-done__ring-big { fill: var(--mazer-token-color-text-primary); font-family: var(--mazer-token-font-ui, "Space Grotesk", sans-serif); font-weight: 700; }
+.mazer-daily-done__ring-small { fill: var(--mazer-token-color-text-muted); font-family: var(--mazer-token-font-ui, "Space Grotesk", sans-serif); }
 .mazer-daily-done__streak { align-items: center; display: grid; gap: 6px; justify-items: center; }
 .mazer-daily-done__dots { display: flex; gap: 6px; }
 .mazer-daily-done__dots i { background: var(--mazer-token-color-bg-shell); border: 1px solid var(--mazer-token-color-line-subtle); border-radius: 3px; display: block; height: 14px; width: 14px; }
@@ -76,7 +75,7 @@
 .mazer-daily-done__stats { display: grid; gap: 6px; }
 .mazer-daily-done__stat { align-items: baseline; display: flex; justify-content: space-between; gap: 8px; }
 .mazer-daily-done__stat span { color: var(--mazer-token-color-text-muted); font-size: 12px; text-transform: uppercase; letter-spacing: 0.06em; }
-.mazer-daily-done__stat b { font-size: 17px; font-variant-numeric: tabular-nums; }
+.mazer-daily-done__stat b { font-size: 16px; font-variant-numeric: tabular-nums; }
 .mazer-daily-done__shape { width: 84px; }
 
 /* The in-game lab layer (dailyLabMount.ts): fixed over the menu / mode selector, scrolls on short screens. */
