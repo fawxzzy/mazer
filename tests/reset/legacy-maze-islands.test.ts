@@ -5,7 +5,6 @@ import { collectDeadEndBranches, MIN_DEAD_END_BRANCH_CELLS } from '../../src/leg
 import { createLegacyRuntimeMazeForMode } from '../../src/legacy-runtime/legacyGenerationLifecycle';
 import { resolveLegacyMazeGenerationProfileForProgression } from '../../src/legacy-runtime/legacyProgression';
 import { LADDER_BOARDS, LADDER_CALIBRATION_SCALE, generateLadderMaze, hashLadderMaze, seedForIndex, trackForLevel } from '../../scripts/analysis/lib/progressionLadderSampling';
-import { expectSwitchGuaranteeFallback } from '../fixtures/switchGuaranteeFallback';
 
 const gridFrom = (rows: readonly string[]): boolean[][] => rows.map((row) => [...row].map((char) => char !== '#'));
 const boardNamed = (name: string) => LADDER_BOARDS.find((candidate) => candidate.name === name)!;
@@ -132,10 +131,7 @@ describe('no generated ladder maze carries unreachable floor (MAZER-GEN-005)', (
       expect(report.reachableCells, label).toBe(report.floorCells);
       // The last-resort sweep at the end of the tune is never what saved the maze.
       expect(maze.islandStats?.forced ?? 0, label).toBe(0);
-      // The one-tile stub rule still holds on the cleaned maze. GEN-037: a bounded Switch-guarantee fallback lands off
-      // its window, where the tuner's stub lever does not finish, so it can keep a one-tile stub (phone L152 seed 9);
-      // only such a board is exempt (follow-up: run the stub post-pass on fallback landings).
-      if (expectSwitchGuaranteeFallback(maze, level, label)) { return; }
+      // The one-tile stub rule still holds on the cleaned maze, Switch-guarantee fallback boards included (GEN-037 stub post-pass).
       for (const branch of collectDeadEndBranches(maze)) { expect(branch.length, label).toBeGreaterThanOrEqual(MIN_DEAD_END_BRANCH_CELLS); }
     };
     for (const board of LADDER_BOARDS) {

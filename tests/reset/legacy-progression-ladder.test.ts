@@ -376,6 +376,8 @@ describe('progression ladder golden fingerprints (levels 1..300)', () => {
   // Regenerated 2026-12-17 for MAZER-GEN-037 (every Switch level carries its Switch at every viewport): exactly the 19
   // boards that shipped without a Switch changed (phone 176,205,217,246,261,267,274,279,284,291,295,298,299,300;
   // desktop 227,240,246,278,294), all Switch levels; every other level is unchanged.
+  // Regenerated 2026-12-18 for the GEN-037 fallback stub post-pass: exactly phone 205,279,295 and desktop 240 changed (Switch
+  // fallbacks that carried a one-tile stub); every other level is unchanged.
   const golden = JSON.parse(readFileSync(new URL('../fixtures/progression-ladder-golden.v1.json', import.meta.url), 'utf8')) as {
     seed: number;
     levels: number;
