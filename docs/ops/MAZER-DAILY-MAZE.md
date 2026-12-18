@@ -13,7 +13,7 @@ Status: PR 1 of 3 (deterministic core + replay verifier). Nothing is wired into 
 ## Delivery split
 1. **Core (this PR):** `src/legacy-runtime/dailyMazeCore.ts`, tests in `tests/legacy-runtime/dailyMazeCore.test.ts`.
 2. **Database proposal:** tables, RLS, RPCs, indexes, rollback file and a scratch test, plus the Edge Function source that runs the replay. Proposal only: Zac sees the SQL (sha256 of the exact apply file) before anything is applied, per `docs/ops/MAZER-SQL-CHANGE-PROCESS.md`.
-3. **UI:** options page first (daily screen, results card, share grid), then the build behind a flag that stays off until the SQL is applied.
+3. **UI:** options page first (`daily-options.html` + `daily-preview.html`, dev only; daily screen, results card, share grid text in `src/ui/daily/`), then the build behind a flag that stays off until the SQL is applied.
 
 ## Core contract
 - Zero imports, no clock, no random source: every output is a pure function of the UTC date key (`YYYY-MM-DD`). A test pins this, so the server copy can run the same bytes.
