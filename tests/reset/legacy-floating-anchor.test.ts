@@ -191,7 +191,7 @@ describe('floating anchor: Settings toggle, default ON (CTRL-003 option B)', () 
     expect(writeLegacyFloatingAnchorPreference({ setItem: () => { throw new Error('blocked'); } }, true)).toBe(true);
   });
 
-  test('the Settings sheet has a Floating anchor toggle row, device-local (not a synced game-toggle key)', () => {
+  test('the Settings sheet has a Floating anchor toggle row (not a synced game-toggle key; it follows the account through the settings sync)', () => {
     const row = LEGACY_SETTINGS_GROUP_ROWS.find((r) => r.id === 'floating-anchor')!;
     expect(row.kind).toBe('toggle');
     expect(row.label).toBe('Floating anchor');

@@ -76,9 +76,9 @@ export type LegacySettingsToggleKey =
   | 'toggleReducedMotion'
   | 'hapticsEnabled'
   | 'soundEnabled'
-  // MAZER-L9: device-local (legacyFloatingAnchorPreference), not a LegacySettings key.
+  // MAZER-L9: not a LegacySettings key (legacyFloatingAnchorPreference); follows the account via legacyPreferenceSync (DATA-012).
   | 'floatingAnchorControls'
-  // MAZER-UI-102: device-local (legacyDarkModePreference.ts), not a LegacySettings key; flipping it reloads the game.
+  // MAZER-UI-102: device-local (legacyDarkModePreference.ts), not a LegacySettings key; follows the account via legacyPreferenceSync (DATA-012); flipping it reloads the game.
   | 'darkMode';
 
 export type LegacySettingsRowId =
@@ -299,13 +299,13 @@ export const LEGACY_SETTINGS_GROUP_ROWS: readonly LegacySettingsSettingRowModel[
     onLabel: 'On',
     settingKey: 'hapticsEnabled'
   }),
-  // MAZER-L9 / CTRL-003 option B: the anchor follows a far finger, default on, this device only (legacyFloatingAnchor.ts).
+  // MAZER-L9 / CTRL-003 option B: the anchor follows a far finger, default on, follows the account (legacyFloatingAnchor.ts).
   settingRow('floating-anchor', 'toggle', LEGACY_FLOATING_ANCHOR_LABEL, LEGACY_FLOATING_ANCHOR_DESCRIPTION, {
     offLabel: 'Off',
     onLabel: 'On',
     settingKey: 'floatingAnchorControls'
   }),
-  // MAZER-UI-102: the one dark-mode switch, default off, this device only (src/legacy-runtime/legacyDarkModePreference.ts).
+  // MAZER-UI-102: the one dark-mode switch, default off, follows the account (src/legacy-runtime/legacyDarkModePreference.ts).
   settingRow('dark-mode', 'toggle', DARK_MODE_SETTING_LABEL, DARK_MODE_SETTING_DESCRIPTION, {
     offLabel: 'Off',
     onLabel: 'On',
