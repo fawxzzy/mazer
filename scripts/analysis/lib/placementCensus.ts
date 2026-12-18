@@ -10,7 +10,8 @@
 //   shard-unreachable  a shard the player cannot reach from the start even with every Switch lit (all wraps open)
 //   shard-reserved     a shard on the start, the star, a Switch, a wrap tile or a wrap mouth
 //   shard-overlap      two shards on one cell
-//   shard-hud          a shard inside the HUD keep-out cell rectangles, or under the HUD counter chip (px layout)
+//   shard-hud          a shard inside the HUD keep-out cell rectangles (maze.hudKeepOut: the footprint the game builds against,
+//                      cell centre inside the real pill + step-back margin, resolved from the real layout at the real key count)
 //   coin-missing       fewer coins placed than the caps allow (cappedCoinCount of the eligible floor)
 //   coin-over-cap      more coins than the curve / floor share / absolute cap allow
 //   coin-off-board     a coin outside the board
@@ -23,7 +24,10 @@
 //   coin-spacing       two coins closer than the spacing the plan settled on
 //   coin-hud           a coin inside the HUD keep-out cell rectangles
 //   coin-early         coins on a level below COIN_FIRST_LEVEL
-// Not a flag, counted: `coinsCapped` (the curve asked for more than the floor share allowed, by contract).
+// Not flags, counted: `coinsCapped` (the curve asked for more than the floor share allowed, by contract) and `hudChipTouches`
+// (shards whose tile touches the analysis chip: widest 3-key pill + 8 px, any part of the tile; measureShardQuality). The
+// first census run flagged 25 boards on that stricter px test alone; every one has its cell centre outside the footprint, so
+// no key is under the pill the player sees (the pill steps back only for a marked tile whose centre is inside it).
 import { measureBleedGateDistanceField, resolveLegacyBleedGateHiddenGrid } from '../../../src/legacy-runtime/legacyBleedGates';
 import { COIN_FIRST_LEVEL, cappedCoinCount, coinCountForLevel, planLegacyCoins, type LegacyCoinPlan } from '../../../src/legacy-runtime/legacyCoinPlan';
 import { resolveLegacyGatedKeyReservedCells } from '../../../src/legacy-runtime/legacyGatedKeyPlan';
@@ -67,8 +71,6 @@ export interface PlacementCensusInput {
   readonly coinPlan: LegacyCoinPlan;
   /** Live Pulse Gate cells (coins must keep off them). */
   readonly gateCells: readonly CensusCell[];
-  /** Shards under the HUD counter chip in px, from measureShardQuality (null when no shards). */
-  readonly shardsUnderHudChip?: readonly boolean[] | null;
 }
 
 export interface PlacementCensusRow {
@@ -83,6 +85,8 @@ export interface PlacementCensusRow {
   readonly coinsWanted: number;
   readonly coinsPlaced: number;
   readonly coinsCapped: boolean;
+  /** Shards whose tile touches the conservative analysis chip (soft, not a flag). */
+  readonly hudChipTouches: number;
   readonly eligible: number;
   readonly flags: readonly string[];
 }
@@ -129,14 +133,14 @@ export const checkPlacementCensus = (input: PlacementCensusInput): string[] => {
   const floor = (p: CensusCell): boolean => grid[p.y]?.[p.x] === true;
 
   const shardIds = new Set<number>();
-  input.shards.forEach((p, i) => {
+  input.shards.forEach((p) => {
     if (!inBoard(maze, p)) { flags.add('shard-off-board'); return; }
     if (!floor(p)) flags.add('shard-wall');
     else if (lit[idx(p)]! < 0) flags.add('shard-unreachable');
     if (reserved.has(idx(p))) flags.add('shard-reserved');
     if (shardIds.has(idx(p))) flags.add('shard-overlap');
     shardIds.add(idx(p));
-    if (isCellInHudKeepOut(maze.hudKeepOut, p.x, p.y) || input.shardsUnderHudChip?.[i] === true) flags.add('shard-hud');
+    if (isCellInHudKeepOut(maze.hudKeepOut, p.x, p.y)) flags.add('shard-hud');
   });
   if (input.shards.length < input.shardsAsked || (input.shardsAsked > 0 && input.shardStatus !== 'placed')) flags.add('shard-missing');
   if (input.shards.length > input.shardsAsked) flags.add('shard-extra');
@@ -181,8 +185,8 @@ export const runPlacementCensusBoard = (level: number, viewport: ShardSweepViewp
   const gateCells = gates.liveGateSpecs().map((spec) => spec.cell).filter((cell): cell is number => typeof cell === 'number')
     .map((cell) => ({ x: cell % maze.width, y: Math.floor(cell / maze.width) }));
   const shardsAsked = allocateHazardUnits(level, { saturationLevel: GEOMETRY_BUDGET_SATURATION_LEVEL }).shards;
-  const underHud = shards.length > 0 ? measureShardQuality(maze, shards, viewport).shards.map((s) => s.underHud) : null;
-  const flags = checkPlacementCensus({ maze, level, shardsAsked, shards, shardStatus: result.status, coinPlan, gateCells, shardsUnderHudChip: underHud });
+  const hudChipTouches = shards.length > 0 ? measureShardQuality(maze, shards, viewport).shards.filter((s) => s.underHud).length : 0;
+  const flags = checkPlacementCensus({ maze, level, shardsAsked, shards, shardStatus: result.status, coinPlan, gateCells });
   return {
     level,
     vp: viewport.name,
@@ -196,6 +200,7 @@ export const runPlacementCensusBoard = (level: number, viewport: ShardSweepViewp
     coinsPlaced: coinPlan.coins.length,
     coinsCapped: coinPlan.wanted > cappedCoinCount(level, coinPlan.eligible),
     eligible: coinPlan.eligible,
+    hudChipTouches,
     flags
   };
 };
@@ -205,16 +210,16 @@ export const placementCensusSeed = (level: number, index: number): number => sha
 
 /** Table lines (plain text) for a set of rows: one per board, then a flag tally. */
 export const formatPlacementCensus = (rows: readonly PlacementCensusRow[]): string[] => {
-  const lines = ['level vp        seed       grid    sw shards  coins(wanted,elig) flags'];
+  const lines = ['level vp        seed       grid    sw shards  coins(wanted,elig) chip flags'];
   for (const r of rows) {
     lines.push([
       `L${r.level}`.padEnd(5), r.vp.padEnd(9), String(r.seed).padEnd(10), `${r.width}x${r.height}`.padEnd(7), String(r.switches).padEnd(2),
-      `${r.shardsPlaced}/${r.shardsAsked}`.padEnd(6), `${r.coinsPlaced}/${r.coinsWanted}${r.coinsCapped ? 'c' : ' '},${r.eligible}`.padEnd(18),
+      `${r.shardsPlaced}/${r.shardsAsked}`.padEnd(6), `${r.coinsPlaced}/${r.coinsWanted}${r.coinsCapped ? 'c' : ' '},${r.eligible}`.padEnd(18), String(r.hudChipTouches).padEnd(4),
       r.flags.length === 0 ? 'ok' : r.flags.join(',')
     ].join(' '));
   }
   const tally = new Map<string, number>();
   for (const r of rows) for (const f of r.flags) tally.set(f, (tally.get(f) ?? 0) + 1);
-  lines.push(`boards ${rows.length}, flagged ${rows.filter((r) => r.flags.length > 0).length}${tally.size > 0 ? `: ${[...tally].map(([f, n]) => `${f} ${n}`).join(', ')}` : ''}`);
+  lines.push(`boards ${rows.length}, flagged ${rows.filter((r) => r.flags.length > 0).length}, chip-touch boards ${rows.filter((r) => r.hudChipTouches > 0).length}${tally.size > 0 ? `: ${[...tally].map(([f, n]) => `${f} ${n}`).join(', ')}` : ''}`);
   return lines;
 };

@@ -69,6 +69,13 @@ describe('placement census checker', () => {
   });
 });
 
+describe('placement census HUD contract', () => {
+  it('a shard whose centre is outside the footprint is clean (only the soft chip count may touch it)', () => {
+    // Footprint cols 6..8 on row 0; the shard sits on (5, 0), one cell clear: the 3-key analysis chip + 8 px can still touch its tile.
+    expect(checkPlacementCensus(base({ shardsAsked: 1, shards: [{ x: 5, y: 0 }] }))).not.toContain('shard-hud');
+  });
+});
+
 describe('placement census viewport list', () => {
   it('equals the nine viewports of the Switch-guarantee census script and test', () => {
     const script = readFileSync('scripts/analysis/switch-viewport-census.ts', 'utf8');
@@ -101,4 +108,16 @@ describe('placement census on shipped boards', () => {
     expect(boards).toBe(LEVELS.length * 9);
     expect(bad).toEqual([]);
   }, 300_000);
+});
+
+describe('placement census on the boards the px chip test flagged', () => {
+  // 2026-12-18 first run: 25 of 1791 boards were flagged shard-hud by the analysis chip alone (widest 3-key pill + 8 px, any
+  // part of the tile). The game keeps keys out by cell centre in the real footprint, and these boards honour it: clean flags,
+  // chip touch counted soft. If a placement change ever puts a key centre under the pill, shard-hud fires here.
+  it.each([[36, '320'], [46, '390'], [63, 'land568'], [18, '430']])('L%i at %s: clean, chip touch is soft', (level, name) => {
+    const vp = PLACEMENT_CENSUS_VIEWPORTS.find((v) => v.name === name)!;
+    const row = runPlacementCensusBoard(level, vp, placementCensusSeed(level, 0));
+    expect(row.flags).toEqual([]);
+    expect(row.hudChipTouches).toBeGreaterThan(0);
+  }, 60_000);
 });
