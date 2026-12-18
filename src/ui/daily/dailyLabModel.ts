@@ -1,13 +1,13 @@
 import { buildDailyMaze, dailyDateKeyForInstant, dailyWeekday, type DailyMaze } from '../../legacy-runtime/dailyMazeCore';
-import type { DailyDoneLook, DailyLabView } from '../../legacy-runtime/legacyDailyLab';
+import type { DailyLabView } from '../../legacy-runtime/legacyDailyLab';
 import type { DailyBoardRow, DailyScreenModel } from './dailyScreen';
 import { dailyShareGrid, dailyShareText } from './dailyShare';
 
 /**
  * Sample data for the daily maze LAB (MAZER-CHAL-001 PR 3). The server is not live (the SQL proposal is not applied),
  * so the board, place and coins are fixed samples; the maze is today's real maze (unsalted) and each sample run is a real
- * route on it (7th: the par route through the Switch door; 412th: the plain route with side trips), so the done images
- * draw runs that really replay. Pure: the clock comes in.
+ * route on it (7th: the par route through the Switch door; 412th: the plain route with side trips), so the share text
+ * describes a run that really replays. Pure: the clock comes in.
  */
 const WEEKDAYS = ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday', 'Sunday'];
 const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
@@ -125,7 +125,6 @@ export const ordinal = (n: number): string => {
 export interface DailyLabModelInput {
   readonly nowMs: number;
   readonly view: DailyLabView;
-  readonly doneLook: DailyDoneLook;
   readonly streak: number;
 }
 
@@ -152,9 +151,9 @@ export const buildDailyLabModel = (input: DailyLabModelInput): DailyScreenModel 
         ? [...board.slice(0, 5), { moves: moves.length, name: 'You', place, self: true, timeMs }]
         : board.map((row) => (row.place === place ? { ...row, moves: moves.length, name: 'You', self: true, timeMs } : row)),
     dateLabel: `${day} ${MONTHS[month - 1]} ${year}`,
-    doneLook: input.doneLook,
     hasSwitch: maze.switchTile !== null,
     look: 'card',
+    placeRing: true,
     resetsInMs: Math.max(0, nextDayMs - input.nowMs),
     result: {
       coins: out ? 12 : 30,

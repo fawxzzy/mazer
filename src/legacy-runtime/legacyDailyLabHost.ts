@@ -9,7 +9,6 @@ import {
   createDailyLabTapCounter,
   resolveDailyLabStateFromWindow,
   writeDailyLabStored,
-  DAILY_DONE_LOOK_DEFAULT,
   type DailyLabState,
   type DailyLabView
 } from './legacyDailyLab';
@@ -54,7 +53,6 @@ export const openDailyLab = async (options: OpenDailyLabOptions = {}): Promise<b
     const { mountDailyLab } = await (options.loadMount ?? (() => import('../ui/daily/dailyLabMount')))();
     if (isDailyLabOpen()) return true;
     mounted = mountDailyLab({
-      doneLook: lab.doneLook,
       onClose: () => {
         mounted = null;
         options.onClose?.();
@@ -89,7 +87,7 @@ export const bindDailyLabUnlock = (rail: HTMLElement, isDailyLocked: () => boole
     const hit = (event.target as Element | null)?.closest?.('.mms-item') as HTMLElement | null | undefined;
     if (!hit || hit.dataset.modeId !== DAILY_LAB_MODE_ID || !isDailyLocked()) return;
     if (!count(nowMs())) return;
-    writeDailyLabStored(readStorage(), DAILY_DONE_LOOK_DEFAULT);
+    writeDailyLabStored(readStorage(), true);
     onUnlocked();
   };
   rail.addEventListener('click', listener);

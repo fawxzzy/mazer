@@ -1,6 +1,5 @@
 import { createMazerButton, createStatusBanner } from '../dom';
 import type { DailyMaze } from '../../legacy-runtime/dailyMazeCore';
-import type { DailyDoneLook } from '../../legacy-runtime/legacyDailyLab';
 import { createDailyDoneImage } from './dailyDoneImage';
 import { formatDailyTime } from './dailyShare';
 
@@ -25,13 +24,16 @@ export interface DailyScreenModel {
   /** Results only. place null = outside the top 100 (own place still shown from the server). */
   result?: {
     timeMs: number; moves: number; place: number | null; ownPlaceLabel: string; coins: number; shareText: string; shareGrid: string[];
-    /** Lab done images (dailyDoneImage.ts): own place even outside the top 100, finishers today, the maze and route. */
+    /** Place ring (dailyDoneImage.ts): own place even outside the top 100 and finishers today; the sample maze and route the share text comes from. */
     rank?: number; field?: number; maze?: DailyMaze; routeMoves?: string;
   };
   /** Button handler (the in-game lab); absent on the static preview page. */
   onAction?: (action: DailyScreenAction) => void;
-  /** The finished state's picture. Absent = the emoji share grid (the options-round look). */
-  doneLook?: DailyDoneLook;
+  /**
+   * The finished state's picture. true = the Place ring (Zac's pick 2026-12-18; the in-game lab). Absent = the emoji
+   * share grid, kept only on the dev-only options-round preview (daily-preview.html).
+   */
+  placeRing?: boolean;
 }
 
 const el = <K extends keyof HTMLElementTagNameMap>(tag: K, className?: string, text?: string): HTMLElementTagNameMap[K] => {
@@ -102,13 +104,12 @@ const resultsBlock = (m: DailyScreenModel): HTMLElement => {
   const big = el('div', 'mazer-daily__result-main');
   big.append(el('b', 'mazer-daily__result-time', formatDailyTime(r.timeMs)), el('span', 'mazer-daily__result-moves', `${r.moves} moves`));
   const place = el('p', 'mazer-daily__result-place', r.ownPlaceLabel);
-  const look = m.doneLook ?? 'grid';
   let grid: HTMLElement;
-  if (look === 'grid') {
+  if (m.placeRing) {
+    grid = createDailyDoneImage({ ...m, result: r });
+  } else {
     grid = el('pre', 'mazer-daily__share-grid', r.shareGrid.join('\n'));
     grid.setAttribute('aria-label', 'Share grid');
-  } else {
-    grid = createDailyDoneImage(look, { ...m, result: r });
   }
   const actions = el('div', 'mazer-daily__actions');
   actions.append(

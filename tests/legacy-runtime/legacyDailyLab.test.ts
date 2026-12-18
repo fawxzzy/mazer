@@ -1,8 +1,8 @@
 import { describe, expect, it, vi } from 'vitest';
 import {
   createDailyLabTapCounter,
-  DAILY_DONE_LOOK_DEFAULT,
   DAILY_LAB_STORAGE_KEY,
+  DAILY_LAB_STORED_ON,
   DAILY_LAB_UNLOCK_TAPS,
   DAILY_LAB_UNLOCK_WINDOW_MS,
   resolveDailyLabState,
@@ -24,40 +24,36 @@ const memoryStorage = (): DailyLabStorage & { data: Map<string, string> } => {
 
 describe('daily lab switch', () => {
   it('is off with no query and nothing stored (the build default players get)', () => {
-    expect(resolveDailyLabState({ search: '', storage: memoryStorage() })).toEqual({ doneLook: DAILY_DONE_LOOK_DEFAULT, enabled: false, openView: null, streak: null });
+    expect(resolveDailyLabState({ search: '', storage: memoryStorage() })).toEqual({ enabled: false, openView: null, streak: null });
     expect(resolveDailyLabState()).toMatchObject({ enabled: false });
   });
 
   it('turns on from ?lab=daily and remembers it, so the next plain load stays on', () => {
     const storage = memoryStorage();
-    expect(resolveDailyLabState({ search: '?lab=daily', storage })).toMatchObject({ doneLook: 'route', enabled: true });
-    expect(storage.data.get(DAILY_LAB_STORAGE_KEY)).toBe('route');
+    expect(resolveDailyLabState({ search: '?lab=daily', storage })).toEqual({ enabled: true, openView: null, streak: null });
+    expect(storage.data.get(DAILY_LAB_STORAGE_KEY)).toBe(DAILY_LAB_STORED_ON);
     expect(resolveDailyLabState({ search: '', storage })).toMatchObject({ enabled: true });
   });
 
-  it('maps ?lab=daily-done-N to the done looks and keeps the pick', () => {
-    const storage = memoryStorage();
-    expect(resolveDailyLabState({ search: '?lab=daily-done-0', storage }).doneLook).toBe('grid');
-    expect(resolveDailyLabState({ search: '?lab=daily-done-1', storage }).doneLook).toBe('route');
-    expect(resolveDailyLabState({ search: '?lab=daily-done-2', storage }).doneLook).toBe('medal');
-    expect(resolveDailyLabState({ search: '?lab=daily-done-3', storage }).doneLook).toBe('ticket');
-    // A later plain ?lab=daily keeps the picked look.
-    expect(resolveDailyLabState({ search: '?lab=daily', storage }).doneLook).toBe('ticket');
-  });
-
-  it('dailyLook shows a done look for one load without changing the remembered pick, and never turns the lab on', () => {
-    const storage = memoryStorage();
-    expect(resolveDailyLabState({ search: '?dailyLook=grid', storage })).toMatchObject({ enabled: false });
-    expect(storage.data.has(DAILY_LAB_STORAGE_KEY)).toBe(false);
-    expect(resolveDailyLabState({ search: '?lab=daily-done-3', storage }).doneLook).toBe('ticket');
-    expect(resolveDailyLabState({ search: '?lab=daily&dailyLook=grid', storage }).doneLook).toBe('grid');
-    expect(storage.data.get(DAILY_LAB_STORAGE_KEY)).toBe('ticket');
-    expect(resolveDailyLabState({ search: '?dailyLook=nope', storage }).doneLook).toBe('ticket');
+  it('the retired done-image round still turns it on: ?lab=daily-done-N links and stored look values', () => {
+    for (const value of ['daily-done-0', 'daily-done-1', 'daily-done-2', 'daily-done-3']) {
+      const storage = memoryStorage();
+      expect(resolveDailyLabState({ search: `?lab=${value}`, storage }).enabled).toBe(true);
+      expect(storage.data.get(DAILY_LAB_STORAGE_KEY)).toBe(DAILY_LAB_STORED_ON);
+    }
+    // An installed app that stored a look in #858 cannot take a URL: it stays on, and ?lab=daily rewrites the value.
+    for (const look of ['grid', 'route', 'medal', 'ticket']) {
+      const storage = memoryStorage();
+      storage.data.set(DAILY_LAB_STORAGE_KEY, look);
+      expect(resolveDailyLabState({ search: '', storage }).enabled).toBe(true);
+      resolveDailyLabState({ search: '?lab=daily', storage });
+      expect(storage.data.get(DAILY_LAB_STORAGE_KEY)).toBe(DAILY_LAB_STORED_ON);
+    }
   });
 
   it('rides next to other labs and ?lab=off clears it', () => {
     const storage = memoryStorage();
-    expect(resolveDailyLabState({ search: '?lab=hazards&lab=daily-done-2', storage })).toMatchObject({ doneLook: 'medal', enabled: true });
+    expect(resolveDailyLabState({ search: '?lab=hazards&lab=daily', storage })).toMatchObject({ enabled: true });
     expect(resolveDailyLabState({ search: '?lab=off', storage })).toMatchObject({ enabled: false });
     expect(storage.data.has(DAILY_LAB_STORAGE_KEY)).toBe(false);
   });
@@ -70,7 +66,9 @@ describe('daily lab switch', () => {
 
   it('ignores junk stored values and storage that throws', () => {
     const storage = memoryStorage();
-    storage.data.set(DAILY_LAB_STORAGE_KEY, 'on');
+    storage.data.set(DAILY_LAB_STORAGE_KEY, 'yes');
+    expect(resolveDailyLabState({ search: '', storage }).enabled).toBe(false);
+    storage.data.set(DAILY_LAB_STORAGE_KEY, '');
     expect(resolveDailyLabState({ search: '', storage }).enabled).toBe(false);
     const broken: DailyLabStorage = {
       getItem: () => { throw new Error('denied'); },

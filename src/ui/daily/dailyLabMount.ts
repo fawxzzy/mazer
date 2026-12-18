@@ -1,6 +1,6 @@
 import '../dom/primitives.css';
 import './dailyScreen.css';
-import { DAILY_DONE_LOOKS, writeDailyLabStored, type DailyDoneLook, type DailyLabStorage, type DailyLabView } from '../../legacy-runtime/legacyDailyLab';
+import { writeDailyLabStored, type DailyLabStorage, type DailyLabView } from '../../legacy-runtime/legacyDailyLab';
 import { createMazerButton } from '../dom';
 import { buildDailyLabModel, DAILY_LAB_DEFAULT_STREAK } from './dailyLabModel';
 import { createDailyScreen, type DailyScreenAction } from './dailyScreen';
@@ -8,18 +8,16 @@ import { createDailyScreen, type DailyScreenAction } from './dailyScreen';
 /**
  * The daily maze screen inside the real game (MAZER-CHAL-001 PR 3, look A "Card"), LAB ONLY: loaded on demand by
  * src/legacy-runtime/legacyDailyLabHost.ts when the daily lab switch is on. One fixed layer over the menu / mode
- * selector. Sample data (the server is not live); the lab bar under the screen switches the done look, the state and
- * the streak, so the installed app (which cannot take a URL) can show every option. Keys stop at the layer.
+ * selector. Sample data (the server is not live); the lab bar under the screen switches the state and the streak, so
+ * the installed app (which cannot take a URL) can show every case of the Place ring. Keys stop at the layer.
  */
 export const DAILY_LAB_LAYER_CLASS = 'mazer-daily-lab';
-const LOOK_LABELS: Readonly<Record<DailyDoneLook, string>> = { grid: 'Grid', medal: 'Medal', route: 'Route', ticket: 'Ticket' };
 const VIEW_LABELS: Readonly<Record<DailyLabView, string>> = { out: '412th', start: 'Start', top: '7th' };
 
 export interface DailyLabMountOptions {
   readonly doc?: Document;
   readonly host?: HTMLElement;
   readonly view: DailyLabView;
-  readonly doneLook: DailyDoneLook;
   readonly streak: number | null;
   readonly storage?: DailyLabStorage | null;
   readonly now?: () => number;
@@ -39,7 +37,7 @@ export const mountDailyLab = (options: DailyLabMountOptions): DailyLabMountHandl
   const doc = options.doc ?? document;
   const host = options.host ?? doc.body;
   const now = options.now ?? (() => Date.now());
-  const state = { look: options.doneLook, streak: options.streak ?? DAILY_LAB_DEFAULT_STREAK, view: options.view };
+  const state = { streak: options.streak ?? DAILY_LAB_DEFAULT_STREAK, view: options.view };
   const layer = doc.createElement('div');
   layer.className = DAILY_LAB_LAYER_CLASS;
   layer.setAttribute('role', 'dialog');
@@ -82,7 +80,7 @@ export const mountDailyLab = (options: DailyLabMountOptions): DailyLabMountHandl
   };
 
   const render = (): void => {
-    const model = buildDailyLabModel({ doneLook: state.look, nowMs: now(), streak: state.streak, view: state.view });
+    const model = buildDailyLabModel({ nowMs: now(), streak: state.streak, view: state.view });
     model.onAction = (action: DailyScreenAction) => {
       if (action === 'start') {
         state.view = 'top';
@@ -94,7 +92,6 @@ export const mountDailyLab = (options: DailyLabMountOptions): DailyLabMountHandl
       }
     };
     const screen = createDailyScreen(model);
-    screen.dataset.dailyDone = state.look;
     const bar = doc.createElement('div');
     bar.className = 'mazer-daily-lab__bar';
     const tag = doc.createElement('p');
@@ -108,19 +105,13 @@ export const mountDailyLab = (options: DailyLabMountOptions): DailyLabMountHandl
     const off = createMazerButton({ label: 'Lab off', tone: 'quiet' }, doc);
     off.dataset.dailyLab = 'off';
     off.addEventListener('click', () => {
-      writeDailyLabStored(options.storage, null);
+      writeDailyLabStored(options.storage, false);
       close();
       (options.onLabOff ?? options.onClose)();
     });
     exits.append(back, off);
     bar.append(
       tag,
-      segRow('Done look', DAILY_DONE_LOOKS, LOOK_LABELS, state.look, (look) => {
-        state.look = look;
-        writeDailyLabStored(options.storage, look);
-        if (state.view === 'start') state.view = 'top';
-        render();
-      }),
       segRow('State', ['start', 'top', 'out'] as const, VIEW_LABELS, state.view, (view) => {
         state.view = view;
         render();
