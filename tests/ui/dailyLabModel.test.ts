@@ -39,18 +39,18 @@ describe('daily lab model', () => {
   const nowMs = Date.UTC(2026, 11, 18, 15, 0, 0);
 
   it('7th: in the top 100, the par route, its own board row', () => {
-    const m = buildDailyLabModel({ doneLook: 'route', nowMs, streak: 3, view: 'top' });
+    const m = buildDailyLabModel({ nowMs, streak: 3, view: 'top' });
     expect(m.view).toBe('results');
     expect(m.result).toMatchObject({ field: 1_310, place: 7, rank: 7 });
     expect(m.result!.moves).toBe(m.result!.routeMoves!.length);
     expect(m.result!.moves).toBe(m.result!.maze!.parMoves);
     expect(m.board.find((row) => row.self)).toMatchObject({ name: 'You', place: 7 });
-    expect(m.doneLook).toBe('route');
+    expect(m.placeRing).toBe(true);
     expect(m.streak).toBe(3);
   });
 
   it('412th: outside the top 100 (no place line number), a slower real route, a pinned own row', () => {
-    const m = buildDailyLabModel({ doneLook: 'medal', nowMs, streak: 0, view: 'out' });
+    const m = buildDailyLabModel({ nowMs, streak: 0, view: 'out' });
     expect(m.result).toMatchObject({ place: null, rank: 412 });
     expect(m.result!.ownPlaceLabel).toContain('412th');
     expect(m.result!.moves).toBe(m.result!.routeMoves!.length);
@@ -61,9 +61,9 @@ describe('daily lab model', () => {
   });
 
   it('start: no result yet; a streak of 0 stays 0 before playing', () => {
-    const m = buildDailyLabModel({ doneLook: 'grid', nowMs, streak: 3, view: 'start' });
+    const m = buildDailyLabModel({ nowMs, streak: 3, view: 'start' });
     expect(m.view).toBe('start');
-    expect(buildDailyLabModel({ doneLook: 'grid', nowMs, streak: 0, view: 'start' }).streak).toBe(0);
+    expect(buildDailyLabModel({ nowMs, streak: 0, view: 'start' }).streak).toBe(0);
     expect(m.board.some((row) => row.self)).toBe(false);
   });
 
