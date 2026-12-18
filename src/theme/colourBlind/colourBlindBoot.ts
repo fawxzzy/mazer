@@ -54,6 +54,9 @@ export const readColourBlindBootState = (): ColourBlindBootState => bootState;
 
 let activeVariant: ColourBlindVariantId | null = null;
 
+/** The palette this load applied, or null when colour-blind mode is off (shape cues follow it: colourBlindLab.ts). */
+export const readActiveColourBlindVariant = (): ColourBlindVariantId | null => activeVariant;
+
 export const installColourBlindCanvas = (): ColourBlindVariantId | null => {
   const storage = readStorage();
   // A Level Preview route never writes; everywhere else the old device-wide copies go (the account holds the value).

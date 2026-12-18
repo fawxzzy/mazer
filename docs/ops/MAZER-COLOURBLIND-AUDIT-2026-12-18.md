@@ -1,7 +1,7 @@
 # Mazer colour-blind mode audit (MAZER-A11Y-001, 2026-12-18)
 
 Scope: where the game uses hue to carry meaning, whether a shape or text already carries it, and what the new mode does.
-Mode state: dormant. `COLOUR_BLIND_BUILD_DEFAULT = false`; `?lab=colourblind` shows the Settings row and the post-sign-in question to signed-in accounts for that load only (not remembered on the device since 2026-12-18). The choice itself is account based: an account that turned the mode on gets its palette and its Settings row on every device, lab query or not; guests get no stored setting. Flip the single constant once Zac picks a palette.
+Mode state: ON since 2026-12-18 (Zac picked B on every round-2 decision: palette "Sky and sun" = variant a, the goal target ring, the question on the first main menu after sign-in, the last row in Settings). `COLOUR_BLIND_BUILD_DEFAULT = true`: every signed-in account sees the Settings row and is asked once. The palette and the ring apply only to an account that turned the mode on, on every device; guests get no stored setting. `?lab=colourblind-off` is the per-load kill switch; `?cbvariant=a|b|c` forces a palette only together with `?lab=colourblind`.
 
 ## Measured problem (CIE76 colour difference, Machado 2009 matrices, severity 1.0; 2.3 is one just-noticeable step)
 
@@ -28,9 +28,9 @@ Pinned by `tests/theme/colourBlindPalettes.test.ts` (every role pair, every vari
 | Shard tone hue cycle | shard render | No: luminance-matched to gold, hue carries nothing | Left as is |
 | Tile ramp (cool ladder) | `KEYLINE_BAND_PALETTES` | No: decorative, band readability is lightness | Greys and low-saturation ramps barely move; band floor tested |
 | Neon text skin success / warning / error | `src/ui/skin/neonTextSkin.ts` | No: words carry it | None |
-| Goal star under deutan simulation | f-02 capture | Weak: pale on pale wall, but halo and star shape remain | Follow-up: watch on phone; shape cue only if testers lose it |
+| Goal star under deutan simulation | f-02 capture | Weak: pale on pale wall, but halo and star shape remain | Fixed 2026-12-18: the mode-only white target ring (2B) |
 
-Shape cues were NOT added: the simulated captures (protan, deutan, tritan, gray; variant a, levels 13 and 50) showed no collapsed pair that a shape does not already carry.
+Shape cue (round 2, option 2B "Goal target", Zac 2026-12-18): with the mode on, a white target ring with four notches over a dark edge sits round the goal (`src/render/colourBlindGoalRing.ts`, drawn after the goal marker in `MenuScene.fillPlayDynamicMarkerTile`; 10 strokes, fixed, theme colours bg.canvas + text.primary). It closes the one weak row above (goal star under deutan at L50). Every other meaning already had a shape; the full meaning-to-cue table is `COLOUR_BLIND_MEANING_CUES` in `src/theme/colourBlind/colourBlindLab.ts`, pinned by `tests/theme/colourBlindShapeCues.test.ts`. Not picked: 2C (coin circle, key square, Switch diamond outlines) and the trail stripe (dropped in the lab). The Guide Goal row says the mode rings the stars; its icon stays the default goal.
 
 ## Known edges (follow-ups)
 
