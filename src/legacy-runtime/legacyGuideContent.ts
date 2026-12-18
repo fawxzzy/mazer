@@ -117,7 +117,7 @@ export const LEGACY_GUIDE_ROWS: readonly LegacyGuideRow[] = Object.freeze([
       status: 'shared-with-board'
     },
     id: 'goal',
-    text: 'Reach the spinning twin stars to clear the maze.'
+    text: 'Reach the spinning twin stars to clear the maze. Colour-blind mode rings them in white.'
   },
   {
     heading: 'Start',

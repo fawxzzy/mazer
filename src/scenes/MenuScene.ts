@@ -34,8 +34,9 @@ import {
   writeColourBlindPreference
 } from '../legacy-runtime/legacyColourBlindPreference';
 import { createColourBlindPromptGate } from '../legacy-runtime/legacyColourBlindPrompt';
-import { isColourBlindSettingVisible, resolveColourBlindLabStateFromWindow } from '../theme/colourBlind/colourBlindLab';
-import { readColourBlindBootState } from '../theme/colourBlind/colourBlindBoot';
+import { isColourBlindSettingVisible, resolveColourBlindLabStateFromWindow, resolveColourBlindShapeCues } from '../theme/colourBlind/colourBlindLab';
+import { readActiveColourBlindVariant, readColourBlindBootState } from '../theme/colourBlind/colourBlindBoot';
+import { drawColourBlindGoalRing } from '../render/colourBlindGoalRing';
 import { readDarkModeBootState } from '../theme/accountPreferenceBoot';
 import { claimLegacyPreferenceReload, resolveLegacyPulledPreferenceEffects } from '../legacy-runtime/legacyPreferenceApply';
 import {
@@ -2057,7 +2058,7 @@ export class MenuScene extends Phaser.Scene {
   // MAZER-UI-102: Settings > Dark mode. The theme itself is installed at boot (src/theme/themeBoot.ts); this mirrors the
   // stored switch for the row, and flipping it saves and reloads so every baked piece is built under one theme.
   private darkModeEnabled = false;
-  // MAZER-A11Y-001: colour-blind mode (default off, lab-gated); the account-synced device copy.
+  // MAZER-A11Y-001: colour-blind mode (build default on; palette and goal ring only when the account has it on); the account-synced device copy.
   private colourBlindEnabled = false;
   // MAZER-A11Y-001: the account colourBlindEnabled (and dark mode, floating anchor, shard notice) was read for (null = guest: no stored setting). Account based, never device.
   private colourBlindAccountId: string | null = null;
@@ -2098,7 +2099,7 @@ export class MenuScene extends Phaser.Scene {
   // MAZER-MODE-002 look D: the game-mode selector is a DOM layer over the dimmed menu canvas (loaded on demand).
   private readonly modeSelectLayer = createLegacyModeSelectLayer({ onUnavailable: () => this.startModeSelectFallback() });
   private readonly ratingPromptGate = createLegacyRatingPromptGate({ storage: () => this.resolveBrowserLocalStorage() });
-  // MAZER-A11Y-001: the one-time skippable colour-blind question after sign-up (lab-gated, default off; legacyColourBlindPrompt.ts).
+  // MAZER-A11Y-001: the one-time skippable colour-blind question after sign-up (build default on, asked once per account; legacyColourBlindPrompt.ts).
   private readonly colourBlindPromptGate = createColourBlindPromptGate({
     labEnabled: () => resolveColourBlindLabStateFromWindow().enabled,
     accountRead: () => hasLegacyPreferenceAccountRead(this),
@@ -11433,6 +11434,10 @@ export class MenuScene extends Phaser.Scene {
     // Chip: the star / play arrow straight onto the baked tile (no pad, no badge: nothing is painted under the trail
     // any more); Trace: its own marker artwork. Both go through the same call.
     drawBoardMarkers(context, markerInput);
+    // MAZER-A11Y-001 2B: colour-blind mode only, the white target ring round the goal (src/render/colourBlindGoalRing.ts).
+    if (kind === 'goal' && resolveColourBlindShapeCues(readActiveColourBlindVariant()).has('goal-ring')) {
+      drawColourBlindGoalRing(this.boardDynamicGraphics, { originX: origin.x, originY: origin.y, goal: point, tileSize, alpha });
+    }
   }
 
   // Retired: drawLegacyMarkerGemCatchlight used to draw a short diagonal

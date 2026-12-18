@@ -30,7 +30,7 @@ const isPreviewRoute = (): boolean => {
 };
 
 if (typeof window !== 'undefined' && typeof CanvasRenderingContext2D !== 'undefined') {
-  // MAZER-A11Y-001: colour-blind mode (default off, lab-gated). Canvas first so the dark bridge wraps it; DOM tokens after dark.
+  // MAZER-A11Y-001: colour-blind mode (build default on; paints only when the account has it on). Canvas first so the dark bridge wraps it; DOM tokens after dark.
   installColourBlindCanvas();
   // Account based, never device based: dark mode is read for the stored session's account (a guest gets the default).
   if (bootAccountPreferences(readBrowserStorage(), { previewRoute: isPreviewRoute() })) {
