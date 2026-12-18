@@ -1,6 +1,7 @@
 import { readFileSync } from 'node:fs';
 import { describe, expect, test } from 'vitest';
 import { yieldToRunner } from '../fixtures/yieldToRunner';
+import { expectSwitchGuaranteeFallbackSample } from '../fixtures/switchGuaranteeFallback';
 import {
   GEOMETRY_BUDGET_TOP_TARGET,
   GEOMETRY_BUDGET_MIN_STEP,
@@ -51,22 +52,9 @@ class MemoryStorage {
 const SAT = GEOMETRY_BUDGET_SATURATION_LEVEL;
 const FELT_SAT = GEOMETRY_BUDGET_FELT_SATURATION_LEVEL;
 
-// MAZER-GEN-036/037: on every Switch level the generator ships, when no on-window landing carries a Switch, the
-// nearest landing that does (Zac's trade-off), so it can sit off its felt window and (on the plateau) carry no fringe.
-// Only such a board is exempt, and only when it is a guaranteed level, carries its Switch and sits within the census
-// bound of its target. Returns true when the board is such a fallback (the caller then skips its window checks).
-const GUARANTEE_FALLBACK_DISTANCE_BOUND = 250;
-const expectGuaranteeFallback = (
-  sample: { guaranteeDistance: number; switches: number },
-  level: number,
-  boardName: string
-): boolean => {
-  if (sample.guaranteeDistance <= 0) { return false; }
-  expect(isSwitchGuaranteeLevel(level), `${boardName} L${level} is off its window only through the Switch guarantee`).toBe(true);
-  expect(sample.switches, `${boardName} L${level} fallback carries its Switch`).toBeGreaterThan(0);
-  expect(sample.guaranteeDistance, `${boardName} L${level} fallback distance bound`).toBeLessThanOrEqual(GUARANTEE_FALLBACK_DISTANCE_BOUND);
-  return true;
-};
+// MAZER-GEN-036/037: a Switch-guarantee fallback is exempt from the window, fringe and reverse-floor checks only when it
+// is a guaranteed level, carries its Switch and sits within the census bound (tests/fixtures/switchGuaranteeFallback.ts).
+const expectGuaranteeFallback = expectSwitchGuaranteeFallbackSample;
 
 describe('progression ladder: strictly harder every level up to the felt saturation', () => {
   test('for ANY two seeds the worst maze of level N+1 beats the best maze of level N (every level, reduced sample)', async () => {
