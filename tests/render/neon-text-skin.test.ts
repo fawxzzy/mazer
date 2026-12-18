@@ -102,8 +102,8 @@ describe('kit StatusBanner wears the skin (DOM half)', () => {
     // A card the player walks under dims (still readable and tappable); scoped to --open so a closing card still fades to 0.
     expect(noticeCss).toMatch(/\.mazer-inflow-notice--open\.mazer-inflow-notice--yield \{[^}]*opacity: 0\.2;/);
     expect(noticeCss).not.toMatch(/\n\.mazer-inflow-notice--yield \{/);
-    const reduced = css.slice(css.indexOf('@media (prefers-reduced-motion: reduce)'));
-    expect(reduced).toMatch(/\.mazer-status-banner--live::before \{\s*animation: none;/);
+    // Gated by the one effective value (device + Settings > Reduce Motion; src/render/reducedMotionDom.ts).
+    expect(css).toMatch(/:root\[data-mazer-motion='reduced'\] \.mazer-status-banner--live::before \{\s*animation: none;/);
   });
 });
 
