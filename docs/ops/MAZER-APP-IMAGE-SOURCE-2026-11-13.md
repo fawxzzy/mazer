@@ -26,7 +26,7 @@ To re-sync after the site image changes: copy the new file over the master, upda
 | `public/icons/icon-192-maskable.png`, `icon-512-maskable.png` | same | master scaled so the VISIBLE art (frame, maze, wordmark; measured radius 583 px of 1024) sits inside the 80% safe circle on black; the older "whole square in the circle" rule made the art 57% of the canvas, this makes it 70% |
 | `public/icons/apple-touch-icon.png` | same | 180, flattened on `#02080f`, no alpha (iOS paints transparency black) |
 | `public/favicon.ico`, `public/icons/mazer-app-icon.ico` | same | 16, 32, 48 PNG-in-ICO; black surround cropped and corners rounded (transparent) so a tab shows the art, not a black square |
-| `public/share/mazer-share-preview.png` | `node scripts/brand/generate-share-preview.mjs` | 1200x630, the image centred on `#02080f` with a teal glow; no text (no system-font drift), no browser |
+| `public/share/mazer-share-hero.png` | `node scripts/brand/generate-share-hero.mjs` | 1200x630 link-preview card (changed 2026-12-17, Zac pick B; was the app image centred on teal, `mazer-share-preview.png`, now retired): one real level-7 frame from `src/brand/source-art/share-hero-L7.png` in a phone outline, the MAZER wordmark and a one-line tagline. Text is drawn by headless Chromium, so this one is NOT in the byte-for-byte `--check` set; `tests/architecture/share-metadata-contract.test.ts` pins its size, weight and copy |
 | `public/splash/ios-*.png` (9) | `node scripts/brand/generate-ios-launch-art.mjs` | flat `#02080f` panel, no icon (changed 2026-12-03; was the icon at 30% of the width): the splash's first paint is the same flat colour, so the hand-over has nothing to compare, and the icon plus MAZER appear once from the splash stage |
 | `src/brand/bootLoaderIconData.ts` and the `<img>` in `index.html` | `node scripts/brand/generate-boot-loader-icon.mjs` | 256 px lossy WebP (80), 11,356 bytes, inlined as a data URI so the loader never waits on a request |
 
@@ -34,7 +34,7 @@ No generator uses the network. `npm run brand:icons` and `npm run brand:icons:ch
 
 ## Where the image is used
 
-Manifest icons (192, 512, maskable 192 and 512, 1024) and the shortcut icon; `index.html` favicon links, apple-touch icon, `og:image`, `og:image:secure_url`, `twitter:image` (all `https://mazer.fawxzzy.com/share/mazer-share-preview.png?v=share-v2`), nine `apple-touch-startup-image` links (`?v=mazer-launch-v2`); the two watch-pass pages' favicon and apple-touch links; the HTML boot splash; the in-game loading cover; the install gate card. The in-game title wordmark is tile-font text and the Guide uses HUD icons, not the logo, so neither changed.
+Manifest icons (192, 512, maskable 192 and 512, 1024) and the shortcut icon; `index.html` favicon links, apple-touch icon, `og:image`, `og:image:secure_url`, `twitter:image` (all `https://mazer.fawxzzy.com/share/mazer-share-hero.png?v=share-v3`), nine `apple-touch-startup-image` links (`?v=mazer-launch-v2`); the two watch-pass pages' favicon and apple-touch links; the HTML boot splash; the in-game loading cover; the install gate card. The in-game title wordmark is tile-font text and the Guide uses HUD icons, not the logo, so neither changed.
 
 ## Cache and size
 
@@ -44,4 +44,4 @@ Manifest icons (192, 512, maskable 192 and 512, 1024) and the shortcut icon; `in
 
 ## Not verified
 
-Link-preview rendering on real platforms (iMessage, Slack, Discord, X, Facebook caches keep the old image until they refetch; the `?v=share-v2` change forces a new URL), the home-screen icon on a real iOS or Android device, and the iOS launch image on a real iPhone.
+Link-preview rendering on real platforms (iMessage, Slack, Discord, X, Facebook caches keep the old image until they refetch; the `?v=share-v3` change forces a new URL), the home-screen icon on a real iOS or Android device, and the iOS launch image on a real iPhone.
