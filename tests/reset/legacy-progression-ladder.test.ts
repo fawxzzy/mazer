@@ -51,6 +51,23 @@ class MemoryStorage {
 const SAT = GEOMETRY_BUDGET_SATURATION_LEVEL;
 const FELT_SAT = GEOMETRY_BUDGET_FELT_SATURATION_LEVEL;
 
+// MAZER-GEN-036/037: on every Switch level the generator ships, when no on-window landing carries a Switch, the
+// nearest landing that does (Zac's trade-off), so it can sit off its felt window and (on the plateau) carry no fringe.
+// Only such a board is exempt, and only when it is a guaranteed level, carries its Switch and sits within the census
+// bound of its target. Returns true when the board is such a fallback (the caller then skips its window checks).
+const GUARANTEE_FALLBACK_DISTANCE_BOUND = 250;
+const expectGuaranteeFallback = (
+  sample: { guaranteeDistance: number; switches: number },
+  level: number,
+  boardName: string
+): boolean => {
+  if (sample.guaranteeDistance <= 0) { return false; }
+  expect(isSwitchGuaranteeLevel(level), `${boardName} L${level} is off its window only through the Switch guarantee`).toBe(true);
+  expect(sample.switches, `${boardName} L${level} fallback carries its Switch`).toBeGreaterThan(0);
+  expect(sample.guaranteeDistance, `${boardName} L${level} fallback distance bound`).toBeLessThanOrEqual(GUARANTEE_FALLBACK_DISTANCE_BOUND);
+  return true;
+};
+
 describe('progression ladder: strictly harder every level up to the felt saturation', () => {
   test('for ANY two seeds the worst maze of level N+1 beats the best maze of level N (every level, reduced sample)', async () => {
     // Full-scale version: scripts/analysis/progression-ladder-report.ts --assert.
@@ -60,14 +77,18 @@ describe('progression ladder: strictly harder every level up to the felt saturat
         // MAZER-GOV-009: this test is ~35 s of synchronous work (minutes on a busy machine); yield so the runner is never starved.
         await yieldToRunner();
         const samples = [0, 1].map((index) => sampleLevel(level, board, seedForIndex(index)));
+        const target = resolveGeometryBudgetTarget(level)!;
         samples.forEach((sample) => {
+          if (expectGuaranteeFallback(sample, level, board.name)) { return; }
           expect(sample.onTarget).toBe(true);
-          expect(sample.felt).toBeGreaterThanOrEqual(resolveGeometryBudgetTarget(level)!);
-          expect(sample.felt).toBeLessThanOrEqual(resolveGeometryBudgetTarget(level)! + GEOMETRY_BUDGET_WINDOW);
+          expect(sample.felt).toBeGreaterThanOrEqual(target);
+          expect(sample.felt).toBeLessThanOrEqual(target + GEOMETRY_BUDGET_WINDOW);
         });
-        const worst = Math.min(...samples.map((sample) => sample.felt));
+        // A Switch-guarantee fallback stands in with its target so the ordering still covers every other board.
+        const ordered = samples.map((sample) => (sample.guaranteeDistance > 0 ? target : sample.felt));
+        const worst = Math.min(...ordered);
         expect(worst).toBeGreaterThan(previousBest);
-        previousBest = Math.max(...samples.map((sample) => sample.felt));
+        previousBest = Math.max(...ordered);
       }
     }
   }, 300_000);
@@ -76,8 +97,8 @@ describe('progression ladder: strictly harder every level up to the felt saturat
     const levels = [2, 3, 9, 27, 40, 60, 99, 100, 140, FELT_SAT - 2, FELT_SAT - 1];
     for (const board of LADDER_BOARDS) {
       for (const level of levels) {
-        // MAZER-GEN-036: a guaranteed Switch level (L22-36, L70-100) may ship a Switch landing off its window (Zac's
-        // trade-off), so those boards are left out of the ordering; every on-window board still must order.
+        // MAZER-GEN-036/037: a Switch level (every one carries the guarantee since GEN-037) may ship a Switch landing
+        // off its window (Zac's trade-off), so those boards are left out of the ordering; every on-window board must order.
         const feltOf = (lv: number): number[] => Array.from({ length: 10 }, (_, index) => sampleLevel(lv, board, seedForIndex(index + 7)))
           .filter((sample) => sample.onTarget || !isSwitchGuaranteeLevel(lv))
           .map((sample) => sample.felt);
@@ -221,8 +242,16 @@ describe('progression ladder v2: the double lure on every level from 2, and the 
           const rungs = (maze as LegacyMazeSnapshot).wrapStats?.rungs ?? 0;
           expect(stats.floor).toBe(resolveGeometryBudgetReverseFloor(level, rungs));
           expect(stats.floor).toBe(rungs > 0 ? 371 : 905);
-          expect(stats.reverseFelt).toBeGreaterThanOrEqual(stats.floor);
-          expect((maze as LegacyMazeSnapshot).fringeStats?.cells).toBe(GEOMETRY_BUDGET_FRINGE_CAP);
+          // GEN-037: a Switch-guarantee fallback lands without the tuning pass, so it carries no fringe and its reverse
+          // felt is not raised to the floor (one sampled plateau fallback: 342 against 371); only such a board is exempt.
+          const fallback = expectGuaranteeFallback({
+            guaranteeDistance: maze.generation?.selection?.selectedDistance ?? 0,
+            switches: (maze as LegacyMazeSnapshot).bleedGates?.length ?? 0
+          }, level, board.name);
+          if (!fallback) {
+            expect(stats.reverseFelt).toBeGreaterThanOrEqual(stats.floor);
+            expect((maze as LegacyMazeSnapshot).fringeStats?.cells).toBe(GEOMETRY_BUDGET_FRINGE_CAP);
+          }
           expect((maze as unknown as { masteryStats?: unknown }).masteryStats).toBeUndefined();
         }
       }
@@ -241,8 +270,10 @@ describe('progression ladder: beyond the hard ceiling', () => {
         expect(hashLadderMaze(again)).toBe(hashLadderMaze(maze));
         expect(maze.solutionPath.length).toBeGreaterThan(2);
         const sample = sampleLevel(level, board, 4242 + level);
-        expect(sample.felt).toBeGreaterThanOrEqual(GEOMETRY_BUDGET_TOP_TARGET);
-        expect(sample.felt).toBeLessThanOrEqual(GEOMETRY_BUDGET_TOP_TARGET + GEOMETRY_BUDGET_WINDOW);
+        if (!expectGuaranteeFallback(sample, level, board.name)) {
+          expect(sample.felt).toBeGreaterThanOrEqual(GEOMETRY_BUDGET_TOP_TARGET);
+          expect(sample.felt).toBeLessThanOrEqual(GEOMETRY_BUDGET_TOP_TARGET + GEOMETRY_BUDGET_WINDOW);
+        }
         hashes.add(hashLadderMaze(maze));
       }
       // Documented seed progression: the play seed still advances one per level, so the
@@ -354,6 +385,9 @@ describe('progression ladder golden fingerprints (levels 1..300)', () => {
   // the same day for the review's adaptive step-down: phone 88 and desktop 70 levels changed, all from 103 on.
   // Regenerated 2026-12-12 for the tiles redesign (no Switch on a dead-end cap; a severe coin flip ranks behind every clean
   // landing): phone 38 and desktop 28 levels changed, from level 22 (phone) and 29 (desktop) on, where Switches start.
+  // Regenerated 2026-12-17 for MAZER-GEN-037 (every Switch level carries its Switch at every viewport): exactly the 19
+  // boards that shipped without a Switch changed (phone 176,205,217,246,261,267,274,279,284,291,295,298,299,300;
+  // desktop 227,240,246,278,294), all Switch levels; every other level is unchanged.
   const golden = JSON.parse(readFileSync(new URL('../fixtures/progression-ladder-golden.v1.json', import.meta.url), 'utf8')) as {
     seed: number;
     levels: number;
