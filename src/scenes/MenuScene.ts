@@ -25,6 +25,8 @@ import { StartPinwheelLayer, usesStartPinwheelLayer } from '../render/startPinwh
 import { withCosmeticColours } from '../theme/cosmeticScope';
 import { themeIconColor } from '../theme/themes';
 import { readDarkModePreference, writeDarkModePreference } from '../legacy-runtime/legacyDarkModePreference';
+import { claimLegacyPreferenceReload, resolveLegacyPulledPreferenceEffects } from '../legacy-runtime/legacyPreferenceApply';
+import { forgetLegacyPreferenceSceneSync, notifyLegacyPreferenceChanged, pollLegacyPreferenceSync } from '../legacy-runtime/legacyPreferenceSceneBridge';
 import { HUD_ICON_CELL_PX, HUD_ICON_GLYPH_BOX } from '../render/hudIconAtlas';
 import { MazeRevealDriver, resolveMazeMarkerAlpha, type MazeRevealClock } from '../render/mazeRevealDriver';
 import { COIN_ICON_GROUP, MazeIconReveal, type MazeIconSet } from '../render/mazeIconReveal';
@@ -2033,6 +2035,8 @@ export class MenuScene extends Phaser.Scene {
   // MAZER-UI-102: Settings > Dark mode. The theme itself is installed at boot (src/theme/themeBoot.ts); this mirrors the
   // stored switch for the row, and flipping it saves and reloads so every baked piece is built under one theme.
   private darkModeEnabled = false;
+  /** MAZER-DATA-012: the account switched dark mode on this device; reload (once) when the menu is idle. */
+  private darkReloadPending = false;
   // MAZER-FB-001: the 1-5 star rating popup (a DOM modal, loaded on demand). No Menu row (Zac, 2026-11-25): the rating
   // prompt gate offers it on main-menu entry from level 50 (legacyRatingPrompt.ts). While it is open the pause
   // surfaces behind it are not built (see isLegacyPlayMenuDropdownView / buildPauseOverlay).
@@ -2734,6 +2738,7 @@ export class MenuScene extends Phaser.Scene {
     }));
     this.modeSelectLayer.activate();
     this.events.once(Phaser.Scenes.Events.SHUTDOWN, () => this.modeSelectLayer.destroy());
+    this.events.once(Phaser.Scenes.Events.SHUTDOWN, () => forgetLegacyPreferenceSceneSync(this));
     this.time.delayedCall(1200, () => this.modeSelectLayer.prefetch());
     // The rating prompt treats the first menu frame after a (re)create as a fresh main-menu entry.
     this.ratingPromptGate.reset();
@@ -3619,6 +3624,7 @@ export class MenuScene extends Phaser.Scene {
     }
     this.consumePendingMazerAccountAction();
     this.syncLegacyRatingPrompt(time);
+    this.syncLegacyPreferences();
     this.syncLegacyAuthOpeningTimeout(time);
     this.syncLegacyAuthGateLoadingScreen(time);
     this.recordRuntimeFrame(freeze.realDelta);
@@ -5362,6 +5368,30 @@ export class MenuScene extends Phaser.Scene {
     );
     this.floatingAnchor.up();
     this.uiDirty = true;
+    notifyLegacyPreferenceChanged(this);
+  }
+
+  // MAZER-DATA-012: settings follow the account (legacyPreferenceSync.ts). Once per frame; settings a sync pulled land here.
+  private syncLegacyPreferences(): void {
+    pollLegacyPreferenceSync(this, (names) => {
+      const effects = resolveLegacyPulledPreferenceEffects(names);
+      const storage = this.resolveBrowserLocalStorage();
+      if (effects.anchor) {
+        this.floatingAnchorEnabled = readLegacyFloatingAnchorPreference(storage);
+        this.floatingAnchor.up();
+        this.uiDirty = true;
+      }
+      if (effects.dark && readDarkModePreference(storage) !== this.darkModeEnabled) {
+        this.darkModeEnabled = readDarkModePreference(storage);
+        this.darkReloadPending = true;
+        this.uiDirty = true;
+      }
+    });
+    // The theme is read once at boot, so a pulled dark-mode change reloads (once per target value) when nothing is open.
+    if (this.darkReloadPending && this.isRatingPromptSurfaceIdle() && claimLegacyPreferenceReload(Date.now())) {
+      this.darkReloadPending = false;
+      window.location.reload();
+    }
   }
 
   private toggleLegacyDarkMode(): void {
@@ -5371,6 +5401,7 @@ export class MenuScene extends Phaser.Scene {
     }
     this.darkModeEnabled = next;
     this.uiDirty = true;
+    notifyLegacyPreferenceChanged(this);
     // Short beat so the switch visibly flips, then a reload applies the theme to everything at once.
     this.time.delayedCall(160, () => window.location.reload());
   }
@@ -14889,9 +14920,15 @@ export class MenuScene extends Phaser.Scene {
     const level = this.progressionState.tracks.player.level;
     const opened = this.feedbackLauncher.open({ gameMode: this.mode, level, source: 'menu' }, {
       canMount: () => this.isRatingPromptSurfaceIdle(),
-      onClosed: ({ shown }) => this.ratingPromptGate.markClosed({ highestLevel: offer.highestLevel, shown, userId: offer.userId }),
+      onClosed: ({ shown }) => {
+        this.ratingPromptGate.markClosed({ highestLevel: offer.highestLevel, shown, userId: offer.userId });
+        notifyLegacyPreferenceChanged(this);
+      },
       onSubmitResult: (result, auth) => {
-        if (result.status === 'saved') this.ratingPromptGate.markSubmitted(auth.userId);
+        if (result.status === 'saved') {
+          this.ratingPromptGate.markSubmitted(auth.userId);
+          notifyLegacyPreferenceChanged(this);
+        }
       }
     });
     if (opened) {
@@ -15709,6 +15746,7 @@ export class MenuScene extends Phaser.Scene {
       return;
     }
     writeLegacyLastPlayedGameMode(this.resolveLegacyLastPlayedGameModeStorage(), this.runGameModeId);
+    notifyLegacyPreferenceChanged(this);
   }
 
   private applyBootstrappedLegacyAccountState(): void {

@@ -18,7 +18,9 @@
  *    is at most one offer: an auth change while sitting on the menu is not a new entry.
  *
  * The server keeps no "already rated" flag readable by the client (mazer.mazer_submit_feedback_v1 only inserts), so
- * the submitted flag lives on this device. A second device can offer once more; the RPC's own rate limit still holds.
+ * the submitted flag and the dismissed level are kept in this record and FOLLOW THE ACCOUNT (MAZER-DATA-012: the settings
+ * sync copies them to and from the account's marker set, legacyPreferenceSync.ts; both only ever grow). Until a device has
+ * synced once (offline), it can offer once more; the RPC's own rate limit still holds.
  */
 import { resolveLegacyProgressionOrdinal } from './legacyProgression';
 import { readLegacyStorageItem } from './legacyStorageRead';
