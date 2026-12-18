@@ -59,6 +59,7 @@ import {
 import { LEGACY_EMPTY_LOOP_PLAN, type LegacyLoopPlan } from './legacyMazeLoops';
 import { forceRemoveOneTileStubs } from './legacyMazeStubs';
 import { applyOneTileStubRule } from './legacyMazeStubPass';
+import { cleanFallbackOneTileStubs } from './legacyGuaranteeStubPass';
 import { applyStaircasePass, readLegacyStaircaseFlagFromLocation } from './legacyMazeStaircase';
 import { measureFelt } from './legacyMazeFeltDifficulty';
 import { applyMazeQualityPass, isMazeQualityPassEnabled, resolveQualityLoopPlan } from './legacyMazeQualityPass';
@@ -1088,6 +1089,16 @@ const selectLegacyGeometryBudgetMaze = (
     selectedProfile = guaranteed.profile;
     selectedFringe = guaranteed.fringe;
     selectedDistance = guaranteed.distance;
+    // A fallback skips the quality pass below (off its window), so its one-tile stubs are cleared here, verified edit by
+    // edit (felt steps and every Switch saving unchanged). Only this swapped board is touched: every other board is as before.
+    const cleaned = cleanFallbackOneTileStubs(selectedMaze, {
+      hudKeepOut: normalizeLegacyHudKeepOut(generationProfile.hudKeepOut),
+      rediagnose: (maze) => resolveLegacyWrapTopologyDiagnostics(maze, selectedProfile.requiredOppositeBorderConnections)
+    });
+    if (cleaned.maze !== selectedMaze) {
+      selectedMaze = cleaned.maze;
+      gateDecidedMazes.add(selectedMaze);
+    }
   }
   // MAZER-GEN-030: the quality pass (stub pruning, decoy loops) on a maze the tuner landed in its window.
   if (isMazeQualityPassEnabled() && gateTarget !== null && selectedDistance === 0) {

@@ -9,6 +9,7 @@ import { createShippedPlayJobInput, shardSweepSeed } from './lib/shardPlacementS
 import { isBleedGateLevel } from '../../src/legacy-runtime/legacyBleedGates';
 import { applyLegacyGatedKeys } from '../../src/legacy-runtime/legacyGatedKeyRun';
 import type { LegacyMazeSnapshot } from '../../src/legacy-runtime/legacyMaze';
+import { collectOneTileStubs } from '../../src/legacy-runtime/legacyMazeStubs';
 import { runLegacyMazeGenerationJob } from '../../src/legacy-runtime/legacyMazeGenerationJob';
 
 const arg = (name: string, fallback: string): string => {
@@ -32,7 +33,7 @@ export const CENSUS_VIEWPORTS = [
 ];
 const VIEWPORTS = arg('vps', 'all') === 'phones' ? CENSUS_VIEWPORTS.slice(0, 3) : CENSUS_VIEWPORTS;
 
-interface Row { level: number; vp: string; seed: number; gated: boolean; grid: string; ms: number; distance: number }
+interface Row { level: number; vp: string; seed: number; gated: boolean; grid: string; ms: number; distance: number; stubs: number }
 const rows: Row[] = [];
 for (let level = from; level <= to; level += 1) {
   if (!isBleedGateLevel(level)) { continue; }
@@ -46,7 +47,7 @@ for (let level = from; level <= to; level += 1) {
       const cells = source.grid.map((row) => row.map((open) => (open ? '1' : '0')).join('')).join('/');
       const grid = createHash('sha1').update(`${source.width}x${source.height}:${source.start.x},${source.start.y}>${source.goal.x},${source.goal.y}:${cells}`).digest('hex').slice(0, 16);
       const distance = source.generation?.selection?.selectedDistance ?? 0; // > 0: a Switch fallback off its felt window
-      rows.push({ level, vp: vp.name, seed, gated: (cut.bleedGates?.length ?? 0) > 0, grid, ms, distance });
+      rows.push({ level, vp: vp.name, seed, gated: (cut.bleedGates?.length ?? 0) > 0, grid, ms, distance, stubs: collectOneTileStubs(source).length });
     }
   }
 }
@@ -60,7 +61,10 @@ const summary = {
   byViewport: VIEWPORTS.map((vp) => ({ vp: vp.name, boards: rows.filter((r) => r.vp === vp.name).length, ungated: ungated.filter((r) => r.vp === vp.name).length })),
   slowestMs: Math.max(0, ...rows.map((r) => r.ms)),
   offWindow: rows.filter((r) => r.distance > 0).length,
-  maxDistance: Math.max(0, ...rows.map((r) => r.distance))
+  maxDistance: Math.max(0, ...rows.map((r) => r.distance)),
+  // MAZER-GEN-037: a one-tile stub on any board (the fallbacks used to keep the endpoint nub the tuner could not clear)
+  stubBoards: rows.filter((r) => r.stubs > 0).length,
+  stubList: rows.filter((r) => r.stubs > 0).map((r) => `L${r.level}@${r.vp}#${r.seed}`)
 };
 if (out) { writeFileSync(out, JSON.stringify({ summary, rows }, null, 1)); }
 console.log(JSON.stringify(summary, null, 1));
