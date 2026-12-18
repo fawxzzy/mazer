@@ -205,6 +205,12 @@ export const decidePreferenceValue = (
 /** What the sync reads and writes on this device (the real stores in legacyPreferenceSyncStores.ts). null = unreadable. */
 export interface LegacyPreferenceDevice {
   readValue(name: LegacyPreferenceValueName): string | null;
+  /**
+   * False when this account's cache holds no value for the setting (readValue then gives the default). The sync treats that
+   * as first contact (the account wins), so an empty per-account cache can never push the default over the account's value.
+   * Omitted = always holds one.
+   */
+  hasValue?(name: LegacyPreferenceValueName): boolean;
   writeValue(name: LegacyPreferenceValueName, value: string): boolean;
   readFlag(name: LegacyPreferenceFlagName): boolean | null;
   /** Sets the flag (never clears it). */
@@ -311,7 +317,8 @@ export const createLegacyPreferenceAccountSync = (options: LegacyPreferenceAccou
     for (const name of VALUE_NAMES) {
       const local = device.readValue(name);
       if (local === null || !LEGACY_PREFERENCE_VALUE_PREFS[name].tokens.includes(local)) continue;
-      const decision = decidePreferenceValue(name, local, bases[name], resolveAccountPreferenceVersion(view, name));
+      const base = device.hasValue?.(name) === false ? undefined : bases[name];
+      const decision = decidePreferenceValue(name, local, base, resolveAccountPreferenceVersion(view, name));
       if (decision.adopt !== undefined) {
         // A change made while the call was out wins: skip the write and let the next sync push it.
         if (device.readValue(name) === local && device.writeValue(name, decision.adopt)) {
