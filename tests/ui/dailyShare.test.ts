@@ -51,17 +51,17 @@ describe('daily share text', () => {
     expect(flat).toContain('🟦');
     expect(flat).toContain('🟩');
   });
-  it('is deterministic and the header carries date, size, time, moves, rank, streak', () => {
+  it('is deterministic and the header carries date, size, time, moves, place, streak', () => {
     const moves = solve();
-    const input = { maze, moves, timeMs: 61_234, rank: 7, streak: 3 };
+    const input = { maze, moves, timeMs: 61_234, place: 7, streak: 3 };
     const text = dailyShareText(input);
     expect(dailyShareText(input)).toBe(text);
     expect(text).toContain('Mazer Daily 2026-12-17 · 21x21 · Switch');
     expect(text).toContain(`1:01.2 · ${moves.length} moves · #7`);
     expect(text).toContain('3-day streak');
   });
-  it('omits rank and a one-day streak', () => {
-    const text = dailyShareText({ maze, moves: solve(), timeMs: 5000, rank: null, streak: 1 });
+  it('omits place and a one-day streak', () => {
+    const text = dailyShareText({ maze, moves: solve(), timeMs: 5000, place: null, streak: 1 });
     expect(text).not.toContain('#');
     expect(text).not.toContain('streak');
   });

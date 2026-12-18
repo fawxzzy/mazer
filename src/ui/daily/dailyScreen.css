@@ -25,12 +25,12 @@
 .mazer-daily__board { display: grid; gap: 4px; list-style: none; margin: 0; padding: 0; }
 .mazer-daily__row { align-items: center; background: var(--mazer-token-color-bg-panel); border-radius: 8px; display: grid; font-size: 14px; gap: 8px; grid-template-columns: 44px 1fr auto auto; min-height: 36px; padding: 0 10px; }
 .mazer-daily__row--self { border: 1px solid var(--mazer-token-color-brand-mint); }
-.mazer-daily__rank, .mazer-daily__moves { color: var(--mazer-token-color-text-muted); }
+.mazer-daily__place, .mazer-daily__moves { color: var(--mazer-token-color-text-muted); }
 .mazer-daily__name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .mazer-daily__results { background: var(--mazer-token-color-bg-panel); border: 1px solid var(--mazer-token-color-line-normal); border-radius: var(--mazer-token-radius-sheet, 16px); display: grid; gap: 12px; padding: 16px; }
 .mazer-daily__result-main { align-items: baseline; display: flex; gap: 12px; }
 .mazer-daily__result-time { font-size: 36px; }
-.mazer-daily__result-moves, .mazer-daily__result-rank { color: var(--mazer-token-color-text-muted); margin: 0; }
+.mazer-daily__result-moves, .mazer-daily__result-place { color: var(--mazer-token-color-text-muted); margin: 0; }
 .mazer-daily__share-grid { font-size: 22px; line-height: 1.15; margin: 0; text-align: center; white-space: pre; }
 .mazer-daily__actions { display: grid; gap: 8px; grid-template-columns: 2fr 1fr; }
 

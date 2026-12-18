@@ -4,7 +4,7 @@ import { formatDailyTime } from './dailyShare';
 /** Three candidate layouts for the same daily screen and results card (Zac picks one). Proposal only, not wired into the game. */
 export type DailyLook = 'list' | 'card' | 'hero';
 
-export interface DailyBoardRow { rank: number; name: string; timeMs: number; moves: number; self?: boolean }
+export interface DailyBoardRow { place: number; name: string; timeMs: number; moves: number; self?: boolean }
 
 export interface DailyScreenModel {
   look: DailyLook;
@@ -17,8 +17,8 @@ export interface DailyScreenModel {
   streak: number;
   view: 'start' | 'results';
   board: DailyBoardRow[];
-  /** Results only. rank null = outside the top 100 (own rank still shown from the server). */
-  result?: { timeMs: number; moves: number; rank: number | null; ownRankLabel: string; coins: number; shareText: string; shareGrid: string[] };
+  /** Results only. place null = outside the top 100 (own place still shown from the server). */
+  result?: { timeMs: number; moves: number; place: number | null; ownPlaceLabel: string; coins: number; shareText: string; shareGrid: string[] };
 }
 
 const el = <K extends keyof HTMLElementTagNameMap>(tag: K, className?: string, text?: string): HTMLElementTagNameMap[K] => {
@@ -44,7 +44,7 @@ const boardList = (rows: DailyBoardRow[]): HTMLElement => {
   for (const row of rows) {
     const li = el('li', row.self ? 'mazer-daily__row mazer-daily__row--self' : 'mazer-daily__row');
     li.append(
-      el('span', 'mazer-daily__rank', `#${row.rank}`),
+      el('span', 'mazer-daily__place', `#${row.place}`),
       el('span', 'mazer-daily__name', row.name),
       el('span', 'mazer-daily__time', formatDailyTime(row.timeMs)),
       el('span', 'mazer-daily__moves', `${row.moves} mv`)
@@ -81,7 +81,7 @@ const resultsBlock = (m: DailyScreenModel): HTMLElement => {
   card.setAttribute('aria-label', 'Your result');
   const big = el('div', 'mazer-daily__result-main');
   big.append(el('b', 'mazer-daily__result-time', formatDailyTime(r.timeMs)), el('span', 'mazer-daily__result-moves', `${r.moves} moves`));
-  const rank = el('p', 'mazer-daily__result-rank', r.ownRankLabel);
+  const place = el('p', 'mazer-daily__result-place', r.ownPlaceLabel);
   const grid = el('pre', 'mazer-daily__share-grid', r.shareGrid.join('\n'));
   grid.setAttribute('aria-label', 'Share grid');
   const actions = el('div', 'mazer-daily__actions');
@@ -89,7 +89,7 @@ const resultsBlock = (m: DailyScreenModel): HTMLElement => {
     createMazerButton({ label: 'Share', tone: 'primary' }),
     createMazerButton({ label: 'Done', tone: 'quiet' })
   );
-  card.append(big, rank, grid, createStatusBanner({ tone: 'success', message: `+${r.coins} coins` }), actions);
+  card.append(big, place, grid, createStatusBanner({ tone: 'success', message: `+${r.coins} coins` }), actions);
   return card;
 };
 

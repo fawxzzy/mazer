@@ -56,15 +56,15 @@ export interface DailyShareInput {
   maze: DailyMaze;
   moves: string;
   timeMs: number;
-  /** Server rank; null when the player is outside the ranked list or the day is not final. */
-  rank: number | null;
+  /** Server place; null when the player is outside the placed list or the day is not final. */
+  place: number | null;
   streak: number;
 }
 
 export const dailyShareText = (input: DailyShareInput): string => {
   const { maze } = input;
   const head = `Mazer Daily ${maze.dateKey} · ${maze.size}x${maze.size}${maze.switchTile ? ' · Switch' : ''}`;
-  const stats = `${formatDailyTime(input.timeMs)} · ${input.moves.length} moves${input.rank ? ` · #${input.rank}` : ''}`;
+  const stats = `${formatDailyTime(input.timeMs)} · ${input.moves.length} moves${input.place ? ` · #${input.place}` : ''}`;
   const streak = input.streak > 1 ? `\n${input.streak}-day streak` : '';
   return `${head}\n${stats}${streak}\n${dailyShareGrid(maze, input.moves).join('\n')}`;
 };

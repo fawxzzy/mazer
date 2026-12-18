@@ -17,14 +17,14 @@ const dateKey = /^\d{4}-\d{2}-\d{2}$/.test(params.get('day') ?? '') ? (params.ge
 const WEEKDAYS = ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday', 'Sunday'];
 
 const NAMES = ['mazefox', 'Player 3f2a', 'quietlynx', 'nightowl', 'Player 91bc', 'greenlamp', 'tinker', 'Player 07de', 'northwind', 'bluejay'];
-const board: DailyBoardRow[] = NAMES.map((name, i) => ({ rank: i + 1, name, timeMs: 21_400 + i * 1_870, moves: 58 + i * 2 }));
+const board: DailyBoardRow[] = NAMES.map((name, i) => ({ place: i + 1, name, timeMs: 21_400 + i * 1_870, moves: 58 + i * 2 }));
 
 const maze = buildDailyMaze(dateKey);
 // A straight-line stand-in route for the share grid: the real game sends the player's own move string.
 const sampleMoves = 'R'.repeat(Math.max(0, maze.goal.x - maze.start.x)) + 'D'.repeat(Math.max(0, maze.goal.y - maze.start.y));
 const out = viewParam === 'results-out';
 const timeMs = out ? 118_300 : 33_900;
-const rank = out ? null : 7;
+const place = out ? null : 7;
 const model = {
   look,
   dateLabel: dateKey,
@@ -34,14 +34,14 @@ const model = {
   resetsInMs: 5 * 3_600_000 + 12 * 60_000,
   streak: 3,
   view: viewParam === 'start' ? ('start' as const) : ('results' as const),
-  board: viewParam === 'start' ? board : out ? [...board.slice(0, 5), { rank: 412, name: 'You', timeMs, moves: sampleMoves.length, self: true }] : board.map((r) => (r.rank === 7 ? { ...r, name: 'You', self: true } : r)),
+  board: viewParam === 'start' ? board : out ? [...board.slice(0, 5), { place: 412, name: 'You', timeMs, moves: sampleMoves.length, self: true }] : board.map((r) => (r.place === 7 ? { ...r, name: 'You', self: true } : r)),
   result: {
     timeMs,
     moves: sampleMoves.length,
-    rank,
-    ownRankLabel: out ? 'You finished 412th of 1,310 (outside the top 100)' : 'You finished 7th of 1,310',
+    place,
+    ownPlaceLabel: out ? 'You finished 412th of 1,310 (outside the top 100)' : 'You finished 7th of 1,310',
     coins: out ? 12 : 30,
-    shareText: dailyShareText({ maze, moves: sampleMoves, timeMs, rank, streak: 3 }),
+    shareText: dailyShareText({ maze, moves: sampleMoves, timeMs, place, streak: 3 }),
     shareGrid: dailyShareGrid(maze, sampleMoves)
   }
 };
