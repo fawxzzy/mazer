@@ -1,3 +1,4 @@
+import { createHash } from 'node:crypto';
 import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
@@ -424,6 +425,13 @@ describe('Mail source and Menu hook wiring', () => {
 describe('server contract the client calls (proposal docs/ops/sql-proposals/mazer-mail-state-20261217)', () => {
   const read = (path: string): string => readFileSync(resolve(__dirname, '../..', path), 'utf8').replace(/\r\n/g, '\n');
   const apply = read('docs/ops/sql-proposals/mazer-mail-state-20261217/apply.sql');
+
+  it('the migration is the applied proposal, byte for byte (sha256 approved and applied 2026-12-17)', () => {
+    const migration = read('supabase/migrations/20261217200000_mazer_mail_state_sync_v1.sql');
+    expect(migration).toBe(apply);
+    expect(createHash('sha256').update(migration, 'utf8').digest('hex')).toBe('956ca520d414b2f19c93ad7d8237d92e0a6da339c8271e4233ed0838965a5d4a');
+    expect(migration).toContain(`create function mazer.${LEGACY_MAIL_STATE_SYNC_RPC}(p_expected_user_id uuid, p_state jsonb)`);
+  });
 
   it('the RPC name, argument names and the three marker keys match the proposed SQL', () => {
     expect(apply).toContain(`create function mazer.${LEGACY_MAIL_STATE_SYNC_RPC}(p_expected_user_id uuid, p_state jsonb)`);
