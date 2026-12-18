@@ -1,6 +1,6 @@
 import { resolveLegacyAuthScopedStorageKey, type LegacyAuthSessionSnapshot } from './legacyAuth';
 import { LEGACY_BOARD_SIZE_RULE_LATEST, type LegacyBoardSizeRule } from './legacyBoardScale';
-import { isBleedGateLevel } from './legacyBleedGates';
+import { isBleedGateLevel, isSwitchGuaranteeLevel } from './legacyBleedGates';
 import { resolveGeometryBudgetJourneyLegs } from './legacyGeometryBudget';
 
 // MAZER-FLOW-016: the maze seed of the current play attempt, so quitting or reloading mid-level resumes
@@ -22,8 +22,10 @@ export interface LegacyAttemptSeedStorage {
 //   2 (2026-12-10): the goal of a 2-leg journey (L4-9) moved to the side opposite the start (planLegacyJourney).
 //   3 (2026-12-17, MAZER-GEN-035): a Switch level (isBleedGateLevel) whose search ended without a Switch tries the Switch
 //     rescue bases, so its gateless mazes may re-roll into one that carries a Switch. Every other level is unchanged.
+//   4 (2026-12-17, MAZER-GEN-036): a Switch level in the guaranteed ranges (isSwitchGuaranteeLevel, L22-36 and L70-100) now
+//     always ships its Switch, so a seed saved under revision 3 may be a gateless maze there. Every other level is unchanged.
 // Add the next revision's level range to `isAttemptGenerationCurrent`; levels a change does not touch keep their attempt.
-export const LEGACY_ATTEMPT_GENERATION_LATEST = 3;
+export const LEGACY_ATTEMPT_GENERATION_LATEST = 4;
 
 const resolveSavedGeneration = (value: unknown): number => (
   typeof value === 'number' && Number.isInteger(value) && value >= 1 ? value : 1
@@ -43,7 +45,11 @@ export const isAttemptGenerationCurrent = (savedGeneration: number, level: numbe
     return false;
   }
   // Revision 3 took the Switch levels (only their gateless mazes changed, but a saved seed does not say which it was).
-  return !isBleedGateLevel(ordinal);
+  if (savedGeneration < 3 && isBleedGateLevel(ordinal)) {
+    return false;
+  }
+  // Revision 4 took the Switch levels of the guaranteed ranges (MAZER-GEN-036).
+  return !isSwitchGuaranteeLevel(ordinal);
 };
 
 export interface LegacyAttemptSeedContext {

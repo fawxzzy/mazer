@@ -15,6 +15,7 @@ import { timeLegacyMazeGeneration } from './legacyGenerationTiming';
 import type { LegacyBleedGate } from './legacyBleedGateState';
 import {
   isBleedGateLevel,
+  isSwitchGuaranteeLevel,
   measureLegacyBleedGateWrapPenalty,
   placeLegacyBleedGateSet,
   resolveLegacyBleedGatesForLevel,
@@ -710,6 +711,12 @@ const GATE_RESCUE_FULL_CELLS = 1000;
 // and their tune seeds (GEOMETRY_BUDGET_BASE_CANDIDATES + index), so a rescue base never reuses one while
 // GATE_RESCUE_BASES <= GEOMETRY_BUDGET_BASE_CANDIDATES.
 const GATE_RESCUE_SEED_INDEX = 2 * GEOMETRY_BUDGET_BASE_CANDIDATES;
+// MAZER-GEN-036: the Switch guarantee's extra bases (levels 22-36 and 70-100 only, isSwitchGuaranteeLevel), tried after the
+// Switch rescue on a board that still carries no Switch and whose best landing with one is more than
+// GATE_GUARANTEE_TOLERANCE off its window. Same cost cap as the rescue (cells^1.5), and they start past the rescue's seeds.
+export const GATE_GUARANTEE_BASES = 24;
+export const GATE_GUARANTEE_TOLERANCE = 30;
+const GATE_GUARANTEE_SEED_INDEX = GATE_RESCUE_SEED_INDEX + GATE_RESCUE_BASES;
 // Wrap ladder: rank penalty per wrap or Switch a landed base is short of its shape, capped so a short landing still
 // outranks a gateless one (GATE_MISSED_RANK_PENALTY) and every on-window landing outranks an off-window one.
 const LADDER_SHORTFALL_RANK_PENALTY = 0.08;
@@ -916,6 +923,9 @@ const selectLegacyGeometryBudgetMaze = (
   let selectedShortLanding = false;
   let selectedFringe: { x: number; y: number }[] = [];
   let searched = 0;
+  // MAZER-GEN-036: a Switch level in the guaranteed ranges (isSwitchGuaranteeLevel) ships a Switch on every board.
+  const switchGuarantee = gateSearch && shapeSearch && isSwitchGuaranteeLevel(ladderLevel);
+  let guaranteed: { maze: Omit<LegacyMazeSnapshot, 'generation'>; profile: LegacyMazeGenerationProfile; fringe: { x: number; y: number }[]; distance: number; rank: number } | null = null;
   // Wrap ladder rescue: when no base of the budget lands in its window, the bases that were tried wrapped are tried
   // again plain, with the same seeds, so the search covers every plain base a maze without the ladder would have
   // tried. Before the ladder the levels past the fade searched all GEOMETRY_BUDGET_BASE_CANDIDATES bases plain; with the
@@ -932,12 +942,21 @@ const selectLegacyGeometryBudgetMaze = (
   const gateRescueBases = gateSearch && shapeSearch && ladderGrid !== null
     ? Math.min(GATE_RESCUE_BASES, Math.floor(GATE_RESCUE_BASES * ((GATE_RESCUE_FULL_CELLS / Math.max(1, ladderGrid.width * ladderGrid.height)) ** 1.5)))
     : 0;
-  for (let step = 0; step < gateRescueFrom + gateRescueBases; step += 1) {
+  const guaranteeBases = switchGuarantee && gateRescueBases > 0
+    ? Math.min(GATE_GUARANTEE_BASES, Math.floor(GATE_GUARANTEE_BASES * ((GATE_RESCUE_FULL_CELLS / Math.max(1, ladderGrid!.width * ladderGrid!.height)) ** 1.5)))
+    : 0;
+  const guaranteeFrom = gateRescueFrom + gateRescueBases;
+  for (let step = 0; step < guaranteeFrom + guaranteeBases; step += 1) {
     const gateRescue = step >= gateRescueFrom;
+    const guaranteeStep = step >= guaranteeFrom;
     if (gateRescue && (selectedMaze?.bleedGates?.length ?? 0) > 0) { break; }
+    // MAZER-GEN-036: the extra bases run only while the best landing with a Switch (if any) is still off its window.
+    if (guaranteeStep && guaranteed !== null && guaranteed.distance <= GATE_GUARANTEE_TOLERANCE) { break; }
     const rescue = !gateRescue && step >= GEOMETRY_BUDGET_BASE_CANDIDATES;
     if (rescue && selectedDistance === 0) { continue; }
-    const index = gateRescue
+    const index = guaranteeStep
+      ? GATE_GUARANTEE_SEED_INDEX + (step - guaranteeFrom)
+      : gateRescue
       ? GATE_RESCUE_SEED_INDEX + (step - gateRescueFrom)
       : (rescue ? step - GEOMETRY_BUDGET_BASE_CANDIDATES : step);
     const candidateSeed = resolveGeometryBudgetCandidateSeed(seed, feltLevel, index);
@@ -953,6 +972,8 @@ const selectLegacyGeometryBudgetMaze = (
     // (a plain base is short of the whole shape, so it cannot outrank it). Before the ladder such a landing broke the
     // loop at once; this keeps the extra search to the wrapped bases.
     if (baseRungs === 0 && wrapRungs > 0 && selectionOptions.wrapRungs === undefined && selectedMaze !== null && selectedRank <= LADDER_SHORTFALL_RANK_CAP) {
+      // MAZER-GEN-036: a Switch guarantee level whose selection carries no Switch goes on to the Switch rescue instead.
+      if (switchGuarantee && (selectedMaze.bleedGates?.length ?? 0) === 0 && step < gateRescueFrom) { step = gateRescueFrom - 1; continue; }
       break;
     }
     const baseProfile = profileWithShape(baseShape);
@@ -1025,7 +1046,9 @@ const selectLegacyGeometryBudgetMaze = (
     // without a Switch, letting the rescue run on past them gained 1 board and cost up to 0.6 s on boards near L30 that
     // can never carry a Switch, so they stay.
     const rescueTaken = gateRescue && distance === 0 && !wrapLost && !gateMissed && !tieSevere;
+    let selectedNow = false;
     if (gateRescue ? rescueTaken : (selectedMaze === null || rank < selectedRank)) {
+      selectedNow = true;
       // Only a maze that becomes the selection is assembled (route, wrap diagnostics): a base that
       // missed its window or floor is discarded for the price of the tuning alone.
       selectedMaze = tuned === null ? base : assembleTunedMaze(base, tuned, baseProfile, reverseFloor, gateLevel);
@@ -1034,6 +1057,13 @@ const selectLegacyGeometryBudgetMaze = (
       selectedDistance = distance;
       selectedRank = rank;
       selectedShortLanding = distance === 0 && !wrapLost && (!gateMissed || menuLadder) && !tieBiased;
+    }
+    // MAZER-GEN-036: the best landing that carries a Switch, in its window or not, kept for the guarantee below.
+    if (switchGuarantee && tuned !== null && !wrapLost && tuned.pricedBleedGates.length > 0 && (guaranteed === null || rank < guaranteed.rank)) {
+      const assembled = selectedNow && selectedMaze !== null ? selectedMaze : assembleTunedMaze(base, tuned, baseProfile, reverseFloor, gateLevel);
+      if ((assembled.bleedGates?.length ?? 0) > 0) {
+        guaranteed = { maze: assembled, profile: baseProfile, fringe: tuned.fringeTiles, distance, rank };
+      }
     }
     if (distance === 0 && !wrapLost && !gateMissed && (baseRungs === 0 || shortfall === 0) && (!tieBiased || index >= GEOMETRY_BUDGET_TIE_RETRY_BASES - 1)) {
       break;
@@ -1048,6 +1078,12 @@ const selectLegacyGeometryBudgetMaze = (
   }
   if (selectedMaze === null) {
     selectedMaze = buildLegacyRuntimeMazeForMode(mode, scale, seed, generationProfile, aspectRatio);
+  }
+  if (guaranteed !== null && (selectedMaze.bleedGates?.length ?? 0) === 0) {
+    selectedMaze = guaranteed.maze;
+    selectedProfile = guaranteed.profile;
+    selectedFringe = guaranteed.fringe;
+    selectedDistance = guaranteed.distance;
   }
   // MAZER-GEN-030: the quality pass (stub pruning, decoy loops) on a maze the tuner landed in its window.
   if (isMazeQualityPassEnabled() && gateTarget !== null && selectedDistance === 0) {
