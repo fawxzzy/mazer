@@ -56,6 +56,7 @@ import {
   REDUCED_MOTION_SETTING_ON_LABEL
 } from '../render/reducedMotion';
 import { DARK_MODE_SETTING_DESCRIPTION, DARK_MODE_SETTING_LABEL } from './legacyDarkModePreference';
+import { COLOUR_BLIND_SETTING_DESCRIPTION, COLOUR_BLIND_SETTING_LABEL } from './legacyColourBlindPreference';
 import { designTokens } from '../theme/tokens';
 import {
   LEGACY_FLOATING_ANCHOR_DESCRIPTION,
@@ -79,7 +80,9 @@ export type LegacySettingsToggleKey =
   // MAZER-L9: not a LegacySettings key (legacyFloatingAnchorPreference); follows the account via legacyPreferenceSync (DATA-012).
   | 'floatingAnchorControls'
   // MAZER-UI-102: device-local (legacyDarkModePreference.ts), not a LegacySettings key; follows the account via legacyPreferenceSync (DATA-012); flipping it reloads the game.
-  | 'darkMode';
+  | 'darkMode'
+  // MAZER-A11Y-001: device copy in legacyColourBlindPreference.ts; follows the account (legacyPreferenceSync `cb`); reloads the game. Row only while the lab flag is on.
+  | 'colourBlind';
 
 export type LegacySettingsRowId =
   | 'rotate-notice'
@@ -92,6 +95,7 @@ export type LegacySettingsRowId =
   | 'sound'
   | 'floating-anchor'
   | 'dark-mode'
+  | 'colour-blind'
   | 'account-heading'
   | 'reset-progress'
   | 'sign-out'
@@ -213,6 +217,8 @@ export interface LegacySettingsModelOptions {
    * row (the pure model stays free of DOM and build reads).
    */
   buildStamp?: string;
+  /** MAZER-A11Y-001: add the Colour-blind mode row (only while its lab flag is on). Absent/false = the shipping group, unchanged. */
+  colourBlindRow?: boolean;
 }
 
 /* ------------------------------------------------------------------ */
@@ -313,6 +319,19 @@ export const LEGACY_SETTINGS_GROUP_ROWS: readonly LegacySettingsSettingRowModel[
   })
 ]);
 
+/** MAZER-A11Y-001: the shipping group plus the Colour-blind mode row (default-off lab), built once. */
+const COLOUR_BLIND_SETTINGS_GROUP_ROWS: readonly LegacySettingsSettingRowModel[] = Object.freeze([
+  ...LEGACY_SETTINGS_GROUP_ROWS,
+  settingRow('colour-blind', 'toggle', COLOUR_BLIND_SETTING_LABEL, COLOUR_BLIND_SETTING_DESCRIPTION, {
+    offLabel: 'Off',
+    onLabel: 'On',
+    settingKey: 'colourBlind'
+  })
+]);
+const settingsGroupRows = (options: LegacySettingsModelOptions): readonly LegacySettingsSettingRowModel[] => (
+  options.colourBlindRow === true ? COLOUR_BLIND_SETTINGS_GROUP_ROWS : LEGACY_SETTINGS_GROUP_ROWS
+);
+
 /** MAZER-UI-095/096: the rows that left both Settings sheets for the Menu dropdowns (the Guide and Sound icon buttons there). */
 export const LEGACY_SETTINGS_MOVED_TO_MENU_ROW_IDS: readonly LegacySettingsRowId[] = Object.freeze(['how-to-play', 'sound']);
 /** The in-game sheet shows the same Settings group object as the main menu. */
@@ -396,7 +415,7 @@ export const buildLegacySettingsSheetModel = (
           collapsedByDefault: false,
           collapsible: false,
           id: 'settings',
-          rows: LEGACY_PAUSE_SETTINGS_GROUP_ROWS,
+          rows: options.colourBlindRow === true ? settingsGroupRows(options) : LEGACY_PAUSE_SETTINGS_GROUP_ROWS,
           title: null
         },
         ...buildStampSections(options.buildStamp)
@@ -424,7 +443,7 @@ export const buildLegacySettingsSheetModel = (
         collapsedByDefault: false,
         collapsible: false,
         id: 'settings',
-        rows: LEGACY_SETTINGS_GROUP_ROWS,
+        rows: settingsGroupRows(options),
         title: null
       },
       ...buildStampSections(options.buildStamp)
@@ -579,6 +598,8 @@ export interface LegacySettingsPlanInput {
   previewLevelsExpanded?: boolean;
   /** Pause only: lead with the "Rotate back" notice (orientation flip + thin corridor). */
   rotatePrompt?: boolean;
+  /** MAZER-A11Y-001: add the Colour-blind mode row (lab flag on). */
+  colourBlindRow?: boolean;
   /** Both contexts: the build stamp line (MAZER-FLOW-019). Absent = no row. */
   buildStamp?: string;
 }
@@ -716,7 +737,8 @@ export const buildLegacySettingsSheetPlan = (input: LegacySettingsPlanInput): Le
     levelPreview: input.context === 'pause' ? input.levelPreview : undefined,
     rotatePrompt: input.context === 'pause' ? input.rotatePrompt : undefined,
     signedIn: input.signedIn,
-    buildStamp: input.buildStamp
+    buildStamp: input.buildStamp,
+    colourBlindRow: input.colourBlindRow
   });
   const panel = resolveLegacyOverlayPanelLayout(input.width, input.height, input.safeArea ?? {});
   const compact = panel.width < LEGACY_UI_COMPACT_BREAKPOINT;
