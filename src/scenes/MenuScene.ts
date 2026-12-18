@@ -203,6 +203,8 @@ import { HazardMomentView } from '../render/hazardMomentRenderer';
 import { resolveLegacyPlayHudKeepOut } from '../render/hudKeepOutFootprint';
 import { ShardPlayPresenter } from '../render/shardPlayPresenter';
 import { CoinPlayPresenter } from '../render/coinPlayPresenter';
+import { LevelStarsPresenter } from '../render/levelStarsPresenter';
+import { resolveLevelStarsEnabled } from '../legacy-runtime/legacyLevelStars';
 import { resolveCoinSpinEnabled } from '../legacy-runtime/coinSpinFlag';
 import { isShardIntroCard, seedHazardPreviewStorage } from '../legacy-runtime/legacyShardHint';
 import {
@@ -2019,6 +2021,8 @@ export class MenuScene extends Phaser.Scene {
   private shards: ShardPlayPresenter | null = null;
   // MAZER-ECON-002: coin pickups, on for everyone. null only before create / after teardown.
   private coins: CoinPlayPresenter | null = null;
+  // Star ratings (picks CCBB 2026-12-18): built only with the `?stars=on` preview switch (default off).
+  private levelStars: LevelStarsPresenter | null = null;
   private hazardGateImage: Phaser.GameObjects.Image | null = null;
   private hazardGateTextureKey: string | null = null;
   private hazardGateEjecting = false;
@@ -2708,6 +2712,7 @@ export class MenuScene extends Phaser.Scene {
       : null;
     // Coins (MAZER-ECON-002): on for everyone. `?coinSpin=off` is the one diagnostic switch (still coins, coinSpinFlag.ts).
     this.coins = new CoinPlayPresenter(this, { spin: resolveCoinSpinEnabled(runtimeSearch), depth: LEGACY_HAZARD_MOMENT_DEPTH, crisp: (text) => this.applyLegacyUiTextCrispness(text) });
+    this.levelStars = resolveLevelStarsEnabled(runtimeSearch) ? new LevelStarsPresenter() : null;
     this.boardZoomContainer.add([
       // First child = lowest depth: the diamonds sit under the board, the title,
       // the header icons and every other menu element.
@@ -2975,6 +2980,8 @@ export class MenuScene extends Phaser.Scene {
       this.hazardLab?.runtime?.dispose();
       this.coins?.destroy();
       this.coins = null;
+      this.levelStars?.destroy();
+      this.levelStars = null;
       this.detachLegacyPlayKeyboardFallback();
       this.detachLegacyPlayTouchControlFallback();
       this.detachLegacyQaDiagnosticsSurface();
@@ -3878,6 +3885,7 @@ export class MenuScene extends Phaser.Scene {
     }
     // Coins draw into their own Graphics and never force the dynamic board.
     this.drawLegacyCoinLayer(time);
+    this.drawLegacyLevelStars();
     if (this.hudDirty || shouldDrawDynamicBoard) {
       this.drawHud(time);
       this.hudDirty = false;
@@ -6480,6 +6488,7 @@ export class MenuScene extends Phaser.Scene {
       this.installLegacyHazardGateLayer();
     }
     this.installLegacyCoinLayer();
+    this.installLegacyLevelStars();
     this.startHazardMomentsLevel();
     this.nextDemoMoveAtMs = nextDemoMoveAtMs;
     this.optionFieldDrafts = createLegacyOptionFieldDrafts(this.settings);
@@ -8116,6 +8125,43 @@ export class MenuScene extends Phaser.Scene {
     }
   }
 
+  // Star ratings (`?stars=on`): plan par for this play maze (same level, storage and account inputs as the coins).
+  private installLegacyLevelStars(): void {
+    const stars = this.levelStars;
+    if (!stars) {
+      return;
+    }
+    if (this.mode !== 'play') {
+      stars.clear();
+      return;
+    }
+    stars.install({
+      level: parseLegacyHazardLevel(resolveLegacyGenerationTrack(this.progressionState, this.mode).level),
+      maze: this.maze,
+      keys: this.resolveLegacyMenuDemoShardCells(),
+      storage: this.resolveBrowserLocalStorage(),
+      scope: resolveLegacyAuthStorageScope({ userId: this.authSnapshot?.userId ?? null }),
+      account: { snapshot: this.authSnapshot ?? null, preview: this.levelPreviewStorage !== null }
+    });
+  }
+
+  // Once per frame: the stars card hides under overlays; the pause line shows on the pause screen only.
+  private drawLegacyLevelStars(): void {
+    this.levelStars?.frame({
+      header: {
+        height: this.layout.height,
+        hudHeight: this.layout.lanes.hud?.height ?? 64,
+        hudTop: this.layout.lanes.hud?.top ?? 0,
+        safeArea: this.layout.headerSafeInset,
+        sizeScale: this.layout.headerIconScale,
+        width: this.layout.width
+      },
+      pauseView: this.isLegacyPlayMenuDropdownView(),
+      overlayUp: this.overlay !== 'none',
+      reducedMotion: this.prefersLegacyReducedMotion()
+    });
+  }
+
   // Coins: the step landed on `point`. Chirp, +1 pill, and the one-time Coin card on the first pickup.
   private noteLegacyCoinArrival(point: LegacyPoint): void {
     const pickup = this.coins?.arrive(point, this.time.now) ?? null;
@@ -8316,6 +8362,7 @@ export class MenuScene extends Phaser.Scene {
     if (this.coins) {
       this.noteLegacyCoinArrival(nextStep.player);
     }
+    this.levelStars?.step();
 
     // A locked end star (H8 shards not all taken) is a plain tile: standing on it does not finish the level.
     if (nextStep.reachedGoal && this.shards?.goalLocked !== true) {
@@ -8329,6 +8376,7 @@ export class MenuScene extends Phaser.Scene {
       this.playCompletedAtMs ??= this.time.now;
       if (firstGoalArrival) {
         this.noteHazardMomentsLevelCleared();
+        this.levelStars?.complete(this.prefersLegacyReducedMotion());
       }
       this.recordMazeCycleCompletion('play');
       this.armLegacyPlayerTransferEnergy(this.time.now);
@@ -15461,6 +15509,7 @@ export class MenuScene extends Phaser.Scene {
       // H8: the shards go back too, the star locks again, and the shard notice and coach mark close.
       this.shards?.restartAttempt();
       this.coins?.restart();
+      this.levelStars?.restart();
       this.boardPathDirty = true;
       this.player = result.nextPlayer;
       this.syncLegacyPlayerVisualMotionTo(result.nextPlayer);

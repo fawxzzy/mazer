@@ -57,6 +57,27 @@
   transition: opacity var(--mazer-token-motion-reduced-crossfade) linear;
 }
 
+/* The level-end stars card (headingStars): three stars before the heading text, filled ones in the reward gold. */
+.mazer-inflow-notice__stars {
+  display: inline-flex;
+  gap: var(--mazer-token-spacing-4, 4px);
+  letter-spacing: 0;
+  margin-right: var(--mazer-token-spacing-8);
+  vertical-align: baseline;
+}
+
+.mazer-inflow-notice__star {
+  -webkit-text-stroke: 1.2px color-mix(in srgb, var(--mazer-token-color-semantic-reward) 70%, transparent);
+  color: transparent;
+  text-shadow: none;
+}
+
+.mazer-inflow-notice__star.is-on {
+  -webkit-text-stroke: 0;
+  color: var(--mazer-token-color-semantic-reward);
+  text-shadow: 0 0 8px color-mix(in srgb, var(--mazer-token-color-semantic-reward) 60%, transparent);
+}
+
 .mazer-inflow-notice__title {
   font-weight: 600;
   margin-right: var(--mazer-token-spacing-4);
