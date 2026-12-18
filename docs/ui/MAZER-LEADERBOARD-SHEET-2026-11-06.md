@@ -59,7 +59,7 @@ Leaderboard                      title (shared createOverlayTitle)
 | error (not set up) | `Leaderboard not ready` / `It isn’t available yet. Check back soon.` | Retry |
 | offline (`navigator.onLine === false` and nothing loaded) | `You’re offline` / `Reconnect to see the leaderboard. Your progress is saved on this device.` | Retry |
 | signed out | `Sign in to see the board` / `Sign in to see where you stand among other players.` | Sign in |
-| username gate | `Choose a username` / `Choose it on the account site: open the menu and tap Profile.`; profile loading is a status line; profile unavailable retries | none (words only, MAZER-ACCT-047) / Retry |
+| username gate | `Choose a username` / `Other players will see it. Choose it on the account site: open the menu and tap Profile.`; profile loading is a status line; profile unavailable retries | none (words only, MAZER-ACCT-047) / Retry |
 
 The source error strings in `legacyLeaderboard.ts` are matched (never displayed) to choose the designed state.
 Already-loaded rows are kept when a device goes offline later.
