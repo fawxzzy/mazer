@@ -141,8 +141,10 @@ describe('leaderboard view-model: the pinned You row', () => {
 
   test('MAZER-ACCT-047: the You row carries a plain pointer to Profile and no edit action', () => {
     const ranked = buildLegacyLeaderboardViewModel(state({ entries: entries(50), selfRank: self('57', '68') }));
-    expect(ranked.selfNameHint).toBe('To change your name, open the menu and tap Profile.');
-    expect(ranked.selfNameHint!.length).toBeLessThanOrEqual(90);
+    // Privacy lane 2026-12-18: the hint also says the name is public. Kept no longer than the line it replaced (51 chars) so
+    // it stays one line under the You row at 320 px.
+    expect(ranked.selfNameHint).toBe('Other players see this name. Change it in Profile.');
+    expect(ranked.selfNameHint!.length).toBeLessThanOrEqual(51);
     expect(JSON.stringify(ranked)).not.toMatch(/edit-username|Edit name/);
     // No You row (signed out, gate, empty, loading) means no hint.
     for (const s of [
@@ -219,7 +221,7 @@ describe('leaderboard view-model: designed states (no raw error text)', () => {
     expect(buildLegacyLeaderboardViewModel(state({ usernameGate: 'unavailable' })).state)
       .toMatchObject({ action: { id: 'retry-username' }, kind: 'profile-unavailable' });
     expect(buildLegacyLeaderboardViewModel(state({ usernameGate: 'needs-username' })).state)
-      .toMatchObject({ action: null, text: 'Choose it on the account site: open the menu and tap Profile.', kind: 'needs-username' });
+      .toMatchObject({ action: null, text: 'Other players will see it. Choose it on the account site: open the menu and tap Profile.', kind: 'needs-username' });
     expect(buildLegacyLeaderboardViewModel(state({ usernameGate: 'needs-username' })).phase).toBe('gate');
   });
 

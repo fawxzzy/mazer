@@ -125,12 +125,19 @@ export const HELP_COPY = Object.freeze({
 });
 
 export interface HelpFaqRow {
-  readonly id: 'progress' | 'shards' | 'sound';
+  readonly id: 'progress' | 'shards' | 'sound' | 'name' | 'age';
   readonly question: string;
   readonly answer: string;
 }
 
-/** The short answers ("Quick fixes"). The shard row shows only while shards can appear (the hazard layer). */
+/**
+ * The short answers ("Quick fixes"). The shard row shows only while shards can appear (the hazard layer).
+ *
+ * `name` and `age` (privacy lane, Zac 2026-12-18): plain restatements of the Mazer Privacy Policy on the account site
+ * (FawxzzyWeb `src/config/legal.ts`, sections "Leaderboard and your name" and "Children"). They must say no more than that
+ * policy does: the leaderboard RPC returns only rank, username and level; the minimum age is 13 (decided, not inferred).
+ * Change the policy and these two lines together (tests/ui/help-state.test.ts pins them).
+ */
 export const HELP_FAQ_ROWS: readonly HelpFaqRow[] = Object.freeze([
   Object.freeze({
     id: 'progress' as const,
@@ -146,6 +153,16 @@ export const HELP_FAQ_ROWS: readonly HelpFaqRow[] = Object.freeze([
     id: 'sound' as const,
     question: 'Sound is off',
     answer: 'Open the menu and set Sound to On. Your phone silent switch can also mute the game.'
+  }),
+  Object.freeze({
+    id: 'name' as const,
+    question: 'Who can see my name?',
+    answer: 'Your username and level are public on the leaderboard. Change your name in Profile.'
+  }),
+  Object.freeze({
+    id: 'age' as const,
+    question: 'How old must I be?',
+    answer: 'You must be at least 13 years old to have a Mazer account.'
   })
 ]);
 

@@ -62,7 +62,8 @@ export const LEGACY_LEADERBOARD_COPY = Object.freeze({
   errorHeading: 'Leaderboard unavailable',
   exit: 'Back to menu',
   loading: 'Loading the leaderboard…',
-  needsUsernameBody: 'Choose it on the account site: open the menu and tap Profile.',
+  /** The name is public (privacy lane 2026-12-18): say so where the player is about to pick it. */
+  needsUsernameBody: 'Other players will see it. Choose it on the account site: open the menu and tap Profile.',
   needsUsernameHeading: 'Choose a username',
   notSetUpBody: 'It isn’t available yet. Check back soon.',
   notSetUpHeading: 'Leaderboard not ready',
@@ -72,8 +73,8 @@ export const LEGACY_LEADERBOARD_COPY = Object.freeze({
   profileUnavailableBody: 'Check your connection and try again.',
   profileUnavailableHeading: 'Couldn’t load your profile',
   retry: 'Retry',
-  /** One line under the pinned You row: where a rename happens (never on this sheet). */
-  selfNameHint: 'To change your name, open the menu and tap Profile.',
+  /** One line under the pinned You row: the name is public, and where a rename happens (never on this sheet). */
+  selfNameHint: 'Other players see this name. Change it in Profile.',
   signIn: 'Sign in',
   signedOutBody: 'Sign in to see where you stand among other players.',
   signedOutHeading: 'Sign in to see the board',
