@@ -618,7 +618,10 @@ describe('idle prefetch of the lazy chunks (PWA-010 follow-up)', () => {
     const SAFE: Record<string, string> = {
       '@supabase/supabase-js': 'in the vendor chunk, modulepreloaded by index.html at boot',
       [`${srcRoot.replace(/\\/g, '/')}/boot/main`]: 'lab/options pages boot the app; not part of the app page',
-      [`${srcRoot.replace(/\\/g, '/')}/render/boardPerf/boardCostOptionsPage`]: 'board cost options page (lab page, own entry)'
+      [`${srcRoot.replace(/\\/g, '/')}/render/boardPerf/boardCostOptionsPage`]: 'board cost options page (lab page, own entry)',
+      // Lab only (build default off): prefetching it would cost every player bytes. A failed load is caught in
+      // legacyDailyLabHost (returns false, no crash); the lab user reopens after the page reloads.
+      [`${srcRoot.replace(/\\/g, '/')}/ui/daily/dailyLabMount`]: 'daily lab screen (lab only, default off, load failure caught)'
     };
     const walk = (dir: string): string[] => readdirSync(dir, { withFileTypes: true }).flatMap((entry) => (
       entry.isDirectory() ? walk(join(dir, entry.name)) : /\.tsx?$/.test(entry.name) ? [join(dir, entry.name)] : []
