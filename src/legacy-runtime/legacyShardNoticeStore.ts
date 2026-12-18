@@ -2,7 +2,7 @@
  * "Star unlocked" notice seen flag (2026-12-01, Zac: "the goal is open notice pops up in every level").
  *
  * The unlock notice is a one-time lesson: once a player has seen it, the burst and the open star say the rest. The
- * flag is device-local (one key, no auth scope): `mazer.shard.unlock-notice.seen.v1` = "1".
+ * flag is kept on the device (one key, no auth scope; MAZER-DATA-012: it also follows the account, legacyPreferenceSync.ts): `mazer.shard.unlock-notice.seen.v1` = "1".
  *
  * - Storage is injected and must be the scene's storage, so Level Preview (its in-memory sandbox) never writes the
  *   real device record, and a menu or demo context that passes no storage writes nothing at all.

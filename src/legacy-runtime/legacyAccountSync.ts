@@ -14,6 +14,13 @@ import { createLegacyAccountSyncSupabaseTransport, type LegacyAccountSyncTranspo
 import { createLegacyAccountCoinStore, getLegacyCoinAccountSync, listLegacyCoinAccountSyncs } from './legacyCoinSync';
 import { createLegacyCoinStore, type CoinStoreStorage, type LegacyCoinStore } from './legacyCoinStore';
 import { getLegacyFirstTimeAccountSync, listLegacyFirstTimeAccountSyncs, type LegacyFirstTimeAccountSync } from './legacyFirstTimeSync';
+import {
+  getLegacyPreferenceAccountSync,
+  listLegacyPreferenceAccountSyncs,
+  type LegacyPreferenceAccountSync,
+  type LegacyPreferenceDevice,
+  type LegacyPreferenceStateStorage
+} from './legacyPreferenceSync';
 import { isLegacyRemoteAccountProviderEligible, isLegacyRemoteProgressionEnabled } from './legacyRemoteProgression';
 import type { LegacyAuthSessionSnapshot } from './legacyAuth';
 import type { TutorialStorage } from '../tutorial/tutorialAckStore';
@@ -66,6 +73,7 @@ const listenForOnline = (): void => {
   window.addEventListener('online', () => {
     for (const sync of listLegacyCoinAccountSyncs()) void sync.sync();
     for (const sync of listLegacyFirstTimeAccountSyncs()) sync.schedule();
+    for (const sync of listLegacyPreferenceAccountSyncs()) sync.schedule();
   });
 };
 
@@ -96,4 +104,17 @@ export const resolveLegacyFirstTimeAccountSync = (
   if (userId === null || !input.storage || input.scope !== `user:${userId}`) return null;
   listenForOnline();
   return getLegacyFirstTimeAccountSync(userId, input.storage, transportFactory);
+};
+
+/** The settings sync (dark mode, anchor, last mode, rating prompt, notice flag) for an eligible signed-in player, else null. */
+export const resolveLegacyPreferenceAccountSync = (
+  input: LegacyAccountSyncGateInput & {
+    readonly storage: LegacyPreferenceStateStorage | null | undefined;
+    readonly device: LegacyPreferenceDevice | null | undefined;
+  }
+): LegacyPreferenceAccountSync | null => {
+  const userId = resolveLegacyAccountSyncUserId(input);
+  if (userId === null || !input.storage || !input.device) return null;
+  listenForOnline();
+  return getLegacyPreferenceAccountSync(userId, input.storage, input.device, transportFactory);
 };

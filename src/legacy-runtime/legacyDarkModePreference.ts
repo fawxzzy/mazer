@@ -1,6 +1,7 @@
 /**
- * MAZER-UI-102: the Settings > Dark mode switch. A device-local preference like Floating anchor (not part of the synced
- * game-toggle blob). Default OFF: with the key absent or unreadable the game looks exactly as it always has; only a
+ * MAZER-UI-102: the Settings > Dark mode switch. Like Floating anchor it is not part of the synced game-toggle blob; since
+ * MAZER-DATA-012 it follows the ACCOUNT through the settings sync (legacyPreferenceSync.ts), and this key stays the device's
+ * working copy (offline and guests unchanged). Default OFF: with the key absent or unreadable the game looks exactly as it always has; only a
  * stored 'on' gives the dark theme.
  */
 export const DARK_MODE_STORAGE_KEY = 'mazer.dark-mode.v1';

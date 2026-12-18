@@ -83,12 +83,18 @@ const MARKER_PREFIX = /^(met\/|guide-viewed\/)?(.*)$/;
 /** A local id that already looks like a wire id (never pushed as-is, so it cannot alias another epoch). */
 export const SEEN_SYNC_ENCODED_ID_PATTERN = /^(?:(?:met\/|guide-viewed\/)?e[0-9]+\.|epoch\.)/;
 
+/**
+ * Settings markers (`pref.*`, legacyPreferenceSync.ts, MAZER-DATA-012) share this server set but are NOT first-time cards:
+ * never read as a card, never written from one (a test pins this prefix to the settings sync's).
+ */
+export const SEEN_SYNC_PREFERENCE_ID_PATTERN = /^pref\./;
+
 /** Pure: the epoch marker id for N >= 1. */
 export const encodeSeenEpochMarker = (epoch: number): string => `epoch.${epoch}`;
 
 /** Pure: a local (bare) id as sent in epoch E. Null when the id cannot travel (encoded-looking or over the server shape). */
 export const encodeSeenMarkerId = (localId: string, epoch: number): string | null => {
-  if (SEEN_SYNC_ENCODED_ID_PATTERN.test(localId)) return null;
+  if (SEEN_SYNC_ENCODED_ID_PATTERN.test(localId) || SEEN_SYNC_PREFERENCE_ID_PATTERN.test(localId)) return null;
   const [, prefix = '', rest = ''] = MARKER_PREFIX.exec(localId) ?? [];
   const id = epoch >= 1 ? `${prefix}e${epoch}.${rest}` : localId;
   return SEEN_SYNC_ID_PATTERN.test(id) ? id : null;
@@ -114,6 +120,7 @@ export const resolveSeenAccountEpoch = (markers: readonly SeenServerMarker[]): n
 export const selectSeenEpochMarkers = (markers: readonly SeenServerMarker[], epoch: number): SeenServerMarker[] => {
   const out: SeenServerMarker[] = [];
   for (const m of markers) {
+    if (SEEN_SYNC_PREFERENCE_ID_PATTERN.test(m.id)) continue;
     const decoded = decodeSeenMarkerId(m.id);
     if ('epoch' in decoded && decoded.epoch === epoch) out.push({ ...m, id: decoded.localId });
   }
