@@ -1,7 +1,10 @@
 // Star ratings store + account sync (pick 4 B, 2026-12-18). Store: one record per level per account scope, the better
 // record wins whole, storage failures are quiet. Sync: pushes the levels this device is ahead on, pulls the account's,
 // batches of 200, backs off on a retryable error and stops for the session on 28000 / 22023 / a missing function.
+import { readFileSync } from 'node:fs';
+import { resolve } from 'node:path';
 import { afterEach, describe, expect, it } from 'vitest';
+import { threeStarLimit, twoStarLimit } from '../../src/legacy-runtime/legacyLevelStars';
 import { resolveLegacyLevelStarsAccountSync, setLegacyAccountSyncTransportFactoryForTests } from '../../src/legacy-runtime/legacyAccountSync';
 import {
   LEGACY_LEVEL_STARS_SYNC_RPC,
@@ -216,5 +219,24 @@ describe('stars sync', () => {
     expect(resolveLegacyLevelStarsAccountSync({ ...signedIn, store, scope: 'guest' })).toBeNull();
     expect(resolveLegacyLevelStarsAccountSync({ ...signedIn, preview: true, store, scope: 'user:u1' })).toBeNull();
     expect(resolveLegacyLevelStarsAccountSync({ snapshot: null, preview: false, store, scope: 'user:u1' })).toBeNull();
+  });
+});
+
+// The SQL proposal (docs/ops/sql-proposals/mazer-level-stars-20261218, NOT applied) must match what this client sends.
+describe('level stars client <-> SQL proposal parity', () => {
+  const sql = readFileSync(resolve(__dirname, '../../docs/ops/sql-proposals/mazer-level-stars-20261218/apply.sql'), 'utf8');
+  it('same function, argument names, item keys and batch cap', () => {
+    expect(sql).toContain(`create function mazer.${LEGACY_LEVEL_STARS_SYNC_RPC}(p_expected_user_id uuid, p_levels jsonb)`);
+    for (const key of ['level', 'stars', 'bestMoves', 'par']) expect(sql).toContain(`v_item -> '${key}'`);
+    expect(sql).toContain(`c_max_items constant integer := ${LEVEL_STARS_SYNC_MAX_ITEMS};`);
+    expect(sql).toContain("'levels', v_levels, 'total', v_total");
+  });
+  it('the SQL integer form of the Balanced rule equals the client rule for every par up to 5000', () => {
+    for (let par = 1; par <= 5000; par += 1) {
+      expect(par + Math.floor((par + 9) / 10)).toBe(threeStarLimit(par));
+      expect(Math.floor((3 * par + 1) / 2)).toBe(twoStarLimit(par));
+    }
+    expect(sql).toContain('when v_moves <= v_par + (v_par + 9) / 10 then 3');
+    expect(sql).toContain('when v_moves <= (3 * v_par + 1) / 2 then 2');
   });
 });
