@@ -24,10 +24,10 @@ import {
   MENU_DROPDOWN_ACCENT,
   MENU_DROPDOWN_FOREGROUND,
   MENU_DROPDOWN_PANEL_FILL,
-  drawMenuBurgerGlyph,
   drawMenuDropdownPanel
 } from './menuDropdownArt';
 import { drawMenuQuickButtonPlate, resolveMenuQuickPlatePlan } from './menuQuickButtonArt';
+import { MENU_TOGGLE_PLATE_PX, MENU_TOGGLE_RING_REDUCED_PHASE, drawMenuToggle } from './menuToggleArt';
 import {
   resolveLegacyMenuQuickAlpha,
   resolveLegacyMenuQuickLayout,
@@ -46,6 +46,7 @@ import {
 } from './updateReadyArt';
 import {
   MAIL_ACCENT,
+  MAIL_SYMBOL_LEFT_EXTENT_PX,
   drawMailRowIcon,
   drawMailRowTone,
   drawMailSymbol,
@@ -59,6 +60,8 @@ import {
 /** Invisible hit zones (alpha 0.001 so Phaser still hit-tests them); the colour is a theme token, never seen. */
 const HIT_ZONE_FILL = MENU_DROPDOWN_PANEL_FILL;
 const HIT_ZONE_ALPHA = 0.001;
+/** Slack left of the Mail envelope's ink that still counts as a tap on it. */
+const MAIL_HIT_PAD_PX = 4;
 /** Gap between the open toggle's X and its optional visible label (no screen passes one since 2026-12-09). */
 const OPEN_TOGGLE_LABEL_GAP_PX = 6;
 /** Glyph size inside a header quick button (the touch target stays 44 px). */
@@ -98,8 +101,8 @@ export interface MenuDropdownHost<TId extends string = LegacyMenuDropdownItemId>
   readonly fontFamily: string;
   now(): number;
   reducedMotion(): boolean;
-  /** Header-family blink alpha for the closed toggle (the same pulse the old corner icons used). */
-  blinkAlpha(time: number, active: boolean): number;
+  /** The Beacon ring's phase 0..1 for the closed toggle (resolveMenuToggleRingPhase: one sweep per header blink loop, quantised, held still by Reduced Motion). */
+  ringPhase(time: number): number;
   /** Texture for a row's icon image; null = the row has no image (it is painted by `drawIcon`). */
   textureKey(id: TId): string | null;
   /** Optional named frame on that texture (the HUD atlas glyphs). */
@@ -340,7 +343,21 @@ export class LegacyMenuDropdownController<TId extends string = LegacyMenuDropdow
         }
       }
       : panelLayout;
-    const hit = widen ? hitRect(layout.toggle) : input.toggleHit;
+    // While closed with the Mail envelope showing, the envelope is part of the Menu target too (it used to sit on the toggle's
+    // corner; it now sits left of the Beacon, inside the front door's no-start margin, so an uncovered tap there did nothing).
+    const mailHitLeft = input.toggle?.mailSymbol === true && !this.state.open
+      ? Math.floor(resolveMailSymbolPlan({ centerX, centerY, openProgress: 0, panelOpen: false, plateSize: MENU_TOGGLE_PLATE_PX, size }).x
+        - MAIL_SYMBOL_LEFT_EXTENT_PX) - MAIL_HIT_PAD_PX
+      : null;
+    const baseHit = mailHitLeft !== null && mailHitLeft < input.toggleHit.left
+      ? hitRect({
+        height: input.toggleHit.height,
+        left: mailHitLeft,
+        top: input.toggleHit.top,
+        width: (input.toggleHit.left + input.toggleHit.width) - mailHitLeft
+      })
+      : input.toggleHit;
+    const hit = widen ? hitRect(layout.toggle) : baseHit;
     const background = scene.add.rectangle(hit.centerX, hit.centerY, hit.width, hit.height, HIT_ZONE_FILL, HIT_ZONE_ALPHA);
     background.setInteractive({ useHandCursor: true });
     background.setDepth(MENU_DROPDOWN_TOGGLE_DEPTH);
@@ -369,20 +386,20 @@ export class LegacyMenuDropdownController<TId extends string = LegacyMenuDropdow
       const progress = this.progress();
       const open = progress > 0.4;
       const pressed = active || this.host.now() < pressedUntil;
-      const key = `${progress.toFixed(3)}|${open}|${pressed}`;
+      // The Beacon's ring sweeps once per header blink loop (the lines never dim), so the ring phase is part of the draw key.
+      // The host hands it already quantised to MENU_TOGGLE_RING_STEPS, so the block and glyph are redrawn about 8 times a
+      // second on a still header (in play the HUD already redraws every frame), not on every frame; open / pressed hold it (the ring is not drawn then), so those states never redraw for it.
+      const ring = this.state.open || pressed ? MENU_TOGGLE_RING_REDUCED_PHASE : this.host.ringPhase(time);
+      const key = `${progress.toFixed(3)}|${open}|${pressed}|${ring.toFixed(2)}`;
       if (key !== drawnKey) {
         drawnKey = key;
         graphics.clear();
-        // MAZER-UI-097: one ink for the lines in both states, like C (menu / menuOpen); the X is marked by its cyan dust
-        // dot. The ink stays the foreground the Guide's Menu row passes, so the guide and the button remain one draw.
-        drawMenuBurgerGlyph(graphics, 0, 0, size, progress, themeIconColor(MENU_DROPDOWN_FOREGROUND), 1, pressed);
+        // MAZER-UI-097: one ink for the lines in both states, like C (menu / menuOpen); the X is marked by its dust dot. The
+        // block takes the theme's accent, the same one the Guide's Menu row passes, so the guide and the button remain one draw.
+        drawMenuToggle(graphics, 0, 0, size, progress, themeIconColor(MENU_DROPDOWN_ACCENT), { pressed, ring });
       }
-      if (this.state.open) {
-        graphics.setAlpha(1).setScale(1);
-      } else {
-        // MAZER-UI-097: a pressed toggle holds full alpha so C's pressed ring and cyan lines read through the blink.
-        graphics.setAlpha(pressed ? 1 : Math.max(this.host.blinkAlpha(time, active), progress)).setScale(1);
-      }
+      // The Beacon never fades as a whole: the header pulse lives in its ring (menuToggleArt.ts), so the lines hold contrast.
+      graphics.setAlpha(1).setScale(1);
       openLabel?.setAlpha(progress).setVisible(this.state.open && progress > 0.01);
       if (badgeGraphics !== null) {
         const plan = resolveUpdateReadyBadgePlan({
@@ -408,7 +425,8 @@ export class LegacyMenuDropdownController<TId extends string = LegacyMenuDropdow
           centerY,
           openProgress: progress,
           panelOpen: this.state.open,
-          side: input.toggle?.updateBadge === true ? 'left' as const : 'right' as const,
+          // The envelope always sits left of the Beacon (plateSize), so it never meets the Update-ready badge on the right.
+          plateSize: MENU_TOGGLE_PLATE_PX,
           size
         };
         const visible = resolveMailSymbolPlan(base).visible;

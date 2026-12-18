@@ -156,7 +156,7 @@ describe('main-menu dropdown controller with the update row and badge', () => {
     };
     const scene = { add, textures: { exists: () => false } } as unknown as Phaser.Scene;
     const host: MenuDropdownHost<LegacyMainMenuRowId> = {
-      blinkAlpha: () => 1,
+      ringPhase: () => 0.3,
       drawIcon: vi.fn(),
       fontFamily: 'test',
       now: () => now,

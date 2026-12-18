@@ -260,11 +260,11 @@ export const LEGACY_GUIDE_ROWS: readonly LegacyGuideRow[] = Object.freeze([
     heading: 'Menu',
     icon: {
       badge: 'circle',
-      boardDraw: { module: 'src/render/menuDropdownArt.ts', symbol: 'drawMenuBurgerGlyph' },
+      boardDraw: { module: 'src/render/menuToggleArt.ts', symbol: 'drawMenuToggle' },
       chipDraw: null,
       glyph: 'menu-burger',
       lane: null,
-      reasonId: 'menu-legend-calls-header-burger-draw',
+      reasonId: 'menu-legend-calls-header-beacon-draw',
       status: 'shared-with-board'
     },
     id: 'menu',

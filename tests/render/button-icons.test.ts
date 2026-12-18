@@ -172,7 +172,7 @@ describe('HUD bake (BootScene, once at boot)', () => {
   });
 });
 
-describe('menu toggle: the hamburger-to-X morph is unchanged, only its look is C', () => {
+describe('menu toggle: the hamburger-to-X morph is unchanged, only its look is the Beacon', () => {
   const size = 44;
   const lineCalls = (progress: number, pressed = false): GraphicsCall[] => {
     const { calls, graphics } = recordingGraphics();
@@ -221,10 +221,17 @@ describe('menu toggle: the hamburger-to-X morph is unchanged, only its look is C
     expect(resolveLegacyMenuDropdownProgress(closed, 2000, true)).toBe(0);
   });
 
-  test('the toggle redraws only when progress, open or pressed changes (bake-once cost)', () => {
+  test('the toggle redraws only when progress, open, pressed or the quantised ring phase changes (bake-once cost)', () => {
     const buttons = read('src/render/menuDropdownButtons.ts');
-    expect(buttons).toContain('const key = `${progress.toFixed(3)}|${open}|${pressed}`;');
-    expect(buttons).toContain('drawMenuBurgerGlyph(graphics, 0, 0, size, progress, themeIconColor(MENU_DROPDOWN_FOREGROUND), 1, pressed);');
+    expect(buttons).toContain('const key = `${progress.toFixed(3)}|${open}|${pressed}|${ring.toFixed(2)}`;');
+    expect(buttons).toContain('const ring = this.state.open || pressed ? MENU_TOGGLE_RING_REDUCED_PHASE : this.host.ringPhase(time);');
+    expect(buttons).toContain('drawMenuToggle(graphics, 0, 0, size, progress, themeIconColor(MENU_DROPDOWN_ACCENT), { pressed, ring });');
+  });
+
+  test('the scene feeds the toggle only the QUANTISED ring phase (a raw sawtooth would redraw every frame wherever the header is otherwise still), in both header paths', () => {
+    const scene = read('src/scenes/MenuScene.ts');
+    expect(scene).toContain('ringPhase: (time) => resolveMenuToggleRingPhase(time, this.prefersLegacyReducedMotion(), LEGACY_MENU_BLINK_PULSE_MS),');
+    expect(scene).toContain('{ ring: resolveMenuToggleRingPhase(time, this.prefersLegacyReducedMotion(), LEGACY_MENU_BLINK_PULSE_MS) }');
   });
 });
 
@@ -249,7 +256,7 @@ describe('Guide icons follow the icon set', () => {
     expect(new Set(rows.map((r) => r.icon.glyph)).size).toBe(rows.length);
   });
 
-  test('the Menu row passes the live toggle ink, so the guide and the button stay one draw', () => {
-    expect(read('src/scenes/MenuScene.ts')).toContain('drawMenuBurgerGlyph(graphics, centerX, centerY, badgeRadius * 1.3, 0, MENU_DROPDOWN_FOREGROUND);');
+  test('the Menu row passes the live toggle block colour, so the guide and the button stay one draw', () => {
+    expect(read('src/scenes/MenuScene.ts')).toContain('drawMenuToggle(graphics, centerX, centerY, badgeRadius * 1.3, 0, themeIconColor(MENU_DROPDOWN_ACCENT), { plateSize: badgeRadius * 1.5, ring: 1 });');
   });
 });

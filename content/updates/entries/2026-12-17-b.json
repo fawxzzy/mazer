@@ -1,0 +1,9 @@
+{
+  "id": "2026-12-17-b",
+  "releasedOn": "2026-12-17",
+  "headline": "A clearer Menu button",
+  "lines": [
+    "The Menu button is now a bright block with a soft pulse around it, so it is easy to spot.",
+    "It stays readable on any board colour, and the pulse holds still with Reduced Motion."
+  ]
+}

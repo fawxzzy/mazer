@@ -37,10 +37,10 @@ const setup = (frameNow?: () => number) => {
   let realNow = 1000;
   const drawIcon = vi.fn();
   const requestRebuild = vi.fn();
-  const blinkAlpha = vi.fn((_time: number, _active: boolean) => 1);
+  const ringPhase = vi.fn((_time: number) => 0.3);
   const add = { graphics: fake, image: fake, rectangle: fake, text: fake };
   const host: MenuDropdownHost<LegacyMainMenuRowId> = {
-    blinkAlpha,
+    ringPhase,
     drawIcon,
     fontFamily: 'test',
     frameNow,
@@ -63,7 +63,7 @@ const setup = (frameNow?: () => number) => {
     toggleHit: { bottom: 62, centerX: 360, centerY: 40, height: 44, left: 338, right: 382, top: 18, width: 44 },
     viewport: { height: 844, width: 390 }
   });
-  return { blinkAlpha, build, controller, drawIcon, requestRebuild, setNow: (value: number) => { realNow = value; } };
+  return { ringPhase, build, controller, drawIcon, requestRebuild, setNow: (value: number) => { realNow = value; } };
 };
 
 const FROZEN_FRAME_TIME = 1000;
@@ -109,25 +109,25 @@ describe('dropdown animation follows the real clock while the world frame time i
 });
 
 // Reviewer P2 (#803): the toggle's build-time first frame used the REAL clock while every later frame got the held frame
-// time, so after any freeze the blink alpha / update badge / Mail pulse start jumped for one frame on each rebuild, and the
+// time, so after any freeze the ring phase / update badge / Mail pulse start jumped for one frame on each rebuild, and the
 // Mail pulse started in real time but was read in game time (late by the whole frozen span).
 describe('the toggle first frame shares the scene frame clock, not the real clock', () => {
-  test('blink alpha and the Mail pulse start are asked with the frame time while the real clock is far ahead', () => {
+  test('ring phase and the Mail pulse start are asked with the frame time while the real clock is far ahead', () => {
     const frame = 1000;
-    const { blinkAlpha, build, setNow } = setup(() => frame);
+    const { ringPhase, build, setNow } = setup(() => frame);
     setNow(frame + 90_000);
     const pulseTimes: number[] = [];
     build({ mailPulseStart: (timeMs) => { pulseTimes.push(timeMs); return null; }, mailSymbol: true });
-    expect(blinkAlpha.mock.calls.length).toBeGreaterThan(0);
-    expect(blinkAlpha.mock.calls.every(([time]) => time === frame)).toBe(true);
+    expect(ringPhase.mock.calls.length).toBeGreaterThan(0);
+    expect(ringPhase.mock.calls.every(([time]) => time === frame)).toBe(true);
     expect(pulseTimes.length).toBeGreaterThan(0);
     expect(pulseTimes.every((time) => time === frame)).toBe(true);
   });
 
   test('without a frameNow the first frame falls back to the real clock (older hosts keep working)', () => {
-    const { blinkAlpha, build, setNow } = setup();
+    const { ringPhase, build, setNow } = setup();
     setNow(4242);
     build();
-    expect(blinkAlpha.mock.calls.every(([time]) => time === 4242)).toBe(true);
+    expect(ringPhase.mock.calls.every(([time]) => time === 4242)).toBe(true);
   });
 });

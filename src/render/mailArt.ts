@@ -22,10 +22,18 @@ import {
   type IconPoint
 } from './buttonIcons';
 import { MENU_DROPDOWN_ACCENT } from './menuDropdownArt';
+import { MENU_TOGGLE_RING_REACH_PX } from './menuToggleArt';
 
 const VOID = cssHexToNumber(designTokens.color['bg.canvas']);
 const HAIRLINE = cssHexToNumber(designTokens.color['line.subtle']);
 export const MAIL_ACCENT: number = MENU_DROPDOWN_ACCENT;
+
+/** Envelope ink extends 11.7 px right of its centre (the unread dot); keep this much clear of the Menu Beacon block. */
+export const MAIL_SYMBOL_RIGHT_EXTENT_PX = 12;
+/** Clear gap between the Beacon ring's reach and the envelope's right-hand ink. */
+export const MAIL_SYMBOL_PLATE_GAP_PX = 2;
+/** Left extent of the envelope's dark backing plate from its centre. */
+export const MAIL_SYMBOL_LEFT_EXTENT_PX = 9.5;
 
 /** The one-time attention pulse of a notable update: one soft ring that grows and fades. */
 export const MAIL_PULSE_MS = 1800;
@@ -39,17 +47,25 @@ export interface MailSymbolPlan {
   readonly pulse: number | null;
 }
 
-/** Same corner as the Update-ready badge, same fade rule: hidden while the panel is open, follows 1 - openProgress. */
+/** Beacon button: the envelope sits left of the block and its ring. Fade rule: hidden while the panel is open, follows 1 - openProgress. */
 export const resolveMailSymbolPlan = (input: {
   readonly centerX: number;
   readonly centerY: number;
   readonly size: number;
   readonly panelOpen: boolean;
   readonly openProgress: number;
-  /** 'left' when the gold Update-ready ring already holds the top-right corner (both can show at once). */
+  /**
+   * LEGACY corner placement, honoured only when `plateSize` is absent ('left' when the gold Update-ready ring already held
+   * the top-right corner). The Menu button passes `plateSize`, so nothing live reads this; only tests/render/mail-art.test.ts does.
+   */
   readonly side?: 'right' | 'left';
   /** Milliseconds since the one-time pulse started, or null for none. */
   readonly pulseElapsedMs?: number | null;
+  /**
+   * Side length of the Menu Beacon block centred on (centerX, centerY). When given, the envelope sits LEFT of the plate, centred
+   * on its row, clear of the block and its ring (the old corner spot overlapped the toggle; MAZER-UI-095 follow-up).
+   */
+  readonly plateSize?: number;
 }): MailSymbolPlan => {
   const progress = Math.min(1, Math.max(0, input.openProgress));
   const alpha = input.panelOpen ? 0 : 1 - progress;
@@ -58,8 +74,10 @@ export const resolveMailSymbolPlan = (input: {
     alpha,
     pulse: elapsed !== null && elapsed >= 0 && elapsed < MAIL_PULSE_MS ? elapsed / MAIL_PULSE_MS : null,
     visible: alpha > 0.01,
-    x: Math.round(input.centerX + (input.size * (input.side === 'left' ? -0.42 : 0.42))),
-    y: Math.round(input.centerY - (input.size * 0.34))
+    x: input.plateSize === undefined
+      ? Math.round(input.centerX + (input.size * (input.side === 'left' ? -0.42 : 0.42)))
+      : Math.round(input.centerX - (input.plateSize / 2) - MENU_TOGGLE_RING_REACH_PX - MAIL_SYMBOL_PLATE_GAP_PX - MAIL_SYMBOL_RIGHT_EXTENT_PX),
+    y: input.plateSize === undefined ? Math.round(input.centerY - (input.size * 0.34)) : Math.round(input.centerY)
   };
 };
 

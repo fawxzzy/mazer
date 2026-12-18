@@ -1599,7 +1599,7 @@ describe('resolveLegacyMenuPathRenderFrame', () => {
     expect(menuSceneSource).not.toContain('drawLegacySettingsCogControl');
     expect(menuSceneSource).not.toContain('touchSettingsCogIconImage');
     expect(menuSceneSource).toContain('private drawLegacyPlayMenuControl(');
-    expect(menuSceneSource).toMatch(/drawLegacyPlayMenuControl\([\s\S]*?drawMenuBurgerGlyph\(\s*this\.hudGraphics,/);
+    expect(menuSceneSource).toMatch(/drawLegacyPlayMenuControl\([\s\S]*?drawMenuToggle\(\s*this\.hudGraphics,/);
     // L6: the menu cog is gone (the dropdown button blinks on its own per-frame update); the flag below still drives
     // the menu board redraw.
     expect(menuSceneSource).not.toContain('drawLegacyMenuSettingsCog');
