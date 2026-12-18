@@ -81,7 +81,7 @@ export type LegacySettingsToggleKey =
   | 'floatingAnchorControls'
   // MAZER-UI-102: device-local (legacyDarkModePreference.ts), not a LegacySettings key; follows the account via legacyPreferenceSync (DATA-012); flipping it reloads the game.
   | 'darkMode'
-  // MAZER-A11Y-001: device copy in legacyColourBlindPreference.ts; follows the account (legacyPreferenceSync `cb`); reloads the game. Row only while the lab flag is on.
+  // MAZER-A11Y-001: account based (per-account cache in legacyColourBlindPreference.ts, synced `cb`); reloads the game. Row for signed-in accounts only, with the lab on or the mode already on.
   | 'colourBlind';
 
 export type LegacySettingsRowId =

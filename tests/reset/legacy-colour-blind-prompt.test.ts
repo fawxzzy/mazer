@@ -10,9 +10,9 @@ import {
 } from '../../src/ui/colourBlind/colourBlindPrompt';
 
 const base: ColourBlindPromptInput = { authResolved: true, signedIn: true, onMainMenu: true, sandbox: false, surfaceIdle: true, nowMs: 0 };
-const gate = (state: { lab: boolean; asked: boolean } = { lab: true, asked: false }) => ({
+const gate = (state: { lab: boolean; asked: boolean; read?: boolean } = { lab: true, asked: false }) => ({
   state,
-  gate: createColourBlindPromptGate({ labEnabled: () => state.lab, alreadyAsked: () => state.asked })
+  gate: createColourBlindPromptGate({ labEnabled: () => state.lab, alreadyAsked: () => state.asked, accountRead: () => state.read ?? true })
 });
 
 describe('colour-blind question gate', () => {
@@ -40,6 +40,22 @@ describe('colour-blind question gate', () => {
     expect(g.poll({ ...base, nowMs: 61_000, surfaceIdle: false }).action).toBe('none');
     expect(g.poll({ ...base, nowMs: 62_000 }).action).toBe('none');
     expect(g.poll({ ...base, nowMs: 62_000 + COLOUR_BLIND_PROMPT_SETTLE_MS }).action).toBe('offer');
+  });
+  test('the answered state comes from the ACCOUNT: nothing is offered until this page has read the account', () => {
+    // A new device has an empty cache (asked = false) until the account sync pulls `cbask`; it must not ask meanwhile.
+    const { gate: g, state } = gate({ lab: true, asked: false, read: false });
+    expect(g.poll(base).action).toBe('none');
+    expect(g.poll({ ...base, nowMs: 60_000 }).action).toBe('none');
+    // The read lands with the account's answer: never asked on this device either.
+    state.read = true;
+    state.asked = true;
+    expect(g.poll({ ...base, nowMs: 120_000 }).action).toBe('none');
+    // An account that was never asked is asked once the read is in, after the settle time from that point.
+    const fresh = gate({ lab: true, asked: false, read: false });
+    expect(fresh.gate.poll({ ...base, nowMs: 0 }).action).toBe('none');
+    fresh.state.read = true;
+    expect(fresh.gate.poll({ ...base, nowMs: 10_000 }).action).toBe('none');
+    expect(fresh.gate.poll({ ...base, nowMs: 10_000 + COLOUR_BLIND_PROMPT_SETTLE_MS }).action).toBe('offer');
   });
   test('after a close without an answer it may offer again; once answered the flag ends it', () => {
     const { gate: g, state } = gate();

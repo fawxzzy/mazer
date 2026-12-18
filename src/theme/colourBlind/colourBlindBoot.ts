@@ -9,9 +9,18 @@
 import Phaser from 'phaser';
 import { installCanvasColourMapper, type ThemeGraphicsPrototype } from '../darkThemeCanvasBridge';
 import { listCssCustomProperties } from '../tokens';
-import { readColourBlindPreference } from '../../legacy-runtime/legacyColourBlindPreference';
+import { isLegacyLevelPreviewRoute } from '../../legacy-runtime/legacyLevelPreview';
+import {
+  purgeRetiredColourBlindDeviceKeys,
+  readColourBlindPreference,
+  readColourBlindSessionAccountId
+} from '../../legacy-runtime/legacyColourBlindPreference';
 import { createColourBlindColorMapper, type ColourBlindVariantId } from './colourBlindPalettes';
-import { resolveActiveColourBlindVariant, resolveColourBlindLabStateFromWindow } from './colourBlindLab';
+import {
+  COLOUR_BLIND_LAB_STORAGE_KEY,
+  resolveActiveColourBlindVariant,
+  resolveColourBlindLabStateFromWindow
+} from './colourBlindLab';
 
 export const COLOUR_BLIND_STYLE_ID = 'mazer-theme-colourblind';
 
@@ -23,10 +32,36 @@ const readStorage = (): Storage | undefined => {
   }
 };
 
+const isPreviewRoute = (): boolean => {
+  try {
+    return isLegacyLevelPreviewRoute(new URLSearchParams(window.location.search));
+  } catch {
+    return false;
+  }
+};
+
+let bootState: ColourBlindBootState = { accountId: null, accountOn: false };
+
+export interface ColourBlindBootState {
+  /** The account whose stored session the boot read (null = guest). */
+  readonly accountId: string | null;
+  /** That account's colour-blind value as the boot applied it (false for a guest). */
+  readonly accountOn: boolean;
+}
+
+/** What the boot read, so the menu reloads only when an account change really needs another palette. */
+export const readColourBlindBootState = (): ColourBlindBootState => bootState;
+
 let activeVariant: ColourBlindVariantId | null = null;
 
 export const installColourBlindCanvas = (): ColourBlindVariantId | null => {
-  activeVariant = resolveActiveColourBlindVariant(resolveColourBlindLabStateFromWindow(), readColourBlindPreference(readStorage()));
+  const storage = readStorage();
+  // A Level Preview route never writes; everywhere else the old device-wide copies go (the account holds the value).
+  if (!isPreviewRoute()) purgeRetiredColourBlindDeviceKeys(storage, [COLOUR_BLIND_LAB_STORAGE_KEY]);
+  const accountId = readColourBlindSessionAccountId(storage);
+  const accountOn = readColourBlindPreference(storage, accountId);
+  bootState = { accountId, accountOn };
+  activeVariant = resolveActiveColourBlindVariant(resolveColourBlindLabStateFromWindow(), accountOn);
   if (!activeVariant) return null;
   installCanvasColourMapper(createColourBlindColorMapper(activeVariant), Phaser.GameObjects.Graphics.prototype as unknown as ThemeGraphicsPrototype);
   return activeVariant;

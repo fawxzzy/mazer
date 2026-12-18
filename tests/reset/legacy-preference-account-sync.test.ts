@@ -208,25 +208,47 @@ describe('controller (offline-first, quiet)', () => {
   });
 
   test('colour-blind mode and its one-time question follow the account (cb value pref, cbask flag)', async () => {
+    const CB = `mazer.colour-blind.v1:user:${USER}`;
+    const ASKED = `mazer.colour-blind-asked.v1:user:${USER}`;
     const server = fakeServer();
-    const first = device({ 'mazer.colour-blind.v1': 'on', 'mazer.colour-blind-asked.v1': '1' });
+    const first = device({ [CB]: 'on', [ASKED]: '1' });
     await syncFor(first, server).sync();
     expect([...server.markers.keys()].sort()).toEqual(['pref.cb.g0.on', 'pref.cbask']);
 
     const second = device();
     const changed: string[] = [];
     const secondSync = syncFor(second, server);
+    expect(secondSync.accountRead).toBe(false);
     secondSync.subscribe((names) => changed.push(...names));
     await secondSync.sync();
-    expect(second.storage.getItem('mazer.colour-blind.v1')).toBe('on');
-    expect(second.storage.getItem('mazer.colour-blind-asked.v1')).toBe('1');
+    expect(secondSync.accountRead).toBe(true);
+    expect(second.storage.getItem(CB)).toBe('on');
+    expect(second.storage.getItem(ASKED)).toBe('1');
     expect(changed.sort()).toEqual(['cb', 'cbask']);
+    // Account based, never device based: nothing lands in a device-wide key.
+    expect(second.storage.getItem('mazer.colour-blind.v1')).toBeNull();
+    expect(second.storage.getItem('mazer.colour-blind-asked.v1')).toBeNull();
 
     // Off again on the second device; the first adopts it.
-    second.storage.setItem('mazer.colour-blind.v1', 'off');
+    second.storage.setItem(CB, 'off');
     await secondSync.sync();
     await syncFor(first, server).sync();
-    expect(first.storage.getItem('mazer.colour-blind.v1')).toBe('off');
+    expect(first.storage.getItem(CB)).toBe('off');
+  });
+
+  test('a device-wide colour-blind value is never a source: it is neither read nor pushed', async () => {
+    const server = fakeServer();
+    const d = device({ 'mazer.colour-blind.v1': 'on', 'mazer.colour-blind-asked.v1': '1' });
+    const sync = syncFor(d, server);
+    await sync.sync();
+    expect([...server.markers.keys()].filter((id) => id.startsWith('pref.cb'))).toEqual([]);
+    expect(sync.accountRead).toBe(true);
+  });
+
+  test('accountRead stays false while the account cannot be read', async () => {
+    const sync = syncFor(device(), fakeServer({}, { message: 'network down' }));
+    await sync.sync();
+    expect(sync.accountRead).toBe(false);
   });
 
   test('first sign-in: nothing is lost either way (account value kept, device-only value pushed)', async () => {

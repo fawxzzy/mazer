@@ -1,7 +1,7 @@
 # Mazer colour-blind mode audit (MAZER-A11Y-001, 2026-12-18)
 
 Scope: where the game uses hue to carry meaning, whether a shape or text already carries it, and what the new mode does.
-Mode state: dormant. `COLOUR_BLIND_BUILD_DEFAULT = false`; only `?lab=colourblind` (remembered on the device) turns the Settings row, the post-sign-in question and the palette on. Flip the single constant once Zac picks a palette.
+Mode state: dormant. `COLOUR_BLIND_BUILD_DEFAULT = false`; `?lab=colourblind` shows the Settings row and the post-sign-in question to signed-in accounts for that load only (not remembered on the device since 2026-12-18). The choice itself is account based: an account that turned the mode on gets its palette and its Settings row on every device, lab query or not; guests get no stored setting. Flip the single constant once Zac picks a palette.
 
 ## Measured problem (CIE76 colour difference, Machado 2009 matrices, severity 1.0; 2.3 is one just-noticeable step)
 
@@ -34,6 +34,6 @@ Shape cues were NOT added: the simulated captures (protan, deutan, tritan, gray;
 
 ## Known edges (follow-ups)
 
-- `mazer.colour-blind.v1` and `mazer.colour-blind-asked.v1` are device keys, not user-scoped: a second account on one device inherits the value through sync. Same as the shard notice flag.
+- Fixed 2026-12-18 (lane cb-account): the value and the asked marker are per-account caches (`mazer.colour-blind.v1:user:<id>`, `mazer.colour-blind-asked.v1:user:<id>`) the account sync overwrites; the device-wide keys and the lab memory `mazer.lab.colourblind.v1` are removed at boot and never read. The question waits until the page has read the account, so a new device never asks twice. Pinned by tests/reset/legacy-colour-blind-account-only.test.ts.
 - No account-creation timestamp reaches the client snapshot, so "after sign-up" is "first idle main menu after sign-in with the question unanswered"; existing accounts are asked once as well.
 - Real-phone check and a check with a person who has colour-vision deficiency: not done.

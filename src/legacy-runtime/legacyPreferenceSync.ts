@@ -232,6 +232,11 @@ export interface LegacyPreferenceAccountSyncOptions {
 export interface LegacyPreferenceAccountSync {
   readonly userId: string;
   readonly stoppedBy: string | null;
+  /**
+   * True once this page has read the account's settings and applied its flags to the device cache (first successful
+   * answer). Until then a device cache can be empty on a new device, so nothing that must ask once per ACCOUNT may decide.
+   */
+  readonly accountRead: boolean;
   /** Reconcile now (push what changed here, pull the account's). Never rejects. */
   sync(): Promise<void>;
   /** Ask for a sync (throttled to SEEN_SYNC_MIN_INTERVAL_MS). */
@@ -259,6 +264,7 @@ export const createLegacyPreferenceAccountSync = (options: LegacyPreferenceAccou
   let backoffMs = 0;
   let running: Promise<void> | null = null;
   let disposed = false;
+  let accountRead = false;
 
   const clearTimer = (): void => {
     if (timer !== null) scheduler.clearTimeout(timer);
@@ -330,6 +336,7 @@ export const createLegacyPreferenceAccountSync = (options: LegacyPreferenceAccou
       if (local === true && !account) pushes.push({ id: flagId(name), revision: 1, confirm: () => undefined });
       else if (local === false && account && device.raiseFlag(name)) written.push(name);
     }
+    accountRead = true;
 
     const localLevel = device.readDismissedLevel();
     const accountLevel = resolveAccountDismissedLevel(view);
@@ -385,6 +392,7 @@ export const createLegacyPreferenceAccountSync = (options: LegacyPreferenceAccou
   return {
     userId,
     get stoppedBy() { return stoppedBy; },
+    get accountRead() { return accountRead; },
     sync,
     schedule() {
       if (disposed || stoppedBy !== null || running || timer !== null) return;

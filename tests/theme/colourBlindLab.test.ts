@@ -1,72 +1,82 @@
+import { readFileSync } from 'node:fs';
 import { describe, expect, test } from 'vitest';
 import {
   COLOUR_BLIND_BUILD_DEFAULT,
-  COLOUR_BLIND_LAB_STORAGE_KEY,
+  isColourBlindSettingVisible,
   resolveActiveColourBlindVariant,
   resolveColourBlindLabState
 } from '../../src/theme/colourBlind/colourBlindLab';
 import { COLOUR_BLIND_ACTIVE_VARIANT } from '../../src/theme/colourBlind/colourBlindPalettes';
 
-const memory = (seed: Record<string, string> = {}) => {
-  const map = new Map(Object.entries(seed));
-  return {
-    map,
-    getItem: (k: string) => map.get(k) ?? null,
-    setItem: (k: string, v: string) => { map.set(k, v); },
-    removeItem: (k: string) => { map.delete(k); }
-  };
-};
-
-describe('colour-blind lab flag (default off)', () => {
-  test('ships off: no query, no stored switch, build default false', () => {
+describe('colour-blind lab flag (default off, never remembered on the device)', () => {
+  test('ships off: no query, build default false', () => {
     expect(COLOUR_BLIND_BUILD_DEFAULT).toBe(false);
-    expect(resolveColourBlindLabState({ search: '', storage: memory() })).toEqual({ enabled: false, previewVariant: null });
-    expect(resolveColourBlindLabState({})).toEqual({ enabled: false, previewVariant: null });
+    expect(resolveColourBlindLabState({ search: '' })).toEqual({ enabled: false, forcedOff: false, previewVariant: null });
+    expect(resolveColourBlindLabState({})).toEqual({ enabled: false, forcedOff: false, previewVariant: null });
   });
 
-  test('?lab=colourblind turns it on and is remembered; -off clears it', () => {
-    const storage = memory();
-    expect(resolveColourBlindLabState({ search: '?lab=colourblind', storage }).enabled).toBe(true);
-    expect(storage.map.get(COLOUR_BLIND_LAB_STORAGE_KEY)).toBe('1');
-    expect(resolveColourBlindLabState({ search: '', storage }).enabled).toBe(true);
-    expect(resolveColourBlindLabState({ search: '?lab=colourblind-off', storage }).enabled).toBe(false);
-    expect(storage.map.has(COLOUR_BLIND_LAB_STORAGE_KEY)).toBe(false);
+  test('?lab=colourblind turns it on for this load only; the next load without it is off again', () => {
+    expect(resolveColourBlindLabState({ search: '?lab=colourblind' }).enabled).toBe(true);
+    expect(resolveColourBlindLabState({ search: '' }).enabled).toBe(false);
+  });
+
+  test('?lab=colourblind-off forces the mode off for this load', () => {
+    expect(resolveColourBlindLabState({ search: '?lab=colourblind-off' })).toEqual({ enabled: false, forcedOff: true, previewVariant: null });
+    expect(resolveColourBlindLabState({ search: '?lab=colourblind-off', buildDefault: true }).enabled).toBe(false);
   });
 
   test('rides with the other labs: ?lab=off does not switch it off, hazards first still works', () => {
-    expect(resolveColourBlindLabState({ search: '?lab=hazards&lab=colourblind&lab=off', storage: memory() }).enabled).toBe(true);
-    expect(resolveColourBlindLabState({ search: '?lab=off', storage: memory() }).enabled).toBe(false);
+    expect(resolveColourBlindLabState({ search: '?lab=hazards&lab=colourblind&lab=off' }).enabled).toBe(true);
+    expect(resolveColourBlindLabState({ search: '?lab=off' }).enabled).toBe(false);
   });
 
-  test('a Level Preview route honours the query but never writes the device', () => {
-    const storage = memory();
-    expect(resolveColourBlindLabState({ search: '?previewLevel=13&lab=colourblind', storage }).enabled).toBe(true);
-    expect(storage.map.size).toBe(0);
+  test('a Level Preview route honours the query', () => {
+    expect(resolveColourBlindLabState({ search: '?previewLevel=13&lab=colourblind' }).enabled).toBe(true);
   });
 
   test('?cbvariant forces one palette for this load only, and only with the lab on', () => {
-    expect(resolveColourBlindLabState({ search: '?lab=colourblind&cbvariant=b', storage: memory() }).previewVariant).toBe('b');
-    expect(resolveColourBlindLabState({ search: '?lab=colourblind&cbvariant=z', storage: memory() }).previewVariant).toBeNull();
-    expect(resolveColourBlindLabState({ search: '?cbvariant=b', storage: memory() }).previewVariant).toBeNull();
+    expect(resolveColourBlindLabState({ search: '?lab=colourblind&cbvariant=b' }).previewVariant).toBe('b');
+    expect(resolveColourBlindLabState({ search: '?lab=colourblind&cbvariant=z' }).previewVariant).toBeNull();
+    expect(resolveColourBlindLabState({ search: '?cbvariant=b' }).previewVariant).toBeNull();
   });
 
-  test('a broken storage never throws and keeps this load\'s query', () => {
-    const broken = { getItem: () => { throw new Error('x'); }, setItem: () => { throw new Error('x'); }, removeItem: () => { throw new Error('x'); } };
-    expect(resolveColourBlindLabState({ search: '?lab=colourblind', storage: broken }).enabled).toBe(true);
-    expect(resolveColourBlindLabState({ search: '', storage: broken }).enabled).toBe(false);
+  test('the lab module has no storage access at all (regression: the switch used to be remembered per device)', () => {
+    const source = readFileSync('src/theme/colourBlind/colourBlindLab.ts', 'utf8').replace(/\/\*[\s\S]*?\*\/|\/\/.*$/gm, '');
+    expect(source).not.toMatch(/localStorage|sessionStorage|getItem|setItem|removeItem/);
   });
 });
 
-describe('which palette a load uses', () => {
-  const on = { enabled: true, previewVariant: null } as const;
-  test('lab off: never, whatever the saved preference says', () => {
-    expect(resolveActiveColourBlindVariant({ enabled: false, previewVariant: null }, true)).toBeNull();
+describe('which palette a load uses (the ACCOUNT value decides)', () => {
+  const lab = (enabled: boolean, extra: Partial<{ forcedOff: boolean; previewVariant: 'a' | 'b' | 'c' | null }> = {}) => ({
+    enabled,
+    forcedOff: extra.forcedOff ?? false,
+    previewVariant: extra.previewVariant ?? null
   });
-  test('lab on: the saved preference picks the shipping variant; off means nothing installs', () => {
-    expect(resolveActiveColourBlindVariant(on, true)).toBe(COLOUR_BLIND_ACTIVE_VARIANT);
-    expect(resolveActiveColourBlindVariant(on, false)).toBeNull();
+  test('the account value applies on every device, with or without the lab query', () => {
+    expect(resolveActiveColourBlindVariant(lab(false), true)).toBe(COLOUR_BLIND_ACTIVE_VARIANT);
+    expect(resolveActiveColourBlindVariant(lab(true), true)).toBe(COLOUR_BLIND_ACTIVE_VARIANT);
   });
-  test('a forced preview variant wins over the saved preference', () => {
-    expect(resolveActiveColourBlindVariant({ enabled: true, previewVariant: 'c' }, false)).toBe('c');
+  test('account off (or a guest, which reads off) installs nothing, lab or not', () => {
+    expect(resolveActiveColourBlindVariant(lab(true), false)).toBeNull();
+    expect(resolveActiveColourBlindVariant(lab(false), false)).toBeNull();
+  });
+  test('a forced preview variant wins over the account value; the off switch beats everything', () => {
+    expect(resolveActiveColourBlindVariant(lab(true, { previewVariant: 'c' }), false)).toBe('c');
+    expect(resolveActiveColourBlindVariant(lab(false, { forcedOff: true }), true)).toBeNull();
+  });
+});
+
+describe('who sees the Settings row', () => {
+  const on = { enabled: true, forcedOff: false };
+  const off = { enabled: false, forcedOff: false };
+  test('a guest never (no stored setting for signed-out players)', () => {
+    expect(isColourBlindSettingVisible(on, false, false)).toBe(false);
+    expect(isColourBlindSettingVisible(on, false, true)).toBe(false);
+  });
+  test('a signed-in account with the lab on, or whose account already has the mode on', () => {
+    expect(isColourBlindSettingVisible(on, true, false)).toBe(true);
+    expect(isColourBlindSettingVisible(off, true, true)).toBe(true);
+    expect(isColourBlindSettingVisible(off, true, false)).toBe(false);
+    expect(isColourBlindSettingVisible({ enabled: false, forcedOff: true }, true, true)).toBe(false);
   });
 });
