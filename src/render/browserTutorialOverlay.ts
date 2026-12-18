@@ -58,8 +58,9 @@ const CSS = `
 #tut-card{position:fixed;left:0;right:0;bottom:0;z-index:35;padding:26px 24px max(26px,env(safe-area-inset-bottom));text-align:center;
   background:linear-gradient(180deg,rgba(6,16,24,.94),rgba(2,8,15,.98));border-top:1px solid rgba(107,232,225,.3);border-radius:26px 26px 0 0;
   box-shadow:0 -18px 60px rgba(107,232,225,.14);color:#f1faf6;font-family:var(--mazer-token-font-ui,"Space Grotesk",ui-sans-serif,system-ui);
-  transform:translateY(105%);transition:transform .55s cubic-bezier(.2,.8,.2,1)}
+  transform:translateY(105%);transition:transform .55s cubic-bezier(.2,.8,.2,1);max-height:100dvh;overflow-y:auto;box-sizing:border-box}
 #tut-card.on{transform:none}
+@media (max-height:620px){#tut-card{padding-top:20px}#tut-card .tut-why{margin-top:12px;gap:8px}#tut-card .mazer-surface-dock{margin-top:14px}}
 #tut-card .mazer-surface-dock{margin:20px auto 0;max-width:420px;width:100%}
 #tut-card .tut-why{list-style:none;margin:16px auto 0;padding:0;max-width:340px;text-align:left;display:grid;gap:10px}
 #tut-card .tut-why li{display:flex;align-items:center;gap:12px;font-size:15px;color:var(--mazer-token-color-text-primary)}
