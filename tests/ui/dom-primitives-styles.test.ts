@@ -92,6 +92,8 @@ describe('Wave 2A primitive styling and isolation', () => {
         || path.startsWith(join(ROOT, 'src/ui/help'))
         // src/ui/mail is the Mail sheet (MAZER-MSG-003): loaded only by a dynamic import from legacyMailHook.ts.
         || path.startsWith(join(ROOT, 'src/ui/mail'))
+        // src/ui/daily is the daily maze options preview (MAZER-CHAL-001 PR 3): imported only by daily-preview.html, not by any shipping entry.
+        || path.startsWith(join(ROOT, 'src/ui/daily'))
       ) return [];
       return [readFileSync(path, 'utf8')];
     });
