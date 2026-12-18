@@ -11,8 +11,9 @@
  *     `guide-viewed/<rowId>`  the Guide already showed this row's "New" pill.
  *   A slash never appears in a registry id, so the kinds cannot collide.
  * - A progress reset removes the whole record for the reset account (legacyProgressionResetFlow.ts), so cards show
- *   again (D7); "Show tips again" does the same through `clear()`. The level-1 control hint lives elsewhere
- *   (`mazer.tutorial.acks:device`) and is never touched here.
+ *   again (D7); "Show tips again" does the same through `clear()`. The level-1 control hint's seen flag lives in this record
+ *   too since 2026-12-18 (`level-1.controls.touch` / `.keys`, legacyControlHintAccountRecord.ts), so both replay it; its old
+ *   per-device ack (`mazer.tutorial.acks:device`) is never touched here.
  * - Storage is injected and must be the scene's storage (Level Preview's in-memory sandbox in preview, P3).
  *   Corrupt or throwing storage falls back to memory and never throws (the ack store's own recovery).
  */
@@ -54,7 +55,7 @@ export interface LegacyFirstTimeStore {
   metCardIds(): readonly string[];
   isGuideRowViewed(rowId: string): boolean;
   markGuideRowsViewed(rowIds: readonly string[]): void;
-  /** "Show tips again" / reset: removes this scope's record. Other scopes and the device hint are untouched. */
+  /** "Show tips again" / reset: removes this scope's record (the hint's class markers included). Other scopes and the old device ack are untouched. */
   clear(): void;
   diagnostics(): TutorialAckDiagnostics;
 }

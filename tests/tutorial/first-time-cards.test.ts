@@ -80,10 +80,10 @@ describe('first-time card registry', () => {
       expect(token.revision).toBe(1);
       expect(token.trigger.kind).toBe('first-occurrence');
     }
-    // The device-scoped level-1 hint keeps its own token and store.
+    // The level-1 hint keeps its own token and a per-input-class marker pair (legacyControlHintAccountRecord.ts), not a registry entry.
     expect(LEGACY_FIRST_TIME_TUTORIAL_REGISTRY.tokens.map((token) => token.id)).not.toContain('level-1.controls');
     expect(resolveFirstTimeCard('level-1.controls').token).toBe(LEGACY_CONTROL_HINT_TOKEN);
-    expect(resolveFirstTimeCard('level-1.controls').store).toBe('device');
+    expect(resolveFirstTimeCard('level-1.controls').store).toBe('account-by-input');
   });
 
   it('keeps every line within the Guide cap and names an existing Guide row', () => {

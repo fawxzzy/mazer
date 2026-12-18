@@ -67,8 +67,13 @@ export type FirstTimeCoachTarget =
   | 'wrapped-edge-cell'
   | 'goal-stars';
 
-/** Who owns the seen record: the account-scoped first-time record, or the existing per-device tutorial acks. */
-export type FirstTimeCardStore = 'account' | 'device';
+/**
+ * Who owns the seen record: 'account' = one account-scoped marker per card id in the first-time record;
+ * 'account-by-input' = account-wide too, but one marker per input class (the level-1 control hint, since 2026-12-18:
+ * `level-1.controls.touch` / `.keys`, legacyControlHintAccountRecord.ts); 'device' = the per-device tutorial acks (no card
+ * uses it now; the hint keeps that ack only where the first-time system is off).
+ */
+export type FirstTimeCardStore = 'account' | 'account-by-input' | 'device';
 
 export interface FirstTimeNoticeCopy {
   /** The small marker tag before the heading. */
@@ -154,13 +159,13 @@ const pulseGateRow = resolveLegacyGuideHazardRow('pulseGate');
  */
 export const LEGACY_FIRST_TIME_CARDS: readonly FirstTimeCard[] = Object.freeze([
   Object.freeze({
-    // Level-1 control hint (per device, own presenter: src/render/legacyControlHintOverlay.ts). Flag on (slice 9) it is a
+    // Level-1 control hint (account-wide per input class, own presenter: src/render/legacyControlHintOverlay.ts). Flag on (slice 9) it is a
     // card with this copy (the twin-stars goal line); flag off it stays the unchanged pill.
     id: 'level-1.controls',
     token: LEGACY_CONTROL_HINT_TOKEN,
     priority: 0,
     touches: Object.freeze([]),
-    store: 'device',
+    store: 'account-by-input',
     countsTowardCaps: false,
     notice: Object.freeze({
       marker: MARKER,

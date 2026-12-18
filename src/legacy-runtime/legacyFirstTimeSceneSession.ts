@@ -117,7 +117,8 @@ export const withLegacyFirstTimeAccountSync = (
       writeFirstTimeReplay(storage, sync.scope, new Date().toISOString());
       session.showTipsAgain();
       sync.schedule();
-    }
+    },
+    requestSync: () => sync.schedule()
   };
 };
 

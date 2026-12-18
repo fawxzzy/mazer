@@ -53,7 +53,7 @@ setting marker can never be mistaken for a guide or "met" marker. Pinned by test
 | `mazer.hazard-exposure.v1` | legacyHazardOnboarding.ts | Hazard onboarding exposure | Device | Lab flag area (`?lab=hazards`, frozen). |
 | `mazer.lab.*` (`firsttime`, `hazards`, `help`, `update-ready`) | legacy*Flag.ts, legacyUpdateReady.ts | Lab flags | Device | Developer switches. |
 | `mazer.cycle-telemetry.v1` | mazeCycleTelemetry.ts | Maze cycle history | Device | Diagnostics only. |
-| `mazer.tutorial.acks:<account>` | tutorialAckStore.ts | Tutorial acknowledgements | Device (account-keyed) | Keyed per account on the device, not synced; out of scope here. |
+| `mazer.tutorial.acks:device` | tutorialAckStore.ts, legacyControlHintOverlay.ts | Level-1 control hint ack (legacy) | Account since 2026-12-18 (MAZER-DATA-014 lane "hint sync") | The hint's seen flag is now two markers in the first-time record, `level-1.controls.touch` / `.keys` (one per input class, because the copy depends on touch vs keys), over `mazer_seen_sync_v1`; no SQL. This device key is adopted once into that record (flag `mazer.firsttime.hint-adopted.v1`) and is read only where the first-time system is off (`?lab=off`) or on a Level Preview route. It was the last device-only first-time flag. |
 | `mazer.watch-pass.preferences.v1` | settings/preferences.ts | Watch-pass preferences | Device | Not part of the four settings; follow-up candidate, not synced. |
 | `mazer-install-surface-dismissed-v1` | boot/installSurface.ts | Install banner dismissed | Device | Depends on this browser's install state. |
 | `mazer.staleChunkReload.v1`, `mazer:localhost-sw-reset:v1` | boot/staleChunkRecovery.ts, boot/main.ts | Reload guards | Device | Per-browser recovery bookkeeping. |
@@ -74,7 +74,7 @@ Root cause class: a player-facing choice kept only in this browser's storage, so
 | Game toggles (sound, haptics, speed) | legacyGameTogglePreferences.ts | No | Already synced through profile `settings`. |
 | Show tips again / guide viewed | legacyFirstTimeSync.ts | No | Already synced; now explicitly guarded against `pref.*`. |
 | Coins | legacyCoinSync.ts | No | Already synced. |
-| Tutorial acks | tutorialAckStore.ts | Yes, minor | Device-keyed per account. Left; follow-up if tutorials repeat across devices. |
+| Tutorial acks / level-1 control hint | tutorialAckStore.ts, legacyControlHintOverlay.ts | Yes | Fixed 2026-12-18: account-wide marker per input class (`legacyControlHintAccountRecord.ts`); Show tips again and Reset replay it. The ack store has no other live token. |
 | Watch-pass preferences | settings/preferences.ts | Yes, minor | Left; not one of the four named settings. Follow-up card candidate. |
 | Mail read/unread state | legacyMailSync.ts, mailSource.ts | Yes | Fixed by MAZER-DATA-013 (SQL applied 2026-12-17, `docs/ops/sql-proposals/mazer-mail-state-20261217/`). The "Clear" set stays device-only on purpose. |
 | Endless checkpoint, telemetry, lab flags, install banner, auth plumbing | see table | No | Device-only on purpose. |

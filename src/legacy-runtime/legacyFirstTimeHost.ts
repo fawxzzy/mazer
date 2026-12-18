@@ -63,6 +63,8 @@ import {
 } from './legacyFirstTimeSceneSession';
 import type { LegacyFirstTimeSession } from './legacyFirstTimeSession';
 import { setLegacyFirstTimeHintListener } from './legacyFirstTimeHintSignal';
+// Side effect: registers the level-1 control hint's account record with the DOM presenter (legacyControlHintRecordBridge.ts).
+import './legacyControlHintAccountRecord';
 import { resolveLegacyHeaderControlFrame } from './legacyHeaderControl';
 import { createLegacyInFlowNoticeHost, type LegacyInFlowNoticeHost } from './legacyInFlowNoticeHost';
 import type { LegacyPoint } from './legacyMaze';

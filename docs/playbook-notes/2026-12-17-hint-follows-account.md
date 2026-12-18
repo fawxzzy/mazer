@@ -1,0 +1,9 @@
+# 2026-12-17 level-1 control hint seen flag follows the account
+
+- WHAT changed: the level-1 control hint card (touch and keys variants) was the last tip still acked per device (`mazer.tutorial.acks:device`). Its seen flag is now one marker per input class (`level-1.controls.touch`, `level-1.controls.keys`) inside the existing first-time record, which already rides the `mazer_seen_sync_v1` channel. "Show tips again" and Reset replay it through the same account epoch as every other tip card. No new channel, no SQL, no visual change.
+- WHY it changed: Zac 2026-12-17: "Everything should be account based ... never device based". A player who signs in on a second phone saw the control hint again although the account had acked it.
+- Migration: existing device acks are adopted into the account record once per device (flag `mazer.firsttime.hint-adopted.v1`), so a player who already dismissed the hint does not see it again after the deploy. Adoption never re-shows a card and never clears anything.
+- Rule: when a per-device store is promoted to account state, adopt the old value once behind a versioned flag; never read the old store as a live source after the flag is set (a replay must be able to clear it).
+- Evidence: tests/legacy-runtime/legacy-control-hint-account.test.ts (per-class markers, adopt-once, replay via epoch, fallback to the device ack while the record is unavailable); tests/tutorial/first-time-cards.test.ts (store kind `account-by-input`); control-hint and tutorial suites unchanged and green. Same-class sweep: docs/ops/MAZER-DEVICE-VS-ACCOUNT-STORES-2026-12-17.md.
+- Failure Mode: a promoted flag that is still also read from the old device store makes a replay impossible on the devices that hold the old ack.
+- Status: in review (PR open, not merged, not deployed). No real phone checked.
