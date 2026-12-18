@@ -625,6 +625,7 @@ import {
   isLegacyBootPlayMazeCheapToBuildInline,
   shouldStartLegacyBootPlayMazeEarly
 } from '../legacy-runtime/legacyBootPlayMazeHold';
+import { applyLegacyLevelOneShape } from '../legacy-runtime/legacyLevelOneShape';
 import {
   createLegacyAuthScopedStorage,
   createLegacyGuestAuthSnapshot,
@@ -15890,7 +15891,11 @@ export class MenuScene extends Phaser.Scene {
     if (mode === 'menu') {
       return resolveLegacyMenuDemoMazeGenerationProfileForProgression(track, { fraction, sizeRule });
     }
-    const profile = resolveLegacyMazeGenerationProfileForProgression(track, { fraction, sizeRule });
+    // Level 1 redo (lab flag `?level1=bend|fork`, legacyLevelOneShape.ts): a no-op for every other level and without the flag.
+    const profile = applyLegacyLevelOneShape(
+      resolveLegacyMazeGenerationProfileForProgression(track, { fraction, sizeRule }),
+      typeof window === 'undefined' ? '' : window.location.search
+    );
     // MAZER-UI-101 full height: grow the played grid until it fills the screen height (legacyBoardFullHeight.ts).
     const geometry = readMazerViewportGeometry();
     const playScale = this.resolveLegacyProgressionScaleForMode(mode);
