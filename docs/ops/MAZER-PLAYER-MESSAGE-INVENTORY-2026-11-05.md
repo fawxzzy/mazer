@@ -416,6 +416,15 @@ The Mail sheet (`src/ui/mail/`, opened by the Menu's Mail row and the envelope o
 | `src/ui/mail/mailCopy.ts` | `Cleared from this device.` | static | Mail sheet copy key `clearedAll` (MAZER-MSG-003) |
 | `src/ui/mail/mailCopy.ts` | `Mail could not load just now. Close it and open it again in a moment.` | static | Mail sheet copy key `loadFailed` (MAZER-MSG-003) |
 
+### 4h. Browser-tab tutorial card (`?lab=tutorial`, build default off, 2026-12-18)
+
+The card shown after the demo maze in a browser tab, right before the Install gate (`TUTORIAL_CARD_COPY` in `src/legacy-runtime/legacyBrowserTutorialLab.ts`). Static pre-game copy like the gate's own, not a status event.
+
+| file | String | Via module | Notes |
+| --- | --- | --- | --- |
+| `src/legacy-runtime/legacyBrowserTutorialLab.ts` | `That is Mazer.` | static | tutorial card title; shown only while the tutorial lab is on |
+| `src/legacy-runtime/legacyBrowserTutorialLab.ts` | `Every maze after this one is new, and each one asks a little more of you.` | static | tutorial card lead; shown only while the tutorial lab is on |
+
 ## 9. Not verified (UNKNOWN)
 
 - Whether the legacy password submit path (`handleLegacyAuthSubmit`) is reachable in the shipped

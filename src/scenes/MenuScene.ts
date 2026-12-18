@@ -299,6 +299,7 @@ import {
   resolveLegacyLevelPreviewLevel,
   type LegacyLevelPreviewStorage
 } from '../legacy-runtime/legacyLevelPreview';
+import { holdBrowserTutorialAtGoal, isBrowserTutorialActive } from '../legacy-runtime/legacyBrowserTutorialHold';
 import {
   resolveLegacyOverlayBackAction,
   type LegacyOverlayKind,
@@ -8318,6 +8319,12 @@ export class MenuScene extends Phaser.Scene {
 
     // A locked end star (H8 shards not all taken) is a plain tile: standing on it does not finish the level.
     if (nextStep.reachedGoal && this.shards?.goalLocked !== true) {
+      // Browser-tab tutorial lab (default off): the star hands over to Install; no cycle record, no next maze.
+      if (holdBrowserTutorialAtGoal()) {
+        this.boardDynamicDirty = true;
+        this.playLegacySoundEffect('goal');
+        return { accepted: true, events: [{ type: 'player-reached-goal', entityId: 'player' }] };
+      }
       const firstGoalArrival = this.playCompletedAtMs === null;
       this.playCompletedAtMs ??= this.time.now;
       if (firstGoalArrival) {
@@ -11953,7 +11960,7 @@ export class MenuScene extends Phaser.Scene {
   private drawLegacyLevelPreviewBadge(): void {
     // Hazard lab (slice H1): a quiet "LAB" chip in the same slot while the layer is on via the lab switch.
     const labChip = this.hazardLab?.chipText ?? null;
-    if (this.levelPreviewLevel === null && labChip === null) {
+    if ((this.levelPreviewLevel === null && labChip === null) || isBrowserTutorialActive()) {
       return;
     }
     const previewText = this.levelPreviewLevel === null

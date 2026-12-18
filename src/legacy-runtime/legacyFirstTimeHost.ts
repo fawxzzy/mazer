@@ -20,6 +20,7 @@
  */
 import type Phaser from 'phaser';
 import type { HazardUnitKind } from './legacyHazardOnboarding';
+import { isBrowserTutorialActive } from './legacyBrowserTutorialHold';
 import { centerOfCell } from '../render/boardTileBake';
 import { DEFAULT_BOARD_TILE_STYLE } from '../render/boardTileStyle';
 import { CoachMarkView } from '../render/coachMarkView';
@@ -861,6 +862,10 @@ const installSceneHost = (scene: Phaser.Scene): SceneHost | null => {
 };
 
 const resolveSceneHost = (scene: Phaser.Scene): SceneHost | null => {
+  // Browser-tab tutorial (lab, default off): its sandbox maze is a demo, not the player's progress, and its own card owns
+  // the screen at the clear. No first-time card (e.g. "NEW COIN") may open over it (2026-12-18: the coin card covered the
+  // install button at 320x568). Not cached: the answer is re-read every call, so the host installs normally later.
+  if (isBrowserTutorialActive()) return null;
   const host = sceneHosts.get(scene);
   if (host === 'off') return null;
   if (host !== undefined) return host;

@@ -76,6 +76,9 @@ const HELP = 'src/ui/help/helpState.ts';
 // cards read every visible line from src/brand/authSurfaceCopy.ts (the approved copy matrix, outside the scan dirs),
 // so they have no rows here; tests/reset/auth-surface-copy-lint.test.ts fails on any of their text outside it.
 const PINNED_INVENTORY: readonly InventoryEntry[] = [
+  // Browser-tab tutorial card (`?lab=tutorial`, build default off, 2026-12-18): static pre-game copy before the Install gate.
+  { file: 'src/legacy-runtime/legacyBrowserTutorialLab.ts', literal: 'That is Mazer.', kind: 'static', route: 'tutorial card title (TUTORIAL_CARD_COPY); shown only while the tutorial lab is on' },
+  { file: 'src/legacy-runtime/legacyBrowserTutorialLab.ts', literal: 'Every maze after this one is new, and each one asks a little more of you.', kind: 'static', route: 'tutorial card lead (TUTORIAL_CARD_COPY); shown only while the tutorial lab is on' },
   // Help sheet (MAZER-ONB-001 family, `?lab=help`, build default off): the HELP_COPY table and the short answers.
   { file: HELP, literal: 'See every Guide tip, even the ones you have not met yet.', kind: 'static', route: 'Help "All tips" lede (the button moved from the Guide foot); shown only while the first-time Guide hides tips and the Help flag is on' },
   { file: HELP, literal: 'What do you need?', kind: 'static', route: 'Help home lede above the four topic tiles (redesign 1B); shown only while the Help flag is on' },

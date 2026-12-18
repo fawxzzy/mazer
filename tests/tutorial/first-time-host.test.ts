@@ -23,6 +23,7 @@ import {
   isLegacyFirstTimeBackstep,
   isLegacyFirstTimeCardSeenByHazardRecord,
   isLegacyFirstTimeWrapStep,
+  noteLegacyFirstTimeCoinTouch,
   noteLegacyFirstTimeStep,
   resolveLegacyFirstTimeAdjacentGate,
   resolveLegacyFirstTimeCardSpot,
@@ -38,6 +39,7 @@ import {
   type LegacyFirstTimeStepContext
 } from '../../src/legacy-runtime/legacyFirstTimeHost';
 import { createLegacyFirstTimeSession } from '../../src/legacy-runtime/legacyFirstTimeSession';
+import { resetBrowserTutorialHoldForTests, startBrowserTutorialHold } from '../../src/legacy-runtime/legacyBrowserTutorialHold';
 import { resolveShardTone, SHARD_TONE_REST, shardToneCss } from '../../src/render/shardLook';
 import type { LegacyInFlowNoticeHost } from '../../src/legacy-runtime/legacyInFlowNoticeHost';
 import { LEGACY_GUIDE_ROWS, resolveLegacyGuideHazardRow } from '../../src/legacy-runtime/legacyGuideContent';
@@ -1016,6 +1018,32 @@ describe('first-time host: flag and preview', () => {
     noteLegacyFirstTimeStep(scene as never, { x: 8, y: 3 }, { x: 0, y: 3 });
     expect(events.on).not.toHaveBeenCalled();
     expect(events.once).not.toHaveBeenCalled();
+    expect(reads).toEqual(['authSnapshot']);
+  });
+
+  it('browser-tab tutorial active (2026-12-18): no host, nothing read or registered, and the host installs normally after', () => {
+    // Regression: the "NEW COIN" card opened over the tutorial card and covered its install button at 320x568.
+    const reads: string[] = [];
+    const events = { on: vi.fn(), once: vi.fn(), off: vi.fn() };
+    const target = { mode: 'play', maze: { ...MAZE }, events, time: { now: 0 }, authSnapshot: null };
+    const scene = new Proxy(target, {
+      get: (obj, key) => {
+        if (typeof key === 'string') reads.push(key);
+        return (obj as Record<string | symbol, unknown>)[key];
+      }
+    });
+    startBrowserTutorialHold(() => {});
+    try {
+      armLegacyFirstTimeHost(scene as never);
+      noteLegacyFirstTimeStep(scene as never, { x: 0, y: 3 }, { x: 8, y: 3 });
+      noteLegacyFirstTimeCoinTouch(scene as never, 'coin-pickup');
+      expect(reads).toEqual([]);
+      expect(events.on).not.toHaveBeenCalled();
+    } finally {
+      resetBrowserTutorialHoldForTests();
+    }
+    // Not cached as "off": once the tutorial is gone the scene resolves its host the normal way (here: flag read).
+    armLegacyFirstTimeHost(scene as never);
     expect(reads).toEqual(['authSnapshot']);
   });
 
