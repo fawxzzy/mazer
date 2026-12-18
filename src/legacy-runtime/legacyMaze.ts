@@ -96,8 +96,9 @@ export interface LegacyMazeGenerationProfile {
   // seed-independent straight line: a single floor run on the center row
   // inside an all-wall border ring, start at one end and goal at the other.
   layout?: 'corridor';
-  // Level 1 redo (lab flag `?level1=`, legacyLevelOneShape.ts): the shape of a 'corridor' layout. Absent = the straight line.
-  corridorShape?: 'bend' | 'fork';
+  // Level 1 redo, option C (`?level1=bend` or the build default, legacyLevelOneShape.ts): the shape of a 'corridor'
+  // layout. Absent = the straight line.
+  corridorShape?: 'bend';
   // MAZER-GEN-021: when set (1..4), the carve is a planned JOURNEY instead of a random walk to random
   // checkpoints: the start sits in one end band of the board's long axis, the goal in the opposite end band
   // (far apart, on opposite halves of the cross axis), and this many legs of a serpentine route join them
@@ -439,7 +440,7 @@ export const normalizeLegacyMazeGenerationProfile = (
   // Only materialised when set, so every non-corridor profile keeps its
   // exact prior shape (no `layout` key at all).
   ...(profile?.layout === 'corridor' ? { layout: 'corridor' as const } : {}),
-  ...(profile?.layout === 'corridor' && (profile.corridorShape === 'bend' || profile.corridorShape === 'fork')
+  ...(profile?.layout === 'corridor' && profile.corridorShape === 'bend'
     ? { corridorShape: profile.corridorShape }
     : {}),
   // Same rule: only materialised for a valid budget level (2..LAST_BUDGET_LEVEL).
@@ -3194,22 +3195,20 @@ const createLegacyCorridorMaze = (
   width: number,
   height: number,
   seed: number,
-  shape: 'bend' | 'fork' | undefined = undefined
+  shape: 'bend' | undefined = undefined
 ): LegacyMazeSnapshot => {
   const grid = createEmptyGrid(width, height);
   const pathTiles: LegacyPoint[] = [];
   // Runs along the board's longer axis so a portrait board gets a tall line
   // (the long way up the screen) and a landscape or square board a wide one.
   // Square boards stay horizontal. Reading order: start at the top/left end.
-  // Level 1 redo (lab flag `?level1=bend|fork`): the same line, stepped over once, and for `fork` one dead-end nub.
-  // No flag = no `shape` = the straight line exactly as before (resolveLegacyCorridorShapeCells keeps it for 'straight').
+  // Level 1 redo, option C (`?level1=bend` or the build default, legacyLevelOneShape.ts): the same line, stepped over once.
+  // No shape = the straight line exactly as before (resolveLegacyCorridorShapeCells keeps it for 'straight').
   const shapeCells = resolveLegacyCorridorShapeCells(width, height, shape ?? 'straight');
   for (const cell of shapeCells.route) {
     grid[cell.y]![cell.x] = true;
     pathTiles.push({ x: cell.x, y: cell.y });
   }
-  const nubTiles: LegacyPoint[] = shapeCells.nub.map((cell) => ({ x: cell.x, y: cell.y }));
-  for (const cell of nubTiles) grid[cell.y]![cell.x] = true;
 
   const start = clonePoint(pathTiles[0]!);
   const goal = clonePoint(pathTiles[pathTiles.length - 1]!);
@@ -3248,7 +3247,7 @@ const createLegacyCorridorMaze = (
       checkpointTiles: [clonePoint(goal)],
       deadEndPrunedTiles: [],
       finalGoal: clonePoint(normalizedGoal),
-      pathTiles: [...pathTiles, ...nubTiles].map(clonePoint),
+      pathTiles: pathTiles.map(clonePoint),
       reinforcementShortcutTiles: [],
       shortcutTiles: [],
       sourceGoal: clonePoint(goal),
@@ -3258,7 +3257,7 @@ const createLegacyCorridorMaze = (
       topology: 'legacy-checkpoint-path-builder',
       requestedCheckpoints: 1,
       acceptedCheckpoints: 1,
-      pathTiles: pathTiles.length + nubTiles.length,
+      pathTiles: pathTiles.length,
       wallArrayEntries: 0,
       backtracks: 0,
       exhaustedCheckpoints: true,
