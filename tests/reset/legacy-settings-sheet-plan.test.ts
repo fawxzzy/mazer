@@ -489,3 +489,31 @@ describe('settings row description rule (MAZER-UI-026)', () => {
     expect(missing.description).toBeUndefined();
   });
 });
+
+describe('Colour-blind mode row (MAZER-A11Y-001, default-off lab)', () => {
+  const ids = (context: 'menu' | 'pause', colourBlindRow?: boolean) => (
+    buildLegacySettingsSheetModel(context, { colourBlindRow }).sections.find((s) => s.id === 'settings')!.rows.map((r) => r.id)
+  );
+  test('absent unless the lab asks for it: the shipping group is untouched in both sheets', () => {
+    for (const context of ['menu', 'pause'] as const) {
+      expect(ids(context)).toEqual(['reduce-motion', 'haptics', 'floating-anchor', 'dark-mode']);
+      expect(ids(context, false)).toEqual(['reduce-motion', 'haptics', 'floating-anchor', 'dark-mode']);
+    }
+  });
+  test('present as the last Settings row in both sheets when asked, with a description inside the limit', () => {
+    for (const context of ['menu', 'pause'] as const) {
+      expect(ids(context, true)).toEqual(['reduce-motion', 'haptics', 'floating-anchor', 'dark-mode', 'colour-blind']);
+    }
+    const row = buildLegacySettingsSheetModel('menu', { colourBlindRow: true }).sections.find((s) => s.id === 'settings')!.rows
+      .find((r) => r.id === 'colour-blind') as LegacySettingsSettingRowModel;
+    expect(row.settingKey).toBe('colourBlind');
+    expect(row.description.length).toBeGreaterThan(0);
+    expect(row.description.length).toBeLessThanOrEqual(LEGACY_SETTINGS_DESCRIPTION_MAX_CHARS);
+  });
+  test('the plan carries the row through and every row still fits the phone viewports', () => {
+    for (const vp of LEGACY_SETTINGS_PLAN_VIEWPORTS) {
+      const plan = buildLegacySettingsSheetPlan({ context: 'menu', width: vp.width, height: vp.height, colourBlindRow: true });
+      expect(plan.items.some((i) => i.model.id === 'colour-blind')).toBe(true);
+    }
+  });
+});

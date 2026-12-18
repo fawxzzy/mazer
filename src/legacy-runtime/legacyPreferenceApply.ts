@@ -13,11 +13,14 @@ export const LEGACY_PREFERENCE_RELOAD_MIN_MS = 30_000;
 export interface LegacyPulledPreferenceEffects {
   readonly anchor: boolean;
   readonly dark: boolean;
+  /** Colour-blind mode is applied at boot like the theme, so a pulled change reloads too. */
+  readonly colourBlind: boolean;
 }
 
 export const resolveLegacyPulledPreferenceEffects = (names: readonly LegacyPreferenceName[]): LegacyPulledPreferenceEffects => ({
   anchor: names.includes('anchor'),
-  dark: names.includes('dark')
+  dark: names.includes('dark'),
+  colourBlind: names.includes('cb')
 });
 
 /**

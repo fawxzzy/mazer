@@ -19,6 +19,8 @@ poll and notify), `legacyPreferenceApply.ts` (what a pulled change does).
 | Rating prompt rated | `pref.rated` at revision 1 | Grow-only flag: once rated anywhere, rated everywhere. |
 | Rating prompt dismissed level | `pref.rdis`, revision = level (clamped to 1000) | Max wins. |
 | Shard unlock notice seen | `pref.shard` at revision 1 | Grow-only flag. |
+| Colour-blind mode (lab) | `pref.cb.g<generation>.<on\|off>` | Same as dark mode; default `off`. Same marker channel, no SQL. |
+| Colour-blind question asked | `pref.cbask` at revision 1 | Grow-only flag: answered anywhere, never asked again. |
 
 First sign-in merge (deterministic, no data loss): with no kept base for this account on this device, the account wins where
 it holds a value; otherwise a non-default device value is pushed up. Later syncs: a local change since the last agreement
@@ -42,6 +44,8 @@ setting marker can never be mistaken for a guide or "met" marker. Pinned by test
 | `mazer.last-mode.v1` (auth-scoped) | legacyMenuModeFollow.ts | Last played mode | **Account (new)** | Per signed-in user on the device. |
 | `mazer.ratingPrompt.v1:<userId>` | legacyRatingPrompt.ts | Rated flag, dismissed level | **Account (new)** | Unreadable record is never overwritten. |
 | `mazer.shard.unlock-notice.seen.v1` | legacyShardNoticeStore.ts | Shard notice seen | **Account (new)** | See risks in the PR body. |
+| `mazer.colour-blind.v1` | legacyColourBlindPreference.ts | Colour-blind mode on/off | **Account (new, lab-gated)** | Pulled change reloads the page once (palette is read at boot), the same bounded reload as dark mode. Device key, not user-scoped: a second account on one device inherits it. |
+| `mazer.colour-blind-asked.v1` | legacyColourBlindPreference.ts | Post-sign-in question answered | **Account (new, lab-gated)** | Same device-key caveat. |
 | `mazer.prefsync.v1:user:<id>` | legacyPreferenceSync.ts | Per-account agreement base | Device | Bookkeeping for the merge; never synced. |
 | `mazer.prefsync.reload.v1` (sessionStorage) | legacyPreferenceApply.ts | Reload guard | Device | Session only. |
 | `mazer.coins.v1`, `mazer.coins.sync.v1` | legacyCoinStore.ts, legacyCoinSync.ts | Coins and their sync state | Account (already) | RPC `mazer_coin_sync_v1`. |

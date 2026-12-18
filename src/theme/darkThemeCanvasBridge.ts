@@ -20,7 +20,7 @@ import { isCosmeticColourScopeActive } from './cosmeticScope';
 import { mazerThemes, sourceRoles, type MazerThemeTokens } from './themes';
 import { listCssCustomProperties } from './tokens';
 
-type Rgb = [number, number, number];
+export type Rgb = [number, number, number];
 
 const hexToRgb = (hex: string): Rgb => {
   const h = hex.replace('#', '');
@@ -59,6 +59,48 @@ export interface ThemeColorMapper {
   mapRgb(rgb: Rgb): Rgb;
   mapCss(value: string): string;
 }
+
+/**
+ * Wrap an rgb mapper with the CSS-string parsing (hex, rgb(), rgba(), white, black) the canvas boundary needs. Shared by
+ * the dark theme and the colour-blind palettes (src/theme/colourBlind) so both read colour strings identically.
+ */
+export const createCssColorMapper = (mapRgb: (rgb: Rgb) => Rgb): ThemeColorMapper => {
+  const cssCache = new Map<string, string>();
+  const mapCss = (value: string): string => {
+    const hit = cssCache.get(value);
+    if (hit !== undefined) return hit;
+    const v = value.trim().toLowerCase();
+    let rgb: Rgb | null = null;
+    let alpha: number | null = null;
+    let m: RegExpExecArray | null;
+    if ((m = /^#([0-9a-f]{3,4})$/.exec(v))) {
+      rgb = [0, 1, 2].map((i) => parseInt(m![1][i] + m![1][i], 16)) as Rgb;
+      if (m[1].length === 4) alpha = parseInt(m[1][3] + m[1][3], 16) / 255;
+    } else if ((m = /^#([0-9a-f]{6})([0-9a-f]{2})?$/.exec(v))) {
+      rgb = hexToRgb(m[1]);
+      if (m[2]) alpha = parseInt(m[2], 16) / 255;
+    } else if ((m = /^rgba?\(([^)]+)\)$/.exec(v))) {
+      const parts = m[1].split(/[\s,/]+/).filter(Boolean).map(Number);
+      if (parts.length >= 3 && parts.slice(0, 3).every(Number.isFinite)) {
+        rgb = [parts[0], parts[1], parts[2]];
+        if (parts.length >= 4 && Number.isFinite(parts[3])) alpha = parts[3];
+      }
+    } else if (v === 'white') {
+      rgb = [255, 255, 255];
+    } else if (v === 'black') {
+      rgb = [0, 0, 0];
+    }
+    let out = value;
+    if (rgb) {
+      const [r, g, b] = mapRgb(rgb);
+      out = alpha === null || alpha >= 1 ? toHex([r, g, b]) : `rgba(${r},${g},${b},${alpha})`;
+    }
+    if (cssCache.size > 50000) cssCache.clear();
+    cssCache.set(value, out);
+    return out;
+  };
+  return { mapRgb, mapCss };
+};
 
 export const createThemeColorMapper = (tokens: MazerThemeTokens): ThemeColorMapper => {
   const t = Object.fromEntries(Object.entries(tokens).map(([k, v]) => [k, hexToRgb(v)])) as Record<keyof MazerThemeTokens, Rgb>;
@@ -119,44 +161,14 @@ export const createThemeColorMapper = (tokens: MazerThemeTokens): ThemeColorMapp
     cache.set(key, rounded);
     return rounded;
   };
-  const cssCache = new Map<string, string>();
-  const mapCss = (value: string): string => {
-    const hit = cssCache.get(value);
-    if (hit !== undefined) return hit;
-    const v = value.trim().toLowerCase();
-    let rgb: Rgb | null = null;
-    let alpha: number | null = null;
-    let m: RegExpExecArray | null;
-    if ((m = /^#([0-9a-f]{3,4})$/.exec(v))) {
-      rgb = [0, 1, 2].map((i) => parseInt(m![1][i] + m![1][i], 16)) as Rgb;
-      if (m[1].length === 4) alpha = parseInt(m[1][3] + m[1][3], 16) / 255;
-    } else if ((m = /^#([0-9a-f]{6})([0-9a-f]{2})?$/.exec(v))) {
-      rgb = hexToRgb(m[1]);
-      if (m[2]) alpha = parseInt(m[2], 16) / 255;
-    } else if ((m = /^rgba?\(([^)]+)\)$/.exec(v))) {
-      const parts = m[1].split(/[\s,/]+/).filter(Boolean).map(Number);
-      if (parts.length >= 3 && parts.slice(0, 3).every(Number.isFinite)) {
-        rgb = [parts[0], parts[1], parts[2]];
-        if (parts.length >= 4 && Number.isFinite(parts[3])) alpha = parts[3];
-      }
-    } else if (v === 'white') {
-      rgb = [255, 255, 255];
-    } else if (v === 'black') {
-      rgb = [0, 0, 0];
-    }
-    let out = value;
-    if (rgb) {
-      const [r, g, b] = mapRgb(rgb);
-      out = alpha === null || alpha >= 1 ? toHex([r, g, b]) : `rgba(${r},${g},${b},${alpha})`;
-    }
-    if (cssCache.size > 50000) cssCache.clear();
-    cssCache.set(value, out);
-    return out;
-  };
-  return { mapRgb, mapCss };
+  return createCssColorMapper(mapRgb);
 };
 
-const recolourImage = (mapper: ThemeColorMapper, source: CanvasImageSource): HTMLCanvasElement | null => {
+const recolourImage = (
+  mapper: ThemeColorMapper,
+  source: CanvasImageSource,
+  rawDrawImage: CanvasRenderingContext2D['drawImage']
+): HTMLCanvasElement | null => {
   const w = (source as HTMLImageElement).naturalWidth || (source as ImageBitmap).width;
   const h = (source as HTMLImageElement).naturalHeight || (source as ImageBitmap).height;
   if (!w || !h) return null;
@@ -178,8 +190,6 @@ const recolourImage = (mapper: ThemeColorMapper, source: CanvasImageSource): HTM
   ctx.putImageData(img, 0, 0);
   return canvas;
 };
-
-let rawDrawImage: CanvasRenderingContext2D['drawImage'] | null = null;
 
 /** The slice of Phaser's Graphics prototype the bridge patches (passed in so this module never imports Phaser). */
 export interface ThemeGraphicsPrototype {
@@ -222,12 +232,13 @@ export const patchThemedGraphicsPrototype = (
   };
 };
 
-export const installDarkThemeCanvasBridge = (
-  themeId: keyof typeof mazerThemes,
-  graphicsProto?: ThemeGraphicsPrototype
-): void => {
-  const tokens = mazerThemes[themeId];
-  const mapper = createThemeColorMapper(tokens);
+/**
+ * Patch the 2D canvas (fillStyle, strokeStyle, shadowColor, gradient stops, file bitmaps) and, when given, Phaser's
+ * Graphics so every colour passes through `mapper`. Used by the dark theme below and by the colour-blind palettes
+ * (src/theme/colourBlind): installs stack, each one wrapping what is already patched, and each keeps its own
+ * `rawDrawImage` so two bridges never call each other's bitmap wrapper in a loop.
+ */
+export const installCanvasColourMapper = (mapper: ThemeColorMapper, graphicsProto?: ThemeGraphicsPrototype): void => {
   const proto = CanvasRenderingContext2D.prototype;
   if (graphicsProto) patchThemedGraphicsPrototype(graphicsProto, mapper);
   for (const prop of ['fillStyle', 'strokeStyle', 'shadowColor'] as const) {
@@ -244,7 +255,7 @@ export const installDarkThemeCanvasBridge = (
   CanvasGradient.prototype.addColorStop = function addThemedColorStop(offset: number, color: string) {
     return addColorStop.call(this, offset, passThrough() ? color : mapper.mapCss(color));
   };
-  rawDrawImage = proto.drawImage;
+  const rawDrawImage = proto.drawImage;
   const themed = new WeakMap<object, HTMLCanvasElement | null>();
   proto.drawImage = function drawThemedImage(this: CanvasRenderingContext2D, source: CanvasImageSource, ...rest: number[]) {
     let src: CanvasImageSource = source;
@@ -253,13 +264,23 @@ export const installDarkThemeCanvasBridge = (
     if (isFileBitmap && !passThrough()) {
       let canvas = themed.get(source as object);
       if (canvas === undefined) {
-        try { canvas = recolourImage(mapper, source); } catch { canvas = null; }
+        try { canvas = recolourImage(mapper, source, rawDrawImage); } catch { canvas = null; }
         themed.set(source as object, canvas);
       }
       if (canvas) src = canvas;
     }
     return (rawDrawImage as (...a: unknown[]) => void).call(this, src, ...rest);
   } as CanvasRenderingContext2D['drawImage'];
+
+};
+
+export const installDarkThemeCanvasBridge = (
+  themeId: keyof typeof mazerThemes,
+  graphicsProto?: ThemeGraphicsPrototype
+): void => {
+  const tokens = mazerThemes[themeId];
+  const mapper = createThemeColorMapper(tokens);
+  installCanvasColourMapper(mapper, graphicsProto);
 
   // DOM surfaces: the token custom properties, the page background and the browser chrome colour.
   const root = document.documentElement;

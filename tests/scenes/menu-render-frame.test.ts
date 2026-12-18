@@ -2591,7 +2591,7 @@ const createFrameHarness = (overrides: Record<string, unknown> = {}) => {
     ...overrides
   };
   const noops = [
-    'syncLegacyAuthGateLoadingScreen', 'syncLegacyAuthOpeningTimeout', 'recordRuntimeFrame', 'consumePendingMazerAccountAction', 'syncLegacyRatingPrompt', 'syncLegacyPreferences',
+    'syncLegacyAuthGateLoadingScreen', 'syncLegacyAuthOpeningTimeout', 'recordRuntimeFrame', 'consumePendingMazerAccountAction', 'syncLegacyRatingPrompt', 'syncLegacyColourBlindPrompt', 'syncLegacyPreferences',
     'expireLegacyPlayerMessages', 'drawLegacyPlayerMessageToast', 'updateStars', 'advanceLegacyOverlayScrollMomentum',
     'holdLegacyPlayMazeLifecycleDuringPause', 'updateLegacyFlowFeedback', 'advanceLegacyMenuStaticDrawStage',
     'releaseLegacyGenerationInputLockIfStuck', 'isLegacyMenuBuildPrerollActive', 'hasLegacyPlayTrailPulsePendingFrame',
