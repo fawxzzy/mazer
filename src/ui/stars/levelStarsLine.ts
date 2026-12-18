@@ -20,6 +20,11 @@ export interface LevelStarsLineProps {
   readonly leftPx: number;
   readonly topPx: number;
   readonly heightPx: number;
+  /**
+   * Right edge (px) the long form must stay left of: the pause-screen header controls ("?", sound, close) start just
+   * right of centre. When the long form would cross it, the short form is drawn instead (390 px phones, 2026-12-18).
+   */
+  readonly maxRightPx?: number;
 }
 
 export interface LevelStarsLineHandle {
@@ -45,23 +50,33 @@ export const mountLevelStarsLine = (initial: LevelStarsLineProps, ownerDocument:
   root.setAttribute('role', 'status');
   let last = '';
 
+  let lastProps = initial;
+  const fits = (props: LevelStarsLineProps): boolean =>
+    props.maxRightPx === undefined || !root.isConnected || root.getBoundingClientRect().right <= props.maxRightPx;
+
   const update = (props: LevelStarsLineProps): void => {
     const key = JSON.stringify(props);
     if (key === last) return;
     last = key;
+    lastProps = props;
+    render(props, props.short);
+    if (!props.short && !fits(props)) render(props, true);
+  };
+
+  const render = (props: LevelStarsLineProps, short: boolean): void => {
     root.style.left = `${Math.max(0, Math.round(props.leftPx))}px`;
     root.style.top = `${Math.max(0, Math.round(props.topPx))}px`;
     root.style.height = `${Math.max(0, Math.round(props.heightPx))}px`;
     root.setAttribute('aria-label', props.label);
-    root.classList.toggle('is-short', props.short);
-    const level = span(ownerDocument, `${LEVEL_STARS_LINE_CLASS}__level`, props.short ? `L${props.level}` : `Level ${props.level}`);
+    root.classList.toggle('is-short', short);
+    const level = span(ownerDocument, `${LEVEL_STARS_LINE_CLASS}__level`, short ? `L${props.level}` : `Level ${props.level}`);
     level.setAttribute('aria-hidden', 'true');
     const stars = span(ownerDocument, `${LEVEL_STARS_LINE_CLASS}__stars`);
     stars.setAttribute('aria-hidden', 'true');
     const filled = Math.max(0, Math.min(3, Math.trunc(props.best)));
     for (let i = 0; i < 3; i += 1) stars.append(span(ownerDocument, `${LEVEL_STARS_LINE_CLASS}__star${i < filled ? ' is-on' : ''}`, '★'));
     const parts: HTMLElement[] = [level, stars];
-    if (!props.short && filled > 0) parts.push(span(ownerDocument, `${LEVEL_STARS_LINE_CLASS}__best`, 'best'));
+    if (!short && filled > 0) parts.push(span(ownerDocument, `${LEVEL_STARS_LINE_CLASS}__best`, 'best'));
     parts.push(span(ownerDocument, `${LEVEL_STARS_LINE_CLASS}__bar`, '|'));
     parts.push(span(ownerDocument, `${LEVEL_STARS_LINE_CLASS}__total`, `★ ${Math.max(0, Math.trunc(props.total))}`));
     for (const part of parts.slice(2)) part.setAttribute('aria-hidden', 'true');
@@ -70,6 +85,8 @@ export const mountLevelStarsLine = (initial: LevelStarsLineProps, ownerDocument:
 
   update(initial);
   ownerDocument.body.append(root);
+  // The first measure needs the element in the page.
+  if (!lastProps.short && !fits(lastProps)) render(lastProps, true);
   return {
     element: root,
     update,

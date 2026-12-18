@@ -34,6 +34,9 @@ import { designTokens } from '../theme/tokens';
 
 export const LEVEL_STARS_NOTICE_KEY = 'level-stars';
 /** How long the level-end card stays up (it also closes on the next level's first move). */
+/** Gap (px) the pause line keeps from the centre, where the pause header controls begin. */
+export const LEVEL_STARS_LINE_CONTROL_GAP_PX = 8;
+
 export const LEVEL_STARS_CARD_MS = 3200;
 /** Card top when no header has been seen yet (CSS px). */
 const FALLBACK_CARD_TOP_PX = 106;
@@ -215,7 +218,9 @@ export class LevelStarsPresenter {
       label: line.label,
       leftPx: slot.frame.left,
       topPx: slot.frame.top,
-      heightPx: slot.frame.size
+      heightPx: slot.frame.size,
+      // The pause header controls start right of centre (measured: "?" at 168 px on 320, 207 px on 390).
+      maxRightPx: Math.round(header.width / 2) - LEVEL_STARS_LINE_CONTROL_GAP_PX
     };
   }
 

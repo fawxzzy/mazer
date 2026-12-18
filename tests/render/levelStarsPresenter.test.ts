@@ -167,3 +167,50 @@ describe('source pins', () => {
     expect(notice).toContain('of 3 stars');
   });
 });
+
+describe('pause line fit (390 px overlap with the pause "?" control, 2026-12-18)', () => {
+  // Minimal fake document: the long form is 172 px wide, the short form 99 px (measured in Chrome at 390 / 320).
+  const fakeDoc = () => {
+    const make = (tag: string): Record<string, unknown> => {
+      const el: Record<string, unknown> & { children: Record<string, unknown>[]; attrs: Map<string, string> } = {
+        tagName: tag, className: '', textContent: '', children: [], attrs: new Map(), dataset: {}, style: {}, isConnected: false
+      } as never;
+      const classes = new Set<string>();
+      el.classList = { toggle: (n: string, on: boolean) => { if (on) classes.add(n); else classes.delete(n); }, contains: (n: string) => classes.has(n) };
+      el.setAttribute = (k: string, v: string) => { el.attrs.set(k, v); };
+      el.getAttribute = (k: string) => el.attrs.get(k) ?? null;
+      el.append = (...c: Record<string, unknown>[]) => { el.children.push(...c); };
+      el.replaceChildren = (...c: Record<string, unknown>[]) => { el.children.splice(0, el.children.length, ...c); };
+      el.remove = () => undefined;
+      el.getBoundingClientRect = () => {
+        const left = Number.parseInt(String((el.style as Record<string, string>).left ?? '0'), 10);
+        return { right: left + (classes.has('is-short') ? 99 : 172) };
+      };
+      return el;
+    };
+    const body = make('body');
+    body.append = (root: Record<string, unknown>) => { root.isConnected = true; };
+    return { createElement: make, body } as unknown as Document;
+  };
+  const base: LevelStarsLineProps = { level: 5, best: 3, total: 3, short: false, label: 'x', leftPx: 39, topPx: 13, heightPx: 36 };
+  const text = (el: HTMLElement) => (el as unknown as { children: { textContent: string }[] }).children.map((c) => c.textContent).join(' ');
+
+  test('the long form falls back to the short form when it would cross the pause controls', async () => {
+    const { mountLevelStarsLine } = await import('../../src/ui/stars/levelStarsLine');
+    const line = mountLevelStarsLine({ ...base, maxRightPx: 187 }, fakeDoc());
+    expect(text(line.element)).toContain('L5');
+    expect(text(line.element)).not.toContain('best');
+    line.update({ ...base, maxRightPx: 400 });
+    expect(text(line.element)).toContain('Level 5');
+    expect(text(line.element)).toContain('best');
+  });
+
+  test('the presenter keeps the line left of the centre, where the pause controls begin', async () => {
+    const { presenter, lines, install } = build();
+    install(13);
+    presenter.frame({ header, pauseView: true, overlayUp: true, reducedMotion: false });
+    await flush();
+    presenter.frame({ header, pauseView: true, overlayUp: true, reducedMotion: false });
+    expect(lines.at(-1)!.maxRightPx).toBe(187);
+  });
+});
