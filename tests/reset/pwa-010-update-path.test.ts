@@ -624,7 +624,10 @@ describe('idle prefetch of the lazy chunks (PWA-010 follow-up)', () => {
       [`${srcRoot.replace(/\\/g, '/')}/ui/daily/dailyLabMount`]: 'daily lab screen (lab only, default off, load failure caught)',
       // Browser-tab tutorial lab (default off): loaded at boot, before any deploy can rename it; a failed load shows the
       // install gate instead (browserTutorialBoot.ts).
-      [`${srcRoot.replace(/\\/g, '/')}/render/browserTutorialOverlay`]: 'browser tutorial lab (boot-time load, default off, failure shows the gate)'
+      [`${srcRoot.replace(/\\/g, '/')}/render/browserTutorialOverlay`]: 'browser tutorial lab (boot-time load, default off, failure shows the gate)',
+      // Star ratings pause line (`?stars=on`, default off): prefetching would cost every player bytes. A failed load is
+      // caught in levelStarsPresenter (the line is optional; the card and rating still work).
+      [`${srcRoot.replace(/\\/g, '/')}/ui/stars/levelStarsLine`]: 'stars pause line (preview only, default off, load failure caught)'
     };
     const walk = (dir: string): string[] => readdirSync(dir, { withFileTypes: true }).flatMap((entry) => (
       entry.isDirectory() ? walk(join(dir, entry.name)) : /\.tsx?$/.test(entry.name) ? [join(dir, entry.name)] : []
