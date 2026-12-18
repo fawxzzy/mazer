@@ -14,6 +14,7 @@ import { createLegacyAccountSyncSupabaseTransport, type LegacyAccountSyncTranspo
 import { createLegacyAccountCoinStore, getLegacyCoinAccountSync, listLegacyCoinAccountSyncs } from './legacyCoinSync';
 import { createLegacyCoinStore, type CoinStoreStorage, type LegacyCoinStore } from './legacyCoinStore';
 import { getLegacyFirstTimeAccountSync, listLegacyFirstTimeAccountSyncs, type LegacyFirstTimeAccountSync } from './legacyFirstTimeSync';
+import { getLegacyMailAccountSync, listLegacyMailAccountSyncs, type LegacyMailAccountSync } from './legacyMailSync';
 import { isLegacyRemoteAccountProviderEligible, isLegacyRemoteProgressionEnabled } from './legacyRemoteProgression';
 import type { LegacyAuthSessionSnapshot } from './legacyAuth';
 import type { TutorialStorage } from '../tutorial/tutorialAckStore';
@@ -66,6 +67,7 @@ const listenForOnline = (): void => {
   window.addEventListener('online', () => {
     for (const sync of listLegacyCoinAccountSyncs()) void sync.sync();
     for (const sync of listLegacyFirstTimeAccountSyncs()) sync.schedule();
+    for (const sync of listLegacyMailAccountSyncs()) sync.schedule();
   });
 };
 
@@ -96,4 +98,17 @@ export const resolveLegacyFirstTimeAccountSync = (
   if (userId === null || !input.storage || input.scope !== `user:${userId}`) return null;
   listenForOnline();
   return getLegacyFirstTimeAccountSync(userId, input.storage, transportFactory);
+};
+
+/**
+ * The Mail read-state sync for an eligible signed-in player, else null (guests, preview, sync off: no network, the
+ * device marker is used exactly as before). `scope` is the Mail marker scope, which is the bare account id.
+ */
+export const resolveLegacyMailAccountSync = (
+  input: LegacyAccountSyncGateInput & { readonly scope: string | null }
+): LegacyMailAccountSync | null => {
+  const userId = resolveLegacyAccountSyncUserId(input);
+  if (userId === null || input.scope !== userId) return null;
+  listenForOnline();
+  return getLegacyMailAccountSync(userId, transportFactory);
 };

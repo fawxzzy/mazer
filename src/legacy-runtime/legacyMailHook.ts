@@ -12,12 +12,22 @@ import { createMailSource, loadBundledUpdateCatalog, type MailSource } from '../
 import type { MailMountHandle, MailMountOptions } from '../ui/mail/mailMount';
 import type { MailUpdateEntry } from '../ui/mail/mailTypes';
 import { markUpdatePulsed, pendingPulseEntry } from '../ui/mail/mailUnread';
+import { resolveLegacyMailAccountSync } from './legacyAccountSync';
+import type { LegacyAuthSessionSnapshot } from './legacyAuth';
+import type { LegacyMailAccountSync } from './legacyMailSync';
 
 export interface MenuMailHookDeps {
   /** The unread state or the sheet's open state changed: the scene marks its UI dirty so the Menu redraws. */
   onChanged: () => void;
   /** Account id for a signed-in player, null for a guest (read on every access). */
   getScope: () => string | null;
+  /**
+   * Account sync gate input (MAZER-DATA-013), read on every access: the auth snapshot and whether this run is a Level
+   * Preview. Absent or an ineligible session = the device marker alone, no network (guests, preview, `?accountSync=off`).
+   */
+  getSyncGate?: () => { readonly snapshot: Pick<LegacyAuthSessionSnapshot, 'status' | 'userId'> | null; readonly preview: boolean };
+  /** Test seam: replaces the gate + sync lookup (asked with the current Mail scope). */
+  resolveSync?: (scope: string | null) => LegacyMailAccountSync | null;
   isDarkTheme?: () => boolean;
   prefersReducedMotion?: () => boolean;
   /** Test seam: replaces the catalog dynamic import. */
@@ -44,9 +54,32 @@ export interface MenuMailHook {
 }
 
 export const createMenuMailHook = (deps: MenuMailHookDeps): MenuMailHook => {
+  // Account sync (MAZER-DATA-013): the marker is written on the device first; a signed-in account also pushes it and pulls
+  // the account's (per-field maximum). Resolved lazily so a late sign-in or sign-out switches accounts without a rebuild.
+  let account: LegacyMailAccountSync | null = null;
+  let unsubscribeAccount: (() => void) | null = null;
+  const accountSync = (): LegacyMailAccountSync | null => {
+    let next: LegacyMailAccountSync | null = null;
+    try {
+      const scope = deps.getScope();
+      if (deps.resolveSync) next = deps.resolveSync(scope);
+      else if (deps.getSyncGate) next = resolveLegacyMailAccountSync({ ...deps.getSyncGate(), scope });
+    } catch {
+      next = null;
+    }
+    if (next !== account) {
+      unsubscribeAccount?.();
+      unsubscribeAccount = null;
+      account = next;
+      // Another device read mail: the pull raised the local marker, so the Menu recomputes (the envelope can clear).
+      if (next !== null && !destroyed) unsubscribeAccount = next.subscribe(() => { if (!destroyed) void recompute(); });
+    }
+    return account;
+  };
   const source: MailSource = createMailSource({
     getScope: deps.getScope,
-    loadCatalog: deps.loadCatalog ?? loadBundledUpdateCatalog
+    loadCatalog: deps.loadCatalog ?? loadBundledUpdateCatalog,
+    onSeenSaved: () => { accountSync()?.schedule(); }
   });
   let unread = false;
   let catalog: readonly MailUpdateEntry[] = [];
@@ -70,6 +103,7 @@ export const createMenuMailHook = (deps: MenuMailHookDeps): MenuMailHook => {
       pulseDecided = false;
       pulseStartMs = null;
       void recompute();
+      accountSync()?.schedule();
     }
   };
 
@@ -126,9 +160,14 @@ export const createMenuMailHook = (deps: MenuMailHookDeps): MenuMailHook => {
     activate: () => {
       destroyed = false;
       void recompute();
+      // The Menu is up: pull the account's markers (and push this device's) once, throttled.
+      accountSync()?.schedule();
     },
     destroy: () => {
       destroyed = true;
+      unsubscribeAccount?.();
+      unsubscribeAccount = null;
+      account = null;
       const current = handle;
       open = false;
       handle = null;

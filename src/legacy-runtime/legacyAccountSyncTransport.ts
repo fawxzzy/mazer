@@ -17,8 +17,14 @@ import { getLegacyAuthClient } from './legacyAuth';
 export const LEGACY_COIN_SYNC_RPC = 'mazer_coin_sync_v1';
 export const LEGACY_COIN_STATE_RPC = 'mazer_coin_state_v1';
 export const LEGACY_SEEN_SYNC_RPC = 'mazer_seen_sync_v1';
+/** Mail read-state sync (MAZER-DATA-013): proposed in docs/ops/sql-proposals/mazer-mail-state-20261217, not applied until Zac's box. */
+export const LEGACY_MAIL_STATE_SYNC_RPC = 'mazer_mail_state_sync_v1';
 
-export type LegacyAccountSyncRpcName = typeof LEGACY_COIN_SYNC_RPC | typeof LEGACY_COIN_STATE_RPC | typeof LEGACY_SEEN_SYNC_RPC;
+export type LegacyAccountSyncRpcName =
+  | typeof LEGACY_COIN_SYNC_RPC
+  | typeof LEGACY_COIN_STATE_RPC
+  | typeof LEGACY_SEEN_SYNC_RPC
+  | typeof LEGACY_MAIL_STATE_SYNC_RPC;
 
 export interface LegacyAccountSyncRpcError {
   readonly code?: string;

@@ -2054,6 +2054,7 @@ export class MenuScene extends Phaser.Scene {
   private readonly frontDoorMailCloseEdge = createSurfaceCloseEdge();
   private readonly mailHook = createMenuMailHook({
     getScope: () => (this.authSnapshot.status === 'authenticated' ? this.authSnapshot.userId : null),
+    getSyncGate: () => ({ preview: this.levelPreviewLevel !== null, snapshot: this.authSnapshot }), // MAZER-DATA-013 account sync
     isDarkTheme: () => this.darkModeEnabled,
     onChanged: () => {
       this.uiDirty = true;

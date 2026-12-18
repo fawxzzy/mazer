@@ -28,6 +28,8 @@ export interface MailSourceOptions {
   /** Loads the catalog; the real one is a dynamic import of bundledUpdateCatalog (a test passes a fake). */
   readonly loadCatalog: () => Promise<readonly MailUpdateEntry[]>;
   readonly listCaseMessages?: () => Promise<readonly MailCaseMessage[]>;
+  /** The seen marker was written (a read, a clear, a pulse): the account sync asks for a push. Never throws into Mail. */
+  readonly onSeenSaved?: () => void;
 }
 
 export const createMailSource = (options: MailSourceOptions): MailSource => {
@@ -40,6 +42,13 @@ export const createMailSource = (options: MailSourceOptions): MailSource => {
       return null;
     }
   };
+  const seenSaved = (): void => {
+    try {
+      options.onSeenSaved?.();
+    } catch {
+      // The sync is best effort; a failure there never reaches Mail.
+    }
+  };
   return {
     clearUpdates: (ids) => {
       const cleared = addMailCleared(scope(), ids);
@@ -49,6 +58,7 @@ export const createMailSource = (options: MailSourceOptions): MailSource => {
         seen = markUpdateSeen(seen, id);
       }
       writeMailSeen(scope(), seen);
+      seenSaved();
       return cleared;
     },
     getCleared: () => readMailCleared(scope()),
@@ -65,7 +75,11 @@ export const createMailSource = (options: MailSourceOptions): MailSource => {
       }).finally(() => { pending = null; });
       return pending;
     },
-    saveSeen: (next) => writeMailSeen(scope(), next)
+    saveSeen: (next) => {
+      const saved = writeMailSeen(scope(), next);
+      seenSaved();
+      return saved;
+    }
   };
 };
 
