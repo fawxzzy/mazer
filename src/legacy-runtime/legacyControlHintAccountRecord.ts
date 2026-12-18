@@ -61,14 +61,18 @@ export const createLegacyControlHintAccountRecord = (
   onSaved: () => void
 ): LegacyControlHintRecord => {
   // The presenter asks every poll: look at the old device ack once per page (it never gains one while this build runs).
+  // Adoption runs BEFORE the store answers, even when the marker is already there (synced from another device): markSeen
+  // is idempotent, and the adopted flag must be set on every device holding the old ack, or a later Reset / Show tips
+  // again here would re-adopt it and cancel the replay (and push the marker back to the other devices). Review 2026-12-18.
   let adoptTried = false;
   return {
     isSeen: (cls) => {
       try {
-        if (store.isSeen(markerRef(cls))) return true;
-        if (adoptTried || !deviceStorage) return false;
-        adoptTried = true;
-        return adoptLegacyControlHintDeviceAck(deviceStorage, store, cls);
+        if (!adoptTried && deviceStorage) {
+          adoptTried = true;
+          adoptLegacyControlHintDeviceAck(deviceStorage, store, cls);
+        }
+        return store.isSeen(markerRef(cls));
       } catch {
         return false;
       }

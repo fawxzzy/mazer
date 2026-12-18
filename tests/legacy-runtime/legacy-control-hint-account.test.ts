@@ -287,6 +287,31 @@ describe('migration of the old per-device ack', () => {
     expect(afterReload.isSeen('keys')).toBe(false);
   });
 
+  it('adopts even when another device already synced the marker, so a later Reset / Show tips again still replays here', async () => {
+    // Review finding 2026-12-18: the store answered true first, adoption never ran, the flag was never set, and the
+    // replay was cancelled on this device (and pushed back to the others) by a late re-adoption of the old ack.
+    const storage = ackedDevice();
+    const server = fakeSeenServer();
+    const b = device(server);
+    b.record.markSeen('touch');
+    await b.sync.sync();
+    const a = device(server, Object.fromEntries(storage.map));
+    await a.sync.sync();
+    expect(a.record.isSeen('touch')).toBe(true); // seen via B's marker
+    expect(a.storage.map.get(LEGACY_CONTROL_HINT_ADOPTED_KEY)).toBe('touch'); // and the old ack is spent anyway
+
+    a.reset();
+    await a.sync.sync();
+    await b.sync.sync();
+    // A fresh page on A: the old device ack must not come back as seen, so the replay happens here...
+    const afterReload = createLegacyControlHintAccountRecord(a.store, a.storage, () => undefined);
+    expect(afterReload.isSeen('touch')).toBe(false);
+    await a.sync.sync();
+    await b.sync.sync();
+    // ...and on B (nothing re-adopted on A got pushed back).
+    expect(b.record.isSeen('touch')).toBe(false);
+  });
+
   it('a device with no old ack adopts nothing and sets no flag; adoption never throws', () => {
     const storage = memoryStorage();
     const store = createLegacyFirstTimeStore({ storage, scope: SCOPE });

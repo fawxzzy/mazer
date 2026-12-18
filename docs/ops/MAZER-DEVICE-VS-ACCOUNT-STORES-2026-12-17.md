@@ -74,7 +74,7 @@ Root cause class: a player-facing choice kept only in this browser's storage, so
 | Game toggles (sound, haptics, speed) | legacyGameTogglePreferences.ts | No | Already synced through profile `settings`. |
 | Show tips again / guide viewed | legacyFirstTimeSync.ts | No | Already synced; now explicitly guarded against `pref.*`. |
 | Coins | legacyCoinSync.ts | No | Already synced. |
-| Tutorial acks / level-1 control hint | tutorialAckStore.ts, legacyControlHintOverlay.ts | Yes | Fixed 2026-12-18: account-wide marker per input class (`legacyControlHintAccountRecord.ts`); Show tips again and Reset replay it. The ack store has no other live token. |
+| Tutorial acks / level-1 control hint | tutorialAckStore.ts, legacyControlHintOverlay.ts | Yes | Fixed 2026-12-18: account-wide marker per input class (`legacyControlHintAccountRecord.ts`); Show tips again and Reset replay it. The old device key is still read while the first-time record is unavailable (first-time cards off / `?lab=off`, Level Preview, or the first-time host not loaded yet: bridge provider null), and is adopted once per device behind `mazer.firsttime.hint-adopted.v1`. The ack store has no other live token. |
 | Watch-pass preferences | settings/preferences.ts | Yes, minor | Left; not one of the four named settings. Follow-up card candidate. |
 | Mail read/unread state | legacyMailSync.ts, mailSource.ts | Yes | Fixed by MAZER-DATA-013 (SQL applied 2026-12-17, `docs/ops/sql-proposals/mazer-mail-state-20261217/`). The "Clear" set stays device-only on purpose. |
 | Endless checkpoint, telemetry, lab flags, install banner, auth plumbing | see table | No | Device-only on purpose. |
