@@ -13,7 +13,7 @@
   padding: max(16px, env(safe-area-inset-top, 0px)) 16px max(20px, env(safe-area-inset-bottom, 0px));
 }
 .mazer-daily__head { display: grid; gap: 2px; }
-.mazer-daily__title { font-size: 24px; margin: 0; }
+.mazer-daily__title { font-size: 28px; margin: 0; }
 .mazer-daily__date, .mazer-daily__fine { color: var(--mazer-token-color-text-muted); font-size: 14px; margin: 0; }
 .mazer-daily__h2 { font-size: 16px; margin: 0 0 8px; }
 .mazer-daily__chips { display: grid; gap: 8px; grid-template-columns: repeat(2, minmax(0, 1fr)); }
@@ -29,9 +29,9 @@
 .mazer-daily__name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .mazer-daily__results { background: var(--mazer-token-color-bg-panel); border: 1px solid var(--mazer-token-color-line-normal); border-radius: var(--mazer-token-radius-sheet, 16px); display: grid; gap: 12px; padding: 16px; }
 .mazer-daily__result-main { align-items: baseline; display: flex; gap: 12px; }
-.mazer-daily__result-time { font-size: 36px; }
+.mazer-daily__result-time { font-size: 40px; }
 .mazer-daily__result-moves, .mazer-daily__result-place { color: var(--mazer-token-color-text-muted); margin: 0; }
-.mazer-daily__share-grid { font-size: 22px; line-height: 1.15; margin: 0; text-align: center; white-space: pre; }
+.mazer-daily__share-grid { font-size: 20px; line-height: 1.15; margin: 0; text-align: center; white-space: pre; }
 .mazer-daily__actions { display: grid; gap: 8px; grid-template-columns: 2fr 1fr; }
 
 /* A "list": dense rows, start button last, small result. */
@@ -42,9 +42,9 @@
 .mazer-daily--list .mazer-daily__share-grid { font-size: 18px; }
 /* B "card": roomy chips, start button right under them. (default) */
 /* C "hero": the Start button is the first thing; stats become one quiet line. */
-.mazer-daily--hero .mazer-daily__title { font-size: 30px; }
+.mazer-daily--hero .mazer-daily__title { font-size: 28px; }
 .mazer-daily--hero .mazer-daily__go { min-height: 64px; font-size: 20px; }
 .mazer-daily--hero .mazer-daily__chips { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 4px 12px; }
 .mazer-daily--hero .mazer-daily__chip { background: none; border: 0; border-bottom: 1px solid var(--mazer-token-color-line-subtle); border-radius: 0; padding: 6px 0; }
-.mazer-daily--hero .mazer-daily__result-time { font-size: 48px; }
-.mazer-daily--hero .mazer-daily__share-grid { font-size: 26px; }
+.mazer-daily--hero .mazer-daily__result-time { font-size: 40px; }
+.mazer-daily--hero .mazer-daily__share-grid { font-size: 28px; }
