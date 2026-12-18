@@ -15,6 +15,7 @@ import {
   GEOMETRY_BUDGET_WINDOW,
   resolveGeometryBudgetTarget
 } from '../../src/legacy-runtime/legacyGeometryBudget';
+import { isSwitchGuaranteeLevel } from '../../src/legacy-runtime/legacyBleedGates';
 import { countWrapLadderShape, resolveWrapLadderShape } from '../../src/legacy-runtime/legacyWrapLadder';
 import {
   createEmptyLegacyProgressionState,
@@ -75,8 +76,15 @@ describe('progression ladder: strictly harder every level up to the felt saturat
     const levels = [2, 3, 9, 27, 40, 60, 99, 100, 140, FELT_SAT - 2, FELT_SAT - 1];
     for (const board of LADDER_BOARDS) {
       for (const level of levels) {
-        const low = Array.from({ length: 10 }, (_, index) => sampleLevel(level, board, seedForIndex(index + 7)).felt);
-        const high = Array.from({ length: 10 }, (_, index) => sampleLevel(level + 1, board, seedForIndex(index + 7)).felt);
+        // MAZER-GEN-036: a guaranteed Switch level (L22-36, L70-100) may ship a Switch landing off its window (Zac's
+        // trade-off), so those boards are left out of the ordering; every on-window board still must order.
+        const feltOf = (lv: number): number[] => Array.from({ length: 10 }, (_, index) => sampleLevel(lv, board, seedForIndex(index + 7)))
+          .filter((sample) => sample.onTarget || !isSwitchGuaranteeLevel(lv))
+          .map((sample) => sample.felt);
+        const low = feltOf(level);
+        const high = feltOf(level + 1);
+        expect(low.length + high.length).toBeGreaterThan(0);
+        if (low.length === 0 || high.length === 0) { continue; }
         expect(Math.min(...high)).toBeGreaterThan(Math.max(...low));
         expect(Math.min(...high) - Math.max(...low)).toBeGreaterThanOrEqual(GEOMETRY_BUDGET_MIN_STEP - GEOMETRY_BUDGET_WINDOW);
       }

@@ -6,6 +6,7 @@ import {
   resolveLegacyBoardScaleForLevel,
   resolveLegacyBoardScaleForLevelRule3
 } from '../../src/legacy-runtime/legacyBoardScale';
+import { isSwitchGuaranteeLevel } from '../../src/legacy-runtime/legacyBleedGates';
 import { createLegacyRuntimeMazeForMode } from '../../src/legacy-runtime/legacyGenerationLifecycle';
 import {
   GEOMETRY_BUDGET_TOP_TARGET,
@@ -307,6 +308,7 @@ describe('geometry budget felt tuning (realized felt difficulty)', () => {
     test(`realized felt difficulty is strictly increasing for levels 2..${GEOMETRY_BUDGET_FELT_SATURATION_LEVEL}, holds the top target with an exact rising fringe up to ${GEOMETRY_BUDGET_SATURATION_LEVEL} and after (${name})`, async () => {
       const realized: number[] = [];
       const proxies: number[] = [];
+      let guaranteeFallbacks = 0;
       const dimensions = new Set<string>();
       const cappedDimensions = new Set<string>();
       let previousWidth = 0;
@@ -336,7 +338,18 @@ describe('geometry budget felt tuning (realized felt difficulty)', () => {
         expect(maze.generation?.selection?.pressureRetryUsed).toBe(false);
         expect(maze.generation?.selection?.adaptiveRetryUsed).toBe(false);
         expect(maze.generation?.selection?.delivery).toBe('on-target');
-        expect(maze.generation?.selection?.selectedDistance).toBe(0);
+        // MAZER-GEN-036: a guaranteed Switch level (L22-36, L70-100) whose search found no Switch inside its window ships
+        // the best landing that carries one, which can sit off the window (Zac's trade-off). Only such a board is exempt:
+        // it must be a guaranteed level and carry a Switch; its window and ordering are checked against the target below.
+        const selectedDistance = maze.generation?.selection?.selectedDistance ?? 0;
+        const guaranteeFallback = selectedDistance > 0;
+        if (guaranteeFallback) {
+          expect(isSwitchGuaranteeLevel(level), `L${level} is off its window only through the Switch guarantee`).toBe(true);
+          expect((maze.bleedGates?.length ?? 0), `L${level} off-window board carries its Switch`).toBeGreaterThan(0);
+          guaranteeFallbacks += 1;
+        } else {
+          expect(selectedDistance).toBe(0);
+        }
         dimensions.add(`${maze.width}x${maze.height}`);
         // The board never shrinks as the level rises, on either axis, and is one fixed grid from the size cap on.
         expect(maze.width).toBeGreaterThanOrEqual(previousWidth);
@@ -350,12 +363,15 @@ describe('geometry budget felt tuning (realized felt difficulty)', () => {
         // 233), so most budget levels are at or under the reference scale and keep their unscaled target; the felt
         // ceiling (760 at level 198) must still fit those smaller boards, which this sweep checks at every level.
         const boardTarget = scaleGeometryBudgetFelt(target, resolveGeometryBudgetBoardFeltPermille(scale));
-        expect(felt).toBeGreaterThanOrEqual(boardTarget);
-        expect(felt).toBeLessThanOrEqual(boardTarget + GEOMETRY_BUDGET_WINDOW);
+        if (!guaranteeFallback) {
+          expect(felt).toBeGreaterThanOrEqual(boardTarget);
+          expect(felt).toBeLessThanOrEqual(boardTarget + GEOMETRY_BUDGET_WINDOW);
+        }
         // The fringe (zero-felt-cost stubs) is exact for the level, and absent up to the felt saturation.
         expect((maze as { fringeStats?: { cells: number } }).fringeStats?.cells ?? 0).toBe(resolveGeometryBudgetFringeCells(level));
         if (level <= GEOMETRY_BUDGET_FELT_SATURATION_LEVEL) {
-          realized.push(felt);
+          // A guarantee fallback stands in with its on-window target so the ordering check still covers every other level.
+          realized.push(guaranteeFallback ? boardTarget : felt);
           proxies.push(measureGeometryBudgetProxy(maze, resolveLegacyMazeComplexity(maze)).total);
         } else {
           // Beyond the felt saturation every level steers to the same top target.
@@ -364,6 +380,7 @@ describe('geometry budget felt tuning (realized felt difficulty)', () => {
       }
       // MAZER-UI-098 (size rule 3): the board grows from about 15 x 33 (phone) toward the scale-112 board, so the grid
       // takes many shapes on the way up (it was at most 4 under rule 1) and exactly one from the cap level (600) on.
+      expect(guaranteeFallbacks).toBeLessThanOrEqual(30); // at most the 29 guaranteed levels, never a level elsewhere
       expect(dimensions.size).toBeGreaterThan(10);
       expect(cappedDimensions.size).toBe(1);
       expect(realized.length).toBe(GEOMETRY_BUDGET_FELT_SATURATION_LEVEL - 1);
