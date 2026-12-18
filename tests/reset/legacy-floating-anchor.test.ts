@@ -176,19 +176,28 @@ describe('floating anchor: tuning harness', () => {
 
 describe('floating anchor: Settings toggle, default ON (CTRL-003 option B)', () => {
   test('the preference reads on when absent, blocked or unrelated, off only when the player stored off, and round-trips', () => {
+    // Account based, never device based (2026-12-18): the value is cached per account at `<key>:user:<id>`.
+    const USER = '00000000-0000-4000-8000-00000000000a';
+    const KEY = `${LEGACY_FLOATING_ANCHOR_STORAGE_KEY}:user:${USER}`;
     const storage = memoryStorage();
-    expect(readLegacyFloatingAnchorPreference(undefined)).toBe(true);
-    expect(readLegacyFloatingAnchorPreference(storage)).toBe(true);
-    storage.values.set(LEGACY_FLOATING_ANCHOR_STORAGE_KEY, 'garbage');
-    expect(readLegacyFloatingAnchorPreference(storage)).toBe(true);
+    expect(readLegacyFloatingAnchorPreference(undefined, USER)).toBe(true);
+    expect(readLegacyFloatingAnchorPreference(storage, USER)).toBe(true);
+    storage.values.set(KEY, 'garbage');
+    expect(readLegacyFloatingAnchorPreference(storage, USER)).toBe(true);
+    storage.values.set(KEY, 'off');
+    expect(readLegacyFloatingAnchorPreference(storage, USER)).toBe(false);
+    expect(writeLegacyFloatingAnchorPreference(storage, USER, true)).toBe(true);
+    expect(readLegacyFloatingAnchorPreference(storage, USER)).toBe(true);
+    expect(writeLegacyFloatingAnchorPreference(storage, USER, false)).toBe(false);
+    expect(readLegacyFloatingAnchorPreference(storage, USER)).toBe(false);
+    expect(readLegacyFloatingAnchorPreference({ getItem: () => { throw new Error('blocked'); } }, USER)).toBe(true);
+    expect(writeLegacyFloatingAnchorPreference({ setItem: () => { throw new Error('blocked'); } }, USER, true)).toBe(true);
+    // A device-wide value is never read; a guest reads the default and a switch is for this session only.
     storage.values.set(LEGACY_FLOATING_ANCHOR_STORAGE_KEY, 'off');
-    expect(readLegacyFloatingAnchorPreference(storage)).toBe(false);
-    expect(writeLegacyFloatingAnchorPreference(storage, true)).toBe(true);
-    expect(readLegacyFloatingAnchorPreference(storage)).toBe(true);
-    expect(writeLegacyFloatingAnchorPreference(storage, false)).toBe(false);
-    expect(readLegacyFloatingAnchorPreference(storage)).toBe(false);
-    expect(readLegacyFloatingAnchorPreference({ getItem: () => { throw new Error('blocked'); } })).toBe(true);
-    expect(writeLegacyFloatingAnchorPreference({ setItem: () => { throw new Error('blocked'); } }, true)).toBe(true);
+    expect(readLegacyFloatingAnchorPreference(storage, null)).toBe(true);
+    expect(writeLegacyFloatingAnchorPreference(storage, null, false)).toBe(false);
+    expect(storage.values.get(LEGACY_FLOATING_ANCHOR_STORAGE_KEY)).toBe('off');
+    expect([...storage.values.keys()].filter((k) => k.includes(':user:'))).toEqual([KEY]);
   });
 
   test('the Settings sheet has a Floating anchor toggle row (not a synced game-toggle key; it follows the account through the settings sync)', () => {

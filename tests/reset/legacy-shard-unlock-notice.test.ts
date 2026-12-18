@@ -71,25 +71,56 @@ const memoryStorage = () => {
   return { values, storage: { getItem: (k: string) => values.get(k) ?? null, setItem: (k: string, v: string) => { values.set(k, v); } } };
 };
 
-describe('unlock notice seen flag (injected store)', () => {
-  test('reads and writes one device key; nothing is seen until marked', () => {
+const USER = '00000000-0000-4000-8000-00000000000a';
+const OTHER = '00000000-0000-4000-8000-00000000000b';
+const KEY = `${SHARD_UNLOCK_NOTICE_SEEN_KEY}:user:${USER}`;
+const signedIn = (userId = USER, accountRead = true) => () => ({ userId, accountRead });
+
+describe('unlock notice seen flag (injected store, account based)', () => {
+  test('reads and writes the account\'s cache key; nothing is seen until marked', () => {
     const { values, storage } = memoryStorage();
-    const store = createLegacyShardUnlockNoticeStore(() => storage);
+    const store = createLegacyShardUnlockNoticeStore(() => storage, signedIn());
     expect(store.isSeen()).toBe(false);
     store.markSeen();
-    expect(values.get(SHARD_UNLOCK_NOTICE_SEEN_KEY)).toBe('1');
-    expect(createLegacyShardUnlockNoticeStore(() => storage).isSeen()).toBe(true);
+    expect(values.get(KEY)).toBe('1');
+    expect(values.has(SHARD_UNLOCK_NOTICE_SEEN_KEY)).toBe(false);
+    expect(createLegacyShardUnlockNoticeStore(() => storage, signedIn()).isSeen()).toBe(true);
+    // A second account on the same browser has not seen it.
+    expect(createLegacyShardUnlockNoticeStore(() => storage, signedIn(OTHER)).isSeen()).toBe(false);
+  });
+
+  test('a guest has no stored flag: never reads a device-wide value, memory only', () => {
+    const { values, storage } = memoryStorage();
+    values.set(SHARD_UNLOCK_NOTICE_SEEN_KEY, '1');
+    const guest = createLegacyShardUnlockNoticeStore(() => storage);
+    expect(guest.isSeen()).toBe(false);
+    guest.markSeen();
+    expect(guest.isSeen()).toBe(true);
+    expect([...values.keys()]).toEqual([SHARD_UNLOCK_NOTICE_SEEN_KEY]);
+    expect(createLegacyShardUnlockNoticeStore(() => storage, () => ({ userId: null, accountRead: true })).isSeen()).toBe(false);
+  });
+
+  test('a signed-in account waits for the account read before the lesson shows (a new device never shows it twice)', () => {
+    const { values, storage } = memoryStorage();
+    const read = { value: false };
+    const store = createLegacyShardUnlockNoticeStore(() => storage, () => ({ userId: USER, accountRead: read.value }));
+    expect(store.isSeen()).toBe(true);
+    expect(values.size).toBe(0);
+    read.value = true;
+    expect(store.isSeen()).toBe(false);
+    values.set(KEY, '1');
+    expect(store.isSeen()).toBe(true);
   });
 
   test('no storage or throwing storage falls back to memory for the session and never throws', () => {
-    const none = createLegacyShardUnlockNoticeStore(() => null);
+    const none = createLegacyShardUnlockNoticeStore(() => null, signedIn());
     expect(none.isSeen()).toBe(false);
     none.markSeen();
     expect(none.isSeen()).toBe(true);
     const throwing = createLegacyShardUnlockNoticeStore(() => ({
       getItem: () => { throw new Error('denied'); },
       setItem: () => { throw new Error('quota'); }
-    }));
+    }), signedIn());
     expect(throwing.isSeen()).toBe(false);
     expect(() => throwing.markSeen()).not.toThrow();
     expect(throwing.isSeen()).toBe(true);
@@ -288,13 +319,17 @@ describe('"Star unlocked" notice: once per device, counted on screen', () => {
     const preview = memoryStorage();
     const { maze, options } = placed();
     const h = host();
-    const p = new ShardPlayPresenter({ resolveBrowserLocalStorage: () => preview.storage } as never, { depth: 0, notices: h.notices });
+    const p = new ShardPlayPresenter({
+      resolveBrowserLocalStorage: () => preview.storage,
+      resolveShardNoticeAccount: () => ({ userId: USER, accountRead: true })
+    } as never, { depth: 0, notices: h.notices });
     p.install(maze, options);
     for (const cell of p.describe().cells) p.arrive(cell, 0);
     p.frame(frameAt(maze, 0, true));
     expect(h.notices.isOpen(SHARD_HINT_KEYS.unlocked)).toBe(true);
     for (let t = 16; t <= SHARD_UNLOCK_NOTICE_SEEN_MS + 16; t += 16) p.frame(frameAt(maze, t, true));
-    expect(preview.values.get(SHARD_UNLOCK_NOTICE_SEEN_KEY)).toBe('1');
+    expect(preview.values.get(KEY)).toBe('1');
+    expect(preview.values.has(SHARD_UNLOCK_NOTICE_SEEN_KEY)).toBe(false);
 
     const bareHost = host();
     const bare = new ShardPlayPresenter({} as never, { depth: 0, notices: bareHost.notices });

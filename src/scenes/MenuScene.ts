@@ -36,6 +36,7 @@ import {
 import { createColourBlindPromptGate } from '../legacy-runtime/legacyColourBlindPrompt';
 import { isColourBlindSettingVisible, resolveColourBlindLabStateFromWindow } from '../theme/colourBlind/colourBlindLab';
 import { readColourBlindBootState } from '../theme/colourBlind/colourBlindBoot';
+import { readDarkModeBootState } from '../theme/accountPreferenceBoot';
 import { claimLegacyPreferenceReload, resolveLegacyPulledPreferenceEffects } from '../legacy-runtime/legacyPreferenceApply';
 import {
   forgetLegacyPreferenceSceneSync,
@@ -2046,7 +2047,7 @@ export class MenuScene extends Phaser.Scene {
   // handleLegacyPlayTouchControl) instead of a fixed on-screen position, so
   // the board never has to reserve permanent space for a control widget.
   private playFloatingStickOrigin: { x: number; y: number } | null = null;
-  // MAZER-L9: device-local Settings > Floating anchor (default on since CTRL-003 option B). When on, the controller
+  // MAZER-L9: per-account Settings > Floating anchor (default on since CTRL-003 option B). When on, the controller
   // drags playFloatingStickOrigin behind a far finger (src/legacy-runtime/legacyFloatingAnchor.ts).
   private floatingAnchorEnabled = true;
   // MAZER-UI-102: Settings > Dark mode. The theme itself is installed at boot (src/theme/themeBoot.ts); this mirrors the
@@ -2054,7 +2055,7 @@ export class MenuScene extends Phaser.Scene {
   private darkModeEnabled = false;
   // MAZER-A11Y-001: colour-blind mode (default off, lab-gated); the account-synced device copy.
   private colourBlindEnabled = false;
-  // MAZER-A11Y-001: the account colourBlindEnabled was read for (null = guest: no stored setting). Account based, never device.
+  // MAZER-A11Y-001: the account colourBlindEnabled (and dark mode, floating anchor, shard notice) was read for (null = guest: no stored setting). Account based, never device.
   private colourBlindAccountId: string | null = null;
   /** MAZER-DATA-012: the account switched dark mode on this device; reload (once) when the menu is idle. */
   private darkReloadPending = false;
@@ -2640,9 +2641,9 @@ export class MenuScene extends Phaser.Scene {
     }
     this.loadPersistedLegacyAuthSnapshot();
     this.loadPersistedLegacyGameToggleSettings();
-    this.floatingAnchorEnabled = readLegacyFloatingAnchorPreference(this.resolveBrowserLocalStorage());
-    this.darkModeEnabled = readDarkModePreference(this.resolveBrowserLocalStorage());
     this.colourBlindAccountId = resolveColourBlindAccountId(this.authSnapshot);
+    this.floatingAnchorEnabled = readLegacyFloatingAnchorPreference(this.resolveBrowserLocalStorage(), this.colourBlindAccountId);
+    this.darkModeEnabled = readDarkModePreference(this.resolveBrowserLocalStorage(), this.colourBlindAccountId);
     this.colourBlindEnabled = readColourBlindPreference(this.resolveBrowserLocalStorage(), this.colourBlindAccountId);
     this.loadPersistedMazeCycleTelemetryHistory();
     this.loadPersistedLegacyProgressionState();
@@ -5398,6 +5399,7 @@ export class MenuScene extends Phaser.Scene {
   private toggleLegacyFloatingAnchor(): void {
     this.floatingAnchorEnabled = writeLegacyFloatingAnchorPreference(
       this.resolveBrowserLocalStorage(),
+      this.colourBlindAccountId,
       !this.floatingAnchorEnabled
     );
     this.floatingAnchor.up();
@@ -5411,7 +5413,7 @@ export class MenuScene extends Phaser.Scene {
       const effects = resolveLegacyPulledPreferenceEffects(names);
       const storage = this.resolveBrowserLocalStorage();
       if (effects.anchor) {
-        this.floatingAnchorEnabled = readLegacyFloatingAnchorPreference(storage);
+        this.floatingAnchorEnabled = readLegacyFloatingAnchorPreference(storage, this.colourBlindAccountId);
         this.floatingAnchor.up();
         this.uiDirty = true;
       }
@@ -5421,8 +5423,8 @@ export class MenuScene extends Phaser.Scene {
         this.darkReloadPending = true;
         this.uiDirty = true;
       }
-      if (effects.dark && readDarkModePreference(storage) !== this.darkModeEnabled) {
-        this.darkModeEnabled = readDarkModePreference(storage);
+      if (effects.dark && readDarkModePreference(storage, this.colourBlindAccountId) !== this.darkModeEnabled) {
+        this.darkModeEnabled = readDarkModePreference(storage, this.colourBlindAccountId);
         this.darkReloadPending = true;
         this.uiDirty = true;
       }
@@ -5435,7 +5437,17 @@ export class MenuScene extends Phaser.Scene {
     }
   }
 
-  // MAZER-A11Y-001: sign-in, sign-out or an account switch re-reads colour-blind mode for the new account (a guest has none).
+  // The shard unlock notice's seen flag is per account and waits for this page's account read (legacyShardNoticeStore.ts,
+  // read by ShardPlayPresenter through the scene). A Level Preview sandbox never syncs, so its own flag counts as read.
+  resolveShardNoticeAccount(): { userId: string | null; accountRead: boolean } {
+    return {
+      userId: resolveColourBlindAccountId(this.authSnapshot),
+      accountRead: this.levelPreviewStorage !== null || hasLegacyPreferenceAccountRead(this)
+    };
+  }
+
+  // MAZER-A11Y-001: sign-in, sign-out or an account switch re-reads colour-blind mode, dark mode and floating anchor for the
+  // new account (a guest has none).
   // It reloads only when the value differs from what the boot applied AND the boot would then read this same account (its
   // stored session), so a sign-in still resolving, a fixture or an unstored session never loops; else it follows next launch.
   private followColourBlindAccount(): void {
@@ -5446,8 +5458,13 @@ export class MenuScene extends Phaser.Scene {
     this.colourBlindAccountId = accountId;
     const storage = this.resolveBrowserLocalStorage();
     this.colourBlindEnabled = readColourBlindPreference(storage, accountId);
+    // Dark mode and floating anchor are per-account caches too (accountPreferenceBoot.ts); the anchor applies live.
+    this.darkModeEnabled = readDarkModePreference(storage, accountId);
+    this.floatingAnchorEnabled = readLegacyFloatingAnchorPreference(storage, accountId);
+    this.floatingAnchor.up();
     this.uiDirty = true;
-    if (this.colourBlindEnabled !== readColourBlindBootState().accountOn && readColourBlindSessionAccountId(storage) === accountId) {
+    const bootDiffers = this.colourBlindEnabled !== readColourBlindBootState().accountOn || this.darkModeEnabled !== readDarkModeBootState().accountOn;
+    if (bootDiffers && readColourBlindSessionAccountId(storage) === accountId) {
       this.darkReloadPending = true;
     }
   }
@@ -5465,7 +5482,7 @@ export class MenuScene extends Phaser.Scene {
 
   private toggleLegacyDarkMode(): void {
     const next = !this.darkModeEnabled;
-    if (!writeDarkModePreference(this.resolveBrowserLocalStorage(), next)) {
+    if (!writeDarkModePreference(this.resolveBrowserLocalStorage(), this.colourBlindAccountId, next)) {
       return;
     }
     this.darkModeEnabled = next;

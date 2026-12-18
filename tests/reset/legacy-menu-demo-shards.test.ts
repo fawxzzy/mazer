@@ -198,7 +198,7 @@ describe('menu surface of the shard presenter', () => {
     const store = createLegacyShardUnlockNoticeStore(() => ({
       getItem: (key: string) => { reads.push(key); return null; },
       setItem: (key: string) => { writes.push(key); }
-    }));
+    }), () => ({ userId: '00000000-0000-4000-8000-00000000000a', accountRead: true }));
     const h = host();
     const p = new ShardPlayPresenter({} as never, { depth: 0, notices: h.notices, unlockNoticeStore: store });
     p.install(maze, options);
