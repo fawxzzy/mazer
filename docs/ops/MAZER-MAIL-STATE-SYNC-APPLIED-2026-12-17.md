@@ -11,5 +11,5 @@
 - Read-back: use `postimage-readback-wrapper-safe.sql` (the original `postimage-readback.sql` is refused by the read-only wrapper).
 - Rollback: `sb-query.ps1 -SqlFile docs/ops/sql-proposals/mazer-mail-state-20261217/rollback.sql -Write -ApprovedSha256 a7773e21a1d421e62c52106d8e694d44cf03b595c9abedcde8611b11bcf558d4`
   then `readback-after-rollback.sql`. A rollback that kept rows leaves the table, and a re-apply is then refused by `MAZER_MAILSTATE_PREIMAGE_TABLE_EXISTS`.
-- Client: `src/legacy-runtime/legacyMailSync.ts` (live-eligible now; before the apply it stopped on `unavailable`). Player entry: `content/updates/entries/2026-12-17-d.json`.
+- Client: `src/legacy-runtime/legacyMailSync.ts` (live-eligible now; before the apply it stopped on `unavailable`). Player entry: `content/updates/entries/2026-12-17-e.json`.
 - Proposal: `docs/ops/sql-proposals/mazer-mail-state-20261217/README.md`.

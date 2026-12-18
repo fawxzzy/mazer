@@ -123,7 +123,7 @@ the pglite run shows a clean re-apply after that; dropping a kept table is a sep
 
 After the apply (DONE 2026-12-17): `apply.sql` copied into `supabase/migrations/20261217200000_mazer_mail_state_sync_v1.sql`, pinned by
 `tests/legacy-runtime/legacy-mail-account-sync.test.ts`; no schema-parity test lists the mail objects (`mazer-master-schema-parity` covers the
-progression tables only), and the Mail update entry `content/updates/entries/2026-12-17-d.json` ships with it.
+progression tables only), and the Mail update entry `content/updates/entries/2026-12-17-e.json` ships with it.
 
 ## Repeating the runs (from the repo root)
 
