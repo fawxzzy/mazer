@@ -3885,7 +3885,9 @@ export class MenuScene extends Phaser.Scene {
     }
     // Coins draw into their own Graphics and never force the dynamic board.
     this.drawLegacyCoinLayer(time);
-    this.drawLegacyLevelStars();
+    if (this.levelStars) {
+      this.drawLegacyLevelStars();
+    }
     if (this.hudDirty || shouldDrawDynamicBoard) {
       this.drawHud(time);
       this.hudDirty = false;
@@ -6488,7 +6490,9 @@ export class MenuScene extends Phaser.Scene {
       this.installLegacyHazardGateLayer();
     }
     this.installLegacyCoinLayer();
-    this.installLegacyLevelStars();
+    if (this.levelStars) {
+      this.installLegacyLevelStars();
+    }
     this.startHazardMomentsLevel();
     this.nextDemoMoveAtMs = nextDemoMoveAtMs;
     this.optionFieldDrafts = createLegacyOptionFieldDrafts(this.settings);
