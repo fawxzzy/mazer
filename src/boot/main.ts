@@ -53,6 +53,7 @@ import { installMazerLazyChunkPrefetch } from './lazyChunkPrefetch';
 import { MAZER_IDLE_PREFETCH_CHUNKS } from './lazyChunks';
 import { installMazerStaleChunkRecovery, isMazerStaleChunkReloadSafe } from './staleChunkRecovery';
 import { installMazerViewportGeometry, syncMazerGameToViewport } from './viewportGeometry';
+import { publishMazerDeviceMotionAtBoot } from '../render/reducedMotionDom';
 import {
   bindMazerUpdateReadyReload,
   mazerUpdateReady,
@@ -264,6 +265,9 @@ const boot = async (): Promise<void> => {
   // Subscribe to beforeinstallprompt / appinstalled as early as boot allows so
   // the event is captured even when it fires before the gate is evaluated.
   initializeInstallSurface(window);
+  // Seed the one DOM reduced-motion value with the device preference; MenuScene overwrites it with the effective
+  // value (Settings > Reduce Motion System / On / Off) as soon as it has the player's settings.
+  publishMazerDeviceMotionAtBoot(window);
   const viewportGeometry = installMazerViewportGeometry();
 
   if (isLocalhostRuntime()) {

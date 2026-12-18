@@ -56,6 +56,7 @@ import {
   type TextCardBoardView,
   type TextCardPlacement
 } from './textCardPlacement.ts';
+import { readMazerReducedMotion } from './reducedMotionDom.ts';
 
 export const LEGACY_CONTROL_HINT_ELEMENT_ID = 'mazer-control-hint';
 const POLL_MS = 250;
@@ -227,11 +228,14 @@ export const installLegacyControlHint = (win: Window, game: LegacyControlHintHos
 
 
   const scene = (): SceneView | null => (game.scene.getScene('MenuScene') as SceneView | null) ?? null;
+  // The scene's effective value (device + Settings > Reduce Motion System / On / Off); before the scene exists, the
+  // published root attribute, which boot seeds with the device preference (src/render/reducedMotionDom.ts).
   const reduced = (): boolean => {
     try {
-      if (scene()?.prefersLegacyReducedMotion?.() === true) return true;
-    } catch { /* fall through to the device preference */ }
-    return win.matchMedia?.('(prefers-reduced-motion: reduce)').matches === true;
+      const value = scene()?.prefersLegacyReducedMotion?.();
+      if (typeof value === 'boolean') return value;
+    } catch { /* fall through to the published value */ }
+    return readMazerReducedMotion(win);
   };
 
   /** Keeps the line off the player, the end star, Switches and wrap mouths (the text card rule, bottom first). */

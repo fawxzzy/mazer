@@ -88,6 +88,7 @@ import {
   TRAIL_TAIL_FADE,
   type ReducedMotionSource
 } from '../render/reducedMotion';
+import { publishMazerReducedMotion } from '../render/reducedMotionDom';
 import { resolveTrailTailFeather, resolveTrailTailTrim } from '../render/trailLengthLimit';
 import { alignBoundsToWholePixels, alignCameraToWholePixels } from '../render/pixelAlignment';
 import { AppLoaderOverlay } from '../render/appLoaderOverlay';
@@ -555,6 +556,7 @@ import {
 import { applyLegacyOverlayFieldCommit } from '../legacy-runtime/legacyOverlayFieldCommit';
 import {
   applyLegacyOverlayToggleField,
+  resolveLegacyOverlayToggleDisplayState,
   resolveLegacyOverlayToggleSwitchIsOn,
   resolveLegacyOverlayToggleStateText,
   type LegacyOverlayToggleFieldId
@@ -950,6 +952,7 @@ interface MenuSceneVisualDiagnostics {
     reducedMotion: boolean;
     reducedMotionSource: ReducedMotionSource;
     reducedMotionSettingOn: boolean;
+    reducedMotionSettingOff: boolean;
   };
   materialSystem: {
     version: typeof CYBER_ARCADE_MATERIAL_VERSION;
@@ -8505,6 +8508,7 @@ export class MenuScene extends Phaser.Scene {
       const mediaQuery = window.matchMedia('(prefers-reduced-motion: reduce)');
       this.legacyReducedMotionMediaQuery = mediaQuery;
       this.legacyReducedMotionEnabled = mediaQuery.matches;
+      this.publishLegacyReducedMotionToDom();
       this.legacyReducedMotionMediaQueryListener = (event) => {
         this.applyLegacyReducedMotionPreference(event.matches);
       };
@@ -8542,6 +8546,7 @@ export class MenuScene extends Phaser.Scene {
   // Settings > Reduce Motion switch, or settings replaced by an account sync).
   private settleLegacyReducedMotionChange(wasReduced: boolean): void {
     const reducedMotion = this.prefersLegacyReducedMotion();
+    this.publishLegacyReducedMotionToDom();
     if (wasReduced === reducedMotion) {
       return;
     }
@@ -8561,7 +8566,20 @@ export class MenuScene extends Phaser.Scene {
   }
 
   private prefersLegacyReducedMotion(): boolean {
-    return resolveReducedMotion(this.legacyReducedMotionEnabled, this.settings.toggleReducedMotion);
+    return resolveReducedMotion(
+      this.legacyReducedMotionEnabled,
+      this.settings.toggleReducedMotion,
+      this.settings.reducedMotionOff
+    );
+  }
+
+  // The DOM layers (CSS `:root[data-mazer-motion='reduced']`, the control hint, the level-1 guide, the boot splash)
+  // read this one attribute instead of the device media query, so the player's On / Off choice reaches them too.
+  private publishLegacyReducedMotionToDom(): void {
+    if (typeof document === 'undefined') {
+      return;
+    }
+    publishMazerReducedMotion(document, this.prefersLegacyReducedMotion());
   }
 
   // MOVEMENT gate: the travelling shine/sheen band, the swell and the width breathing.
@@ -12683,14 +12701,16 @@ export class MenuScene extends Phaser.Scene {
           return;
         }
         const fieldId = model.settingKey as LegacyOverlayToggleFieldId;
-        const checked = resolveLegacyOverlayToggleSwitchIsOn(fieldId, this.settings);
+        // Reduce Motion: the switch shows the effective state, the word the choice (System / On / Off).
+        const display = resolveLegacyOverlayToggleDisplayState(fieldId, this.settings, this.legacyReducedMotionEnabled);
+        const checked = display.switchIsOn;
         this.uiButtons.push(this.createToggleSwitchRow({
           checked,
           item,
           label: model.label,
           onClick: () => this.applyOverlayToggleFieldChange(fieldId),
           rect,
-          stateText: resolveLegacyOverlayToggleStateText(fieldId, checked)
+          stateText: display.stateText
             ?? (checked ? (model.onLabel ?? '') : (model.offLabel ?? ''))
         }));
         return;
@@ -15571,7 +15591,7 @@ export class MenuScene extends Phaser.Scene {
 
   private applyOverlayToggleFieldChange(fieldId: LegacyOverlayToggleFieldId): void {
     const wasReducedMotion = this.prefersLegacyReducedMotion();
-    const result = applyLegacyOverlayToggleField(this.settings, fieldId);
+    const result = applyLegacyOverlayToggleField(this.settings, fieldId, this.legacyReducedMotionEnabled);
     this.settings = writeLegacyGameToggleSettings(this.resolveLegacyGameToggleStorage(), result.settings);
     this.syncLegacyRemoteSettings();
     this.settleLegacyReducedMotionChange(wasReducedMotion);
@@ -15608,7 +15628,10 @@ export class MenuScene extends Phaser.Scene {
       LEGACY_DEFAULTS
     );
     const scopedStorage = this.resolveLegacyGameToggleStorage();
+    const wasReducedMotion = this.prefersLegacyReducedMotion();
     this.settings = readLegacyGameToggleSettings(scopedStorage, LEGACY_DEFAULTS);
+    // An account switch can change Reduce Motion: every settings replacement settles it (and republishes the DOM value).
+    this.settleLegacyReducedMotionChange(wasReducedMotion);
     // Removed settings (Board Zoom; Trail Fade, Trail Shine, Animated Background): drop the keys an older build stored.
     scrubRetiredGameToggleKeysFromStorage(scopedStorage);
     this.optionFieldDrafts = createLegacyOptionFieldDrafts(this.settings);
@@ -15832,7 +15855,9 @@ export class MenuScene extends Phaser.Scene {
       this.publishLegacyRemoteSyncResult(result.remoteSyncResult);
     }
     if (result.settings) {
+      const wasReducedMotion = this.prefersLegacyReducedMotion();
       this.settings = result.settings;
+      this.settleLegacyReducedMotionChange(wasReducedMotion);
       this.optionFieldDrafts = createLegacyOptionFieldDrafts(result.settings);
       this.backdropDirty = true;
       this.boardPathDirty = true;
@@ -15910,7 +15935,9 @@ export class MenuScene extends Phaser.Scene {
       ));
     }
     if (bootstrapped.settings) {
+      const wasReducedMotion = this.prefersLegacyReducedMotion();
       this.settings = bootstrapped.settings;
+      this.settleLegacyReducedMotionChange(wasReducedMotion);
       this.optionFieldDrafts = createLegacyOptionFieldDrafts(bootstrapped.settings);
     }
     this.latestRemoteSyncResult = bootstrapped.remoteSyncResult;
@@ -16778,8 +16805,13 @@ export class MenuScene extends Phaser.Scene {
     const diagnostics: MenuSceneVisualDiagnostics = {
       accessibility: {
         reducedMotion: this.prefersLegacyReducedMotion(),
-        reducedMotionSource: resolveReducedMotionSource(this.legacyReducedMotionEnabled, this.settings.toggleReducedMotion),
-        reducedMotionSettingOn: this.settings.toggleReducedMotion
+        reducedMotionSource: resolveReducedMotionSource(
+          this.legacyReducedMotionEnabled,
+          this.settings.toggleReducedMotion,
+          this.settings.reducedMotionOff
+        ),
+        reducedMotionSettingOn: this.settings.toggleReducedMotion,
+        reducedMotionSettingOff: this.settings.reducedMotionOff
       },
       materialSystem: {
         ...materialSystem,

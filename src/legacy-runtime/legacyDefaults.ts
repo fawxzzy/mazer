@@ -15,8 +15,14 @@ export interface LegacySettings {
   hapticsEnabled: boolean;
   /** Settings > Sound effects (MAZER-AUDIO-003): small synthesized chirps; default off. */
   soundEnabled: boolean;
-  /** Settings > Reduce Motion: true forces reduced motion on; false defers to the device setting. */
+  /** Settings > Reduce Motion "On": true forces reduced motion on; false defers to the device (or to `reducedMotionOff`). */
   toggleReducedMotion: boolean;
+  /**
+   * Settings > Reduce Motion "Off": true forces full motion even when the device asks for reduced motion. Never true
+   * together with `toggleReducedMotion` (On wins; see resolveReducedMotionChoice in src/render/reducedMotion.ts).
+   * Both false = "System" (follow the device), the default for a player who has not chosen.
+   */
+  reducedMotionOff: boolean;
   controlMode: LegacyControlMode;
 }
 
@@ -37,6 +43,7 @@ export const LEGACY_DEFAULTS: LegacySettings = {
   hapticsEnabled: true,
   soundEnabled: true,
   toggleReducedMotion: false,
+  reducedMotionOff: false,
   controlMode: 'stick'
 };
 
@@ -91,5 +98,8 @@ export const copyLegacySettings = (settings: LegacySettings): LegacySettings => 
   hapticsEnabled: settings.hapticsEnabled ?? LEGACY_DEFAULTS.hapticsEnabled,
   soundEnabled: settings.soundEnabled ?? LEGACY_DEFAULTS.soundEnabled,
   toggleReducedMotion: settings.toggleReducedMotion ?? LEGACY_DEFAULTS.toggleReducedMotion,
+  // On wins over Off, so a value pair written by two builds can never mean both.
+  reducedMotionOff: (settings.reducedMotionOff ?? LEGACY_DEFAULTS.reducedMotionOff)
+    && !(settings.toggleReducedMotion ?? LEGACY_DEFAULTS.toggleReducedMotion),
   controlMode: settings.controlMode
 });
