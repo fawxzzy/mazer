@@ -89,14 +89,10 @@ describe('legacyAttemptSeed', () => {
     expect(isBleedGateLevel(23) || isBleedGateLevel(50) || isBleedGateLevel(99)).toBe(false);
     const storage = makeStorage();
     const saved = (level: number, generation: number) => JSON.stringify({ aspect: 0.49, completedCycles: 2, level, seed: 777, sizeRule: 3, generation });
-    // Revision 3 stays current outside the revision-4 ranges (L22-36, L70-100); inside them see the generation 4 test.
+    // Revision 3 is itself replaced by revision 5 on the Switch levels (see its test below).
     for (const level of [24, 59, 600]) {
       storage.setItem(KEY, saved(level, 2));
       expect(readLegacyAttemptSeed(storage, KEY, { ...ctx, level }), `L${level}`).toBeNull();
-    }
-    for (const level of [59, 600]) {
-      storage.setItem(KEY, saved(level, 3));
-      expect(readLegacyAttemptSeed(storage, KEY, { ...ctx, level }), `L${level} rev 3`).toBe(777);
     }
     for (const level of [5, 23, 50, 99]) {
       storage.setItem(KEY, saved(level, 2));
@@ -106,28 +102,34 @@ describe('legacyAttemptSeed', () => {
     expect(isAttemptGenerationCurrent(2, '24')).toBe(false);
     expect(isAttemptGenerationCurrent(1, 24)).toBe(false);
     expect(isAttemptGenerationCurrent(2, 23)).toBe(true);
-    expect(isAttemptGenerationCurrent(3, 59)).toBe(true);
   });
-  it('generation 4 (2026-12-17, MAZER-GEN-036): an attempt saved under revision 3 is not restored on a guaranteed Switch level (L22-36, L70-100), and only there', () => {
-    expect(LEGACY_ATTEMPT_GENERATION_LATEST).toBe(4);
+  it('generation 5 (2026-12-18, MAZER-GEN-036/037): an attempt saved under revision 4 or older is not restored on any Switch level, and only there', () => {
+    expect(LEGACY_ATTEMPT_GENERATION_LATEST).toBe(5);
     const storage = makeStorage();
     const saved = (level: number, generation: number) => JSON.stringify({ aspect: 0.49, completedCycles: 2, level, seed: 777, sizeRule: 3, generation });
-    for (const level of [22, 24, 36, 70, 86, 100]) {
+    // Every Switch level carries the guarantee now (GEN-036 took L22-36 and L70-100, GEN-037 the rest) and the search became two
+    // phases, so every Switch level re-rolls a seed saved under revision 4 or older once.
+    for (const level of [22, 24, 36, 42, 59, 69, 70, 86, 100, 103, 600]) {
       expect(isSwitchGuaranteeLevel(level), `L${level} is guaranteed`).toBe(true);
-      storage.setItem(KEY, saved(level, 3));
-      expect(readLegacyAttemptSeed(storage, KEY, { ...ctx, level }), `L${level} rev 3`).toBeNull();
-      storage.setItem(KEY, saved(level, 4));
-      expect(readLegacyAttemptSeed(storage, KEY, { ...ctx, level }), `L${level} rev 4`).toBe(777);
+      for (const generation of [1, 2, 3, 4]) {
+        storage.setItem(KEY, saved(level, generation));
+        expect(readLegacyAttemptSeed(storage, KEY, { ...ctx, level }), `L${level} rev ${generation}`).toBeNull();
+      }
+      storage.setItem(KEY, saved(level, 5));
+      expect(readLegacyAttemptSeed(storage, KEY, { ...ctx, level }), `L${level} rev 5`).toBe(777);
     }
-    // Switch levels outside the ranges (L42, L59, L103) and non-Switch levels keep their revision-3 attempt.
-    for (const level of [23, 42, 59, 99, 103, 600]) {
-      expect(isSwitchGuaranteeLevel(level), `L${level} is not guaranteed`).toBe(false);
-      storage.setItem(KEY, saved(level, 3));
-      expect(readLegacyAttemptSeed(storage, KEY, { ...ctx, level }), `L${level} rev 3`).toBe(777);
+    // Levels without a Switch keep every attempt from revision 2 on.
+    for (const level of [5, 23, 50, 99]) {
+      expect(isSwitchGuaranteeLevel(level), `L${level} has no Switch`).toBe(false);
+      for (const generation of [2, 3, 4]) {
+        storage.setItem(KEY, saved(level, generation));
+        expect(readLegacyAttemptSeed(storage, KEY, { ...ctx, level }), `L${level} rev ${generation}`).toBe(777);
+      }
     }
-    expect(isAttemptGenerationCurrent(3, 28)).toBe(false);
-    expect(isAttemptGenerationCurrent(3, '28')).toBe(false);
-    expect(isAttemptGenerationCurrent(4, 28)).toBe(true);
+    expect(isAttemptGenerationCurrent(4, 59)).toBe(false);
+    expect(isAttemptGenerationCurrent(4, '59')).toBe(false);
+    expect(isAttemptGenerationCurrent(5, 59)).toBe(true);
+    expect(isAttemptGenerationCurrent(4, 23)).toBe(true);
   });
   it('clear removes the attempt', () => {
     const storage = makeStorage();

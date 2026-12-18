@@ -76,17 +76,13 @@ export const isBleedGateLevel = (level: number): boolean => (
   (hashLevel(level) / 0x100000000) < resolveBleedGateChance(level)
 );
 
-// MAZER-GEN-036 (Zac's yes 2026-12-17): the level ranges where a Switch level is GUARANTEED its Switch even when that costs
+// MAZER-GEN-036/037 (Zac's yes 2026-12-17): a Switch level is GUARANTEED its Switch at every viewport, even when that costs
 // the window (the maze may land off its felt window, so such a level is a little easier or harder than its target).
-// Elsewhere the Switch search stays best-effort (MAZER-GEN-035). The ranges are where the best-effort search left Switch
-// boards gateless: 22-36 (the wrap a landed base carries mostly saves no step, so no Switch can guard it) and 70-100 (a
-// wrapped base runs out of room before its target).
-export const SWITCH_GUARANTEE_RANGES: readonly (readonly [number, number])[] = [[22, 36], [70, 100]];
-export const isSwitchGuaranteeLevel = (level: number): boolean => (
-  Number.isFinite(level)
-  && SWITCH_GUARANTEE_RANGES.some(([from, to]) => Math.trunc(level) >= from && Math.trunc(level) <= to)
-  && isBleedGateLevel(level)
-);
+// GEN-036 guaranteed L22-36 and L70-100, the ranges the phone census showed dropping it; the viewport census (phones,
+// landscape, tablet, desktop, square) showed the same drop on L37-69 and L101+ at other widths, and a rule that holds on
+// some widths only makes the level depend on the screen, so every Switch level (L20 on) is guaranteed. The search stays a
+// ranked fallback: a board that already carries a Switch is untouched.
+export const isSwitchGuaranteeLevel = (level: number): boolean => Number.isFinite(level) && isBleedGateLevel(level);
 
 const isOpen = (grid: readonly (readonly boolean[])[], x: number, y: number): boolean => grid[y]?.[x] === true;
 
