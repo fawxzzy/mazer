@@ -31,6 +31,11 @@ export interface InFlowNoticeProps {
   readonly body: string;
   /** Optional heading line between the marker and the body (the rich card layout). */
   readonly heading?: string;
+  /**
+   * Optional star rating (0..3) drawn before the heading text (rich layout only; the level-end stars card). Filled stars
+   * use the reward colour; read out as "N of 3 stars".
+   */
+  readonly headingStars?: number;
   /** Optional registry icon shown in the icon well (rich layout only). */
   readonly icon?: MechanicIconId;
   /** Optional accent (CSS colour); defaults to the icon's board colour, else the tone's. */
@@ -118,10 +123,32 @@ export const mountInFlowNotice = (props: InFlowNoticeProps, ownerDocument: Docum
   const marker = banner.querySelector('.mazer-status-banner__marker');
   const message = banner.querySelector('.mazer-status-banner__message');
   let heading: HTMLElement | null = null;
+  let headingText: HTMLElement | null = null;
+  let starsRow: HTMLElement | null = null;
   let iconCanvas: HTMLCanvasElement | null = null;
   if (rich) {
     heading = ownerDocument.createElement('span');
     heading.className = 'mazer-status-banner__heading';
+    headingText = heading;
+    const starCount = props.headingStars;
+    if (starCount !== undefined) {
+      const filled = Math.max(0, Math.min(3, Math.trunc(starCount)));
+      starsRow = ownerDocument.createElement('span');
+      starsRow.className = 'mazer-inflow-notice__stars';
+      starsRow.setAttribute('role', 'img');
+      starsRow.dataset.stars = String(filled);
+      for (let i = 0; i < 3; i += 1) {
+        const star = ownerDocument.createElement('span');
+        star.className = `mazer-inflow-notice__star${i < filled ? ' is-on' : ''}`;
+        star.setAttribute('aria-hidden', 'true');
+        // One glyph for both: an empty star is the same star drawn as an outline (CSS), so 2 of 3 reads at a glance.
+        star.textContent = '★';
+        starsRow.append(star);
+      }
+      headingText = ownerDocument.createElement('span');
+      headingText.className = 'mazer-inflow-notice__heading-text';
+      heading.append(starsRow, headingText);
+    }
     message?.before(heading);
     if (props.icon) {
       const well = ownerDocument.createElement('span');
@@ -142,7 +169,8 @@ export const mountInFlowNotice = (props: InFlowNoticeProps, ownerDocument: Docum
   if (message) message.textContent = '';
   const fill = (): void => {
     if (marker) marker.textContent = markerText;
-    if (heading) heading.textContent = props.heading ?? '';
+    if (headingText) headingText.textContent = props.heading ?? '';
+    if (starsRow) starsRow.setAttribute('aria-label', `${starsRow.dataset.stars ?? '0'} of 3 stars`);
     if (message) message.textContent = props.body;
   };
 

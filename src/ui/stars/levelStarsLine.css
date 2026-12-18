@@ -1,0 +1,54 @@
+/*
+ * Pause line for star ratings (levelStarsLine.ts): a small pill in the coin pill's slot while the pause screen is up.
+ * Tokens only (no colour literal). Never takes taps.
+ */
+
+.mazer-level-stars-line {
+  align-items: center;
+  background: color-mix(in srgb, var(--mazer-token-color-bg-shell) 86%, transparent);
+  border: 1px solid color-mix(in srgb, var(--mazer-token-color-line-subtle) 80%, transparent);
+  border-radius: 999px;
+  box-sizing: border-box;
+  color: var(--mazer-token-color-text-primary);
+  display: flex;
+  font: 600 12px/1 var(--mazer-token-font-ui);
+  gap: var(--mazer-token-spacing-8);
+  padding: 0 var(--mazer-token-spacing-8);
+  pointer-events: none;
+  position: fixed;
+  white-space: nowrap;
+  /* Above the canvas and the pause sheet's backdrop, below notices (40) and the feedback popup (45). */
+  z-index: 35;
+}
+
+.mazer-level-stars-line.is-short {
+  gap: var(--mazer-token-spacing-4, 4px);
+}
+
+.mazer-level-stars-line__stars {
+  display: inline-flex;
+  gap: 1px;
+  letter-spacing: 0;
+}
+
+.mazer-level-stars-line__star {
+  -webkit-text-stroke: 1px color-mix(in srgb, var(--mazer-token-color-semantic-reward) 75%, transparent);
+  color: transparent;
+}
+
+.mazer-level-stars-line__star.is-on {
+  -webkit-text-stroke: 0;
+  color: var(--mazer-token-color-semantic-reward);
+}
+
+.mazer-level-stars-line__best {
+  opacity: 0.7;
+}
+
+.mazer-level-stars-line__bar {
+  opacity: 0.35;
+}
+
+.mazer-level-stars-line__total {
+  color: var(--mazer-token-color-semantic-reward);
+}
