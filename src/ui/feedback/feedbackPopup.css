@@ -289,12 +289,11 @@
   min-height: 60px;
 }
 
-@media (prefers-reduced-motion: no-preference) {
-  .mazer-feedback__star {
-    transition: color var(--mazer-token-motion-press, 140ms) ease, transform var(--mazer-token-motion-press, 140ms) ease;
-  }
+/* Full motion only: the one effective value on the root (device + Settings > Reduce Motion; src/render/reducedMotionDom.ts). */
+:root:not([data-mazer-motion='reduced']) .mazer-feedback__star {
+  transition: color var(--mazer-token-motion-press, 140ms) ease, transform var(--mazer-token-motion-press, 140ms) ease;
+}
 
-  .mazer-feedback__star:active:not(:disabled) {
-    transform: scale(0.92);
-  }
+:root:not([data-mazer-motion='reduced']) .mazer-feedback__star:active:not(:disabled) {
+  transform: scale(0.92);
 }

@@ -1102,8 +1102,8 @@ describe('legacy reset lane', () => {
     // The hidden Move Speed slider (never passed includeMovementSpeed) went with createFeatureControlRows.
     expect(menuSceneSource).not.toContain('createMovementSpeedSliderRow');
     expect(menuSceneSource).toContain('const fieldId = model.settingKey as LegacyOverlayToggleFieldId;');
-    expect(menuSceneSource).toContain('const checked = resolveLegacyOverlayToggleSwitchIsOn(fieldId, this.settings);');
-    expect(menuSceneSource).toContain('resolveLegacyOverlayToggleStateText(fieldId, checked)');
+    expect(menuSceneSource).toContain('const display = resolveLegacyOverlayToggleDisplayState(fieldId, this.settings, this.legacyReducedMotionEnabled);');
+    expect(menuSceneSource).toContain('stateText: display.stateText');
     expect(menuSceneSource).toContain('onClick: () => this.applyOverlayToggleFieldChange(fieldId),');
     expect(menuSceneSource).toContain('private fitLegacyUiTextToWidth<T extends Phaser.GameObjects.Text>');
     expect(menuSceneSource).toContain('const parts = item.parts;');

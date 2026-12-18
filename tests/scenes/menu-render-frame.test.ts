@@ -1140,7 +1140,7 @@ describe('resolveLegacyMenuPathRenderFrame', () => {
     expect(menuSceneSource).toContain('trailHeadColor: resolveLegacyIridescentTrailColor(trailHeadIndex, trailLength, time, palette.trailColor)');
     expect(menuSceneSource).toContain('trailPulsePeriodMs: LEGACY_PLAY_DYNAMIC_TRAIL_PULSE_PERIOD_MS');
     expect(menuSceneSource).toContain('trailPulseEnabled: this.isLegacyTrailShineVisible()');
-    expect(menuSceneSource).toContain('resolveReducedMotion(this.legacyReducedMotionEnabled, this.settings.toggleReducedMotion)');
+    expect(menuSceneSource).toMatch(/resolveReducedMotion\(\s*this\.legacyReducedMotionEnabled,\s*this\.settings\.toggleReducedMotion,\s*this\.settings\.reducedMotionOff\s*\)/);
     expect(menuSceneSource).toContain('private isLegacyTrailShineVisible(): boolean');
     expect(menuSceneSource).toContain('playerCoreRadius: playerMarkerMetrics.coreRadius');
     expect(menuSceneSource).toContain('playerBeaconColor: LEGACY_PLAY_PLAYER_BEACON_COLOR');
@@ -1473,7 +1473,7 @@ describe('resolveLegacyMenuPathRenderFrame', () => {
     expect(toggleFieldSource).toContain("return settings.controlMode === 'stick';");
     // The three toggle rows now come from the shared plan (settingKey per row) and one painter resolves
     // each switch position through the canonical resolver.
-    expect(menuSceneSource).toContain('const checked = resolveLegacyOverlayToggleSwitchIsOn(fieldId, this.settings);');
+    expect(menuSceneSource).toContain('const display = resolveLegacyOverlayToggleDisplayState(fieldId, this.settings, this.legacyReducedMotionEnabled);');
     const planSource = readFileSync(resolve(process.cwd(), 'src/legacy-runtime/legacySettingsSheetPlan.ts'), 'utf8');
     expect(planSource).toContain("settingKey: 'toggleReducedMotion'");
     expect(planSource).toContain("settingKey: 'hapticsEnabled'");
@@ -1571,7 +1571,7 @@ describe('resolveLegacyMenuPathRenderFrame', () => {
     expect(preferenceSource).toContain('this.backdropDirty = true;');
     expect(preferenceSource).toContain('this.boardDynamicDirty = true;');
     expect(preferenceSource).toContain('this.hudDirty = true;');
-    expect(preferenceSource).toContain('resolveReducedMotion(this.legacyReducedMotionEnabled, this.settings.toggleReducedMotion)');
+    expect(preferenceSource).toMatch(/resolveReducedMotion\(\s*this\.legacyReducedMotionEnabled,\s*this\.settings\.toggleReducedMotion,\s*this\.settings\.reducedMotionOff\s*\)/);
     expect(preferenceSource).not.toContain('tryMovePlayerFromInput');
     expect(preferenceSource).not.toContain('legacyWorldTurnHost');
   });

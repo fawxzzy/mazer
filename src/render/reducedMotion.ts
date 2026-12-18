@@ -1,9 +1,18 @@
 /**
  * One definition of "reduced motion" for presentation (MAZER-MOTION-004).
  *
- * Reduced motion is ON when the device asks for it (`prefers-reduced-motion: reduce`) OR the player
- * turned on Settings > Reduce Motion. The in-game switch can only add to the device preference; it
- * never switches a device preference off, so it is a two-state toggle ("System" / "On").
+ * The player's Settings > Reduce Motion choice has three values, saved with the account's game settings
+ * (the profile `settings` JSON, like Sound and Haptics; never a device-wide key):
+ *   - "System" (default, nothing chosen): follow the device (`prefers-reduced-motion: reduce`).
+ *   - "On": reduced motion, whatever the device says.
+ *   - "Off": full motion, even on a device that asks for reduced motion (2026-12-18 quality-of-life list).
+ * The Settings row stays one switch that shows the EFFECTIVE state. A tap flips the effective state; when the
+ * new state matches the device the choice goes back to "System", otherwise it becomes "On" or "Off"
+ * (resolveNextReducedMotionChoice). On a device with no preference this is exactly the old System / On switch.
+ *
+ * Every presentation surface reads the one effective value: the scene through prefersLegacyReducedMotion(), the
+ * DOM layers through the `data-mazer-motion` root attribute (src/render/reducedMotionDom.ts). Only the pre-boot
+ * splash in index.html still reads the device media query, because it paints before any account is known.
  *
  * OWNER RULE (Zac, 2026-11-12): reduced motion stops MOVEMENT and PULSING, never colour. Colours keep
  * shifting over time.
@@ -25,24 +34,67 @@
  * Anything not listed above is not gated.
  */
 
-export type ReducedMotionSource = 'system' | 'setting' | 'system+setting' | 'none';
+/** `setting-off`: the device asks for reduced motion and the player chose full motion (Off). */
+export type ReducedMotionSource = 'system' | 'setting' | 'system+setting' | 'setting-off' | 'none';
 
-export const resolveReducedMotion = (systemPrefersReduced: boolean, settingOn: boolean): boolean => (
-  systemPrefersReduced || settingOn
-);
+/** The player's choice. Stored as two booleans (`toggleReducedMotion` = On, `reducedMotionOff` = Off; On wins). */
+export type ReducedMotionChoice = 'system' | 'on' | 'off';
+
+export const resolveReducedMotionChoice = (settingOn: boolean, settingOff = false): ReducedMotionChoice => {
+  if (settingOn) {
+    return 'on';
+  }
+  return settingOff ? 'off' : 'system';
+};
+
+export const resolveReducedMotion = (
+  systemPrefersReduced: boolean,
+  settingOn: boolean,
+  settingOff = false
+): boolean => {
+  const choice = resolveReducedMotionChoice(settingOn, settingOff);
+  return choice === 'system' ? systemPrefersReduced : choice === 'on';
+};
 
 export const resolveReducedMotionSource = (
   systemPrefersReduced: boolean,
-  settingOn: boolean
+  settingOn: boolean,
+  settingOff = false
 ): ReducedMotionSource => {
-  if (systemPrefersReduced && settingOn) {
-    return 'system+setting';
+  const choice = resolveReducedMotionChoice(settingOn, settingOff);
+  if (choice === 'on') {
+    return systemPrefersReduced ? 'system+setting' : 'setting';
   }
   if (systemPrefersReduced) {
+    return choice === 'off' ? 'setting-off' : 'system';
+  }
+  return 'none';
+};
+
+/**
+ * What one tap on the Settings row picks: the opposite of the effective state; "System" when that matches the device.
+ * Device without a preference: System -> On -> System (today's switch). Device asking for reduced motion:
+ * System (reduced) -> Off (full motion) -> System.
+ */
+export const resolveNextReducedMotionChoice = (
+  systemPrefersReduced: boolean,
+  current: ReducedMotionChoice
+): ReducedMotionChoice => {
+  const effective = current === 'system' ? systemPrefersReduced : current === 'on';
+  const next = !effective;
+  if (next === systemPrefersReduced) {
     return 'system';
   }
-  return settingOn ? 'setting' : 'none';
+  return next ? 'on' : 'off';
 };
+
+/** The two stored booleans for a choice. */
+export const reducedMotionChoiceToSettings = (
+  choice: ReducedMotionChoice
+): { toggleReducedMotion: boolean; reducedMotionOff: boolean } => ({
+  reducedMotionOff: choice === 'off',
+  toggleReducedMotion: choice === 'on'
+});
 
 /** The blink pulse (0..1) every header/HUD icon shares; reduced motion holds it at fully lit. */
 export const REDUCED_MOTION_BLINK_PHASE = 1;
@@ -96,6 +148,16 @@ export const REDUCED_MOTION_BLEED_GLOW_PROGRESS = 0.5;
 export const REDUCED_MOTION_SETTING_LABEL = 'Reduce motion';
 export const REDUCED_MOTION_SETTING_ON_LABEL = 'On';
 export const REDUCED_MOTION_SETTING_OFF_LABEL = 'System';
+/** State word for the "Off" choice (full motion on a device that asks for reduced motion). */
+export const REDUCED_MOTION_SETTING_FORCED_OFF_LABEL = 'Off';
+
+/** The state word the row shows for a choice. */
+export const resolveReducedMotionStateLabel = (choice: ReducedMotionChoice): string => {
+  if (choice === 'on') {
+    return REDUCED_MOTION_SETTING_ON_LABEL;
+  }
+  return choice === 'off' ? REDUCED_MOTION_SETTING_FORCED_OFF_LABEL : REDUCED_MOTION_SETTING_OFF_LABEL;
+};
 export const REDUCED_MOTION_SETTING_NOTE =
   'Stops movement and pulsing: trail shine, blinking icons, background, sparkles. '
   + 'Colours keep shifting. Gameplay is unchanged. System follows your device.';

@@ -32,6 +32,7 @@ import {
 } from '../legacy-runtime/legacyLevelOneGuidePlan.ts';
 import { resolveMechanicIconAccentCss } from './mechanicIcons.ts';
 import { resolveTextCardCellMapper, type TextCardBoardScene } from './textCardPlacement.ts';
+import { readMazerReducedMotion } from './reducedMotionDom.ts';
 
 export const LEGACY_LEVEL_ONE_GUIDE_ELEMENT_ID = 'mazer-level-one-guide';
 const STYLE_ELEMENT_ID = 'mazer-level-one-guide-style';
@@ -86,11 +87,14 @@ export const installLegacyLevelOneGuide = (win: Window, game: LegacyLevelOneGuid
   let readyAt = -1;
 
   const scene = (): GuideScene | null => (game.scene.getScene('MenuScene') as GuideScene | null) ?? null;
+  // The scene's effective value (device + Settings > Reduce Motion System / On / Off); before the scene exists, the
+  // published root attribute, which boot seeds with the device preference (src/render/reducedMotionDom.ts).
   const reduced = (): boolean => {
     try {
-      if (scene()?.prefersLegacyReducedMotion?.() === true) return true;
-    } catch { /* fall through to the device preference */ }
-    return win.matchMedia?.('(prefers-reduced-motion: reduce)').matches === true;
+      const value = scene()?.prefersLegacyReducedMotion?.();
+      if (typeof value === 'boolean') return value;
+    } catch { /* fall through to the published value */ }
+    return readMazerReducedMotion(win);
   };
   const record = () => {
     const s = scene();
