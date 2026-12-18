@@ -15,12 +15,19 @@
  * the button): a move, a drag or time never closes it; it dims while the player walks under it, like every first-time
  * card. Leaving level 1 or opening a menu takes it off unacked, so it comes back. The pill (no button, flag off) keeps
  * the old rules: the first move or 12 s acks it.
+ *
+ * Seen flag (2026-12-18, Zac: first-time tips follow the account): while the first-time system is on, "seen" is an
+ * account marker per input class (`level-1.controls.touch` / `.keys`, legacyControlHintAccountRecord.ts, reached through
+ * legacyControlHintRecordBridge.ts so this file never loads Phaser or auth). It is read every poll, so a marker another
+ * device synced hides a showing hint and Reset / Show tips again bring it back. Where there is no account record (first-time
+ * system off, a Level Preview route, the host not loaded yet) the old per-device ack below is used, unchanged.
  */
 import { createTutorialAckStore, type TutorialAckStore, type TutorialStorage } from '../tutorial/tutorialAckStore.ts';
 import {
   LEGACY_CONTROL_HINT_DEVICE_ID,
   LEGACY_CONTROL_HINT_MAX_VISIBLE_MS,
   LEGACY_CONTROL_HINT_TOKEN,
+  resolveLegacyControlHintClass,
   isLegacyControlHintDrag,
   isLegacyControlHintMoveKey,
   resolveLegacyControlHintCopy,
@@ -33,6 +40,7 @@ import {
   type LegacyControlHintFacts
 } from '../legacy-runtime/legacyControlHint.ts';
 import { resolveFirstTimeCardsEnabled } from '../legacy-runtime/legacyFirstTimeFlag.ts';
+import { getLegacyControlHintRecord } from '../legacy-runtime/legacyControlHintRecordBridge.ts';
 import { emitLegacyFirstTimeControlHintDismissed } from '../legacy-runtime/legacyFirstTimeHintSignal.ts';
 import { createLegacyLevelPreviewStorage, isLegacyLevelPreviewRoute } from '../legacy-runtime/legacyLevelPreview.ts';
 import { isInsideFeedbackPopup } from '../ui/feedback/feedbackKeyIsolation.ts';
@@ -166,7 +174,8 @@ export const installLegacyControlHint = (win: Window, game: LegacyControlHintHos
   let textEl: HTMLElement | null = null;
   let shownAt = 0;
   let dragStart: { x: number; y: number } | null = null;
-  let done = store.isAcknowledged(LEGACY_CONTROL_HINT_TOKEN);
+  // The per-device ack: the record where no account record exists (first-time system off, preview, host not loaded).
+  let deviceDone = store.isAcknowledged(LEGACY_CONTROL_HINT_TOKEN);
   let lastInput: LegacyControlHintObservedInput | null = null;
   let anchorInset: number | null = null;
   let placedTop: number | null = null;
@@ -191,6 +200,14 @@ export const installLegacyControlHint = (win: Window, game: LegacyControlHintHos
     };
   };
   const currentCopy = (): string => resolveLegacyControlHintCopy(resolveLegacyControlHintInput(readDevice()));
+  const currentClass = () => resolveLegacyControlHintClass(resolveLegacyControlHintInput(readDevice()));
+  /** The account record for this scene, or null (then the per-device ack decides). */
+  const accountRecord = () => getLegacyControlHintRecord(scene());
+  /** Seen for the input in use: on the account (any device), else on this device. */
+  const isDone = (): boolean => {
+    const record = accountRecord();
+    return record === null ? deviceDone : record.isSeen(currentClass());
+  };
   /** Instant text swap (never animated, so Reduce Motion needs no special case); only while the line is visible. */
   const refreshCopy = (): void => {
     if (textEl === null) return;
@@ -233,9 +250,14 @@ export const installLegacyControlHint = (win: Window, game: LegacyControlHintHos
   };
 
   const hide = (acknowledge: boolean): void => {
-    if (acknowledge && !done) {
-      done = true;
-      try { store.acknowledge(LEGACY_CONTROL_HINT_TOKEN); } catch { /* storage full: the in-memory flag still holds */ }
+    if (acknowledge && !isDone()) {
+      const record = accountRecord();
+      if (record !== null) {
+        record.markSeen(currentClass());
+      } else {
+        deviceDone = true;
+        try { store.acknowledge(LEGACY_CONTROL_HINT_TOKEN); } catch { /* storage full: the in-memory flag still holds */ }
+      }
       if (card !== null) emitLegacyFirstTimeControlHintDismissed(scene());
     }
     if (card !== null) {
@@ -314,7 +336,7 @@ export const installLegacyControlHint = (win: Window, game: LegacyControlHintHos
   win.addEventListener('pointercancel', onUp, { capture: true, passive: true });
 
   const timer = win.setInterval(() => {
-    const wanted = shouldShowLegacyControlHint(readFacts(scene(), done));
+    const wanted = shouldShowLegacyControlHint(readFacts(scene(), isDone()));
     if (wanted && !showing()) {
       show();
     } else if (showing() && !wanted) {

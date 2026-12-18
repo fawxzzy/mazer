@@ -66,6 +66,8 @@ export interface LegacyFirstTimeSession {
   store(): LegacyFirstTimeStore | null;
   /** "Show tips again": remove this account's seen and met record. No-op while the flag is off. */
   showTipsAgain(): void;
+  /** A marker was written outside the card machine (the level-1 control hint): ask the account sync for a push. No-op without one. */
+  requestSync(): void;
 }
 
 const createInertSession = (source: FirstTimeCardsSource, preview: boolean): LegacyFirstTimeSession => ({
@@ -77,7 +79,8 @@ const createInertSession = (source: FirstTimeCardsSource, preview: boolean): Leg
   dismiss: () => null,
   activeCard: () => null,
   store: () => null,
-  showTipsAgain: () => undefined
+  showTipsAgain: () => undefined,
+  requestSync: () => undefined
 });
 
 export const createLegacyFirstTimeSession = (options: LegacyFirstTimeSessionOptions): LegacyFirstTimeSession => {
@@ -125,6 +128,7 @@ export const createLegacyFirstTimeSession = (options: LegacyFirstTimeSessionOpti
     dismiss: (reason, nowMs) => applyDismiss(resolveFirstTimeDismiss(state, reason, nowMs)),
     activeCard: () => (state.active === null ? null : resolveFirstTimeCard(state.active.cardId)),
     store: () => getStore(),
-    showTipsAgain: () => getStore().clear()
+    showTipsAgain: () => getStore().clear(),
+    requestSync: () => undefined
   };
 };
