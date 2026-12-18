@@ -1,10 +1,15 @@
 import { createMazerButton, createStatusBanner } from '../dom';
+import type { DailyMaze } from '../../legacy-runtime/dailyMazeCore';
+import type { DailyDoneLook } from '../../legacy-runtime/legacyDailyLab';
+import { createDailyDoneImage } from './dailyDoneImage';
 import { formatDailyTime } from './dailyShare';
 
 /** Three candidate layouts for the same daily screen and results card (Zac picks one). Proposal only, not wired into the game. */
 export type DailyLook = 'list' | 'card' | 'hero';
 
 export interface DailyBoardRow { place: number; name: string; timeMs: number; moves: number; self?: boolean }
+
+export type DailyScreenAction = 'start' | 'share' | 'done';
 
 export interface DailyScreenModel {
   look: DailyLook;
@@ -18,7 +23,15 @@ export interface DailyScreenModel {
   view: 'start' | 'results';
   board: DailyBoardRow[];
   /** Results only. place null = outside the top 100 (own place still shown from the server). */
-  result?: { timeMs: number; moves: number; place: number | null; ownPlaceLabel: string; coins: number; shareText: string; shareGrid: string[] };
+  result?: {
+    timeMs: number; moves: number; place: number | null; ownPlaceLabel: string; coins: number; shareText: string; shareGrid: string[];
+    /** Lab done images (dailyDoneImage.ts): own place even outside the top 100, finishers today, the maze and route. */
+    rank?: number; field?: number; maze?: DailyMaze; routeMoves?: string;
+  };
+  /** Button handler (the in-game lab); absent on the static preview page. */
+  onAction?: (action: DailyScreenAction) => void;
+  /** The finished state's picture. Absent = the emoji share grid (the options-round look). */
+  doneLook?: DailyDoneLook;
 }
 
 const el = <K extends keyof HTMLElementTagNameMap>(tag: K, className?: string, text?: string): HTMLElementTagNameMap[K] => {
@@ -54,7 +67,14 @@ const boardList = (rows: DailyBoardRow[]): HTMLElement => {
   return list;
 };
 
-const statsBlock = (m: DailyScreenModel): HTMLElement => {
+/** Tags a button with its action and wires the lab handler when the model has one (the options-round preview has none). */
+const withAction = (button: HTMLButtonElement, action: DailyScreenAction, m: DailyScreenModel): HTMLButtonElement => {
+  button.dataset.dailyAction = action;
+  if (m.onAction) button.addEventListener('click', () => m.onAction?.(action));
+  return button;
+};
+
+const statsBlock =(m: DailyScreenModel): HTMLElement => {
   const stats = el('div', 'mazer-daily__chips');
   stats.append(
     chip('Size', `${m.size} x ${m.size}`),
@@ -68,7 +88,7 @@ const statsBlock = (m: DailyScreenModel): HTMLElement => {
 const startBlock = (m: DailyScreenModel): HTMLElement => {
   const box = el('div', 'mazer-daily__start');
   box.append(
-    createMazerButton({ label: 'Start today\'s maze', tone: 'primary', className: 'mazer-daily__go' }),
+    withAction(createMazerButton({ label: 'Start today\'s maze', tone: 'primary', className: 'mazer-daily__go' }), 'start', m),
     el('p', 'mazer-daily__fine', 'Your first try is the scored one. The clock starts when the maze appears.')
   );
   void m;
@@ -82,12 +102,18 @@ const resultsBlock = (m: DailyScreenModel): HTMLElement => {
   const big = el('div', 'mazer-daily__result-main');
   big.append(el('b', 'mazer-daily__result-time', formatDailyTime(r.timeMs)), el('span', 'mazer-daily__result-moves', `${r.moves} moves`));
   const place = el('p', 'mazer-daily__result-place', r.ownPlaceLabel);
-  const grid = el('pre', 'mazer-daily__share-grid', r.shareGrid.join('\n'));
-  grid.setAttribute('aria-label', 'Share grid');
+  const look = m.doneLook ?? 'grid';
+  let grid: HTMLElement;
+  if (look === 'grid') {
+    grid = el('pre', 'mazer-daily__share-grid', r.shareGrid.join('\n'));
+    grid.setAttribute('aria-label', 'Share grid');
+  } else {
+    grid = createDailyDoneImage(look, { ...m, result: r });
+  }
   const actions = el('div', 'mazer-daily__actions');
   actions.append(
-    createMazerButton({ label: 'Share', tone: 'primary' }),
-    createMazerButton({ label: 'Done', tone: 'quiet' })
+    withAction(createMazerButton({ label: 'Share', tone: 'primary' }), 'share', m),
+    withAction(createMazerButton({ label: 'Done', tone: 'quiet' }), 'done', m)
   );
   card.append(big, place, grid, createStatusBanner({ tone: 'success', message: `+${r.coins} coins` }), actions);
   return card;

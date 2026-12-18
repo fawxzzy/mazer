@@ -27,6 +27,7 @@ import { bootstrapLegacyRemoteAccountStateForRoute } from '../legacy-runtime/leg
 import { runMazerAccountSignedOutAtBootInBrowser } from './accountActionBoot';
 import { installMazerAccessibilitySurface } from './accessibilitySurface';
 import { installLegacyControlHint } from '../render/legacyControlHintOverlay';
+import { installDailyLabBoot } from '../legacy-runtime/legacyDailyLabHost';
 import { runBoundedAccountBootstrap } from './bootAccountBootstrap';
 import { MAZER_BOOT_SPLASH_MAX_AFTER_GAME_CREATE_MS } from './bootSplash';
 import { waitForMazerUiFonts } from './fontReadiness';
@@ -349,6 +350,8 @@ const boot = async (): Promise<void> => {
   attachMazerGameToWindow(game);
   installMazerAccessibilitySurface(document, game.canvas);
   installLegacyControlHint(window, game);
+  // Daily maze lab (MAZER-CHAL-001 PR 3, default off): remembers ?lab=daily, opens the screen on ?dailyOpen=<state>.
+  installDailyLabBoot();
   viewportGeometry.subscribe((geometry) => {
     if (game) {
       syncMazerGameToViewport(game, geometry);
