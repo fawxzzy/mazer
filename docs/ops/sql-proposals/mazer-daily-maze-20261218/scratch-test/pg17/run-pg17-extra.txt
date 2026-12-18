@@ -1,0 +1,50 @@
+## extra: rollback keeps a table that holds player rows
+              set_config              | status  
+--------------------------------------+---------
+ 00000000-0000-0000-0000-0000000000a1 | started
+(1 row)
+
+BEGIN
+SET
+SET
+DROP FUNCTION
+DROP FUNCTION
+DROP FUNCTION
+DROP FUNCTION
+DROP FUNCTION
+DROP FUNCTION
+DROP FUNCTION
+DROP FUNCTION
+DO
+COMMIT
+psql:docs/ops/sql-proposals/mazer-daily-maze-20261218/rollback.sql:40: NOTICE:  MAZER_DAILY_ROLLBACK_KEPT_TABLE mazer.mazer_daily_attempts rows=1
+psql:docs/ops/sql-proposals/mazer-daily-maze-20261218/rollback.sql:40: NOTICE:  MAZER_DAILY_ROLLBACK_KEPT_TABLE mazer.mazer_daily_salts rows=1
+          attempts          |          salts          | bad_words | functions_left 
+----------------------------+-------------------------+-----------+----------------
+ mazer.mazer_daily_attempts | mazer.mazer_daily_salts |           |              0
+(1 row)
+
+## rollback again (idempotent)
+BEGIN
+SET
+SET
+DROP FUNCTION
+DROP FUNCTION
+DROP FUNCTION
+DROP FUNCTION
+DROP FUNCTION
+DROP FUNCTION
+DROP FUNCTION
+DROP FUNCTION
+DO
+COMMIT
+psql:docs/ops/sql-proposals/mazer-daily-maze-20261218/rollback.sql:12: NOTICE:  function mazer.mazer_daily_state_v1(uuid) does not exist, skipping
+psql:docs/ops/sql-proposals/mazer-daily-maze-20261218/rollback.sql:13: NOTICE:  function mazer.mazer_daily_leaderboard_v1(date) does not exist, skipping
+psql:docs/ops/sql-proposals/mazer-daily-maze-20261218/rollback.sql:14: NOTICE:  function mazer.mazer_daily_record_v1(uuid,date,text,text,pg_catalog.int4,pg_catalog.bool,text,text) does not exist, skipping
+psql:docs/ops/sql-proposals/mazer-daily-maze-20261218/rollback.sql:15: NOTICE:  function mazer.mazer_daily_replay_context_v1(uuid,date) does not exist, skipping
+psql:docs/ops/sql-proposals/mazer-daily-maze-20261218/rollback.sql:16: NOTICE:  function mazer.mazer_daily_start_v1(uuid,date,pg_catalog.int4) does not exist, skipping
+psql:docs/ops/sql-proposals/mazer-daily-maze-20261218/rollback.sql:17: NOTICE:  function mazer.mazer_daily_ranked_v1(date) does not exist, skipping
+psql:docs/ops/sql-proposals/mazer-daily-maze-20261218/rollback.sql:18: NOTICE:  function mazer.mazer_daily_public_name_v1(uuid,text) does not exist, skipping
+psql:docs/ops/sql-proposals/mazer-daily-maze-20261218/rollback.sql:19: NOTICE:  function mazer.mazer_daily_today_v1() does not exist, skipping
+psql:docs/ops/sql-proposals/mazer-daily-maze-20261218/rollback.sql:40: NOTICE:  MAZER_DAILY_ROLLBACK_KEPT_TABLE mazer.mazer_daily_attempts rows=1
+psql:docs/ops/sql-proposals/mazer-daily-maze-20261218/rollback.sql:40: NOTICE:  MAZER_DAILY_ROLLBACK_KEPT_TABLE mazer.mazer_daily_salts rows=1

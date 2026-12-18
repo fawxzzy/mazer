@@ -1,0 +1,269 @@
+-- Behaviour + access checks for apply.sql, run by scratch-pg.mjs pair --check after the apply, as the runner role.
+-- Every check raises CHECK_FAILED on a miss and NOTICE CHECK_PASS <name> on a pass. The whole file runs in one
+-- transaction that is rolled back at the end, so the tables are empty again for the rollback step.
+-- now() is constant inside one transaction, so elapsed time is simulated by moving started_at back (runner = owner).
+-- Users from seed.sql: A a1, B b2, C c3 (no username), D d4 (hidden), E e5 (bad-word name), F f6.
+\set ON_ERROR_STOP 1
+begin;
+
+create function pg_temp.uid(p_tail text) returns uuid language sql as $$
+  select ('00000000-0000-0000-0000-0000000000' || p_tail)::uuid $$;
+create function pg_temp.as_user(p_tail text) returns void language plpgsql as $$
+begin perform set_config('request.jwt.claim.sub', pg_temp.uid(p_tail)::text, true); end $$;
+create function pg_temp.start(p_tail text, p_day date default null, p_version integer default 1) returns jsonb
+language plpgsql as $$
+begin
+  perform pg_temp.as_user(p_tail);
+  return mazer.mazer_daily_start_v1(pg_temp.uid(p_tail), coalesce(p_day, mazer.mazer_daily_today_v1()), p_version);
+end $$;
+create function pg_temp.backdate(p_tail text, p_by interval) returns void language sql as $$
+  update mazer.mazer_daily_attempts set started_at = now() - p_by
+  where user_id = pg_temp.uid(p_tail) and day = mazer.mazer_daily_today_v1() $$;
+create function pg_temp.record(p_tail text, p_moves text, p_verdict text default 'verified', p_reason text default null)
+returns jsonb language sql as $$
+  select mazer.mazer_daily_record_v1(pg_temp.uid(p_tail), mazer.mazer_daily_today_v1(), '0123456789abcdef', p_moves,
+    12345, false, p_verdict, p_reason) $$;
+create function pg_temp.ok(p_name text) returns void language plpgsql as $$
+begin raise notice 'CHECK_PASS %', p_name; end $$;
+create function pg_temp.want(p_cond boolean, p_name text) returns void language plpgsql as $$
+begin
+  if p_cond is distinct from true then raise exception 'CHECK_FAILED %', p_name; end if;
+  raise notice 'CHECK_PASS %', p_name;
+end $$;
+
+-- 1. Catalog shape and privileges ------------------------------------------------------------------------------------
+do $$
+declare t text;
+begin
+  foreach t in array array['mazer.mazer_daily_salts', 'mazer.mazer_daily_attempts', 'mazer.mazer_daily_bad_words'] loop
+    if has_table_privilege('anon', t, 'select,insert,update,delete,truncate,references,trigger')
+       or has_table_privilege('authenticated', t, 'select,insert,update,delete,truncate,references,trigger') then
+      raise exception 'CHECK_FAILED client role has a privilege on %', t;
+    end if;
+  end loop;
+  if has_table_privilege('service_role', 'mazer.mazer_daily_salts', 'select') then
+    raise exception 'CHECK_FAILED service_role can read salts directly';
+  end if;
+  if has_function_privilege('authenticated', 'mazer.mazer_daily_record_v1(uuid,date,text,text,integer,boolean,text,text)', 'execute')
+     or has_function_privilege('authenticated', 'mazer.mazer_daily_replay_context_v1(uuid,date)', 'execute')
+     or has_function_privilege('anon', 'mazer.mazer_daily_start_v1(uuid,date,integer)', 'execute')
+     or has_function_privilege('authenticated', 'mazer.mazer_daily_ranked_v1(date)', 'execute') then
+    raise exception 'CHECK_FAILED a client role can execute a server-only function';
+  end if;
+  perform pg_temp.ok('privileges');
+end $$;
+
+-- 2. Start: first try, same row on a second start, shared salt -------------------------------------------------------
+do $$
+declare r1 jsonb := pg_temp.start('a1'); r2 jsonb; rb jsonb;
+begin
+  perform pg_temp.want((r1 ->> 'ok')::boolean and (r1 ->> 'firstTry')::boolean and r1 ->> 'status' = 'started'
+    and r1 ->> 'salt' ~ '^[0-9a-f]{16}$' and (r1 ->> 'mazeVersion')::int = 1, 'start creates the scored try');
+  perform pg_temp.backdate('a1', interval '5 seconds');
+  r2 := pg_temp.start('a1');
+  perform pg_temp.want(not (r2 ->> 'firstTry')::boolean and r2 ->> 'salt' = r1 ->> 'salt'
+    and (r2 ->> 'startedAt')::timestamptz = now() - interval '5 seconds', 'second start never resets the clock');
+  rb := pg_temp.start('b2');
+  perform pg_temp.want(rb ->> 'salt' = r1 ->> 'salt', 'every player gets the same day salt');
+  perform pg_temp.want((select count(*) from mazer.mazer_daily_salts) = 1, 'one salt row per day');
+end $$;
+
+-- 3. Wrong day, wrong version, account mismatch write nothing ---------------------------------------------------------
+do $$
+declare n bigint := (select count(*) from mazer.mazer_daily_attempts); r jsonb;
+begin
+  r := pg_temp.start('c3', mazer.mazer_daily_today_v1() - 1);
+  perform pg_temp.want(r ->> 'reason' = 'wrong-day' and r ->> 'today' = mazer.mazer_daily_today_v1()::text, 'yesterday refused');
+  r := pg_temp.start('c3', mazer.mazer_daily_today_v1() + 1);
+  perform pg_temp.want(r ->> 'reason' = 'wrong-day', 'tomorrow refused');
+  r := pg_temp.start('c3', null, 2);
+  perform pg_temp.want(r ->> 'reason' = 'maze-version', 'unknown maze version refused');
+  begin
+    perform pg_temp.as_user('a1');
+    perform mazer.mazer_daily_start_v1(pg_temp.uid('b2'), mazer.mazer_daily_today_v1(), 1);
+    raise exception 'CHECK_FAILED mismatched account accepted';
+  exception when sqlstate '28000' then null;
+  end;
+  begin
+    perform pg_temp.as_user('a1');
+    perform mazer.mazer_daily_state_v1(pg_temp.uid('b2'));
+    raise exception 'CHECK_FAILED mismatched account accepted by state';
+  exception when sqlstate '28000' then null;
+  end;
+  perform pg_temp.want((select count(*) from mazer.mazer_daily_attempts) = n, 'refusals write nothing');
+end $$;
+
+-- 4. Record: server clock, streak, coins, idempotent retry ------------------------------------------------------------
+-- A finished yesterday (streak 1), so today is streak 2.
+insert into mazer.mazer_daily_attempts (user_id, day, maze_version, status, started_at, finished_at, server_ms, moves,
+  move_list, switch_lit, streak, coins_finish)
+values (pg_temp.uid('a1'), mazer.mazer_daily_today_v1() - 1, 1, 'finished', now() - interval '1 day',
+  now() - interval '1 day' + interval '1 minute', 60000, 10, 'UUUUURRRRR', false, 1, 10);
+do $$
+declare r jsonb; again jsonb;
+begin
+  perform pg_temp.backdate('a1', interval '30 seconds');
+  r := pg_temp.record('a1', 'RRRRRDDDDDRRRRR');
+  perform pg_temp.want(r ->> 'status' = 'finished' and (r ->> 'serverMs')::int = 30000 and (r ->> 'moves')::int = 15,
+    'verified finish ranks on the server clock (client said 12345 ms)');
+  perform pg_temp.want((r ->> 'streak')::int = 2 and (r ->> 'coinsFinish')::int = 10 and (r ->> 'coinsStreak')::int = 2,
+    'streak 2 pays finish 10 + streak 2');
+  again := pg_temp.record('a1', null, 'rejected', 'blocked');
+  perform pg_temp.want(again = r, 'a second record answers the stored outcome and writes nothing');
+end $$;
+
+do $$
+declare r jsonb;
+begin
+  perform pg_temp.backdate('b2', interval '20 seconds');
+  r := pg_temp.record('b2', 'RRRRRDDDDD');
+  perform pg_temp.want(r ->> 'status' = 'finished' and (r ->> 'streak')::int = 1 and (r ->> 'coinsStreak')::int = 0,
+    'first-day finish: streak 1, no streak coins');
+  -- Late: started more than 3 h ago.
+  perform pg_temp.start('f6');
+  perform pg_temp.backdate('f6', interval '3 hours 1 second');
+  r := pg_temp.record('f6', 'RRRR');
+  perform pg_temp.want(r ->> 'status' = 'rejected' and r ->> 'rejectReason' = 'late', 'finish after 3 h is rejected late');
+end $$;
+
+-- Implausible time, a replay rejection, no username, hidden account, bad-word name, unknown attempt.
+insert into auth.users (id) values (pg_temp.uid('07')), (pg_temp.uid('08'));
+insert into mazer.mazer_profiles (user_id, username) values (pg_temp.uid('07'), 'Golf'), (pg_temp.uid('08'), 'Hotel');
+insert into mazer.mazer_daily_bad_words (word) values ('badword');
+do $$
+declare r jsonb;
+begin
+  perform pg_temp.start('07');
+  perform pg_temp.backdate('07', interval '1 second');
+  r := pg_temp.record('07', repeat('R', 26));
+  perform pg_temp.want(r ->> 'rejectReason' = 'time-implausible', '26 moves in 1 s (< 40 ms/move) rejected');
+  perform pg_temp.start('08');
+  r := pg_temp.record('08', null, 'rejected', 'blocked');
+  perform pg_temp.want(r ->> 'status' = 'rejected' and r ->> 'rejectReason' = 'blocked', 'replay verdict rejected is stored');
+  perform pg_temp.start('c3'); perform pg_temp.backdate('c3', interval '10 seconds'); perform pg_temp.record('c3', 'RRRR');
+  perform pg_temp.start('d4'); perform pg_temp.backdate('d4', interval '5 seconds'); perform pg_temp.record('d4', 'RRRR');
+  perform pg_temp.start('e5'); perform pg_temp.backdate('e5', interval '40 seconds'); perform pg_temp.record('e5', 'RRRR');
+  r := mazer.mazer_daily_record_v1(pg_temp.uid('07'), mazer.mazer_daily_today_v1() - 5, '0123456789abcdef', 'RR', 1,
+    false, 'verified', null);
+  perform pg_temp.want(r ->> 'reason' = 'no-attempt', 'record without a start is refused');
+  begin
+    perform pg_temp.record('b2', 'RRXR');
+    raise exception 'CHECK_FAILED bad move code accepted';
+  exception when sqlstate '22023' then null;
+  end;
+  begin
+    perform pg_temp.record('b2', repeat('R', 5001));
+    raise exception 'CHECK_FAILED oversized move list accepted';
+  exception when sqlstate '22023' then null;
+  end;
+  perform pg_temp.ok('rejections');
+end $$;
+
+-- 5. Leaderboard: order, population, masking, self row ---------------------------------------------------------------
+do $$
+declare lb jsonb; self_lb jsonb; masked text := 'Player ' || left(md5(pg_temp.uid('e5')::text), 4);
+begin
+  perform set_config('request.jwt.claim.sub', '', true);
+  lb := mazer.mazer_daily_leaderboard_v1(mazer.mazer_daily_today_v1());
+  perform pg_temp.want((lb ->> 'finishers')::int = 3, 'population = finished + username + not hidden (B, A, E)');
+  perform pg_temp.want(lb -> 'top' -> 0 ->> 'name' = 'Bravo' and lb -> 'top' -> 1 ->> 'name' = 'Alpha'
+    and lb -> 'top' -> 2 ->> 'name' = masked, 'order by server time; bad-word name masked');
+  perform pg_temp.want(lb -> 'self' = 'null'::jsonb and not (lb ->> 'final')::boolean, 'anon has no self row; today not final');
+  perform pg_temp.want(position('B4d' in lb::text) = 0 and position('a1' in lb::text) = 0, 'no raw bad name, no user id');
+  perform pg_temp.as_user('a1');
+  self_lb := mazer.mazer_daily_leaderboard_v1(mazer.mazer_daily_today_v1());
+  perform pg_temp.want((self_lb -> 'self' ->> 'rank')::int = 2 and (self_lb -> 'top' -> 1 ->> 'isSelf')::boolean,
+    'caller sees own rank and row');
+  perform pg_temp.as_user('c3');
+  self_lb := mazer.mazer_daily_leaderboard_v1(mazer.mazer_daily_today_v1());
+  perform pg_temp.want(self_lb -> 'self' ->> 'status' = 'finished' and self_lb -> 'self' -> 'rank' = 'null'::jsonb
+    and not (self_lb -> 'self' ->> 'hasUsername')::boolean, 'no username: finished, unranked, prompt flag');
+  perform pg_temp.as_user('d4');
+  self_lb := mazer.mazer_daily_leaderboard_v1(mazer.mazer_daily_today_v1());
+  perform pg_temp.want(self_lb -> 'self' -> 'rank' = 'null'::jsonb and (self_lb -> 'self' ->> 'hasUsername')::boolean,
+    'hidden account: unranked, no username prompt');
+  begin
+    perform mazer.mazer_daily_leaderboard_v1(mazer.mazer_daily_today_v1() + 1);
+    raise exception 'CHECK_FAILED future day accepted';
+  exception when sqlstate '22023' then null;
+  end;
+end $$;
+
+-- 6. Settle: a closed day with 120 finishers, top-100 cap, rank coins, idempotent ------------------------------------
+insert into auth.users (id) select ('00000000-0000-0000-0001-' || lpad(g::text, 12, '0'))::uuid from generate_series(1, 120) g;
+insert into mazer.mazer_profiles (user_id, username)
+  select ('00000000-0000-0000-0001-' || lpad(g::text, 12, '0'))::uuid, 'P' || g from generate_series(1, 120) g;
+insert into mazer.mazer_daily_attempts (user_id, day, maze_version, status, started_at, finished_at, server_ms, moves,
+  move_list, switch_lit, streak, coins_finish)
+select ('00000000-0000-0000-0001-' || lpad(g::text, 12, '0'))::uuid, mazer.mazer_daily_today_v1() - 2, 1, 'finished',
+  now() - interval '2 days', now() - interval '2 days' + interval '2 minutes', 100000 + g * 10, 10, 'UUUUURRRRR', false, 1, 10
+from generate_series(1, 120) g
+union all
+select pg_temp.uid('a1'), mazer.mazer_daily_today_v1() - 2, 1, 'finished', now() - interval '2 days',
+  now() - interval '2 days' + interval '1 minute', 50000, 10, 'UUUUURRRRR', false, 1, 10;
+do $$
+declare lb jsonb; st jsonb; st2 jsonb; d date := mazer.mazer_daily_today_v1() - 2;
+  -- Yesterday is final from 03:10 UTC on; then A (its only ranked finisher) also gets yesterday's rank-1 bonus.
+  y_final boolean := timezone('UTC', now() - interval '3 hours 10 minutes')::date - 1 >= mazer.mazer_daily_today_v1() - 1;
+  want_total int := 82 + case when y_final then 50 else 0 end;
+begin
+  perform set_config('request.jwt.claim.sub', '', true);
+  lb := mazer.mazer_daily_leaderboard_v1(d);
+  perform pg_temp.want((lb ->> 'finishers')::int = 121 and jsonb_array_length(lb -> 'top') = 100
+    and (lb ->> 'final')::boolean, 'closed day: 121 finishers, top capped at 100, final');
+  perform pg_temp.as_user('a1');
+  st := mazer.mazer_daily_state_v1(pg_temp.uid('a1'));
+  -- today 10 + 2, yesterday 10 (+ 50 once final), two days ago 10 + rank-1 bonus 50.
+  perform pg_temp.want((st ->> 'coinsTotal')::int = want_total and (st ->> 'streak')::int = 2 and st ->> 'todayStatus' = 'finished',
+    'state: rank-1 bonus 50 settled, coins total 82 (132 after 03:10 UTC), streak 2');
+  perform pg_temp.want((select count(*) from mazer.mazer_daily_attempts where day = d and rank_settled) = 121,
+    'one settle freezes every finisher of the day');
+  perform pg_temp.want(
+    (select coins_rank from mazer.mazer_daily_attempts where day = d and rank_final = 2) = 30
+    and (select coins_rank from mazer.mazer_daily_attempts where day = d and rank_final = 3) = 30
+    and (select coins_rank from mazer.mazer_daily_attempts where day = d and rank_final = 4) = 20
+    and (select coins_rank from mazer.mazer_daily_attempts where day = d and rank_final = 10) = 20
+    and (select coins_rank from mazer.mazer_daily_attempts where day = d and rank_final = 11) = 10
+    and (select coins_rank from mazer.mazer_daily_attempts where day = d and rank_final = 100) = 10
+    and (select coins_rank from mazer.mazer_daily_attempts where day = d and rank_final = 101) = 0,
+    'rank bonus table 50/30/20/10/0');
+  perform pg_temp.want((select count(*) from mazer.mazer_daily_attempts where day = mazer.mazer_daily_today_v1()
+    and rank_settled) = 0, 'today is never settled');
+  st2 := mazer.mazer_daily_state_v1(pg_temp.uid('a1'));
+  perform pg_temp.want(st2 ->> 'coinsTotal' = st ->> 'coinsTotal', 'settle is idempotent');
+end $$;
+
+-- 7. Client roles cannot reach the tables or the server-only functions -----------------------------------------------
+set local role authenticated;
+do $$
+begin
+  begin
+    perform count(*) from mazer.mazer_daily_attempts;
+    raise exception 'CHECK_FAILED authenticated read attempts';
+  exception when insufficient_privilege then null;
+  end;
+  begin
+    perform mazer.mazer_daily_record_v1(pg_temp.uid('c3'), current_date, '0123456789abcdef', 'R', 1, false, 'verified', null);
+    raise exception 'CHECK_FAILED authenticated called record';
+  exception when insufficient_privilege then null;
+  end;
+  begin
+    perform mazer.mazer_daily_replay_context_v1(pg_temp.uid('c3'), current_date);
+    raise exception 'CHECK_FAILED authenticated read the salt';
+  exception when insufficient_privilege then null;
+  end;
+  raise notice 'CHECK_PASS authenticated is limited to start/state/leaderboard';
+end $$;
+reset role;
+set local role service_role;
+do $$
+declare r jsonb := mazer.mazer_daily_replay_context_v1(pg_temp.uid('a1'), timezone('UTC', now())::date);
+begin
+  if r ->> 'status' <> 'finished' or r ->> 'salt' !~ '^[0-9a-f]{16}$' then
+    raise exception 'CHECK_FAILED service_role replay context: %', r;
+  end if;
+  raise notice 'CHECK_PASS service_role reads the replay context';
+end $$;
+reset role;
+
+rollback;
