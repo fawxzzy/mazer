@@ -1,6 +1,6 @@
 import { resolveLegacyAuthScopedStorageKey, type LegacyAuthSessionSnapshot } from './legacyAuth';
 import { LEGACY_BOARD_SIZE_RULE_LATEST, type LegacyBoardSizeRule } from './legacyBoardScale';
-import { isBleedGateLevel, isSwitchGuaranteeLevel } from './legacyBleedGates';
+import { isSwitchGuaranteeLevel } from './legacyBleedGates';
 import { resolveGeometryBudgetJourneyLegs } from './legacyGeometryBudget';
 
 // MAZER-FLOW-016: the maze seed of the current play attempt, so quitting or reloading mid-level resumes
@@ -22,10 +22,14 @@ export interface LegacyAttemptSeedStorage {
 //   2 (2026-12-10): the goal of a 2-leg journey (L4-9) moved to the side opposite the start (planLegacyJourney).
 //   3 (2026-12-17, MAZER-GEN-035): a Switch level (isBleedGateLevel) whose search ended without a Switch tries the Switch
 //     rescue bases, so its gateless mazes may re-roll into one that carries a Switch. Every other level is unchanged.
-//   4 (2026-12-17, MAZER-GEN-036): a Switch level in the guaranteed ranges (isSwitchGuaranteeLevel, L22-36 and L70-100) now
-//     always ships its Switch, so a seed saved under revision 3 may be a gateless maze there. Every other level is unchanged.
+//   4 (2026-12-17, MAZER-GEN-036): a Switch level in L22-36 or L70-100 ships its Switch (a ranked search), so a seed saved
+//     under revision 3 may be a gateless maze there. Every other level is unchanged.
+//   5 (2026-12-18, MAZER-GEN-037): every Switch level (isSwitchGuaranteeLevel, L20 on) ships its Switch at every viewport, and
+//     the search became two phases (a board that carries a Switch without the search is untouched), so a seed saved under
+//     revision 4 may be a gateless maze on any Switch level, and in a rare case a revision-4 board differs. Every Switch
+//     level re-rolls once; every other level is unchanged.
 // Add the next revision's level range to `isAttemptGenerationCurrent`; levels a change does not touch keep their attempt.
-export const LEGACY_ATTEMPT_GENERATION_LATEST = 4;
+export const LEGACY_ATTEMPT_GENERATION_LATEST = 5;
 
 const resolveSavedGeneration = (value: unknown): number => (
   typeof value === 'number' && Number.isInteger(value) && value >= 1 ? value : 1
@@ -44,12 +48,10 @@ export const isAttemptGenerationCurrent = (savedGeneration: number, level: numbe
   if (savedGeneration < 2 && resolveGeometryBudgetJourneyLegs(ordinal) === 2) {
     return false;
   }
-  // Revision 3 took the Switch levels (only their gateless mazes changed, but a saved seed does not say which it was).
-  if (savedGeneration < 3 && isBleedGateLevel(ordinal)) {
-    return false;
-  }
-  // Revision 4 took the Switch levels of the guaranteed ranges (MAZER-GEN-036).
-  return !isSwitchGuaranteeLevel(ordinal);
+  // Revisions 3, 4 and 5 took the Switch levels (GEN-035 the Switch rescue, GEN-036 the guarantee on L22-36 and L70-100, GEN-037
+  // every Switch level; isSwitchGuaranteeLevel is isBleedGateLevel). A board that had a Switch keeps it, so only a gateless
+  // seed re-rolls, but a saved seed does not say which.
+  return !(savedGeneration < 5 && isSwitchGuaranteeLevel(ordinal));
 };
 
 export interface LegacyAttemptSeedContext {

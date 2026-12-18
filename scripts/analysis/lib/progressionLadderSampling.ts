@@ -72,6 +72,10 @@ export interface LadderLevelSample {
   ms: number;
   // Realized felt is inside [T(level), T(level) + window].
   onTarget: boolean;
+  // MAZER-GEN-036/037: > 0 when the Switch guarantee shipped a landing off its felt window (selection.selectedDistance).
+  guaranteeDistance: number;
+  // Switches (bleed gates) the maze carries.
+  switches: number;
   metrics: ReturnType<typeof analyzeMazeDifficulty>;
   structure: ReturnType<typeof analyzeFeltStructure>;
 }
@@ -139,6 +143,8 @@ export const sampleLevel = (level: number, board: typeof LADDER_BOARDS[number], 
     proxy: measureGeometryBudgetProxy(maze, resolveLegacyMazeComplexity(maze)).total,
     ms,
     onTarget: level < 2 || target === null || (felt >= target && felt <= target + GEOMETRY_BUDGET_WINDOW),
+    guaranteeDistance: maze.generation?.selection?.selectedDistance ?? 0,
+    switches: (maze as LegacyMazeSnapshot).bleedGates?.length ?? 0,
     metrics: analyzeMazeDifficulty(maze),
     structure: analyzeFeltStructure(maze)
   };

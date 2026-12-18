@@ -1,104 +1,115 @@
 import { describe, expect, it } from 'vitest';
 import { createShippedPlayJobInput, shardSweepSeed } from '../../scripts/analysis/lib/shardPlacementSweep';
-import { isBleedGateLevel, isSwitchGuaranteeLevel, SWITCH_GUARANTEE_RANGES } from '../../src/legacy-runtime/legacyBleedGates';
+import { isBleedGateLevel, isSwitchGuaranteeLevel } from '../../src/legacy-runtime/legacyBleedGates';
 import { applyLegacyGatedKeys } from '../../src/legacy-runtime/legacyGatedKeyRun';
 import type { LegacyMazeSnapshot } from '../../src/legacy-runtime/legacyMaze';
 import { runLegacyMazeGenerationJob } from '../../src/legacy-runtime/legacyMazeGenerationJob';
 import { yieldToRunner } from '../fixtures/yieldToRunner';
 
-// MAZER-GEN-035: a Switch level (isBleedGateLevel) should carry its Switch on every phone board. The base search is
-// best-effort: when no base of the budget lands in its window with a Switch, the best gateless landing ships. The Switch
-// rescue now tries more bases on such a board (fewer on a big board, to cap the cost); before it, 294 of 2424 sampled
-// Switch boards (L1-600, 2 seeds, 320/390/430) shipped without one, and the coin HUD (#823) moved L24 and L69 on a 320
-// phone onto such a search. Same code path as play: the shipped play job (HUD keep-out) then the gated-key cut.
-const PHONES = {
+// MAZER-GEN-035/036/037: a Switch level (isBleedGateLevel) carries its Switch on EVERY board at EVERY viewport. The base
+// search is best-effort (GEN-035 added the Switch rescue bases), the guarantee (GEN-036, widened by GEN-037) is the ranked
+// fallback behind it: the best landing that carries a Switch, in its window or not. Same code path as play: the shipped
+// play job (HUD keep-out) then the gated-key cut. GEN-036 only checked the three phone widths on L22-36 and L70-100;
+// the viewport census (scripts/analysis/switch-viewport-census.ts, 9 viewports) then showed 36 of 738 boards on L20-100
+// and 107 of 1350 on L101-200 still gateless on landscape, tablet, desktop and square screens (and some phones), so the
+// guarantee is the same for every Switch level and every aspect.
+const VIEWPORTS = {
   '320': { name: '320', width: 320, height: 568 },
   '390': { name: '390', width: 390, height: 844 },
-  '430': { name: '430', width: 430, height: 932 }
+  '430': { name: '430', width: 430, height: 932 },
+  land844: { name: 'land844', width: 844, height: 390 },
+  land568: { name: 'land568', width: 568, height: 320 },
+  tab768: { name: 'tab768', width: 768, height: 1024 },
+  desk1280: { name: 'desk1280', width: 1280, height: 720 },
+  desk1920: { name: 'desk1920', width: 1920, height: 1080 },
+  square800: { name: 'square800', width: 800, height: 800 }
 } as const;
-type Phone = keyof typeof PHONES;
+type Viewport = keyof typeof VIEWPORTS;
 
-const switchesOn = (level: number, phone: Phone, seed: number): number => {
-  const source = runLegacyMazeGenerationJob(createShippedPlayJobInput(level, PHONES[phone], seed)) as LegacyMazeSnapshot;
-  return applyLegacyGatedKeys(source, { mode: 'play', level, hazardLayerOn: true }).bleedGates?.length ?? 0;
+const generate = (level: number, vp: Viewport, seed: number, skipSwitchGuarantee = false): LegacyMazeSnapshot => {
+  const input = createShippedPlayJobInput(level, VIEWPORTS[vp], seed);
+  return runLegacyMazeGenerationJob(skipSwitchGuarantee ? { ...input, selection: { ...input.selection, skipSwitchGuarantee: true } } : input) as LegacyMazeSnapshot;
 };
+const switchesOn = (level: number, vp: Viewport, seed: number): number => (
+  applyLegacyGatedKeys(generate(level, vp, seed), { mode: 'play', level, hazardLayerOn: true }).bleedGates?.length ?? 0
+);
+const gridKey = (maze: LegacyMazeSnapshot): string => (
+  `${maze.width}x${maze.height}:${maze.start.x},${maze.start.y}>${maze.goal.x},${maze.goal.y}:${maze.grid.map((row) => row.map((open) => (open ? '1' : '0')).join('')).join('/')}`
+);
 
-// Boards outside the guaranteed ranges that still ship without a Switch after the GEN-035 rescue (measured 2026-12-17,
-// k = 0 seeds): the search there stays best-effort and a follow-up card owns them. A board leaving this list is good news
-// (drop it here), a board joining it fails the census below (a ratchet). Inside L22-36 and L70-100 there is no list:
-// MAZER-GEN-036 guarantees the Switch (isSwitchGuaranteeLevel), and the second block below asserts it for every level.
-const KNOWN_GATELESS = new Set<string>([
-  'L53@320#1419710', 'L53@390#1419710', 'L62@320#1490981', 'L69@320#1546414', 'L69@430#1546414'
-]);
-
-const guaranteedLevels = (): number[] => {
-  const levels: number[] = [];
-  for (const [from, to] of SWITCH_GUARANTEE_RANGES) {
-    for (let level = from; level <= to; level += 1) { if (isSwitchGuaranteeLevel(level)) { levels.push(level); } }
-  }
-  return levels;
-};
-
-describe('MAZER-GEN-035 Switch levels keep their Switch', () => {
-  it('L24 and L69 (the boards the coin HUD left without a Switch) and L59 carry one on a 320 phone', () => {
-    for (const [level, seed] of [[24, 1190059], [59, 1467224], [69, 17032277]] as const) {
-      expect(isBleedGateLevel(level), `L${level} is a Switch level`).toBe(true);
-      expect(switchesOn(level, '320', seed), `L${level}#${seed}`).toBeGreaterThan(0);
+describe('MAZER-GEN-037 the guaranteed set is every Switch level', () => {
+  it('isSwitchGuaranteeLevel equals isBleedGateLevel for every level, and no level below 20 is one', () => {
+    const switchLevels: number[] = [];
+    for (let level = 1; level <= 600; level += 1) {
+      expect(isSwitchGuaranteeLevel(level), `L${level}`).toBe(isBleedGateLevel(level));
+      if (isBleedGateLevel(level)) { switchLevels.push(level); }
     }
+    expect(switchLevels.every((level) => level >= 20)).toBe(true);
+    expect(switchLevels.filter((level) => level <= 100)).toHaveLength(41);
+    expect(isSwitchGuaranteeLevel(23)).toBe(false); // not a Switch level
+    expect(isSwitchGuaranteeLevel(Number.NaN)).toBe(false);
   });
+});
 
-  it('sampled census, Switch levels 20-100 on 320/390/430 phones: no board outside the known list ships without a Switch', async () => {
+// Boards that shipped without a Switch on main AND on #843 (measured 2026-12-18 by the viewport census, k = 0 and 1 seeds),
+// one per failure family: a landscape phone, a desktop, a tablet, a square window, and a 320/390 phone.
+const WERE_GATELESS: ReadonlyArray<readonly [number, Viewport, number]> = [
+  [42, 'land844', 16818464], [46, 'desk1280', 16850140], [53, '320', 1419710], [59, '320', 16953087],
+  [62, 'desk1920', 16976844], [62, 'tab768', 1490981], [66, 'square800', 17008520], [69, 'land568', 1546414],
+  [103, '320', 17301523], [110, 'desk1920', 1871093], [113, 'land568', 1894850], [118, 'square800', 1934445], [123, '390', 17459903]
+];
+
+describe('MAZER-GEN-037 Switch guarantee at every viewport', () => {
+  it('boards that shipped gateless on main or #843 (phones, landscape, tablet, desktop, square) carry a Switch', async () => {
+    const missing: string[] = [];
+    for (const [level, vp, seed] of WERE_GATELESS) {
+      expect(isSwitchGuaranteeLevel(level), `L${level} is a Switch level`).toBe(true);
+      await yieldToRunner();
+      if (switchesOn(level, vp, seed) === 0) { missing.push(`L${level}@${vp}#${seed}`); }
+    }
+    expect(missing).toEqual([]);
+  }, 240_000);
+
+  it('a board that carries a Switch without the guarantee is byte-identical with and without it; a gateless one is replaced', () => {
+    // L123 at 320 px (seed 17459903) got its Switch through the HUD keep-out pass; one phase alone replaced it with a worse board.
+    for (const [level, vp, seed] of [[123, '320', 17459903], [24, '390', shardSweepSeed(24, 0, 0)], [59, '430', shardSweepSeed(59, 0, 0)]] as const) {
+      const without = generate(level, vp, seed, true);
+      if ((without.bleedGates?.length ?? 0) === 0) { continue; }
+      expect(gridKey(generate(level, vp, seed)), `L${level}@${vp}#${seed}`).toBe(gridKey(without));
+    }
+    const pinned = generate(123, '320', 17459903, true);
+    expect(pinned.bleedGates?.length ?? 0, 'L123@320#17459903 carries a Switch without the guarantee').toBeGreaterThan(0);
+    const gateless = generate(53, '320', 1419710, true);
+    expect(gateless.bleedGates?.length ?? 0, 'L53@320#1419710 is gateless without the guarantee').toBe(0);
+    expect(gridKey(generate(53, '320', 1419710))).not.toBe(gridKey(gateless));
+  }, 120_000);
+
+  it('sampled census, Switch levels 20-100, six viewports (two phones, landscape, tablet, desktop, square): no board without a Switch', async () => {
     const missing: string[] = [];
     for (let level = 20; level <= 100; level += 1) {
       if (!isBleedGateLevel(level)) { continue; }
       await yieldToRunner(); // a long synchronous loop must let the runner answer its RPC (MAZER-GOV-009)
-      for (const phone of Object.keys(PHONES) as Phone[]) {
-        const seed = shardSweepSeed(level, 0, 0);
-        const key = `L${level}@${phone}#${seed}`;
-        if (!KNOWN_GATELESS.has(key) && switchesOn(level, phone, seed) === 0) { missing.push(key); }
+      const seed = shardSweepSeed(level, 0, 0);
+      for (const vp of ['320', '430', 'land568', 'tab768', 'desk1920', 'square800'] as Viewport[]) {
+        if (switchesOn(level, vp, seed) === 0) { missing.push(`L${level}@${vp}#${seed}`); }
       }
     }
     expect(missing).toEqual([]);
-  }, 240_000);
-});
+  }, 900_000);
 
-// MAZER-GEN-036 (Zac's yes 2026-12-17): "guarantee a Switch on levels 22-36 and 70-100". Before it, 39 of 72 and 55 of 189
-// sampled boards of those Switch levels shipped without one: a base that carries a Switch almost never lands in the felt
-// window there, so the search ended with the best in-window gateless maze. The guarantee keeps the best landing that
-// carries a Switch, in its window or not, and ships it when nothing better exists.
-describe('MAZER-GEN-036 Switch guarantee on L22-36 and L70-100', () => {
-  it('the guaranteed set is exactly the Switch levels inside the two ranges', () => {
-    expect(SWITCH_GUARANTEE_RANGES).toEqual([[22, 36], [70, 100]]);
-    const expected: number[] = [];
-    for (let level = 1; level <= 600; level += 1) {
-      const inRange = (level >= 22 && level <= 36) || (level >= 70 && level <= 100);
-      if (inRange && isBleedGateLevel(level)) { expected.push(level); }
-    }
-    expect(guaranteedLevels()).toEqual(expected);
-    expect(expected).toEqual([22, 24, 28, 29, 31, 32, 34, 36, 70, 72, 73, 74, 76, 78, 80, 81, 82, 83, 84, 85, 86, 90, 91, 93, 94, 95, 97, 98, 100]);
-    expect(isSwitchGuaranteeLevel(23)).toBe(false); // not a Switch level
-    expect(isSwitchGuaranteeLevel(42)).toBe(false); // a Switch level outside the ranges
-    expect(isSwitchGuaranteeLevel(Number.NaN)).toBe(false);
-  });
-
-  it('every guaranteed level carries a Switch on 320/390/430 phones for two seeds (k = 0 and 1)', async () => {
+  it('sampled census, Switch levels 101-200 (every third), landscape and desktop: no board without a Switch', async () => {
     const missing: string[] = [];
-    for (const level of guaranteedLevels()) {
+    let index = 0;
+    for (let level = 101; level <= 200; level += 1) {
+      if (!isBleedGateLevel(level)) { continue; }
+      index += 1;
+      if (index % 3 !== 0) { continue; }
       await yieldToRunner();
-      for (const k of [0, 1]) {
-        const seed = shardSweepSeed(level, 0, k);
-        for (const phone of Object.keys(PHONES) as Phone[]) {
-          if (switchesOn(level, phone, seed) === 0) { missing.push(`L${level}@${phone}#${seed}`); }
-        }
+      const seed = shardSweepSeed(level, 0, 0);
+      for (const vp of ['land844', 'desk1280'] as Viewport[]) {
+        if (switchesOn(level, vp, seed) === 0) { missing.push(`L${level}@${vp}#${seed}`); }
       }
     }
     expect(missing).toEqual([]);
-  }, 480_000);
-
-  it('the boards GEN-035 listed as gateless (L22, L28, L36, L80, L100) now carry a Switch', () => {
-    for (const [level, phone, seed] of [[22, '320', 1174221], [28, '320', 1221735], [36, '390', 1285087], [80, '430', 1633523], [100, '430', 1791903]] as const) {
-      expect(isSwitchGuaranteeLevel(level)).toBe(true);
-      expect(switchesOn(level, phone, seed), `L${level}@${phone}#${seed}`).toBeGreaterThan(0);
-    }
-  });
+  }, 600_000);
 });

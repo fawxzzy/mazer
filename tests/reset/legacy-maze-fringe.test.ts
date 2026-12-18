@@ -1,4 +1,5 @@
 import { describe, expect, test } from 'vitest';
+import { expectSwitchGuaranteeFallback } from '../fixtures/switchGuaranteeFallback';
 import { setMazeQualityPassEnabled } from '../../src/legacy-runtime/legacyMazeQualityPass';
 import { createLegacyRuntimeMazeForMode } from '../../src/legacy-runtime/legacyGenerationLifecycle';
 import {
@@ -173,6 +174,8 @@ describe('fringe: zero-felt-cost side stubs past the felt saturation (tuner leve
         const seed = seedForIndex(index);
         const top = generateLadderMaze(GEOMETRY_BUDGET_FRINGE_END_LEVEL, board, seed);
         const felt = generateLadderMaze(GEOMETRY_BUDGET_FELT_SATURATION_LEVEL, board, seed);
+        // GEN-037: a bounded Switch-guarantee fallback skips the tuning pass, so it carries no fringe; it is left out.
+        if (expectSwitchGuaranteeFallback(top, GEOMETRY_BUDGET_FRINGE_END_LEVEL, board.name)) { continue; }
         expect((top as { fringeStats?: { cells: number } }).fringeStats?.cells).toBe(GEOMETRY_BUDGET_FRINGE_CAP);
         expect((felt as { fringeStats?: { cells: number } }).fringeStats).toBeUndefined();
         // The same felt maze whenever the full fringe fitted the first landing (a base that

@@ -197,6 +197,10 @@ export interface LegacyGenerationSelectionOptions {
   // MAZER-GEN-020 (flagged prototype, QA only): true re-lays corridors as staircases after the build (legacyMazeStaircase.ts).
   // Undefined reads the page's ?staircase=1; absent and off leave every maze byte-identical.
   staircase?: boolean;
+  // MAZER-GEN-037: true runs the selection exactly as it ran before the Switch guarantee (MAZER-GEN-036). The two-phase
+  // wrapper in generateLegacyRuntimeMazeForMode sets it for its first phase, so a board that already carries a Switch
+  // is never touched by the guarantee. Absent = the guarantee applies on a Switch level.
+  skipSwitchGuarantee?: boolean;
 }
 
 export interface LegacyGenerationSelectionReview {
@@ -711,7 +715,7 @@ const GATE_RESCUE_FULL_CELLS = 1000;
 // and their tune seeds (GEOMETRY_BUDGET_BASE_CANDIDATES + index), so a rescue base never reuses one while
 // GATE_RESCUE_BASES <= GEOMETRY_BUDGET_BASE_CANDIDATES.
 const GATE_RESCUE_SEED_INDEX = 2 * GEOMETRY_BUDGET_BASE_CANDIDATES;
-// MAZER-GEN-036: the Switch guarantee's extra bases (levels 22-36 and 70-100 only, isSwitchGuaranteeLevel), tried after the
+// MAZER-GEN-036: the Switch guarantee's extra bases (every Switch level, isSwitchGuaranteeLevel; GEN-036 took L22-36 and L70-100, GEN-037 the rest), tried after the
 // Switch rescue on a board that still carries no Switch and whose best landing with one is more than
 // GATE_GUARANTEE_TOLERANCE off its window. Same cost cap as the rescue (cells^1.5), and they start past the rescue's seeds.
 export const GATE_GUARANTEE_BASES = 24;
@@ -923,8 +927,8 @@ const selectLegacyGeometryBudgetMaze = (
   let selectedShortLanding = false;
   let selectedFringe: { x: number; y: number }[] = [];
   let searched = 0;
-  // MAZER-GEN-036: a Switch level in the guaranteed ranges (isSwitchGuaranteeLevel) ships a Switch on every board.
-  const switchGuarantee = gateSearch && shapeSearch && isSwitchGuaranteeLevel(ladderLevel);
+  // MAZER-GEN-036: every Switch level (isSwitchGuaranteeLevel) ships a Switch on every board, at every viewport.
+  const switchGuarantee = selectionOptions.skipSwitchGuarantee !== true && gateSearch && shapeSearch && isSwitchGuaranteeLevel(ladderLevel);
   let guaranteed: { maze: Omit<LegacyMazeSnapshot, 'generation'>; profile: LegacyMazeGenerationProfile; fringe: { x: number; y: number }[]; distance: number; rank: number } | null = null;
   // Wrap ladder rescue: when no base of the budget lands in its window, the bases that were tried wrapped are tried
   // again plain, with the same seeds, so the search covers every plain base a maze without the ladder would have
@@ -1438,7 +1442,7 @@ const selectLegacyRuntimeMazeForMode = (
 // when that maze's start or end star sits under the HUD is the whole selection rebuilt with those tiles kept clear. A seed
 // that is already clear therefore stays byte-identical, and only a colliding seed changes. Either way the snapshot carries
 // the footprint, because the key placers read it from there.
-const generateLegacyRuntimeMazeForMode = (
+const generateLegacyRuntimeMazeWithKeepOut = (
   mode: LegacyGenerationMode,
   scale: number,
   seed: number,
@@ -1457,6 +1461,38 @@ const generateLegacyRuntimeMazeForMode = (
     ? generateSelectedLegacyRuntimeMaze(mode, scale, seed, generationProfile, selectionOptions, aspectRatio)
     : plain;
   return { ...built, hudKeepOut };
+};
+
+// MAZER-GEN-037: the Switch guarantee as two phases. Phase 1 is the generator exactly as it ran before the guarantee
+// (skipSwitchGuarantee), HUD keep-out pass included; a board that carries a Switch there is the board, byte for byte.
+// Only a Switch level whose phase 1 ended without a Switch runs phase 2, the search with the guarantee. One phase alone
+// could not keep that promise: the guarantee changes the plain pass, whose start and goal decide whether the keep-out
+// pass runs, so a board that had a Switch through the keep-out pass could be replaced by a worse one (measured: L123,
+// 320 px wide, seed 17459903). A gateless board therefore pays for both phases; every other board pays for one.
+const generateLegacyRuntimeMazeForMode = (
+  mode: LegacyGenerationMode,
+  scale: number,
+  seed: number,
+  generationProfile?: Partial<LegacyMazeGenerationProfile> | null,
+  selectionOptions: LegacyGenerationSelectionOptions = {},
+  aspectRatio = 1
+): LegacyMazeSnapshot => {
+  const profile = normalizeLegacyMazeGenerationProfile(generationProfile);
+  const guaranteeLevel = profile.geometryBudgetLevel !== undefined
+    ? (profile.wrapLadderLevel ?? profile.geometryBudgetLevel)
+    : null;
+  if (
+    mode !== 'play'
+    || selectionOptions.skipSwitchGuarantee === true
+    || selectionOptions.wrapRungs !== undefined
+    || guaranteeLevel === null
+    || !isSwitchGuaranteeLevel(guaranteeLevel)
+  ) {
+    return generateLegacyRuntimeMazeWithKeepOut(mode, scale, seed, generationProfile, selectionOptions, aspectRatio);
+  }
+  const phaseOne = generateLegacyRuntimeMazeWithKeepOut(mode, scale, seed, generationProfile, { ...selectionOptions, skipSwitchGuarantee: true }, aspectRatio);
+  if ((phaseOne.bleedGates?.length ?? 0) > 0) { return phaseOne; }
+  return generateLegacyRuntimeMazeWithKeepOut(mode, scale, seed, generationProfile, selectionOptions, aspectRatio);
 };
 
 const generateSelectedLegacyRuntimeMaze = (

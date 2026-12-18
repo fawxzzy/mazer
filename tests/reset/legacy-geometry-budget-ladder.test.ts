@@ -382,7 +382,9 @@ describe('geometry budget felt tuning (realized felt difficulty)', () => {
       }
       // MAZER-UI-098 (size rule 3): the board grows from about 15 x 33 (phone) toward the scale-112 board, so the grid
       // takes many shapes on the way up (it was at most 4 under rule 1) and exactly one from the cap level (600) on.
-      expect(guaranteeFallbacks).toBeLessThanOrEqual(30); // at most the 29 guaranteed levels, never a level elsewhere
+      // At most one fallback per Switch level of the sweep (every Switch level carries the guarantee, GEN-037), never a level elsewhere.
+      const switchLevelsInSweep = Array.from({ length: GEOMETRY_BUDGET_SATURATION_LEVEL - 1 }, (_, index) => index + 2).filter((level) => isSwitchGuaranteeLevel(level)).length + (isSwitchGuaranteeLevel(1000) ? 1 : 0);
+      expect(guaranteeFallbacks).toBeLessThanOrEqual(switchLevelsInSweep);
       expect(dimensions.size).toBeGreaterThan(10);
       expect(cappedDimensions.size).toBe(1);
       expect(realized.length).toBe(GEOMETRY_BUDGET_FELT_SATURATION_LEVEL - 1);
