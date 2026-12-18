@@ -429,6 +429,14 @@ The card shown after the demo maze in a browser tab, right before the Install ga
 | `src/legacy-runtime/legacyBrowserTutorialLab.ts` | `That is Mazer.` | static | tutorial card title; shown only while the tutorial lab is on |
 | `src/legacy-runtime/legacyBrowserTutorialLab.ts` | `Every maze after this one is new, and each one asks a little more of you.` | static | tutorial card lead; shown only while the tutorial lab is on |
 
+### 4i. Level star ratings (`?stars=on`, build default off, 2026-12-18)
+
+The pause-line accessible label (`formatLevelStarsPauseLine` in `src/legacy-runtime/legacyLevelStars.ts`). A static a11y label, routed inline; the notice-card copy goes through the in-flow notice host.
+
+| file | String | Via module | Notes |
+| --- | --- | --- | --- |
+| `src/legacy-runtime/legacyLevelStars.ts` | `Level {}: {}. {} stars in total.` | static | pause-line aria label; shown only while `?stars=on` |
+
 ## 9. Not verified (UNKNOWN)
 
 - Whether the legacy password submit path (`handleLegacyAuthSubmit`) is reachable in the shipped

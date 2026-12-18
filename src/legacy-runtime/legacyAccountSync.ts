@@ -14,6 +14,12 @@ import { createLegacyAccountSyncSupabaseTransport, type LegacyAccountSyncTranspo
 import { createLegacyAccountCoinStore, getLegacyCoinAccountSync, listLegacyCoinAccountSyncs } from './legacyCoinSync';
 import { createLegacyCoinStore, type CoinStoreStorage, type LegacyCoinStore } from './legacyCoinStore';
 import { getLegacyFirstTimeAccountSync, listLegacyFirstTimeAccountSyncs, type LegacyFirstTimeAccountSync } from './legacyFirstTimeSync';
+import {
+  getLegacyLevelStarsAccountSync,
+  listLegacyLevelStarsAccountSyncs,
+  type LegacyLevelStarsAccountSync
+} from './legacyLevelStarsSync';
+import type { LevelStarsStore } from './legacyLevelStarsStore';
 import { getLegacyMailAccountSync, listLegacyMailAccountSyncs, type LegacyMailAccountSync } from './legacyMailSync';
 import {
   getLegacyPreferenceAccountSync,
@@ -76,6 +82,7 @@ const listenForOnline = (): void => {
     for (const sync of listLegacyFirstTimeAccountSyncs()) sync.schedule();
     for (const sync of listLegacyMailAccountSyncs()) sync.schedule();
     for (const sync of listLegacyPreferenceAccountSyncs()) sync.schedule();
+    for (const sync of listLegacyLevelStarsAccountSyncs()) sync.schedule();
   });
 };
 
@@ -119,6 +126,19 @@ export const resolveLegacyMailAccountSync = (
   if (userId === null || input.scope !== userId) return null;
   listenForOnline();
   return getLegacyMailAccountSync(userId, transportFactory);
+};
+
+/**
+ * The star ratings sync for an eligible signed-in player, else null (guests, preview, sync off: no network, the stars stay
+ * on the account-scoped device record only). `store` must be the account's store (`scope` = `user:<id>`).
+ */
+export const resolveLegacyLevelStarsAccountSync = (
+  input: LegacyAccountSyncGateInput & { readonly store: LevelStarsStore | null | undefined; readonly scope: string }
+): LegacyLevelStarsAccountSync | null => {
+  const userId = resolveLegacyAccountSyncUserId(input);
+  if (userId === null || !input.store || input.scope !== `user:${userId}`) return null;
+  listenForOnline();
+  return getLegacyLevelStarsAccountSync(userId, input.store, transportFactory);
 };
 
 /** The settings sync (dark mode, anchor, last mode, rating prompt, notice flag) for an eligible signed-in player, else null. */
