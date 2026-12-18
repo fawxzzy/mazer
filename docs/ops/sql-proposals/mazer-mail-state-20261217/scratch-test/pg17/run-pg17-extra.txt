@@ -1,0 +1,67 @@
+﻿=== 0. files under test
+### tested_file=C:\ATLAS\tmp\worktrees\mazer-data013-20261217\docs\ops\sql-proposals\mazer-mail-state-20261217\apply.sql sha256=956ca520d414b2f19c93ad7d8237d92e0a6da339c8271e4233ed0838965a5d4a (LF-normalised)
+### tested_file=C:\ATLAS\tmp\worktrees\mazer-data013-20261217\docs\ops\sql-proposals\mazer-mail-state-20261217\rollback.sql sha256=a7773e21a1d421e62c52106d8e694d44cf03b595c9abedcde8611b11bcf558d4 (LF-normalised)
+### tested_file=C:\ATLAS\tmp\worktrees\mazer-data013-20261217\docs\ops\sql-proposals\mazer-mail-state-20261217\scratch-test\pg17\seed.sql sha256=744ea98e7fdfb2fd95d2560f7dd736fc6bc6b46ac7154bf9080e08e675ead5ea (LF-normalised)
+### tested_file=C:\ATLAS\tmp\worktrees\mazer-data013-20261217\docs\ops\sql-proposals\mazer-mail-state-20261217\scratch-test\pg17\check.sql sha256=dc36aee8480b555354ecb8e4bcc7db96e14f553c7138e8ce089f60849132aa0e (LF-normalised)
+### tested_file=C:\ATLAS\tmp\worktrees\mazer-data013-20261217\docs\ops\sql-proposals\mazer-mail-state-20261217\readback-after-rollback.sql sha256=cc1a6035b628bd68678ee9edd04a051f0b1e082b7cdcf94b692b8dc9f45c7786 (LF-normalised)
+### tested_file=C:\ATLAS\tmp\worktrees\mazer-data013-20261217\docs\ops\sql-proposals\mazer-mail-state-20261217\postimage-readback.sql sha256=870874d6e203bbdc4626dfe7d4ebed3cd8262539e84567246485ce8604dc6966 (LF-normalised)
+### tested_file=C:\ATLAS\tmp\worktrees\mazer-data013-20261217\docs\ops\sql-proposals\mazer-mail-state-20261217\preimage-absence.sql sha256=47234cfb9a2ce8e81866fb5d62a94b2b8c5d3e03ab7a9dc8727d411ca834305e (LF-normalised)
+### tested_file=C:\ATLAS\tmp\worktrees\mazer-data013-20261217\docs\ops\sql-proposals\mazer-mail-state-20261217\scratch-test\pg17\app-stub.sql sha256=15cb6ffa5d6afcb467438817894bd13efa4cef67e679973ae3311d0c0b615679 (LF-normalised)
+### tested_file=C:\ATLAS\tmp\worktrees\mazer-data013-20261217\docs\ops\sql-proposals\mazer-mail-state-20261217\scratch-test\pg17\stub-super.sql sha256=8153d574a85f7a9106b9d7a5f16aaee3dfb569edb6296b14e65d9f11ea8efc3f (LF-normalised)
+=== 1. check.sql on a fresh clone (expect 12 CHECK_PASS, 0 CHECK_FAILED)
+CHECK_PASS table: no client privilege, service_role select-only, RLS on, no policy, owner postgres, cascade, 6 columns
+CHECK_PASS function: authenticated only, security definer, search_path empty, owner postgres
+CHECK_PASS account binding: mismatched or missing session refused with 28000, nothing written
+CHECK_PASS pull / all-null push on a missing row: nulls back, no row created
+CHECK_PASS merge: later wins per field, never backwards, offsets normalised, pull answers the row
+CHECK_PASS idempotent: re-send and older send write nothing; a real advance writes
+CHECK_PASS two devices on one account converge to the per-field maximum; accounts are isolated
+CHECK_PASS validation: 26 malformed / oversize / future payloads refused with 22023, nothing written
+CHECK_PASS forward compatible: unknown keys ignored; a one-hour clock skew is accepted
+CHECK_PASS on delete cascade removes the Mail row with the account
+CHECK_PASS as authenticated: 5 of 5 direct table operations denied; RPC works for own account only
+CHECK_PASS anon: table and RPC denied
+CHECK_PASS count=12 CHECK_FAILED count=0
+rows left after check (expect 0): 0
+=== 2. MUTANTS: each guard removed in turn; the apply postcondition or check.sql must catch every one
+PASS  mutant binding caught by check.sql (CHECK_FAILED push for another account was accepted)
+PASS  mutant updates-forward-only caught by check.sql (CHECK_FAILED older push moved a marker)
+PASS  mutant cases-forward-only caught by check.sql (CHECK_FAILED older push moved a marker)
+PASS  mutant pulsed-forward-only caught by check.sql (CHECK_FAILED older pulsed push moved the marker)
+PASS  mutant future-bound caught by check.sql (CHECK_FAILED {"casesSeenThrough")
+PASS  mutant id-calendar-regex caught by check.sql (CHECK_FAILED {"updatesSeenThrough")
+PASS  mutant size-limit caught by check.sql (CHECK_FAILED {"pad")
+PASS  mutant pull-creates-row caught by check.sql (CHECK_FAILED a pull created a row)
+PASS  mutant rewrite-when-unchanged caught by check.sql (CHECK_FAILED a re-send / older send rewrote the row)
+PASS  mutant anon-execute caught by the apply postcondition (MAZER_MAILSTATE_POSTCONDITION_FUNCTION_ACL)
+PASS  mutant client-table-grant caught by the apply postcondition (MAZER_MAILSTATE_POSTCONDITION_CLIENT_TABLE_PRIVILEGE)
+PASS  mutant rls-off caught by the apply postcondition (MAZER_MAILSTATE_POSTCONDITION_RLS)
+mutants caught=12 of 12
+=== 2b. preflight aborts (expect each named ERROR and nothing created)
+PASS  preflight abort MAZER_MAILSTATE_PREIMAGE_MISSING_SCHEMA (function created=0)
+PASS  preflight abort MAZER_MAILSTATE_PREIMAGE_MISSING_AUTH_USERS (function created=0)
+PASS  preflight abort MAZER_MAILSTATE_PREIMAGE_MISSING_AUTH_UID (function created=0)
+PASS  preflight abort MAZER_MAILSTATE_PREIMAGE_TABLE_EXISTS (function created=0)
+PASS  preflight abort MAZER_MAILSTATE_PREIMAGE_FUNCTION_EXISTS (function created=0)
+=== 2c. lock modes on auth.users (apply and rollback run with their final COMMIT swapped for a pg_locks read + ROLLBACK)
+apply    auth.users lock: AccessShareLock,ShareRowExclusiveLock
+rollback auth.users lock: AccessExclusiveLock
+rollback + apply wall time on the stub incl. 2 node/psql starts: 412 ms
+=== 3. rollback with a row present
+wrote (expect pushed=2026-12-08-a): pushed=2026-12-08-a
+--- rollback (expect NOTICE MAZER_MAILSTATE_ROLLBACK_KEPT_TABLE rows=1)
+NOTICE:  MAZER_MAILSTATE_ROLLBACK_KEPT_TABLE rows=1
+after rollback (expect rows=1 functions=0): rows=1 functions=0
+readback-after-rollback.sql (expect t|1|0): t|1|0
+--- re-apply while the kept table exists (expect ERROR MAZER_MAILSTATE_PREIMAGE_TABLE_EXISTS)
+ERROR:  MAZER_MAILSTATE_PREIMAGE_TABLE_EXISTS
+after refused apply (expect rows=1 functions=0): rows=1 functions=0
+--- empty the kept table, rollback again, then a clean re-apply
+readback-after-rollback.sql (expect f||0): f||0
+clean re-apply (expect functions=1): 1
+=== 4. prod-vs-repo md5 and the read-only queries
+md5 of the apply.sql function body (LF): 14f2a9b992777f27d3a33eac70953532
+md5(prosrc) in the scratch catalog        : 14f2a9b992777f27d3a33eac70953532
+PASS  catalog body md5 equals the apply.sql body md5
+preimage-absence.sql BEFORE apply (expect t|t|t|f|f|f|*|0): t|t|t|f|f|f|t|0
+postimage-readback.sql AFTER apply: 1|14f2a9b992777f27d3a33eac70953532|t|{"search_path=\"\"",lock_timeout=3s}|postgres|t|f|f|t|0|f|t|0
