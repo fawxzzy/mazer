@@ -9,6 +9,7 @@ import Phaser from 'phaser';
 import { installDarkThemeCanvasBridge, type ThemeGraphicsPrototype } from './darkThemeCanvasBridge';
 import { readDarkModePreference } from '../legacy-runtime/legacyDarkModePreference';
 import { setActiveMazerThemeId } from './themes';
+import { applyColourBlindDomTokens, installColourBlindCanvas } from './colourBlind/colourBlindBoot';
 
 const readBrowserStorage = (): Storage | undefined => {
   try {
@@ -19,8 +20,11 @@ const readBrowserStorage = (): Storage | undefined => {
 };
 
 if (typeof window !== 'undefined' && typeof CanvasRenderingContext2D !== 'undefined') {
+  // MAZER-A11Y-001: colour-blind mode (default off, lab-gated). Canvas first so the dark bridge wraps it; DOM tokens after dark.
+  installColourBlindCanvas();
   if (readDarkModePreference(readBrowserStorage())) {
     setActiveMazerThemeId('dark');
     installDarkThemeCanvasBridge('dark', Phaser.GameObjects.Graphics.prototype as unknown as ThemeGraphicsPrototype);
   }
+  applyColourBlindDomTokens();
 }

@@ -207,6 +207,28 @@ describe('controller (offline-first, quiet)', () => {
     expect(readDarkModePreference(first.storage)).toBe(false);
   });
 
+  test('colour-blind mode and its one-time question follow the account (cb value pref, cbask flag)', async () => {
+    const server = fakeServer();
+    const first = device({ 'mazer.colour-blind.v1': 'on', 'mazer.colour-blind-asked.v1': '1' });
+    await syncFor(first, server).sync();
+    expect([...server.markers.keys()].sort()).toEqual(['pref.cb.g0.on', 'pref.cbask']);
+
+    const second = device();
+    const changed: string[] = [];
+    const secondSync = syncFor(second, server);
+    secondSync.subscribe((names) => changed.push(...names));
+    await secondSync.sync();
+    expect(second.storage.getItem('mazer.colour-blind.v1')).toBe('on');
+    expect(second.storage.getItem('mazer.colour-blind-asked.v1')).toBe('1');
+    expect(changed.sort()).toEqual(['cb', 'cbask']);
+
+    // Off again on the second device; the first adopts it.
+    second.storage.setItem('mazer.colour-blind.v1', 'off');
+    await secondSync.sync();
+    await syncFor(first, server).sync();
+    expect(first.storage.getItem('mazer.colour-blind.v1')).toBe('off');
+  });
+
   test('first sign-in: nothing is lost either way (account value kept, device-only value pushed)', async () => {
     const server = fakeServer({ 'pref.dark.g0.on': 1 });
     const d = device({ 'mazer.floating-anchor.v1': 'off' });
