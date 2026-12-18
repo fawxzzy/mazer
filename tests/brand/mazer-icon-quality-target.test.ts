@@ -145,8 +145,8 @@ describe('Mazer icon-quality target', () => {
     expect(indexSource).toContain(`/icons/apple-touch-icon.png?v=${MAZER_ICON_CACHE_VERSION}`);
     expect(indexSource).toContain('/manifest.webmanifest');
     // Social previews use the share image (MAZER-SHARE-001, pinned by tests/architecture/share-metadata-contract.test.ts),
-    // which since MAZER-VIS-039 is the same app image composed 1200x630 (scripts/brand/generate-share-preview.mjs).
-    expect(indexSource).toContain('https://mazer.fawxzzy.com/share/mazer-share-preview.png?v=share-v2');
+    // which since 2026-12-17 is one level-7 hero frame composed 1200x630 (scripts/brand/generate-share-hero.mjs).
+    expect(indexSource).toContain('https://mazer.fawxzzy.com/share/mazer-share-hero.png?v=share-v3');
     expect(manifest.icons.map((icon) => icon.src)).toEqual(expectedManifestUrls);
     expect(manifest.shortcuts[0]?.icons).toEqual([
       expect.objectContaining({ src: `/icons/icon-192.png?v=${MAZER_ICON_CACHE_VERSION}`, purpose: 'any' })

@@ -63,7 +63,6 @@ describe('the site image is the one source (MAZER-VIS-039)', () => {
   test('the deterministic generators reproduce every checked-in derivative from the master', () => {
     for (const script of [
       ['scripts/brand/generate-mazer-icons.mjs', '--check'],
-      ['scripts/brand/generate-share-preview.mjs', '--check'],
       ['scripts/brand/generate-ios-launch-art.mjs', '--check'],
       ['scripts/brand/generate-boot-loader-icon.mjs', '--check']
     ]) {
@@ -154,7 +153,7 @@ describe('link previews use the same image', () => {
     new RegExp(`<meta ${attr}="${key}" content="([^"]*)"`).exec(indexHtml)?.[1]
   );
 
-  test('og:image and twitter:image are one absolute mazer.fawxzzy.com URL for a 1200x630 PNG built from the master', async () => {
+  test('og:image and twitter:image are one absolute mazer.fawxzzy.com URL for the 1200x630 hero PNG (Zac 2026-12-17: one level-7 frame, not the app icon)', async () => {
     const url = new URL(metaContent('property', 'og:image') as string);
     expect(url.origin).toBe('https://mazer.fawxzzy.com');
     expect(metaContent('name', 'twitter:image')).toBe(metaContent('property', 'og:image'));
@@ -163,8 +162,9 @@ describe('link previews use the same image', () => {
     const meta = await sharp(resolve(root, file)).metadata();
     expect([meta.width, meta.height, meta.format]).toEqual([1200, 630, 'png']);
     expect(statSync(resolve(root, file)).size).toBeLessThan(300_000);
-    expect(url.search).toBe('?v=share-v2');
-    expect(metaContent('property', 'og:image:alt')).toMatch(/Mazer app icon/);
+    expect(url.pathname).toBe('/share/mazer-share-hero.png');
+    expect(url.search).toBe('?v=share-v3');
+    expect(metaContent('property', 'og:image:alt')).toMatch(/level/i);
   });
 
   test('the theme colour is one value across the page, the manifest and the loader', () => {
