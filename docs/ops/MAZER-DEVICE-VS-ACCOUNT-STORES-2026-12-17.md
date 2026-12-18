@@ -76,7 +76,7 @@ Root cause class: a player-facing choice kept only in this browser's storage, so
 | Coins | legacyCoinSync.ts | No | Already synced. |
 | Tutorial acks | tutorialAckStore.ts | Yes, minor | Device-keyed per account. Left; follow-up if tutorials repeat across devices. |
 | Watch-pass preferences | settings/preferences.ts | Yes, minor | Left; not one of the four named settings. Follow-up card candidate. |
-| Mail read/unread state | mail code | Yes | Owned by MAZER-DATA-013 (separate lane, needs SQL). Not touched here. |
+| Mail read/unread state | legacyMailSync.ts, mailSource.ts | Yes | Fixed by MAZER-DATA-013 (SQL applied 2026-12-17, `docs/ops/sql-proposals/mazer-mail-state-20261217/`). The "Clear" set stays device-only on purpose. |
 | Endless checkpoint, telemetry, lab flags, install banner, auth plumbing | see table | No | Device-only on purpose. |
 
 Regression test for the pattern: `tests/reset/legacy-preference-account-sync.test.ts` pins the wire ids against the server

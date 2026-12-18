@@ -1,7 +1,14 @@
-# Mail read state follows the account (MAZER-DATA-013) - PROPOSED, NOT APPLIED
+# Mail read state follows the account (MAZER-DATA-013) - APPLIED 2026-12-17
 
-Process: `docs/ops/MAZER-SQL-CHANGE-PROCESS.md`. Zac approved the change in principle on 2026-12-17; the apply itself still
-needs his box on the exact `apply.sql` sha256 below. Nothing here has touched the live database.
+Status update (2026-12-17, after the apply): `apply.sql` (sha256 below) was APPLIED to the live database and read back OK; the live
+function body md5 equals `14f2a9b992777f27d3a33eac70953532`. `apply.sql` and `rollback.sql` are the exact applied bytes, so their
+"PROPOSED, NOT APPLIED" header comments are kept on purpose (same as the coin/seen sync, `docs/ops/MAZER-COIN-SEEN-SYNC-APPLIED-2026-12-12.md`):
+this line is the status. The migration copy is `supabase/migrations/20261217200000_mazer_mail_state_sync_v1.sql` (byte-identical to
+`apply.sql`; a test pins it). The migration timestamp is the repo-history slot chosen on 2026-12-17, not the database's apply clock.
+The sections below are the proposal text as reviewed; the checklist boxes are the state at review time.
+
+Process: `docs/ops/MAZER-SQL-CHANGE-PROCESS.md`. Zac approved the change in principle on 2026-12-17; the apply needed his box on the
+exact `apply.sql` sha256 below.
 
 ## What and why
 
@@ -31,10 +38,11 @@ is applied and behaves exactly as today until then.
 
 | File | What |
 |---|---|
-| `apply.sql` | one transaction, `lock_timeout 3s`; preflight refuses if the table or function already exists or the schema / `auth.users` is missing; postcondition (ACLs, RLS on, no policy, owner) aborts before commit on any miss |
+| `apply.sql` | one transaction, `lock_timeout 3s`; preflight refuses if the table or function already exists or the schema / `auth.users` is missing; postcondition aborts before commit on any miss: client table privileges (anon, authenticated: none), service_role (SELECT only), RLS on with no policy, function EXECUTE (authenticated yes; anon, service_role no). It does NOT check the owner: `postimage-readback*.sql` report it, compare it by eye |
 | `rollback.sql` | drops the function; drops the table only when empty, else keeps it and raises NOTICE `MAZER_MAILSTATE_ROLLBACK_KEPT_TABLE rows=N` |
 | `preimage-absence.sql` | read-only, one statement: the objects are absent, schema and `auth.users` present |
-| `postimage-readback.sql` | read-only, one statement: objects exist, ACLs, RLS on, no policy, row count, `md5(prosrc)` |
+| `postimage-readback.sql` | read-only, one statement: objects exist, ACLs, RLS on, no policy, row count, `md5(prosrc)`. REFUSED by the read-only wrapper (see below): its header line "passes the sb-query.ps1 screen" is wrong; kept unchanged as reviewed |
+| `postimage-readback-wrapper-safe.sql` | same read-back, wrapper-safe: reads the table ACL with `aclexplode(relacl)` instead of `has_table_privilege('...,insert,update,delete,...')`. Added after the apply; run on pglite after `apply.sql`, returns the expected row and the md5 above |
 | `readback-after-rollback.sql` | read-only, one statement: table kept or dropped, row count, functions left |
 | `scratch-test/pg17/` | stubs, seed, `check.sql`, `extra-cases.ps1`, run logs (each log carries `### tested_file=<path> sha256=<hash>` headers) |
 | `scratch-test/pglite/` | `run-pglite.cjs` + `run-pglite.txt`: a second, independent engine |
@@ -101,13 +109,21 @@ PG 17 scratch (`scripts/db-scratch/scratch-pg.mjs`, runner `postgres` NON-superu
   `postimage-readback.sql` (objects exist, function ACL `{postgres=X,authenticated=X}`, RLS on, no policy, row count 0,
   md5 equals the value above); rollback.sql and its hash on hand.
 
+Post-apply read-back note (2026-12-17): the read-only wrapper (`sb-query.ps1`, mirror `scripts/db-scratch/lib/sql-screen.mjs`) refuses any file where a
+danger word appears as a whole word, string literals included. `postimage-readback.sql` lists `select,insert,update,delete,truncate,...` in its
+`has_table_privilege` calls, so the wrapper refused it (`delete`, `insert`, `truncate`, `update`). A wrapper-safe equivalent built on
+`aclexplode(relacl)` was used live and is saved as `postimage-readback-wrapper-safe.sql`. Run that one through the wrapper from now on.
+
 After a rollback (if ever run): run `readback-after-rollback.sql`. Do not rely on the NOTICE, which `sb-query.ps1` may not
 show. `t|<n>|0` means the table was kept with rows (function gone); `f||0` means a clean rollback.
+Re-apply after a rollback that KEPT rows is refused: `apply.sql` preflight raises `MAZER_MAILSTATE_PREIMAGE_TABLE_EXISTS` because the table is
+still there (the function is gone, so the client sees `unavailable` meanwhile). That refusal is by design; re-creating the function alone needs a
+new reviewed file, never an edit of `apply.sql`. Deleting the kept rows does not help, the table is still there: a re-apply works only when the table is gone (an empty-table rollback drops it, and
+the pglite run shows a clean re-apply after that; dropping a kept table is a separate, deliberate owner decision).
 
-After the apply: copy `apply.sql` into `supabase/migrations/<timestamp>_mazer_mail_state_sync_v1.sql` as applied history
-and update the schema-parity tests that list mazer objects, only after Zac's box on the sha256. Until the apply, the
-client's `unavailable` path keeps Mail on the device marker alone. The Mail update message for this feature must not be
-written before the apply is live.
+After the apply (DONE 2026-12-17): `apply.sql` copied into `supabase/migrations/20261217200000_mazer_mail_state_sync_v1.sql`, pinned by
+`tests/legacy-runtime/legacy-mail-account-sync.test.ts`; no schema-parity test lists the mail objects (`mazer-master-schema-parity` covers the
+progression tables only), and the Mail update entry `content/updates/entries/2026-12-17-d.json` ships with it.
 
 ## Repeating the runs (from the repo root)
 
