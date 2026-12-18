@@ -340,12 +340,14 @@ describe('geometry budget felt tuning (realized felt difficulty)', () => {
         expect(maze.generation?.selection?.delivery).toBe('on-target');
         // MAZER-GEN-036: a guaranteed Switch level (L22-36, L70-100) whose search found no Switch inside its window ships
         // the best landing that carries one, which can sit off the window (Zac's trade-off). Only such a board is exempt:
-        // it must be a guaranteed level and carry a Switch; its window and ordering are checked against the target below.
+        // it must be a guaranteed level and carry a Switch and sit within the census maximum (243) of its target. Its
+        // window check is skipped below; the ordering check uses the target as a stand-in.
         const selectedDistance = maze.generation?.selection?.selectedDistance ?? 0;
         const guaranteeFallback = selectedDistance > 0;
         if (guaranteeFallback) {
           expect(isSwitchGuaranteeLevel(level), `L${level} is off its window only through the Switch guarantee`).toBe(true);
           expect((maze.bleedGates?.length ?? 0), `L${level} off-window board carries its Switch`).toBeGreaterThan(0);
+          expect(selectedDistance, `L${level} fallback distance stays within the census bound`).toBeLessThanOrEqual(250);
           guaranteeFallbacks += 1;
         } else {
           expect(selectedDistance).toBe(0);

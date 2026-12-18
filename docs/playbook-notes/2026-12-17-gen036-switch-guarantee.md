@@ -4,7 +4,7 @@ WHY it changed: GEN-035's rescue only takes a base that lands IN its window WITH
 
 Byte-identity proof: shipped play job plus gated-key cut, L1-L200, 3 phones, 2 seeds = 1200 boards, hashed on origin/main 5e926368 and on this branch. 1141 identical; 59 changed, every one a board of a guaranteed level that had no Switch on main and has one now; 0 boards lost a Switch; Switch boards gated 587 to 646. All 174 boards of the guaranteed levels carry a Switch. The Switch levels outside the ranges (50 boards in the sample, L20-21, 37-69, 101+) stay best-effort and unchanged.
 
-Trade-off (Zac accepted the cost of the guarantee): a fallback landing can sit off its felt window, so that board is a little easier or harder than its target. Most fallbacks land within 30; some at L22-36 land 40-110 off a felt target of 390-563.
+Trade-off (Zac accepted the cost of the guarantee): a fallback landing can sit off its felt window, so that board is a little easier or harder than its target. Most fallbacks land within 30 (12-seed census: p90 76, 24 boards more than 60 off, max 243 off a felt target of 390-563). The guarantee holds only when a base carrying a Switch is found (0 misses in 1044 phone boards; no landscape or desktop aspect sampled).
 
 Rule: a feature placed best-effort needs a hard guarantee only where the census shows it dropping, and the guarantee must be a ranked fallback (best landing that carries the feature), never a looser filter on every board, so boards that already have it stay byte-identical. Failure Mode: a rescue that demands "in window AND carries the feature" is empty exactly where the two conflict. Evidence: `npx vite-node scripts/analysis/switch-gate-census.ts` style census plus a per-key grid-hash diff against main.
 
