@@ -25,11 +25,24 @@ import { StartPinwheelLayer, usesStartPinwheelLayer } from '../render/startPinwh
 import { withCosmeticColours } from '../theme/cosmeticScope';
 import { themeIconColor } from '../theme/themes';
 import { readDarkModePreference, writeDarkModePreference } from '../legacy-runtime/legacyDarkModePreference';
-import { raiseColourBlindAsked, readColourBlindAsked, readColourBlindPreference, writeColourBlindPreference } from '../legacy-runtime/legacyColourBlindPreference';
+import {
+  raiseColourBlindAsked,
+  readColourBlindAsked,
+  readColourBlindPreference,
+  readColourBlindSessionAccountId,
+  resolveColourBlindAccountId,
+  writeColourBlindPreference
+} from '../legacy-runtime/legacyColourBlindPreference';
 import { createColourBlindPromptGate } from '../legacy-runtime/legacyColourBlindPrompt';
-import { resolveColourBlindLabStateFromWindow } from '../theme/colourBlind/colourBlindLab';
+import { isColourBlindSettingVisible, resolveColourBlindLabStateFromWindow } from '../theme/colourBlind/colourBlindLab';
+import { readColourBlindBootState } from '../theme/colourBlind/colourBlindBoot';
 import { claimLegacyPreferenceReload, resolveLegacyPulledPreferenceEffects } from '../legacy-runtime/legacyPreferenceApply';
-import { forgetLegacyPreferenceSceneSync, notifyLegacyPreferenceChanged, pollLegacyPreferenceSync } from '../legacy-runtime/legacyPreferenceSceneBridge';
+import {
+  forgetLegacyPreferenceSceneSync,
+  hasLegacyPreferenceAccountRead,
+  notifyLegacyPreferenceChanged,
+  pollLegacyPreferenceSync
+} from '../legacy-runtime/legacyPreferenceSceneBridge';
 import { HUD_ICON_CELL_PX, HUD_ICON_GLYPH_BOX } from '../render/hudIconAtlas';
 import { MazeRevealDriver, resolveMazeMarkerAlpha, type MazeRevealClock } from '../render/mazeRevealDriver';
 import { COIN_ICON_GROUP, MazeIconReveal, type MazeIconSet } from '../render/mazeIconReveal';
@@ -2041,6 +2054,8 @@ export class MenuScene extends Phaser.Scene {
   private darkModeEnabled = false;
   // MAZER-A11Y-001: colour-blind mode (default off, lab-gated); the account-synced device copy.
   private colourBlindEnabled = false;
+  // MAZER-A11Y-001: the account colourBlindEnabled was read for (null = guest: no stored setting). Account based, never device.
+  private colourBlindAccountId: string | null = null;
   /** MAZER-DATA-012: the account switched dark mode on this device; reload (once) when the menu is idle. */
   private darkReloadPending = false;
   // MAZER-FB-001: the 1-5 star rating popup (a DOM modal, loaded on demand). No Menu row (Zac, 2026-11-25): the rating
@@ -2081,7 +2096,10 @@ export class MenuScene extends Phaser.Scene {
   // MAZER-A11Y-001: the one-time skippable colour-blind question after sign-up (lab-gated, default off; legacyColourBlindPrompt.ts).
   private readonly colourBlindPromptGate = createColourBlindPromptGate({
     labEnabled: () => resolveColourBlindLabStateFromWindow().enabled,
-    alreadyAsked: () => readColourBlindAsked(this.resolveBrowserLocalStorage()) || this.resolveBrowserLocalStorage() === undefined
+    accountRead: () => hasLegacyPreferenceAccountRead(this),
+    alreadyAsked: () => this.colourBlindEnabled
+      || readColourBlindAsked(this.resolveBrowserLocalStorage(), resolveColourBlindAccountId(this.authSnapshot))
+      || this.resolveBrowserLocalStorage() === undefined
   });
   private colourBlindPromptOpen = false;
   private readonly floatingAnchor = createFloatingAnchorController(resolveFloatingAnchorConfig({
@@ -2624,7 +2642,8 @@ export class MenuScene extends Phaser.Scene {
     this.loadPersistedLegacyGameToggleSettings();
     this.floatingAnchorEnabled = readLegacyFloatingAnchorPreference(this.resolveBrowserLocalStorage());
     this.darkModeEnabled = readDarkModePreference(this.resolveBrowserLocalStorage());
-    this.colourBlindEnabled = readColourBlindPreference(this.resolveBrowserLocalStorage());
+    this.colourBlindAccountId = resolveColourBlindAccountId(this.authSnapshot);
+    this.colourBlindEnabled = readColourBlindPreference(this.resolveBrowserLocalStorage(), this.colourBlindAccountId);
     this.loadPersistedMazeCycleTelemetryHistory();
     this.loadPersistedLegacyProgressionState();
     this.applyBootstrappedLegacyAccountState();
@@ -5396,9 +5415,9 @@ export class MenuScene extends Phaser.Scene {
         this.floatingAnchor.up();
         this.uiDirty = true;
       }
-      if (effects.colourBlind && readColourBlindPreference(storage) !== this.colourBlindEnabled) {
+      if (effects.colourBlind && readColourBlindPreference(storage, this.colourBlindAccountId) !== this.colourBlindEnabled) {
         // The palette is applied at boot like the theme, so a pulled change takes the same bounded reload.
-        this.colourBlindEnabled = readColourBlindPreference(storage);
+        this.colourBlindEnabled = readColourBlindPreference(storage, this.colourBlindAccountId);
         this.darkReloadPending = true;
         this.uiDirty = true;
       }
@@ -5408,6 +5427,7 @@ export class MenuScene extends Phaser.Scene {
         this.uiDirty = true;
       }
     });
+    this.followColourBlindAccount();
     // The theme is read once at boot, so a pulled dark-mode change reloads (once per target value) when nothing is open.
     if (this.darkReloadPending && this.isRatingPromptSurfaceIdle() && claimLegacyPreferenceReload(Date.now())) {
       this.darkReloadPending = false;
@@ -5415,9 +5435,26 @@ export class MenuScene extends Phaser.Scene {
     }
   }
 
+  // MAZER-A11Y-001: sign-in, sign-out or an account switch re-reads colour-blind mode for the new account (a guest has none).
+  // It reloads only when the value differs from what the boot applied AND the boot would then read this same account (its
+  // stored session), so a sign-in still resolving, a fixture or an unstored session never loops; else it follows next launch.
+  private followColourBlindAccount(): void {
+    const accountId = resolveColourBlindAccountId(this.authSnapshot);
+    if (accountId === this.colourBlindAccountId) {
+      return;
+    }
+    this.colourBlindAccountId = accountId;
+    const storage = this.resolveBrowserLocalStorage();
+    this.colourBlindEnabled = readColourBlindPreference(storage, accountId);
+    this.uiDirty = true;
+    if (this.colourBlindEnabled !== readColourBlindBootState().accountOn && readColourBlindSessionAccountId(storage) === accountId) {
+      this.darkReloadPending = true;
+    }
+  }
+
   private toggleLegacyColourBlind(): void {
     const next = !this.colourBlindEnabled;
-    if (!writeColourBlindPreference(this.resolveBrowserLocalStorage(), next)) {
+    if (!writeColourBlindPreference(this.resolveBrowserLocalStorage(), this.colourBlindAccountId, next)) {
       return;
     }
     this.colourBlindEnabled = next;
@@ -12409,7 +12446,11 @@ export class MenuScene extends Phaser.Scene {
       width: this.layout.width,
       // MAZER-FLOW-019: build stamp from the page's own bundle name + the build-time sha, no network call.
       buildStamp: resolveLegacyBuildStampText(),
-      colourBlindRow: resolveColourBlindLabStateFromWindow().enabled
+      colourBlindRow: isColourBlindSettingVisible(
+        resolveColourBlindLabStateFromWindow(),
+        this.colourBlindAccountId !== null,
+        this.colourBlindEnabled
+      )
     });
     this.overlayMovementSpeedSliderBounds = null;
 
@@ -14968,10 +15009,10 @@ export class MenuScene extends Phaser.Scene {
       mountColourBlindPrompt({
         onAnswer: (turnOn) => {
           const storage = this.resolveBrowserLocalStorage();
-          raiseColourBlindAsked(storage);
+          raiseColourBlindAsked(storage, this.colourBlindAccountId);
           this.colourBlindPromptOpen = false;
           this.colourBlindPromptGate.closed();
-          if (turnOn && writeColourBlindPreference(storage, true)) {
+          if (turnOn && writeColourBlindPreference(storage, this.colourBlindAccountId, true)) {
             this.colourBlindEnabled = true;
             this.time.delayedCall(160, () => window.location.reload());
           }

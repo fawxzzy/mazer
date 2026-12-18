@@ -1,0 +1,7 @@
+# Colour-blind mode is account based, never device based (MAZER-A11Y-001)
+
+- WHAT changed: the colour-blind value and the "asked" marker moved from device-wide keys to per-account caches (`<key>:user:<id>`) that the account sync overwrites; a guest has no stored setting; the boot reads the stored session's account; the question waits until the page has read the account (`accountRead` on the preference sync); `?lab=colourblind` is per load (no device memory); an account that has the mode on sees its palette and Settings row on every device. The #855 device-wide keys and `mazer.lab.colourblind.v1` are removed at boot.
+- WHY it changed: Zac 2026-12-18, "Everything should be account based, never device based, so move it to the account". The device-wide cache let a guest keep a value, let a second account on the browser inherit it, and let a new device ask the once-per-account question again before the sync landed.
+- Rule: a player setting's browser copy is a per-account cache only (key scoped to the user id, guest = none), and anything that must happen once per account waits for the account read, never for an empty device cache.
+- Evidence: tests/reset/legacy-colour-blind-account-only.test.ts (regression + source pins), legacy-preference-account-sync.test.ts, legacy-colour-blind-prompt.test.ts, tests/theme/colourBlindLab.test.ts; same-class sweep table in docs/ops/MAZER-DEVICE-VS-ACCOUNT-STORES-2026-12-17.md.
+- Status: source-proven, dormant (build default still off), not deployed, not phone-checked.

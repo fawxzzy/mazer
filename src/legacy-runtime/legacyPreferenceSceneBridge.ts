@@ -66,7 +66,13 @@ export const notifyLegacyPreferenceChanged = (scene: object): void => {
   entries.get(scene)?.sync?.schedule();
 };
 
-/** Scene shutdown: stop hearing applied settings (the page's one sync keeps running for the account). */
+/**
+ * True once the scene's signed-in account has been read this page (its flags are in the device cache). False for a guest,
+ * a preview, a sync-off URL and a sync that stopped: a once-per-account question then waits rather than ask twice.
+ */
+export const hasLegacyPreferenceAccountRead = (scene: object): boolean => entries.get(scene)?.sync?.accountRead === true;
+
+/** Scene shutdown:stop hearing applied settings (the page's one sync keeps running for the account). */
 export const forgetLegacyPreferenceSceneSync = (scene: object): void => {
   release(scene);
 };
