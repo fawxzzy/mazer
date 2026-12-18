@@ -1,5 +1,6 @@
 /**
- * Level 1 redo presenter (lane "level1-redo", 2026-12-18; flag `?level1=guide|bend|fork`, legacyLevelOneShape.ts): the
+ * Level 1 redo presenter (lane "level1-redo", 2026-12-18; Zac's pick C: `?level1=bend` or the build default in
+ * legacyLevelOneShape.ts): the
  * wordless guide that replaces the level-1 text card. A ghost light runs along the route ahead of the player, a few tiles
  * at a time, over and over, and stops for good once the player has walked a few tiles by themselves: playing is the lesson.
  *

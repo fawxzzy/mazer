@@ -1,8 +1,12 @@
 /**
- * Level 1 redo (lab flag `?level1=guide|bend|fork`, 2026-12-18): the pure rules. Flag parsing (unknown = today), which
- * profiles the flag may touch (corridor only), the bend / fork cells on every board orientation, the generated maze
- * (solvable, border ring wall, route = solution path, default unchanged), the guide plan and the board cell mapper.
+ * Level 1 redo, option C (Zac's pick 2026-12-18; `?level1=bend` or the build default): the pure rules. Flag parsing
+ * (unknown or no flag = the build default, which is still today), the removed compare-only lab values, which profiles the
+ * flag may touch (corridor only), the bend cells on every board orientation, the generated maze (solvable, border ring
+ * wall, route = solution path, default unchanged), the guide plan and the board cell mapper.
  */
+import { readFileSync, readdirSync, statSync } from 'node:fs';
+import { join } from 'node:path';
+
 import { describe, expect, it } from 'vitest';
 
 import { createLegacyRuntimeMazeForMode } from '../../src/legacy-runtime/legacyGenerationLifecycle.ts';
@@ -12,7 +16,8 @@ import {
 } from '../../src/legacy-runtime/legacyProgression.ts';
 import { createLegacyMaze, normalizeLegacyMazeGenerationProfile, resolveLegacyPlayableShortestPath } from '../../src/legacy-runtime/legacyMaze.ts';
 import {
-  LEGACY_CORRIDOR_NUB_LENGTH,
+  LEGACY_LEVEL_ONE_BUILD_DEFAULT,
+  LEGACY_LEVEL_ONE_PICKED_VARIANT,
   LEGACY_LEVEL_ONE_VARIANTS,
   applyLegacyLevelOneShape,
   isLegacyLevelOneWordless,
@@ -40,47 +45,81 @@ import { resolveTextCardCellMapper } from '../../src/render/textCardPlacement.ts
 const BOARDS: ReadonlyArray<readonly [number, number]> = [[27, 45], [29, 29], [41, 25], [35, 35], [25, 41], [21, 37], [60, 60]];
 const key = (cell: { x: number; y: number }): string => `${cell.x},${cell.y}`;
 
-describe('flag parsing: no flag, or anything unknown, is today', () => {
+describe('build default and pick: players see no change until Zac flips the default', () => {
+  it('the build default is still today; the pick is C (the bend with the wordless guide)', () => {
+    expect(LEGACY_LEVEL_ONE_BUILD_DEFAULT).toBe('today');
+    expect(LEGACY_LEVEL_ONE_PICKED_VARIANT).toBe('bend');
+    expect([...LEGACY_LEVEL_ONE_VARIANTS]).toEqual(['today', 'bend']);
+  });
+
+  it('no flag follows the build default, whatever it is (the flip is one constant)', () => {
+    expect(resolveLegacyLevelOneVariant('')).toBe(LEGACY_LEVEL_ONE_BUILD_DEFAULT);
+    expect(resolveLegacyLevelOneVariant('', 'bend')).toBe('bend');
+    expect(resolveLegacyLevelOneVariant('?level1=today', 'bend')).toBe('today');
+    expect(resolveLegacyLevelOneVariant('?level1=bend', 'today')).toBe('bend');
+    expect(applyLegacyLevelOneShape({ layout: 'corridor' as const }, '', 'bend')).toEqual({ layout: 'corridor', corridorShape: 'bend' });
+  });
+});
+
+describe('flag parsing: bend and today win, anything else is the build default', () => {
   it.each([
     [undefined, 'today'], [null, 'today'], ['', 'today'], ['?', 'today'], ['?level1=', 'today'], ['?level1=nope', 'today'],
-    ['?level1=GUIDE', 'guide'], ['level1=guide', 'guide'], ['?x=1&level1=bend', 'bend'], ['?level1= fork ', 'fork'],
-    ['?level1=today', 'today'], ['?level=guide', 'today']
+    ['?level1=BEND', 'bend'], ['level1=bend', 'bend'], ['?x=1&level1=bend', 'bend'], ['?level1= bend ', 'bend'],
+    ['?level1=today', 'today'], ['?level=bend', 'today'],
+    // The compare-only lab values of the options page were removed with the pick: they read as no flag.
+    ['?level1=guide', 'today'], ['?level1=fork', 'today']
   ] as const)('%s -> %s', (search, expected) => {
     expect(resolveLegacyLevelOneVariant(search)).toBe(expected);
   });
 
-  it('reads a URLSearchParams and lists exactly four variants', () => {
+  it('reads a URLSearchParams; the removed values fall back to a flipped default too', () => {
     expect(resolveLegacyLevelOneVariant(new URLSearchParams('level1=bend'))).toBe('bend');
-    expect([...LEGACY_LEVEL_ONE_VARIANTS]).toEqual(['today', 'guide', 'bend', 'fork']);
+    expect(resolveLegacyLevelOneVariant('?level1=guide', 'bend')).toBe('bend');
+    expect(resolveLegacyLevelOneVariant('?level1=fork', 'bend')).toBe('bend');
   });
 
-  it('only today keeps the text card; guide keeps the straight line, bend and fork reshape it', () => {
-    expect(LEGACY_LEVEL_ONE_VARIANTS.map(isLegacyLevelOneWordless)).toEqual([false, true, true, true]);
-    expect(LEGACY_LEVEL_ONE_VARIANTS.map(resolveLegacyLevelOneShape)).toEqual(['straight', 'straight', 'bend', 'fork']);
+  it('only today keeps the text card; bend reshapes the line and adds the guide', () => {
+    expect(LEGACY_LEVEL_ONE_VARIANTS.map(isLegacyLevelOneWordless)).toEqual([false, true]);
+    expect(LEGACY_LEVEL_ONE_VARIANTS.map(resolveLegacyLevelOneShape)).toEqual(['straight', 'bend']);
   });
 });
 
-describe('applyLegacyLevelOneShape touches only the corridor profile, only for bend / fork', () => {
+describe('the removed lab values stay removed (repo rule: compare-only flags go with the pick)', () => {
+  const walk = (dir: string): string[] => readdirSync(dir).flatMap((name) => {
+    const path = join(dir, name);
+    return statSync(path).isDirectory() ? walk(path) : [path];
+  });
+
+  it('no source file names ?level1=guide or ?level1=fork, and no corridor shape is a fork', () => {
+    const offenders = walk('src')
+      .filter((path) => /\.(ts|tsx|js|mjs|html)$/.test(path))
+      .filter((path) => /level1=(guide|fork)\b|corridorShape\s*[:=]+\s*'fork'|'bend'\s*\|\s*'fork'/.test(readFileSync(path, 'utf8')));
+    expect(offenders).toEqual([]);
+  });
+});
+
+describe('applyLegacyLevelOneShape touches only the corridor profile, only for bend', () => {
   const corridor = { layout: 'corridor' as const };
   const other = { layout: undefined, journeyLegs: 3 };
 
   it('returns the same object when nothing changes', () => {
     expect(applyLegacyLevelOneShape(corridor, '')).toBe(corridor);
-    expect(applyLegacyLevelOneShape(corridor, '?level1=guide')).toBe(corridor);
+    expect(applyLegacyLevelOneShape(corridor, '?level1=today')).toBe(corridor);
     expect(applyLegacyLevelOneShape(corridor, '?level1=wat')).toBe(corridor);
-    expect(applyLegacyLevelOneShape(other, '?level1=fork')).toBe(other);
+    expect(applyLegacyLevelOneShape(other, '?level1=bend')).toBe(other);
+    expect(applyLegacyLevelOneShape(other, '', 'bend')).toBe(other);
     expect(applyLegacyLevelOneShape({}, '?level1=bend')).toEqual({});
   });
 
   it('adds the shape to a corridor profile and nothing else', () => {
     expect(applyLegacyLevelOneShape(corridor, '?level1=bend')).toEqual({ layout: 'corridor', corridorShape: 'bend' });
-    expect(applyLegacyLevelOneShape(corridor, '?level1=fork')).toEqual({ layout: 'corridor', corridorShape: 'fork' });
   });
 
   it('normalisation keeps the shape only on a corridor and only for a known value', () => {
     expect(normalizeLegacyMazeGenerationProfile({ layout: 'corridor', corridorShape: 'bend' }).corridorShape).toBe('bend');
     expect('corridorShape' in normalizeLegacyMazeGenerationProfile({ layout: 'corridor' })).toBe(false);
-    expect('corridorShape' in normalizeLegacyMazeGenerationProfile({ corridorShape: 'fork' } as never)).toBe(false);
+    expect('corridorShape' in normalizeLegacyMazeGenerationProfile({ corridorShape: 'bend' } as never)).toBe(false);
+    expect('corridorShape' in normalizeLegacyMazeGenerationProfile({ layout: 'corridor', corridorShape: 'fork' } as never)).toBe(false);
     expect('corridorShape' in normalizeLegacyMazeGenerationProfile({ layout: 'corridor', corridorShape: 'zig' } as never)).toBe(false);
   });
 });
@@ -94,65 +133,42 @@ describe('resolveLegacyCorridorShapeCells', () => {
   });
 
   describe.each(BOARDS)('%i x %i', (width, height) => {
-    for (const shape of ['bend', 'fork'] as const) {
-      it(`${shape}: one-tile steps, no repeats, inside the border ring, ends at the long-axis ends`, () => {
-        const { route, nub } = resolveLegacyCorridorShapeCells(width, height, shape);
-        expect(route.length).toBeGreaterThan(Math.max(width, height) - 3);
-        const seen = new Set<string>();
-        route.forEach((cell, index) => {
-          expect(cell.x).toBeGreaterThanOrEqual(1);
-          expect(cell.y).toBeGreaterThanOrEqual(1);
-          expect(cell.x).toBeLessThanOrEqual(width - 2);
-          expect(cell.y).toBeLessThanOrEqual(height - 2);
-          expect(seen.has(key(cell))).toBe(false);
-          seen.add(key(cell));
-          if (index > 0) {
-            const before = route[index - 1]!;
-            expect(Math.abs(cell.x - before.x) + Math.abs(cell.y - before.y)).toBe(1);
-          }
-        });
-        const horizontal = height <= width;
-        expect(horizontal ? route[0]!.x : route[0]!.y).toBe(1);
-        expect(horizontal ? route.at(-1)!.x : route.at(-1)!.y).toBe((horizontal ? width : height) - 2);
-        // A bend has two turns: the cross coordinate changes in one run only.
-        const turns = route.slice(2).filter((cell, i) => {
-          const a = route[i]!; const b = route[i + 1]!;
-          return (b.x - a.x) !== (cell.x - b.x) || (b.y - a.y) !== (cell.y - b.y);
-        }).length;
-        expect(turns).toBe(2);
-        if (shape === 'bend') expect(nub).toEqual([]);
-        else {
-          expect(nub.length).toBeGreaterThanOrEqual(2);
-          expect(nub.length).toBeLessThanOrEqual(LEGACY_CORRIDOR_NUB_LENGTH);
-          // The nub is a dead end: it touches the route once (its first cell), not itself, not the ring.
-          nub.forEach((cell, index) => {
-            expect(seen.has(key(cell))).toBe(false);
-            expect(cell.x).toBeGreaterThanOrEqual(1);
-            expect(cell.y).toBeGreaterThanOrEqual(1);
-            expect(cell.x).toBeLessThanOrEqual(width - 2);
-            expect(cell.y).toBeLessThanOrEqual(height - 2);
-            const before = index === 0 ? null : nub[index - 1]!;
-            if (before !== null) expect(Math.abs(cell.x - before.x) + Math.abs(cell.y - before.y)).toBe(1);
-          });
-          const touching = route.filter((cell) => Math.abs(cell.x - nub[0]!.x) + Math.abs(cell.y - nub[0]!.y) === 1);
-          expect(touching).toHaveLength(1);
+    it('bend: one-tile steps, no repeats, inside the border ring, ends at the long-axis ends, exactly two turns', () => {
+      const { route } = resolveLegacyCorridorShapeCells(width, height, 'bend');
+      expect(route.length).toBeGreaterThan(Math.max(width, height) - 3);
+      const seen = new Set<string>();
+      route.forEach((cell, index) => {
+        expect(cell.x).toBeGreaterThanOrEqual(1);
+        expect(cell.y).toBeGreaterThanOrEqual(1);
+        expect(cell.x).toBeLessThanOrEqual(width - 2);
+        expect(cell.y).toBeLessThanOrEqual(height - 2);
+        expect(seen.has(key(cell))).toBe(false);
+        seen.add(key(cell));
+        if (index > 0) {
+          const before = route[index - 1]!;
+          expect(Math.abs(cell.x - before.x) + Math.abs(cell.y - before.y)).toBe(1);
         }
       });
-    }
+      const horizontal = height <= width;
+      expect(horizontal ? route[0]!.x : route[0]!.y).toBe(1);
+      expect(horizontal ? route.at(-1)!.x : route.at(-1)!.y).toBe((horizontal ? width : height) - 2);
+      // A step-over has two turns: the cross coordinate changes in one run only.
+      const turns = route.slice(2).filter((cell, i) => {
+        const a = route[i]!; const b = route[i + 1]!;
+        return (b.x - a.x) !== (cell.x - b.x) || (b.y - a.y) !== (cell.y - b.y);
+      }).length;
+      expect(turns).toBe(2);
+    });
 
     it('straight is the plain line along the longer axis', () => {
-      const { route, nub } = resolveLegacyCorridorShapeCells(width, height, 'straight');
-      expect(nub).toEqual([]);
+      const { route } = resolveLegacyCorridorShapeCells(width, height, 'straight');
       expect(route).toHaveLength(Math.max(width, height) - 2);
     });
   });
 
   it('a board too small for the shape falls back to the straight line', () => {
     for (const [w, h] of [[9, 9], [7, 7], [8, 8], [5, 5]] as const) {
-      const bend = resolveLegacyCorridorShapeCells(w, h, 'bend');
-      const straight = resolveLegacyCorridorShapeCells(w, h, 'straight');
-      expect(bend).toEqual(straight);
-      expect(resolveLegacyCorridorShapeCells(w, h, 'fork').nub).toEqual([]);
+      expect(resolveLegacyCorridorShapeCells(w, h, 'bend')).toEqual(resolveLegacyCorridorShapeCells(w, h, 'straight'));
     }
   });
 });
@@ -170,29 +186,25 @@ describe('createLegacyMaze with a corridor shape', () => {
     }
   });
 
-  it.each(BOARDS)('bend and fork are solvable, seed independent, and the route is the solution (%i x %i)', (w, h) => {
-    for (const shape of ['bend', 'fork'] as const) {
-      const first = createLegacyMaze(w, h, SEEDS[0]!, undefined, { layout: 'corridor', corridorShape: shape });
-      for (const seed of SEEDS) {
-        const maze = createLegacyMaze(w, h, seed, undefined, { layout: 'corridor', corridorShape: shape });
-        expect(maze.grid).toEqual(first.grid);
-        const cells = resolveLegacyCorridorShapeCells(maze.width, maze.height, shape);
-        expect(maze.solutionPath.map(key)).toEqual(cells.route.map(key));
-        expect(maze.start).toEqual(cells.route[0]);
-        expect(maze.goal).toEqual(cells.route.at(-1));
-        expect(resolveLegacyPlayableShortestPath(maze.grid, maze.start, maze.goal).path.length).toBe(cells.route.length);
-        // Floor = route + nub, nothing else; the border ring is wall.
-        const floors = maze.grid.flat().filter(Boolean).length;
-        expect(floors).toBe(cells.route.length + cells.nub.length);
-        for (let x = 0; x < maze.width; x += 1) {
-          expect(maze.grid[0]![x]).toBe(false);
-          expect(maze.grid[maze.height - 1]![x]).toBe(false);
-        }
-        for (let y = 0; y < maze.height; y += 1) {
-          expect(maze.grid[y]![0]).toBe(false);
-          expect(maze.grid[y]![maze.width - 1]).toBe(false);
-        }
-        for (const cell of cells.nub) expect(maze.grid[cell.y]![cell.x]).toBe(true);
+  it.each(BOARDS)('bend is solvable, seed independent, has no dead end, and the route is the solution (%i x %i)', (w, h) => {
+    const first = createLegacyMaze(w, h, SEEDS[0]!, undefined, { layout: 'corridor', corridorShape: 'bend' });
+    for (const seed of SEEDS) {
+      const maze = createLegacyMaze(w, h, seed, undefined, { layout: 'corridor', corridorShape: 'bend' });
+      expect(maze.grid).toEqual(first.grid);
+      const cells = resolveLegacyCorridorShapeCells(maze.width, maze.height, 'bend');
+      expect(maze.solutionPath.map(key)).toEqual(cells.route.map(key));
+      expect(maze.start).toEqual(cells.route[0]);
+      expect(maze.goal).toEqual(cells.route.at(-1));
+      expect(resolveLegacyPlayableShortestPath(maze.grid, maze.start, maze.goal).path.length).toBe(cells.route.length);
+      // Floor = the route, nothing else (no wrong turn to take); the border ring is wall.
+      expect(maze.grid.flat().filter(Boolean).length).toBe(cells.route.length);
+      for (let x = 0; x < maze.width; x += 1) {
+        expect(maze.grid[0]![x]).toBe(false);
+        expect(maze.grid[maze.height - 1]![x]).toBe(false);
+      }
+      for (let y = 0; y < maze.height; y += 1) {
+        expect(maze.grid[y]![0]).toBe(false);
+        expect(maze.grid[y]![maze.width - 1]).toBe(false);
       }
     }
   });
@@ -201,24 +213,26 @@ describe('createLegacyMaze with a corridor shape', () => {
 describe('the runtime path keeps the shape (stub pass, retries, level 2+)', () => {
   const track = (level: number) => ({ ...createEmptyLegacyProgressionState().tracks.player, level: String(level), targetComplexity: 8 + (level - 1) * 4 });
 
-  it.each(['bend', 'fork'] as const)('%s survives createLegacyRuntimeMazeForMode: same floors, no retries, nub intact', (shape) => {
+  it('bend survives createLegacyRuntimeMazeForMode: same floors, no retries', () => {
     for (const target of [8, 120]) {
-      const maze = createLegacyRuntimeMazeForMode('play', 25, 41, { layout: 'corridor', corridorShape: shape }, { targetComplexity: target });
-      const cells = resolveLegacyCorridorShapeCells(maze.width, maze.height, shape);
-      expect(maze.generation?.profile?.corridorShape).toBe(shape);
+      const maze = createLegacyRuntimeMazeForMode('play', 25, 41, { layout: 'corridor', corridorShape: 'bend' }, { targetComplexity: target });
+      const cells = resolveLegacyCorridorShapeCells(maze.width, maze.height, 'bend');
+      expect(maze.generation?.profile?.corridorShape).toBe('bend');
       expect(maze.generation?.selection?.pressureRetryUsed).toBe(false);
       expect(maze.generation?.selection?.adaptiveRetryUsed).toBe(false);
-      expect(maze.grid.flat().filter(Boolean)).toHaveLength(cells.route.length + cells.nub.length);
+      expect(maze.grid.flat().filter(Boolean)).toHaveLength(cells.route.length);
       expect(maze.solutionPath.map(key)).toEqual(cells.route.map(key));
     }
   });
 
-  it('the flag changes level 1 only: levels 2+ never carry a shape', () => {
+  it('the flag (and a flipped default) changes level 1 only: levels 2+ never carry a shape', () => {
     for (const level of [1, 2, 3, 8, 30]) {
       const base = resolveLegacyMazeGenerationProfileForProgression(track(level));
-      const flagged = applyLegacyLevelOneShape(base, '?level1=fork');
-      if (level === 1) expect(flagged).toMatchObject({ layout: 'corridor', corridorShape: 'fork' });
-      else expect(flagged).toBe(base);
+      for (const flagged of [applyLegacyLevelOneShape(base, '?level1=bend'), applyLegacyLevelOneShape(base, '', 'bend')]) {
+        if (level === 1) expect(flagged).toMatchObject({ layout: 'corridor', corridorShape: 'bend' });
+        else expect(flagged).toBe(base);
+      }
+      expect(applyLegacyLevelOneShape(base, '')).toBe(base);
     }
   });
 });

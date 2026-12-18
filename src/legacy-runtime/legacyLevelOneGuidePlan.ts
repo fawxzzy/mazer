@@ -18,7 +18,7 @@ export const LEGACY_LEVEL_ONE_GUIDE_STAGGER_MS = 120;
 export const LEGACY_LEVEL_ONE_GUIDE_PERIOD_MS = 2200;
 export const LEGACY_LEVEL_ONE_GUIDE_FADE_MS = 400;
 
-/** Index of `cell` in `route`, or -1 when the player is off the route (for example in a dead-end nub). */
+/** Index of `cell` in `route`, or -1 when the player is off the route (no player yet, or a cell the route does not hold). */
 export const resolveLegacyLevelOneGuideIndex = (
   route: readonly LegacyLevelOneGuideCell[],
   cell: LegacyLevelOneGuideCell | null | undefined
@@ -29,7 +29,7 @@ export const resolveLegacyLevelOneGuideIndex = (
 
 /**
  * The cells that carry the light: the `ahead` route tiles after the player, nearest first (the goal tile included when it
- * is that near). Empty off the route, so the light never points the wrong way from inside a nub.
+ * is that near). Empty off the route, so the light never points the wrong way.
  */
 export const resolveLegacyLevelOneGuideCells = (
   route: readonly LegacyLevelOneGuideCell[],
