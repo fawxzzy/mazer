@@ -63,12 +63,13 @@ const MODE_TOKENS: Readonly<Record<LegacyGameModeId, true>> = { endless: true };
 
 export const LEGACY_PREFERENCE_VALUE_PREFS = Object.freeze({
   anchor: { default: 'on', tokens: ['on', 'off'] },
+  cb: { default: 'off', tokens: ['on', 'off'] },
   dark: { default: 'off', tokens: ['on', 'off'] },
   mode: { default: 'endless', tokens: Object.keys(MODE_TOKENS) }
 } satisfies Record<string, ValuePrefSpec>);
 
 export type LegacyPreferenceValueName = keyof typeof LEGACY_PREFERENCE_VALUE_PREFS;
-export const LEGACY_PREFERENCE_FLAGS = ['rated', 'shard'] as const;
+export const LEGACY_PREFERENCE_FLAGS = ['rated', 'shard', 'cbask'] as const;
 export type LegacyPreferenceFlagName = typeof LEGACY_PREFERENCE_FLAGS[number];
 export type LegacyPreferenceName = LegacyPreferenceValueName | LegacyPreferenceFlagName | 'level';
 

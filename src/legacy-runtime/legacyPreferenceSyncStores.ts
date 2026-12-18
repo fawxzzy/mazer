@@ -6,6 +6,14 @@
  */
 import { createLegacyAuthScopedStorage } from './legacyAuth';
 import {
+  COLOUR_BLIND_ASKED_STORAGE_KEY,
+  COLOUR_BLIND_STORAGE_KEY,
+  raiseColourBlindAsked,
+  readColourBlindAsked,
+  readColourBlindPreference,
+  writeColourBlindPreference
+} from './legacyColourBlindPreference';
+import {
   DARK_MODE_STORAGE_KEY,
   readDarkModePreference,
   writeDarkModePreference
@@ -35,6 +43,8 @@ import type {
 
 /** Every localStorage key a settings marker reads or writes (the inventory in docs/ops/MAZER-DEVICE-VS-ACCOUNT-STORES-2026-12-17.md). */
 export const LEGACY_PREFERENCE_SYNCED_STORAGE_KEYS = Object.freeze([
+  COLOUR_BLIND_STORAGE_KEY,
+  COLOUR_BLIND_ASKED_STORAGE_KEY,
   DARK_MODE_STORAGE_KEY,
   LEGACY_FLOATING_ANCHOR_STORAGE_KEY,
   LEGACY_LAST_PLAYED_GAME_MODE_STORAGE_KEY,
@@ -60,12 +70,14 @@ export const createLegacyPreferenceDevice = (
     readValue: (name: LegacyPreferenceValueName) => {
       if (!storage) return null;
       if (name === 'dark') return onOff(readDarkModePreference(storage));
+      if (name === 'cb') return onOff(readColourBlindPreference(storage));
       if (name === 'anchor') return onOff(readLegacyFloatingAnchorPreference(storage));
       return readLegacyLastPlayedGameMode(modeStorage);
     },
     writeValue: (name, value) => {
       if (!storage) return false;
       if (name === 'dark') return writeDarkModePreference(storage, value === 'on');
+      if (name === 'cb') return writeColourBlindPreference(storage, value === 'on');
       if (name === 'anchor') {
         writeLegacyFloatingAnchorPreference(storage, value === 'on');
         return true;
@@ -76,6 +88,7 @@ export const createLegacyPreferenceDevice = (
     },
     readFlag: (name: LegacyPreferenceFlagName) => {
       if (!storage) return null;
+      if (name === 'cbask') return readColourBlindAsked(storage);
       if (name === 'shard') {
         try {
           return storage.getItem(SHARD_UNLOCK_NOTICE_SEEN_KEY) === '1';
@@ -88,6 +101,7 @@ export const createLegacyPreferenceDevice = (
     },
     raiseFlag: (name) => {
       if (!storage) return false;
+      if (name === 'cbask') return raiseColourBlindAsked(storage);
       if (name === 'shard') {
         try {
           storage.setItem(SHARD_UNLOCK_NOTICE_SEEN_KEY, '1');
