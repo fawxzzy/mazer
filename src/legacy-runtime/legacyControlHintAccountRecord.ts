@@ -2,7 +2,7 @@
  * The level-1 control hint follows the ACCOUNT (2026-12-18, Zac: "everything account based"; first-time cards spec P2/D7).
  * Its seen flag is one marker per input class, `level-1.controls.touch` / `level-1.controls.keys`, in the account's
  * first-time record (`mazer.firsttime.seen.v1:<scope>`). That record already rides the seen-marker channel
- * (legacyFirstTimeSync.ts, mazer_seen_sync_v1), so this adds NO channel and NO SQL, and inherits everything that channel does:
+ * (legacyFirstTimeSync.ts, the seen-marker sync RPC), so this adds NO channel and NO SQL, and inherits everything that channel does:
  *  - union merge across devices, offline-safe (the local record is the source of truth until a sync lands);
  *  - guest keeps a local record and merges into the account on sign-in (mergeLegacyFirstTimeGuestRecord);
  *  - Reset and "Show tips again" clear the record and bump the account epoch, so the hint replays on every device.
