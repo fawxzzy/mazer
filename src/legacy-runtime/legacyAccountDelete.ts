@@ -7,16 +7,20 @@
  * leaderboard row, mail state, feedback and help requests go with the account. Mazer therefore never deletes
  * anything itself: this module only decides WHETHER the "Delete account" entry is shown and WHERE it goes.
  *
- * Gate: DEFAULT OFF. MAZER-UI-100 / MAZER-ACCT-043 say account screens live only on the account host, and Settings has
- * no Account section, so a Mazer row for this needs Zac's pick (options page first). Until then the only way to see the
- * entry is the per-load lab word `?lab=accountdelete`; it is never remembered and never read from storage.
+ * Gate: DEFAULT OFF. MAZER-UI-100 / MAZER-ACCT-043 say account screens live only on the account host. Zac picked option A
+ * on 2026-12-18 (docs/ops/privacy-delete-20261218/README.md): a "Delete account" row at the foot of the main-menu
+ * Settings sheet (legacySettingsSheetPlan.ts `accountDeleteRow`) opens a two-tap confirm card painted by MenuScene from
+ * `resolveAccountDeleteConfirmView`, then hands off to the account page. No account screen is drawn inside Mazer. The
+ * build default stays false until the FawxzzyWeb Mazer Privacy text (children, leaderboard names, deletion) is deployed;
+ * shipping it is the one-line flip below. Until then the only way to see the entry is the per-load lab word
+ * `?lab=accountdelete`; it is never remembered and never read from storage.
  *
  * Pure: no Phaser, no DOM, no storage. The confirm step is the existing two-tap pattern (arm, then confirm); the
  * typed-name proof and the password check stay on the account host, which is the only place the deletion can run.
  */
 import { buildMazerAccountPortalUrl } from './legacyAccountPortal';
 
-/** Build default. A literal type: turning the entry on is a deliberate source change after the owner picks a design. */
+/** Build default. A literal type: turning the entry on is a deliberate one-line source change once the Web text is live. */
 export const ACCOUNT_DELETE_ENTRY_BUILD_DEFAULT = false as const;
 
 export const ACCOUNT_DELETE_LAB_QUERY_PARAM = 'lab';
@@ -68,6 +72,8 @@ export const buildAccountDeleteHandoffUrl = (): string => buildMazerAccountPorta
 /** Plain-language confirm copy for the arm step. Facts match the account page's delete list (FawxzzyWeb copy-matrix). */
 export const ACCOUNT_DELETE_COPY = Object.freeze({
   rowLabel: 'Delete account',
+  /** Muted line under the Settings row (MAZER-UI-026 description rule). */
+  rowDescription: 'Opens your account page to delete your account. Asks you to confirm first.',
   title: 'Delete your account?',
   body:
     'This permanently deletes your Mazer account, your progress and your leaderboard name. It cannot be undone. '
@@ -104,4 +110,49 @@ export const stepAccountDelete = (phase: AccountDeletePhase, event: AccountDelet
         ? { phase: 'closed', navigateTo: buildAccountDeleteHandoffUrl() }
         : { phase: phase, navigateTo: null };
   }
+};
+
+export interface AccountDeleteConfirmButton {
+  readonly label: string;
+  /** Same tones as the Reset progress confirm card: Cancel is the outlined secondary, the step forward is danger. */
+  readonly tone: 'secondary' | 'danger';
+  readonly event: AccountDeleteEvent;
+  /** False while the danger step is still settling (ghost-tap guard); Cancel is always enabled. */
+  readonly enabled: boolean;
+}
+
+export interface AccountDeleteConfirmView {
+  readonly title: string;
+  readonly body: string;
+  /** Cancel first (the safe default, top), the destructive step second: the Reset progress confirm order. */
+  readonly buttons: readonly [AccountDeleteConfirmButton, AccountDeleteConfirmButton];
+}
+
+/**
+ * Ghost-tap guard: the danger button sits in the same spot in both phases, so after the card opens and after the first
+ * tap it stays disabled this long (the Reset progress confirm's LEGACY_PROGRESSION_RESET_ARM_DELAY_MS), and a fast
+ * double tap can never go Settings row -> arm -> hand-off in one burst.
+ */
+export const ACCOUNT_DELETE_STEP_DELAY_MS = 600;
+
+/**
+ * What the confirm card shows in each phase. Closed (just opened): Keep my account / Continue to delete. Armed (first
+ * tap made): Keep my account / Go to account page; only that second tap produces a hand-off (see stepAccountDelete).
+ */
+export const resolveAccountDeleteConfirmView = (
+  phase: AccountDeletePhase,
+  /** Milliseconds since the card opened or was armed (the last phase change). */
+  sincePhaseChangeMs: number
+): AccountDeleteConfirmView => {
+  const enabled = Number.isFinite(sincePhaseChangeMs) && sincePhaseChangeMs >= ACCOUNT_DELETE_STEP_DELAY_MS;
+  return {
+    body: ACCOUNT_DELETE_COPY.body,
+    buttons: [
+      { enabled: true, event: 'cancel', label: ACCOUNT_DELETE_COPY.cancelLabel, tone: 'secondary' },
+      phase === 'armed'
+        ? { enabled, event: 'confirm', label: ACCOUNT_DELETE_COPY.confirmLabel, tone: 'danger' }
+        : { enabled, event: 'arm', label: ACCOUNT_DELETE_COPY.armLabel, tone: 'danger' }
+    ],
+    title: ACCOUNT_DELETE_COPY.title
+  };
 };

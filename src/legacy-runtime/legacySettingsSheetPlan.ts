@@ -55,6 +55,7 @@ import {
   REDUCED_MOTION_SETTING_OFF_LABEL,
   REDUCED_MOTION_SETTING_ON_LABEL
 } from '../render/reducedMotion';
+import { ACCOUNT_DELETE_COPY } from './legacyAccountDelete';
 import { DARK_MODE_SETTING_DESCRIPTION, DARK_MODE_SETTING_LABEL } from './legacyDarkModePreference';
 import { COLOUR_BLIND_SETTING_DESCRIPTION, COLOUR_BLIND_SETTING_LABEL } from './legacyColourBlindPreference';
 import { designTokens } from '../theme/tokens';
@@ -99,6 +100,8 @@ export type LegacySettingsRowId =
   | 'account-heading'
   | 'reset-progress'
   | 'sign-out'
+  // Privacy lane 2026-12-18 (option A): hands off to the account page after a two-tap confirm (legacyAccountDelete.ts).
+  | 'account-delete'
   | 'quit-to-menu'
   | 'preview-next'
   | 'preview-prev'
@@ -127,6 +130,8 @@ export type LegacySettingsCommand =
   | { type: 'OPEN_GUIDE' }
   | { type: 'BEGIN_RESET_PROGRESS' }
   | { type: 'SIGN_OUT' }
+  // Opens the account-delete confirm card (a sub-view of the menu Settings overlay); never deletes anything itself.
+  | { type: 'BEGIN_ACCOUNT_DELETE' }
   // Level Preview (dev/QA route ?previewLevel=N) only; never emitted by the default sheet.
   | { type: 'PREVIEW_JUMP'; level: number }
   | { type: 'TOGGLE_PREVIEW_LEVELS' };
@@ -219,6 +224,11 @@ export interface LegacySettingsModelOptions {
   buildStamp?: string;
   /** MAZER-A11Y-001: add the Colour-blind mode row (only while its lab flag is on). Absent/false = the shipping group, unchanged. */
   colourBlindRow?: boolean;
+  /**
+   * Menu only: add the Delete account row at the foot of the sheet (option A, Zac 2026-12-18). The scene passes
+   * resolveAccountDeleteEntry().enabled && signed in; the build default is off. Absent/false = the shipping sheet, unchanged.
+   */
+  accountDeleteRow?: boolean;
 }
 
 /* ------------------------------------------------------------------ */
@@ -340,6 +350,35 @@ export const LEGACY_PAUSE_SETTINGS_GROUP_ROWS: readonly LegacySettingsSettingRow
 /** Separation between Reset progress and Sign out (spacing token 24). */
 export const LEGACY_SETTINGS_DANGER_SEPARATION = 24;
 
+/**
+ * Privacy lane 2026-12-18 (option A): the Delete account row, a setting row (it has a description) in the danger-outline
+ * look the Account rows used before MAZER-UI-100, set apart from the toggles by the danger separation. It opens a confirm
+ * card; the delete itself only ever runs on the account page.
+ */
+export const LEGACY_SETTINGS_ACCOUNT_DELETE_ROW: LegacySettingsSettingRowModel = settingRow(
+  'account-delete',
+  'action',
+  ACCOUNT_DELETE_COPY.rowLabel,
+  ACCOUNT_DELETE_COPY.rowDescription,
+  {
+    command: { type: 'BEGIN_ACCOUNT_DELETE' },
+    emphasis: 'danger-outline',
+    gapBefore: LEGACY_SETTINGS_DANGER_SEPARATION
+  }
+);
+
+const accountDeleteSections = (options: LegacySettingsModelOptions): LegacySettingsSettingSectionModel[] => (
+  options.accountDeleteRow === true
+    ? [{
+      collapsedByDefault: false,
+      collapsible: false,
+      id: 'account',
+      rows: [LEGACY_SETTINGS_ACCOUNT_DELETE_ROW],
+      title: null
+    }]
+    : []
+);
+
 /** MAZER-FLOW-019: the trailing build stamp section, or nothing when no stamp was given. */
 const buildStampSections = (buildStamp: string | undefined): LegacySettingsChromeSectionModel[] => (
   typeof buildStamp === 'string' && buildStamp.trim() !== ''
@@ -446,8 +485,10 @@ export const buildLegacySettingsSheetModel = (
         rows: settingsGroupRows(options),
         title: null
       },
+      // MAZER-UI-100: no Account section. Sign out and Reset progress live only on the account page (Profile). The one
+      // exception is the default-off Delete account hand-off row (option A, 2026-12-18), which draws no account screen.
+      ...accountDeleteSections(options),
       ...buildStampSections(options.buildStamp)
-      // MAZER-UI-100: no Account section. Sign out and Reset progress live only on the account page (Profile).
     ],
     title: 'Settings'
   };
@@ -600,6 +641,8 @@ export interface LegacySettingsPlanInput {
   rotatePrompt?: boolean;
   /** MAZER-A11Y-001: add the Colour-blind mode row (lab flag on). */
   colourBlindRow?: boolean;
+  /** Menu only: the Delete account row (entry gate on and signed in). Ignored for pause. */
+  accountDeleteRow?: boolean;
   /** Both contexts: the build stamp line (MAZER-FLOW-019). Absent = no row. */
   buildStamp?: string;
 }
@@ -738,7 +781,8 @@ export const buildLegacySettingsSheetPlan = (input: LegacySettingsPlanInput): Le
     rotatePrompt: input.context === 'pause' ? input.rotatePrompt : undefined,
     signedIn: input.signedIn,
     buildStamp: input.buildStamp,
-    colourBlindRow: input.colourBlindRow
+    colourBlindRow: input.colourBlindRow,
+    accountDeleteRow: input.context === 'menu' ? input.accountDeleteRow : undefined
   });
   const panel = resolveLegacyOverlayPanelLayout(input.width, input.height, input.safeArea ?? {});
   const compact = panel.width < LEGACY_UI_COMPACT_BREAKPOINT;
