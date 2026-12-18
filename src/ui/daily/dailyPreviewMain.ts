@@ -39,7 +39,7 @@ const model = {
     timeMs,
     moves: sampleMoves.length,
     rank,
-    ownRankLabel: out ? 'You finished #412 of 1,310 (top 100 below the line)' : 'You finished #7 of 1,310',
+    ownRankLabel: out ? 'You finished 412th of 1,310 (outside the top 100)' : 'You finished 7th of 1,310',
     coins: out ? 12 : 30,
     shareText: dailyShareText({ maze, moves: sampleMoves, timeMs, rank, streak: 3 }),
     shareGrid: dailyShareGrid(maze, sampleMoves)
