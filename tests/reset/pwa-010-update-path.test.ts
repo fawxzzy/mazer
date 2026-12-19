@@ -652,7 +652,7 @@ describe('idle prefetch of the lazy chunks (PWA-010 follow-up)', () => {
     expect(missing).toEqual([]);
     expect(unreadable).toEqual([]);
     // And the list really holds the four launcher chunks named in the proof plus Mail.
-    for (const name of ['ui/help/helpMount', 'ui/feedback/feedbackMount', 'ui/notice/inFlowNotice', 'ui/modeSelect/modeSelectMount', 'ui/mail/mailMount', 'ui/mail/bundledUpdateCatalog']) {
+    for (const name of ['ui/help/helpMount', 'ui/feedback/feedbackMount', 'ui/notice/inFlowNotice', 'ui/modeSelect/modeSelectMount', 'ui/mail/mailMount', 'ui/mail/bundledUpdateCatalog', 'ui/shareCard/shareCardSheet']) {
       expect([...prefetched].some((target) => target.endsWith(`/src/${name}`))).toBe(true);
     }
   });

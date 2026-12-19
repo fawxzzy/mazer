@@ -18,5 +18,7 @@ export const MAZER_IDLE_PREFETCH_CHUNKS: readonly MazerLazyChunk[] = [
   { id: 'mail', load: () => import('../ui/mail/mailMount') },
   { id: 'mail-catalog', load: () => import('../ui/mail/bundledUpdateCatalog') },
   // legacyModeSelectLayer.ts: also prefetched by the layer itself about 1.2 s after the menu shows (a no-op here then).
-  { id: 'mode-select', load: () => import('../ui/modeSelect/modeSelectMount') }
+  { id: 'mode-select', load: () => import('../ui/modeSelect/modeSelectMount') },
+  // render/shareResultPresenter.ts: the share card sheet behind the Share chip and the pause Share row.
+  { id: 'share-card', load: () => import('../ui/shareCard/shareCardSheet') }
 ];
