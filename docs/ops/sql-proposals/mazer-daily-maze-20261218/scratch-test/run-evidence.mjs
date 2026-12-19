@@ -56,7 +56,7 @@ function psqlLog(fd, db, role, extra, input) {
 }
 function q(db, role, sql) {
   const r = spawnSync(psqlExe, [...base(db, role), '-q', '-A', '-t', '-c', sql], { env, encoding: 'utf8' });
-  return { status: r.status, out: (r.stdout || '').trim(), err: (r.stderr || '').trim() };
+  return { status: r.status, out: (r.stdout || '').replace(/\r/g, '').trim(), err: (r.stderr || '').replace(/\r/g, '').trim() };
 }
 function must(r, what) { if (r.status !== 0) throw new Error(`${what}: ${r.err || r.out}`); return r; }
 let n = 0;
@@ -67,7 +67,7 @@ function clone(tag) {
 }
 const drop = (db) => q('postgres', SUPER, `drop database if exists ${db} with (force)`);
 function fileIn(db, role, rel) { const r = spawnSync(psqlExe, [...base(db, role), '-q', '-f', rel], { env, encoding: 'utf8' }); return { status: r.status, out: r.stdout || '', err: r.stderr || '' }; }
-function sqlIn(db, role, sql) { const r = spawnSync(psqlExe, [...base(db, role), '-q', '-f', '-'], { env, encoding: 'utf8', input: sql }); return { status: r.status, out: r.stdout || '', err: r.stderr || '' }; }
+function sqlIn(db, role, sql) { const r = spawnSync(psqlExe, [...base(db, role), '-q', '-f', '-'], { env, encoding: 'utf8', input: sql }); return { status: r.status, out: (r.stdout || '').replace(/\r/g, ''), err: (r.stderr || '').replace(/\r/g, '') }; }
 const firstErr = (r) => (r.err.split('\n').find((l) => /ERROR|FATAL/.test(l)) || r.err.split('\n')[0] || '').trim();
 
 const results = [];
@@ -243,7 +243,7 @@ function session(db, sql) {
     const c = spawn(psqlExe, [...base(db, RUNNER), '-q', '-A', '-t', '-f', '-'], { env });
     let out = ''; let err = '';
     c.stdout.on('data', (d) => { out += d; }); c.stderr.on('data', (d) => { err += d; });
-    c.on('close', (status) => done({ status, out: out.trim(), err: err.trim(), ms: Date.now() - t0 }));
+    c.on('close', (status) => done({ status, out: out.replace(/\r/g, '').trim(), err: err.replace(/\r/g, '').trim(), ms: Date.now() - t0 }));
     c.stdin.end(sql);
   });
 }
@@ -253,7 +253,7 @@ async function concurrency({ log, step }) {
   try {
     must(fileIn(db, RUNNER, F.seed), 'seed'); must(fileIn(db, RUNNER, F.apply), 'apply');
     // closed day D = today - 2 with N finishers, committed, rank_eligible
-    const N = Number(args.finishers ?? 2000);
+    const N = Number(args.finishers ?? 6000);
     must(sqlIn(db, SUPER, `
       insert into auth.users (id) select ('00000000-0000-0000-0001-' || lpad(to_hex(g), 12, '0'))::uuid from generate_series(1, ${N}) g;
       insert into mazer.mazer_profiles (user_id, username, leaderboard_hidden)
@@ -269,30 +269,48 @@ async function concurrency({ log, step }) {
           now() - interval '2 days' + interval '20 seconds', 20000, 10, 'UUUUURRRRR', false, 1, 10, true),
                ('${U('b2')}', mazer.mazer_daily_today_v1() - 2, 1, 'finished', now() - interval '2 days',
           now() - interval '2 days' + interval '25 seconds', 25000, 10, 'UUUUURRRRR', false, 1, 10, true);`), 'seed closed day');
-    log(`## closed day (today-2) with ${N + 2} committed finishers; two sessions call mazer_daily_state_v1 at once`);
-    // S1 settles then holds its transaction (and the advisory lock) open for 2 s; S2 starts 300 ms later
-    const s1 = session(db, `begin; select set_config('request.jwt.claim.sub','${U('a1')}',true);
-      select clock_timestamp(); select (mazer.mazer_daily_state_v1('${U('a1')}'))->>'ok'; select clock_timestamp(); select pg_sleep(2); commit;`);
+    log(`## closed day (today-2) with ${N + 2} committed finishers, statistics NOT refreshed (a new day is unknown to the planner)`);
+    log('## A. two sessions call mazer_daily_state_v1 at once: S1 settles, then holds its transaction 1 s; S2 starts 300 ms later');
+    const st = (t) => `select set_config('request.jwt.claim.sub','${U(t)}',false) is not null;
+      select (mazer.mazer_daily_state_v1('${U(t)}'))->>'coinsTotal';`;
+    const s1 = session(db, `begin; ${st('a1')} select round(extract(epoch from clock_timestamp() - now()) * 1000); select pg_sleep(1); commit;`);
     await new Promise((r) => setTimeout(r, 300));
-    const s2 = session(db, `begin; select set_config('request.jwt.claim.sub','${U('b2')}',true);
-      select (mazer.mazer_daily_state_v1('${U('b2')}'))->>'ok'; commit;`);
+    const s2 = session(db, `begin; ${st('b2')} commit;`);
     const [r1, r2] = await Promise.all([s1, s2]);
-    log(`S1 status=${r1.status} wall=${r1.ms} ms out=${r1.out.replace(/\n/g, ' | ')} ${r1.err}`);
-    log(`S2 status=${r2.status} wall=${r2.ms} ms out=${r2.out.replace(/\n/g, ' | ')} ${r2.err}`);
+    const o1 = r1.out.split('\n'); const o2 = r2.out.split('\n');
+    log(`S1 status=${r1.status} wall=${r1.ms} ms coinsTotal=${o1[1]} settle=${o1[2]} ms ${r1.err}`);
+    log(`S2 status=${r2.status} wall=${r2.ms} ms coinsTotal=${o2[1]} ${r2.err}`);
     step('both sessions succeed, no deadlock (40P01) and no lock timeout (55P03)', r1.status === 0 && r2.status === 0 && !/40P01|55P03|deadlock|lock timeout/i.test(r1.err + r2.err));
-    step('S2 waited for S1 (advisory lock held until S1 commit)', r2.ms >= 1500, `${r2.ms} ms`);
+    step(`cold-statistics settle stays linear: under 0.5 ms per finisher (${N + 2})`, Number(o1[2]) < (N + 2) * 0.5, `${o1[2]} ms`);
+    step('S2 queued behind S1 (advisory lock held until S1 commit) and then saw the settled day', r2.ms >= 900 && o2[1] === '40', `${r2.ms} ms, B coins ${o2[1]} = 10 finish + 30 rank 2`);
+    step('S1 coins = 10 finish + 50 rank 1', o1[1] === '60', o1[1]);
     const ranks = q(db, RUNNER, `select count(*) filter (where rank_final is not null)||'|'||count(*)||'|'||count(*) filter (where coins_rank > 0)||'|'||
       (select rank_final from mazer.mazer_daily_attempts where user_id='${U('a1')}' and day=mazer.mazer_daily_today_v1()-2)||'|'||
       (select coins_rank from mazer.mazer_daily_attempts where user_id='${U('a1')}' and day=mazer.mazer_daily_today_v1()-2)
       from mazer.mazer_daily_attempts where day = mazer.mazer_daily_today_v1() - 2`).out;
     log(`settled (ranked|finishers|paid|A rank|A coins): ${ranks}`);
     step('day settled once for every finisher: all rows ranked, top 100 paid, A rank 1 paid 50', ranks === `${N + 2}|${N + 2}|100|1|50`, ranks);
-    // settle cost on a fresh copy of the same unsettled day
+
+    log('## B. the lock holder outlives lock_timeout (3 s): the waiter skips the day instead of failing');
+    must(sqlIn(db, SUPER, `insert into mazer.mazer_daily_attempts (user_id, day, maze_version, status, started_at, finished_at, server_ms, moves,
+        move_list, switch_lit, streak, coins_finish, rank_eligible) values
+        ('${U('a1')}', mazer.mazer_daily_today_v1() - 3, 1, 'finished', now() - interval '3 days', now() - interval '3 days' + interval '20 seconds', 20000, 10, 'UUUUURRRRR', false, 1, 10, true),
+        ('${U('b2')}', mazer.mazer_daily_today_v1() - 3, 1, 'finished', now() - interval '3 days', now() - interval '3 days' + interval '25 seconds', 25000, 10, 'UUUUURRRRR', false, 1, 10, true);`), 'day today-3');
+    const h1 = session(db, `begin; ${st('a1')} select pg_sleep(4); commit;`);
+    await new Promise((r) => setTimeout(r, 300));
+    const h2 = session(db, `begin; ${st('b2')} commit;`);
+    const [k1, k2] = await Promise.all([h1, h2]);
+    const after = q(db, RUNNER, `select set_config('request.jwt.claim.sub','${U('b2')}',false) is not null, (mazer.mazer_daily_state_v1('${U('b2')}'))->>'coinsTotal'`).out;
+    log(`holder status=${k1.status} wall=${k1.ms} ms; waiter status=${k2.status} wall=${k2.ms} ms coinsTotal=${k2.out.split('\n')[1]} ${k2.err}; waiter next call: ${after}`);
+    step('waiter returns ok after about 3 s with no error and without the unsettled rank coins', k2.status === 0 && !k2.err && k2.ms >= 2900 && k2.ms < 4000 && k2.out.split('\n')[1] === '50', `${k2.ms} ms, coins ${k2.out.split('\n')[1]} (40 + 10 finish of today-3)`);
+    step('next call sees the day the holder settled (+30 rank 2)', after.endsWith('|80'), after);
+
+    log('## C. settle cost again on the same day, unsettled again (statistics now possibly refreshed by autovacuum)');
     must(q(db, SUPER, `update mazer.mazer_daily_attempts set rank_final = null, coins_rank = 0, rank_settled = false where day = mazer.mazer_daily_today_v1() - 2`), 'unsettle');
     const timing = sqlIn(db, RUNNER, `\\timing on
       select set_config('request.jwt.claim.sub','${U('a1')}',false);
-      select (mazer.mazer_daily_state_v1('${U('a1')}'))->>'ok';
-      select (mazer.mazer_daily_state_v1('${U('a1')}'))->>'ok';`);
+      select (mazer.mazer_daily_state_v1('${U('a1')}'))->>'coinsTotal';
+      select (mazer.mazer_daily_state_v1('${U('a1')}'))->>'coinsTotal';`);
     const times = [...timing.out.matchAll(/Time: ([\d.]+) ms/g)].map((m) => m[1]);
     log(`settle cost for ${N + 2} finishers: first state_v1 (settles) ${times[1]} ms, second (already settled) ${times[2]} ms`);
     step('settle cost measured', times.length >= 3, times.join(', '));
@@ -311,7 +329,7 @@ async function concurrency({ log, step }) {
     log('## concurrent first starts of a NEW day by 8 players: one salt, everyone gets it');
     must(q(db, SUPER, 'delete from mazer.mazer_daily_attempts where day = mazer.mazer_daily_today_v1(); delete from mazer.mazer_daily_salts'), 'clear today');
     const tails = ['a1', 'b2', 'c3', 'e5', 'f6', 'a1', 'b2', 'c3'];
-    const starts = await Promise.all(tails.map((t) => session(db, `select set_config('request.jwt.claim.sub','${U(t)}',true) is not null;
+    const starts = await Promise.all(tails.map((t) => session(db, `select set_config('request.jwt.claim.sub','${U(t)}',false) is not null;
       select (mazer.mazer_daily_start_v1('${U(t)}', mazer.mazer_daily_today_v1(), 1))->>'salt';`)));
     const salts = new Set(starts.map((s) => s.out.split('\n').pop()));
     log(`statuses ${starts.map((s) => s.status).join(',')}; distinct salts returned: ${[...salts].join(',')}; errors: ${starts.map((s) => s.err).filter(Boolean).join(' / ') || 'none'}`);

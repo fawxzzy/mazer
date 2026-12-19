@@ -1,10 +1,17 @@
-### tested_file=docs/ops/sql-proposals/mazer-daily-maze-20261218/apply.sql sha256=a3edc2c37f2e3e3718d5e6f4b5ba61dbedea853b8b5385729c62dda5198cc91b (LF-normalised)
-### tested_file=docs/ops/sql-proposals/mazer-daily-maze-20261218/rollback.sql sha256=5df62a5997f14096d3de6dfb068d4f1537f22311e2fc6667d5b407be885d5208 (LF-normalised)
+### tested_file=docs/ops/sql-proposals/mazer-daily-maze-20261218/apply.sql sha256=cfb0e68d64526558757ea31cad70982833c85286327422e4292b18e996c74c1a (LF-normalised)
+### tested_file=docs/ops/sql-proposals/mazer-daily-maze-20261218/rollback.sql sha256=464b9021ccb0c651a41aeda4f0f91d2b961d2142a4b6253496cbd9a33653b87d (LF-normalised)
 ### tested_file=docs/ops/sql-proposals/mazer-daily-maze-20261218/scratch-test/pg17/seed.sql sha256=f27689e0eff8700d2b4c1ec4173bc98d5ecdd5a3d8d03278111df39ffecf9048 (LF-normalised)
-### tested_file=docs/ops/sql-proposals/mazer-daily-maze-20261218/scratch-test/pg17/check.sql sha256=e1e805b41a7083d6a58f0020d40ce08278e37ea8b3ba51e7a57e541617a74c59 (LF-normalised)
+### tested_file=docs/ops/sql-proposals/mazer-daily-maze-20261218/scratch-test/pg17/check.sql sha256=5f86752056db58d2ed51824af76c291347a582f14240022baa4139b92f749291 (LF-normalised)
+### tested_file=docs/ops/sql-proposals/mazer-daily-maze-20261218/scratch-test/pg17/app-stub.sql sha256=8f850853b08f55baaa99e6bfc05c13d0d7d39910a2c8f8dcd9401e3bc38f11f8 (LF-normalised)
+### tested_file=docs/ops/sql-proposals/mazer-daily-maze-20261218/scratch-test/pg17/stub-super.sql sha256=6b38ab8bc77778b425f6dc7bc5f9568bef781b0d1173599d779f731dcbea8aa1 (LF-normalised)
+### tested_file=docs/ops/sql-proposals/mazer-daily-maze-20261218/scratch-test/run-evidence.mjs sha256=e4d2ba3abf836437388eb4c5d5839a3d1e550b30a825747fe7a57bb2ca9b202b (LF-normalised)
+## PostgreSQL 17.9 on x86_64-windows, compiled by msvc-19.44.35225, 64-bit; runner role postgres (rolsuper,rolbypassrls = false,true)
+## scratch-pg.mjs pair --apply --rollback --seed --check --reapply --schemas mazer
 PASS  apply file runs clean as the runner role (postgres)
 PASS  apply changed the catalog (not a no-op)
 PASS  check file passes after apply
 PASS  second apply either aborts by its own guard or changes nothing - refused by its guard
 PASS  rollback file runs clean as the runner role (postgres)
 PASS  catalog after rollback equals the catalog before apply
+PASS  pair exits 0
+SECTION pair: PASS

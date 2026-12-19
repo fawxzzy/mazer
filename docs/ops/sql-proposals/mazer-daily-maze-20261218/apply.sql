@@ -44,7 +44,7 @@
 -- username added after the finish does not rank that try, so the unsettled order cannot shift by a late username;
 -- a rename changes only the shown name. Hiding an account later (an owner action) removes it from a day that is not
 -- settled yet. Order: server_ms, moves, finished_at, user_id. Ranks of a day are frozen for EVERY finisher of that day
--- in one statement the first time any player settles it, under a per-day advisory lock (see mazer_daily_state_v1).
+-- in one transaction the first time any player settles it, under a per-day advisory lock (see mazer_daily_state_v1).
 --
 -- Access: clients (anon, authenticated) get NO table privilege; RLS is enabled with NO policy. All paths are the
 -- SECURITY DEFINER functions (search_path '', lock_timeout 3s). Authenticated functions take the user id from auth.uid()
@@ -59,7 +59,7 @@
 -- coin/seen applies; lock_timeout 3s bounds the wait and a blocked apply fails and changes nothing. At run time the
 -- settle in mazer_daily_state_v1 takes pg_advisory_xact_lock(1297761369, day - 2000-01-01) per day ('MZDY'), so many
 -- clients settling the same day around 03:10 UTC queue one after another (the first settles, the rest find nothing to
--- do) instead of fighting over the same rows (40P01 / 55P03).
+-- do) instead of fighting over the same rows (40P01 / 55P03); a waiter past lock_timeout skips the day, never fails.
 
 begin;
 
@@ -558,6 +558,8 @@ declare
   v_today date := mazer.mazer_daily_today_v1();
   v_final_through date := pg_catalog.timezone('UTC', pg_catalog.now() - c_settle_lag)::date - 1;
   v_day date;
+  v_ranked record;
+  v_coins integer;
   v_row mazer.mazer_daily_attempts;
   v_yesterday mazer.mazer_daily_attempts;
   v_streak integer;
@@ -567,38 +569,44 @@ begin
     raise exception 'mazer_daily_state_v1 account mismatch' using errcode = '28000';
   end if;
 
-  -- Freeze every closed day this account finished: ALL finishers of that day at once, so the order cannot shift later.
-  -- Many clients open the app around 03:10 UTC and settle the same day: the per-day advisory lock makes them queue
-  -- (the first settles; each later one re-checks its own row and skips) instead of updating the same rows in parallel,
-  -- which could deadlock (40P01) or time out on row locks (55P03). The lock is released at the end of this call.
+  -- Freeze every closed day this account finished: ALL finishers of that day in this one transaction, so the order
+  -- cannot shift later. Many clients open the app around 03:10 UTC and settle the same day: the per-day advisory lock
+  -- makes them queue (the first settles; each later one re-checks its own row and skips) instead of updating the same
+  -- rows in parallel, which could deadlock (40P01) or time out on row locks (55P03). The lock is released at the end of
+  -- this call. A waiter that hits lock_timeout (3 s) skips the day instead of failing: the holder is settling it, and
+  -- this account's rank coins show on its next call.
   for v_day in
     select a.day from mazer.mazer_daily_attempts a
     where a.user_id = v_user_id and a.status = 'finished' and not a.rank_settled and a.day <= v_final_through
     order by a.day
   loop
-    perform pg_catalog.pg_advisory_xact_lock(c_settle_lock_space, v_day - date '2000-01-01');
+    begin
+      perform pg_catalog.pg_advisory_xact_lock(c_settle_lock_space, v_day - date '2000-01-01');
+    exception when lock_not_available then
+      continue;
+    end;
     -- A session that settled this day while we waited has frozen our row too: nothing left to do.
     continue when not exists (
       select 1 from mazer.mazer_daily_attempts a
       where a.user_id = v_user_id and a.day = v_day and a.status = 'finished' and not a.rank_settled
     );
-    update mazer.mazer_daily_attempts a set
-      rank_final = r.rank_value,
-      coins_rank = coalesce((
-        select c_rank_band_coins[b.i]
-        from pg_catalog.generate_subscripts(c_rank_band_upto, 1) as b(i)
-        where r.rank_value <= c_rank_band_upto[b.i]
-        order by b.i
-        limit 1
-      ), 0),
-      rank_settled = true
-    from (
-      select f.user_id, rk.rank_value
-      from mazer.mazer_daily_attempts f
-      left join mazer.mazer_daily_ranked_v1(v_day) rk on rk.user_id = f.user_id
-      where f.day = v_day and f.status = 'finished'
-    ) r
-    where a.day = v_day and a.user_id = r.user_id and a.status = 'finished' and not a.rank_settled;
+    -- Ranked rows first, one primary-key update each, then every other finisher of the day (unranked, 0 rank coins).
+    -- Deliberately no join: a day's rows are new to the planner's statistics, so a join of the day's rows with the
+    -- ranking was planned as a nested loop and took 12.6 s for 6000 finishers on the scratch PG 17 (README,
+    -- "Concurrency and cost"); these two statements stay linear whatever the statistics say.
+    for v_ranked in select r.user_id, r.rank_value from mazer.mazer_daily_ranked_v1(v_day) r loop
+      v_coins := 0;
+      for i in 1 .. pg_catalog.array_length(c_rank_band_upto, 1) loop
+        if v_ranked.rank_value <= c_rank_band_upto[i] then
+          v_coins := c_rank_band_coins[i];
+          exit;
+        end if;
+      end loop;
+      update mazer.mazer_daily_attempts a set rank_final = v_ranked.rank_value, coins_rank = v_coins, rank_settled = true
+      where a.user_id = v_ranked.user_id and a.day = v_day and a.status = 'finished' and not a.rank_settled;
+    end loop;
+    update mazer.mazer_daily_attempts a set rank_final = null, coins_rank = 0, rank_settled = true
+    where a.day = v_day and a.status = 'finished' and not a.rank_settled;
   end loop;
 
   select a.* into v_row from mazer.mazer_daily_attempts a where a.user_id = v_user_id and a.day = v_today;
