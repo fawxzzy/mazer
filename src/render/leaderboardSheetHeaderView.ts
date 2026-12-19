@@ -55,6 +55,9 @@ export interface LeaderboardSheetHeaderColors {
   readonly ruleAlpha: number;
 }
 
+/** Object name prefix of each boards-lab tab label (`leaderboard-board-tab-<id>`). */
+export const LEADERBOARD_BOARD_TAB_NAME_PREFIX = 'leaderboard-board-tab-';
+
 /**
  * Paints the underline tab strip and the left-aligned meaning line (display-only text; the strip is a hairline with the
  * selected tab's mint indicator on it). Static: nothing here animates, so Reduce Motion needs no branch.
@@ -65,8 +68,21 @@ export const paintLeaderboardModeHeader = (
   colors: LeaderboardSheetHeaderColors
 ): { caption: Phaser.GameObjects.Text; eyebrow: Phaser.GameObjects.Text; rules: Phaser.GameObjects.Graphics } => {
   const { eyebrow: e, caption: c, rule: r, tabItem } = header;
-  const eyebrow = host.addText(e.centerX, e.centerY, e.text, colors.eyebrow, e.fontSize, 0.5, e.maxWidth, { bold: true });
-  eyebrow.setName('leaderboard-mode-eyebrow');
+  let eyebrow: Phaser.GameObjects.Text;
+  if (header.boardTabs === null) {
+    eyebrow = host.addText(e.centerX, e.centerY, e.text, colors.eyebrow, e.fontSize, 0.5, e.maxWidth, { bold: true });
+    eyebrow.setName('leaderboard-mode-eyebrow');
+  } else {
+    // Boards lab: one label per board tab; the selected one is mint + bold, the others muted. `eyebrow` stays the
+    // selected label so callers that read it keep working.
+    const labels = header.boardTabs.map((tab) => {
+      const l = tab.label;
+      const text = host.addText(l.centerX, l.centerY, l.text, tab.selected ? colors.eyebrow : colors.caption, l.fontSize, 0.5, l.maxWidth, { bold: tab.selected });
+      text.setName(`${LEADERBOARD_BOARD_TAB_NAME_PREFIX}${tab.id}`);
+      return { selected: tab.selected, text };
+    });
+    eyebrow = (labels.find((label) => label.selected) ?? labels[0]!).text;
+  }
   const caption = host.addText(c.left, c.centerY, c.text, colors.caption, c.fontSize, 0, c.maxWidth);
   caption.setName('leaderboard-mode-caption');
   const rules = host.addGraphics().setName('leaderboard-mode-rules');
