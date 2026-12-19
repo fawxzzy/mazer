@@ -6370,6 +6370,8 @@ export class MenuScene extends Phaser.Scene {
       {
         browserMobileParity: this.resolveLegacyBrowserMobileParity(width, height),
         menuActionMode: this.authSnapshot.status === 'authenticated' ? 'authenticated' : 'guest',
+        // HUD safe band (render layout only; generator inputs never pass it, so the maze is unchanged).
+        reservePlayHudBand: true,
         safeArea: viewportGeometry.safeArea,
         useFloatingTouchControls: true
       }
