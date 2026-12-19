@@ -1,10 +1,10 @@
-### tested_file=docs/ops/sql-proposals/mazer-daily-maze-20261218/apply.sql sha256=b62be2170057584b06d660d454accf39061dec928e054b88c3b2767c17158d58 (LF-normalised)
+### tested_file=docs/ops/sql-proposals/mazer-daily-maze-20261218/apply.sql sha256=97ef9192e15c254663cdbd75c3ff18970184c2fb2556e5a27ad85653fea01543 (LF-normalised)
 ### tested_file=docs/ops/sql-proposals/mazer-daily-maze-20261218/rollback.sql sha256=464b9021ccb0c651a41aeda4f0f91d2b961d2142a4b6253496cbd9a33653b87d (LF-normalised)
 ### tested_file=docs/ops/sql-proposals/mazer-daily-maze-20261218/scratch-test/pg17/seed.sql sha256=f27689e0eff8700d2b4c1ec4173bc98d5ecdd5a3d8d03278111df39ffecf9048 (LF-normalised)
-### tested_file=docs/ops/sql-proposals/mazer-daily-maze-20261218/scratch-test/pg17/check.sql sha256=5f86752056db58d2ed51824af76c291347a582f14240022baa4139b92f749291 (LF-normalised)
+### tested_file=docs/ops/sql-proposals/mazer-daily-maze-20261218/scratch-test/pg17/check.sql sha256=07099b0d4434a071ff5bd41ea40a97428878f8ae6ebc2e7b9c95bad083b80624 (LF-normalised)
 ### tested_file=docs/ops/sql-proposals/mazer-daily-maze-20261218/scratch-test/pg17/app-stub.sql sha256=8f850853b08f55baaa99e6bfc05c13d0d7d39910a2c8f8dcd9401e3bc38f11f8 (LF-normalised)
 ### tested_file=docs/ops/sql-proposals/mazer-daily-maze-20261218/scratch-test/pg17/stub-super.sql sha256=6b38ab8bc77778b425f6dc7bc5f9568bef781b0d1173599d779f731dcbea8aa1 (LF-normalised)
-### tested_file=docs/ops/sql-proposals/mazer-daily-maze-20261218/scratch-test/run-evidence.mjs sha256=87441c4b75426a6c3a85413c2414914a3b3f00dac31befe4b6a2297be94a2605 (LF-normalised)
+### tested_file=docs/ops/sql-proposals/mazer-daily-maze-20261218/scratch-test/run-evidence.mjs sha256=252c6be2e775c22a4611c6c97950dcea286f9468cfddeaf2795285e58e5f6398 (LF-normalised)
 ## PostgreSQL 17.9 on x86_64-windows, compiled by msvc-19.44.35225, 64-bit; runner role postgres (rolsuper,rolbypassrls = false,true)
 ## scratch-pg.mjs pair --apply --rollback --seed --check --reapply --schemas mazer
 PASS  apply file runs clean as the runner role (postgres)

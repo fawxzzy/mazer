@@ -261,6 +261,39 @@ begin
   perform pg_temp.want(st2 ->> 'coinsTotal' = st ->> 'coinsTotal', 'settle is idempotent');
 end $$;
 
+-- 6a. Frozen ranks: a hide AFTER the settle never shifts the shown ranks away from the paid ones ---------------------
+do $$
+declare d date := mazer.mazer_daily_today_v1() - 2; lb jsonb; self_lb jsonb;
+  p1 uuid := ('00000000-0000-0000-0001-' || lpad('1', 12, '0'))::uuid;
+begin
+  perform pg_temp.want((select rank_final = 2 and coins_rank = 30 from mazer.mazer_daily_attempts
+    where user_id = p1 and day = d), 'P1 frozen at rank 2, paid 30');
+  update mazer.mazer_profiles set leaderboard_hidden = true where user_id = p1;
+  perform set_config('request.jwt.claim.sub', '', true);
+  lb := mazer.mazer_daily_leaderboard_v1(d);
+  perform pg_temp.want(lb -> 'top' -> 0 ->> 'name' = 'Alpha' and (lb -> 'top' -> 0 ->> 'rank')::int = 1
+    and lb -> 'top' -> 1 ->> 'name' = 'P2' and (lb -> 'top' -> 1 ->> 'rank')::int = 3
+    and position('"P1"' in lb::text) = 0 and jsonb_array_length(lb -> 'top') = 99
+    and (lb ->> 'finishers')::int = 121 and (lb ->> 'settled')::boolean,
+    'hide after settle: the hidden row leaves the list, P2 still shows its frozen rank 3 (not a live 2)');
+  perform pg_temp.want(not exists (
+      select 1 from jsonb_array_elements(lb -> 'top') e
+      join mazer.mazer_profiles p on p.username = e ->> 'name'
+      join mazer.mazer_daily_attempts a on a.user_id = p.user_id and a.day = d
+      where a.rank_final is distinct from (e ->> 'rank')::int),
+    'every shown rank equals the stored rank_final (the rank the coins were paid for)');
+  perform set_config('request.jwt.claim.sub', p1::text, true);
+  self_lb := mazer.mazer_daily_leaderboard_v1(d);
+  perform pg_temp.want((self_lb -> 'self' ->> 'rank')::int = 2, 'the hidden account still sees its own frozen rank 2');
+  update mazer.mazer_profiles set leaderboard_hidden = false where user_id = p1;
+  perform set_config('request.jwt.claim.sub', '', true);
+  lb := mazer.mazer_daily_leaderboard_v1(d);
+  perform pg_temp.want(lb -> 'top' -> 1 ->> 'name' = 'P1' and (lb -> 'top' -> 1 ->> 'rank')::int = 2
+    and jsonb_array_length(lb -> 'top') = 100, 'unhide: P1 back at its frozen rank 2');
+  perform pg_temp.want(not (mazer.mazer_daily_leaderboard_v1(mazer.mazer_daily_today_v1()) ->> 'settled')::boolean,
+    'today is not settled');
+end $$;
+
 -- 6b. Streak edge cases: the +10 cap, out-of-order finishes, a rejected today, yesterday still running ----------------
 -- Users 10..16 have no username (never ranked), so the boards above are untouched. History rows are pre-settled.
 insert into auth.users (id) select pg_temp.uid(t) from unnest(array['10', '11', '12', '13', '14', '15', '16']) t;
