@@ -207,6 +207,8 @@ import { ShardPlayPresenter } from '../render/shardPlayPresenter';
 import { CoinPlayPresenter } from '../render/coinPlayPresenter';
 import { LevelStarsPresenter } from '../render/levelStarsPresenter';
 import { resolveLevelStarsEnabled } from '../legacy-runtime/legacyLevelStars';
+import { StreakBadgePresenter } from '../render/streakBadgePresenter';
+import { resolveStreakLabStateFromWindow } from '../legacy-runtime/legacyStreakLab';
 import { resolveCoinSpinEnabled } from '../legacy-runtime/coinSpinFlag';
 import { isShardIntroCard, seedHazardPreviewStorage } from '../legacy-runtime/legacyShardHint';
 import {
@@ -2027,6 +2029,8 @@ export class MenuScene extends Phaser.Scene {
   private coins: CoinPlayPresenter | null = null;
   // Star ratings (picks CCBB 2026-12-18): built only with the `?stars=on` preview switch (default off).
   private levelStars: LevelStarsPresenter | null = null;
+  // Play streak badge (lab, default off): built only when `?lab=streak` is on; sample data, never paid or stored.
+  private streakBadge: StreakBadgePresenter | null = null;
   private hazardGateImage: Phaser.GameObjects.Image | null = null;
   private hazardGateTextureKey: string | null = null;
   private hazardGateEjecting = false;
@@ -2717,6 +2721,8 @@ export class MenuScene extends Phaser.Scene {
     // Coins (MAZER-ECON-002): on for everyone. `?coinSpin=off` is the one diagnostic switch (still coins, coinSpinFlag.ts).
     this.coins = new CoinPlayPresenter(this, { spin: resolveCoinSpinEnabled(runtimeSearch), depth: LEGACY_HAZARD_MOMENT_DEPTH, crisp: (text) => this.applyLegacyUiTextCrispness(text) });
     this.levelStars = resolveLevelStarsEnabled(runtimeSearch) ? new LevelStarsPresenter() : null;
+    const streakLab = resolveStreakLabStateFromWindow();
+    this.streakBadge = streakLab.enabled ? new StreakBadgePresenter(streakLab) : null;
     this.boardZoomContainer.add([
       // First child = lowest depth: the diamonds sit under the board, the title,
       // the header icons and every other menu element.
@@ -2986,6 +2992,8 @@ export class MenuScene extends Phaser.Scene {
       this.coins = null;
       this.levelStars?.destroy();
       this.levelStars = null;
+      this.streakBadge?.destroy();
+      this.streakBadge = null;
       this.detachLegacyPlayKeyboardFallback();
       this.detachLegacyPlayTouchControlFallback();
       this.detachLegacyQaDiagnosticsSurface();
@@ -3891,6 +3899,9 @@ export class MenuScene extends Phaser.Scene {
     this.drawLegacyCoinLayer(time);
     if (this.levelStars) {
       this.drawLegacyLevelStars();
+    }
+    if (this.streakBadge) {
+      this.drawLegacyStreakBadge();
     }
     if (this.hudDirty || shouldDrawDynamicBoard) {
       this.drawHud(time);
@@ -8167,6 +8178,24 @@ export class MenuScene extends Phaser.Scene {
       pauseView: this.isLegacyPlayMenuDropdownView(),
       overlayUp: this.overlay !== 'none',
       reducedMotion: this.prefersLegacyReducedMotion()
+    });
+  }
+
+  // Once per frame (lab): the streak badge sits in the menu header's empty top-left slot while the menu title shows.
+  private drawLegacyStreakBadge(): void {
+    this.streakBadge?.frame({
+      header: {
+        height: this.layout.height,
+        hudHeight: this.layout.lanes.hud?.height ?? 64,
+        hudTop: this.layout.lanes.hud?.top ?? 0,
+        safeArea: this.layout.headerSafeInset,
+        sizeScale: this.layout.headerIconScale,
+        titleReserveHeight: this.layout.titleReserveHeight,
+        titleX: this.layout.titleX,
+        titleY: this.layout.titleY,
+        width: this.layout.width
+      },
+      visible: this.mode === 'menu' && this.overlay === 'none' && !this.authGateLocked
     });
   }
 
