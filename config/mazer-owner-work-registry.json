@@ -4,21 +4,21 @@
   "boardId": "discordos:project-feedback:mazer",
   "owner": "mazer",
   "state": "active",
-  "updatedAt": "2026-12-17T19:07:01.000Z",
+  "updatedAt": "2026-12-19T00:09:01.000Z",
   "provenance": {
     "immutableParent": "182d86a062b74d720c521e7451153d6e51257b19",
     "immutableParentTree": "450915cc55f2949bbfe66bd9c53c0a63eff2783c",
-    "stableIdentityCount": 399,
+    "stableIdentityCount": 405,
     "researchCandidateImportCount": 0,
     "discordosRole": "provenance-and-board-identity-only",
-    "openCardCount": 167,
-    "completedCardCount": 101,
-    "deferredCardCount": 23,
+    "openCardCount": 168,
+    "completedCardCount": 107,
+    "deferredCardCount": 22,
     "harvest": "2026-11-10 owner-requested backfill: cards harvested from the owner tracker, final audit ledger, the previous board reconciliation, merged and open pull requests, chat closeouts and project notes; internal-only and unevidenced items were left out.",
     "boardSync": {
-      "at": "2026-12-17T19:07:01.000Z",
-      "appliedEventCount": 705,
-      "lastEventId": "49c92310c5c0"
+      "at": "2026-12-19T00:09:01.000Z",
+      "appliedEventCount": 716,
+      "lastEventId": "165dcc7059ac"
     },
     "archivedCardCount": 108
   },
@@ -2406,12 +2406,12 @@
     },
     {
       "id": "MAZER-CHAL-001",
-      "status": "deferred_candidate",
-      "updatedAt": "2026-11-14T16:49:04.000Z",
+      "status": "in_progress",
+      "updatedAt": "2026-12-18T11:06:07.000Z",
       "sourceId": "mazer-owner-work-registry",
       "sourceRef": "config/mazer-owner-work-registry.json#MAZER-CHAL-001",
       "title": "Add shared-seed daily and weekly challenges",
-      "description": "Daily and weekly challenges from a shared seed. Not started; server seed and leaderboard parts would be provider-gated, and the design needs an owner decision. Board update 2026-11-14: Deferred 2026-11-14: parked until the economy and hazard contracts are settled. Board update 2026-11-14: Deferred by owner call on 2026-11-14: parked until the economy and hazard contracts settle.",
+      "description": "Daily and weekly challenges from a shared seed. Not started; server seed and leaderboard parts would be provider-gated, and the design needs an owner decision. Board update 2026-11-14: Deferred 2026-11-14: parked until the economy and hazard contracts are settled. Board update 2026-11-14: Deferred by owner call on 2026-11-14: parked until the economy and hazard contracts settle. Board update 2026-12-18: Daily maze core (PR 848), SQL proposal not applied (PR 849) and options page (PR 852) are merged and deployed in build dlc98lgrq, flag off, SQL unapplied. Headless only, not checked on a real phone. PR #848 merged (95ad0b3e), PR #849 merged (08408e7d), PR #852 merged (4370e98e). Deployed: production build dlc98lgrq. Checked only in headless Chromium, not on a real phone.",
       "cardType": "feature",
       "priority": "low",
       "dependencies": [
@@ -7071,12 +7071,12 @@
     },
     {
       "id": "MAZER-GEN-036",
-      "status": "planning",
-      "updatedAt": "2026-12-17T19:05:13.000Z",
+      "status": "completed",
+      "updatedAt": "2026-12-18T05:13:32.000Z",
       "sourceId": "mazer-owner-work-registry",
       "sourceRef": "config/mazer-owner-work-registry.json#MAZER-GEN-036",
       "title": "Guarantee a Switch on L22-36 and L70-100",
-      "description": "Switch rescue is a capped search, not a guarantee. A real guarantee needs a generator change that alters difficulty on L22-36 (wrap as a shortcut) and L70-100 (priced wrap). Needs a Zac decision first.",
+      "description": "Switch rescue is a capped search, not a guarantee. A real guarantee needs a generator change that alters difficulty on L22-36 (wrap as a shortcut) and L70-100 (priced wrap). Needs a Zac decision first. Board update 2026-12-18: Switch guaranteed on L22-36 and L70-100 (PR 843), extended to every Switch level at every viewport (PR 847, GEN-037 label); live in build qgq1dzzzk, census only, not device-checked PR #843 merged (58330f33), PR #847 merged (73d13188). Deployed: production build qgq1dzzzk. Checked only in headless Chromium, not on a real phone.",
       "cardType": "bug",
       "priority": "medium",
       "dependencies": [],
@@ -7088,12 +7088,12 @@
     },
     {
       "id": "MAZER-GEN-037",
-      "status": "planning",
-      "updatedAt": "2026-12-17T19:05:14.000Z",
+      "status": "completed",
+      "updatedAt": "2026-12-18T11:06:07.000Z",
       "sourceId": "mazer-owner-work-registry",
       "sourceRef": "config/mazer-owner-work-registry.json#MAZER-GEN-037",
       "title": "Skip Switch rescue on boards that can never take a Switch",
-      "description": "On L22-36 the rescue pays up to 24 extra bases per Start for boards that can never take a Switch. Phone timing is unmeasured.",
+      "description": "On L22-36 the rescue pays up to 24 extra bases per Start for boards that can never take a Switch. Phone timing is unmeasured. Board update 2026-12-18: No one-tile stub on Switch fallback boards; levels 205, 240, 279 and 295 changed (PR 854), deployed in build dlc98lgrq. Headless only, not checked on a real phone. PR #854 merged (aa6dae2c). Deployed: production build dlc98lgrq. Checked only in headless Chromium, not on a real phone.",
       "cardType": "bug",
       "priority": "low",
       "dependencies": [],
@@ -7139,12 +7139,12 @@
     },
     {
       "id": "MAZER-DATA-012",
-      "status": "planning",
-      "updatedAt": "2026-12-17T19:05:17.000Z",
+      "status": "completed",
+      "updatedAt": "2026-12-18T05:13:23.000Z",
       "sourceId": "mazer-owner-work-registry",
       "sourceRef": "config/mazer-owner-work-registry.json#MAZER-DATA-012",
       "title": "Account-follow for dark mode, floating anchor, rating prompt and last mode",
-      "description": "Dark mode, the floating anchor, the rating prompt state and the last mode are device-only. Make them follow the account with no SQL change (MenuScene Wave 5C).",
+      "description": "Dark mode, the floating anchor, the rating prompt state and the last mode are device-only. Make them follow the account with no SQL change (MenuScene Wave 5C). Board update 2026-12-18: Settings follow the account (PR 841) and the level-1 control hint seen flag follows the account (PR 846); live in build qgq1dzzzk, headless only, not device-checked PR #841 merged (601c5736), PR #846 merged (fb2e9bfa). Deployed: production build qgq1dzzzk. Checked only in headless Chromium, not on a real phone.",
       "cardType": "feature",
       "priority": "low",
       "dependencies": [],
@@ -7156,12 +7156,12 @@
     },
     {
       "id": "MAZER-DATA-013",
-      "status": "planning",
-      "updatedAt": "2026-12-17T19:05:18.000Z",
+      "status": "completed",
+      "updatedAt": "2026-12-18T05:13:28.000Z",
       "sourceId": "mazer-owner-work-registry",
       "sourceRef": "config/mazer-owner-work-registry.json#MAZER-DATA-013",
       "title": "Mail read-state account storage",
-      "description": "Mail read state is stored on the device only. Account storage needs a SQL change, which needs Zac yes first.",
+      "description": "Mail read state is stored on the device only. Account storage needs a SQL change, which needs Zac yes first. Board update 2026-12-18: Mail read state follows the account (PR 842) with applied-history migration copy (PR 844); SQL already applied per repo note 2026-12-17; live in build qgq1dzzzk, headless only, not device-checked PR #842 merged (8d03b822), PR #844 merged (da8db57f). Deployed: production build qgq1dzzzk. Checked only in headless Chromium, not on a real phone.",
       "cardType": "feature",
       "priority": "low",
       "dependencies": [],
@@ -7203,6 +7203,109 @@
         "A tip card stays up until Got it is pressed.",
         "Reset and Show tips again replay on every device of the account.",
         "No new database change beyond what shipped."
+      ]
+    },
+    {
+      "id": "MAZER-FLOW-020",
+      "status": "review",
+      "updatedAt": "2026-12-18T11:06:07.000Z",
+      "sourceId": "mazer-owner-work-registry",
+      "sourceRef": "config/mazer-owner-work-registry.json#MAZER-FLOW-020",
+      "title": "Level 1 teach redo behind a lab flag",
+      "description": "Redo of the level 1 teach, behind a lab flag with the default unchanged.",
+      "cardType": "feature",
+      "priority": "medium",
+      "dependencies": [],
+      "acceptanceCriteria": [
+        "The redo shows only behind the lab flag.",
+        "Default level 1 is unchanged.",
+        "The redo teaches the controls and the goal."
+      ]
+    },
+    {
+      "id": "MAZER-ACCT-048",
+      "status": "review",
+      "updatedAt": "2026-12-18T11:06:07.000Z",
+      "sourceId": "mazer-owner-work-registry",
+      "sourceRef": "config/mazer-owner-work-registry.json#MAZER-ACCT-048",
+      "title": "Account delete entry default off with contact guard",
+      "description": "Account delete entry, default off, with a contact guard; waits on SQL and an owner decision.",
+      "cardType": "feature",
+      "priority": "medium",
+      "dependencies": [],
+      "acceptanceCriteria": [
+        "The delete entry is off by default.",
+        "A contact guard protects the entry.",
+        "The SQL and decision are settled before it turns on."
+      ]
+    },
+    {
+      "id": "MAZER-UI-117",
+      "status": "review",
+      "updatedAt": "2026-12-18T11:06:07.000Z",
+      "sourceId": "mazer-owner-work-registry",
+      "sourceRef": "config/mazer-owner-work-registry.json#MAZER-UI-117",
+      "title": "Colour-blind mode lab flag default off",
+      "description": "Colour-blind mode behind a lab flag, default off.",
+      "cardType": "feature",
+      "priority": "medium",
+      "dependencies": [],
+      "acceptanceCriteria": [
+        "The mode is off by default.",
+        "The lab flag turns it on.",
+        "Default look is unchanged."
+      ]
+    },
+    {
+      "id": "MAZER-A11Y-001",
+      "status": "completed",
+      "updatedAt": "2026-12-19T00:07:00.000Z",
+      "sourceId": "mazer-owner-work-registry",
+      "sourceRef": "config/mazer-owner-work-registry.json#MAZER-A11Y-001",
+      "title": "Colour-blind mode: Sky and sun palette, goal ring, account based",
+      "description": "Colour-blind mode with the Sky and sun palette and a white 4-notch goal ring, a one-time question after sign-in, and a last row in Settings. On by build default, off per account until chosen.",
+      "cardType": "feature",
+      "priority": "medium",
+      "dependencies": [],
+      "acceptanceCriteria": [
+        "Palette and goal ring show when the mode is on",
+        "The question appears once after sign-in",
+        "Settings last row toggles it per account"
+      ]
+    },
+    {
+      "id": "MAZER-A11Y-002",
+      "status": "completed",
+      "updatedAt": "2026-12-19T00:07:01.000Z",
+      "sourceId": "mazer-owner-work-registry",
+      "sourceRef": "config/mazer-owner-work-registry.json#MAZER-A11Y-002",
+      "title": "Reduce motion: System / On / Off, account based",
+      "description": "A Reduce motion setting with System, On and Off choices, saved per account.",
+      "cardType": "feature",
+      "priority": "medium",
+      "dependencies": [],
+      "acceptanceCriteria": [
+        "System follows the device setting",
+        "On and Off override it",
+        "Choice is saved per account"
+      ]
+    },
+    {
+      "id": "MAZER-PROG-023",
+      "status": "review",
+      "updatedAt": "2026-12-19T00:09:01.000Z",
+      "sourceId": "mazer-owner-work-registry",
+      "sourceRef": "config/mazer-owner-work-registry.json#MAZER-PROG-023",
+      "title": "Star ratings per level behind ?stars=on (default off), SQL proposal not applied",
+      "description": "Star ratings per level, shown only with ?stars=on and off by default. The server table is a SQL proposal that is not applied.",
+      "cardType": "feature",
+      "priority": "medium",
+      "dependencies": [],
+      "acceptanceCriteria": [
+        "Off by default",
+        "?stars=on shows ratings",
+        "SQL applied by owner",
+        "Decision on stars surviving reset and guest merge"
       ]
     }
   ]
