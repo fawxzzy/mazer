@@ -265,16 +265,16 @@ end $$;
 -- Users 10..16 have no username (never ranked), so the boards above are untouched. History rows are pre-settled.
 insert into auth.users (id) select pg_temp.uid(t) from unnest(array['10', '11', '12', '13', '14', '15', '16']) t;
 insert into mazer.mazer_profiles (user_id, username) select pg_temp.uid(t), null from unnest(array['10', '11', '12', '13', '14', '15', '16']) t;
-create function pg_temp.hist(p_tail text, p_ago integer, p_streak integer) returns void language sql as $
+create function pg_temp.hist(p_tail text, p_ago integer, p_streak integer) returns void language sql as $$
   insert into mazer.mazer_daily_attempts (user_id, day, maze_version, status, started_at, finished_at, server_ms, moves,
     move_list, switch_lit, streak, coins_finish, coins_streak, rank_settled)
   values (pg_temp.uid(p_tail), mazer.mazer_daily_today_v1() - p_ago, 1, 'finished', now() - make_interval(days => p_ago),
     now() - make_interval(days => p_ago) + interval '1 minute', 60000, 4, 'RRRR', false, p_streak, 10,
-    least(10, 2 * (p_streak - 1)), true) $;
-create function pg_temp.running_yesterday(p_tail text, p_ago interval) returns void language sql as $
+    least(10, 2 * (p_streak - 1)), true) $$;
+create function pg_temp.running_yesterday(p_tail text, p_ago interval) returns void language sql as $$
   insert into mazer.mazer_daily_attempts (user_id, day, maze_version, started_at)
-  values (pg_temp.uid(p_tail), mazer.mazer_daily_today_v1() - 1, 1, now() - p_ago) $;
-do $
+  values (pg_temp.uid(p_tail), mazer.mazer_daily_today_v1() - 1, 1, now() - p_ago) $$;
+do $$
 declare r jsonb; st jsonb; g integer;
 begin
   -- Cap: day 5 pays +8, day 6 +10, day 7 still +10.
@@ -325,7 +325,7 @@ begin
   perform pg_temp.want((st ->> 'streak')::int = 0, 'yesterday expired unfinished: streak 0');
   r := mazer.mazer_daily_replay_context_v1(pg_temp.uid('15'), mazer.mazer_daily_today_v1() - 1);
   perform pg_temp.want(r ->> 'status' = 'started' and r -> 'outcome' = 'null'::jsonb, 'replay context: no outcome while started');
-end $;
+end $$;
 
 -- 7. Client roles cannot reach the tables or the server-only functions -----------------------------------------------
 set local role authenticated;
@@ -353,19 +353,11 @@ set local role service_role;
 do $$
 declare r jsonb := mazer.mazer_daily_replay_context_v1(pg_temp.uid('a1'), timezone('UTC', now())::date);
 begin
-  if r ->> 'status' <> 'finished' or r ->> 'salt' !~ '^[0-9a-f]{16}
-    raise exception 'CHECK_FAILED service_role replay context: %', r;
-  end if;
-  raise notice 'CHECK_PASS service_role reads the replay context with the stored outcome';
-end $$;
-reset role;
-
-rollback;
- or r -> 'outcome' ->> 'status' <> 'finished'
+  if r ->> 'status' <> 'finished' or r ->> 'salt' !~ '^[0-9a-f]{16}$' or r -> 'outcome' ->> 'status' <> 'finished'
      or (r -> 'outcome' ->> 'serverMs')::int <> 30000 or (r -> 'outcome' ->> 'streak')::int <> 2 then
     raise exception 'CHECK_FAILED service_role replay context: %', r;
   end if;
-  raise notice 'CHECK_PASS service_role reads the replay context';
+  raise notice 'CHECK_PASS service_role reads the replay context with the stored outcome';
 end $$;
 reset role;
 
