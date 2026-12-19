@@ -21,7 +21,7 @@ const BASE_VALUE = /^100%$/;
 /** Inline sizes the scan allows, each with why the base rule winning is harmless. */
 const ALLOWED_INLINE: Readonly<Record<string, string>> = {
   // The Phaser game canvas: the base 100% of #app IS its intended size (the rule exists for it); the inline px mirrors it.
-  'src/boot/canvasResolution.ts': 'game canvas; base 100% of #app is the intended size',
+  'src/boot/canvasResolution.ts#canvas': 'game canvas; base 100% of #app is the intended size',
   // A fixed full-window layer: the base 100% of the window equals its innerWidth x innerHeight backing store.
   'src/render/browserTutorialOverlay.ts#layer': 'full-window fixed layer; base 100% matches its backing size',
 };
@@ -73,7 +73,7 @@ describe('DOM canvases are never sized by a rule the base canvas !important beat
         const assign = /\b(\w+)\.style\.(width|height)\s*=(?!=)\s*([^;]+);/.exec(line);
         if (assign && isCanvasVar(assign[1])) {
           const value = assign[3].trim().replace(/^['"`]|['"`]$/g, '');
-          if (!BASE_VALUE.test(value) && !ALLOWED_INLINE[name]) offenders.push(`${name}:${i + 1}: ${line.trim()}`);
+          if (!BASE_VALUE.test(value) && !ALLOWED_INLINE[`${name}#${assign[1]}`]) offenders.push(`${name}:${i + 1}: ${line.trim()}`);
         }
         const css = /\b(\w+)\.style\.cssText\s*=\s*(.+)$/.exec(line);
         if (css && isCanvasVar(css[1])) {
