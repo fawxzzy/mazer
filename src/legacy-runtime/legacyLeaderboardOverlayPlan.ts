@@ -156,6 +156,17 @@ export interface LegacyLeaderboardOverlayPlan {
     /** The hairline under the strip. */
     rule: { centerY: number; left: number; right: number };
     rect: LegacyLeaderboardPlanRect;
+    /**
+     * Boards lab only (view.boardTabs): Level | Streak | Coins as three equal underline tabs across the strip, one line,
+     * each rect a full-height (>= 44 px) hit target. `tabItem` is then the selected one. Null on the live sheet.
+     */
+    boardTabs: ReadonlyArray<{
+      id: string;
+      accessibilityLabel: string;
+      selected: boolean;
+      label: { centerX: number; centerY: number; fontSize: number; maxWidth: number; text: string };
+      rect: LegacyLeaderboardPlanRect;
+    }> | null;
   } | null;
   /**
    * The ONE online counter slot ("● 12 online", global, identical for every mode): at the right end of the meaning row.
@@ -302,11 +313,36 @@ export const buildLegacyLeaderboardOverlayPlan = (
   const tabRect = rectOf(innerLeft, tabTop, innerWidth, z.tabHeight);
   const tabLabel = view.modeHeader === null ? '' : view.modeHeader.eyebrow;
   const tabItemWidth = Math.min(innerWidth, Math.max(z.exitMinHit, Math.round(tabLabel.length * z.tabCharWidth) + (z.tabIndicatorInset * 2)));
-  const tabItem = rectOf(innerLeft, tabTop, tabItemWidth, z.tabHeight);
+  const boardCount = view.boardTabs?.tabs.length ?? 0;
+  const boardTabs: NonNullable<LegacyLeaderboardOverlayPlan['modeHeader']>['boardTabs'] = view.boardTabs === null || boardCount === 0
+    ? null
+    : view.boardTabs.tabs.map((tab, index) => {
+      // Equal segments, integer edges, the last one absorbs the rounding so the row spans the strip exactly.
+      const left = innerLeft + Math.round((innerWidth * index) / boardCount);
+      const right = innerLeft + Math.round((innerWidth * (index + 1)) / boardCount);
+      const width = right - left;
+      return {
+        accessibilityLabel: tab.accessibilityLabel,
+        id: tab.id,
+        label: {
+          centerX: left + Math.round(width / 2),
+          centerY: tabTop + Math.round(z.tabHeight / 2),
+          fontSize: z.modeEyebrowFontSize,
+          maxWidth: Math.max(1, width - 8),
+          text: tab.label
+        },
+        rect: rectOf(left, tabTop, width, z.tabHeight),
+        selected: tab.selected
+      };
+    });
+  const tabItem = boardTabs === null
+    ? rectOf(innerLeft, tabTop, tabItemWidth, z.tabHeight)
+    : (boardTabs.find((tab) => tab.selected) ?? boardTabs[0]!).rect;
   const modeHeader: LegacyLeaderboardOverlayPlan['modeHeader'] = view.modeHeader === null
     ? null
     : {
       accessibilityLabel: view.modeHeader.accessibilityLabel,
+      boardTabs,
       caption: {
         centerX: headerCenterX,
         centerY: metaCenterY,

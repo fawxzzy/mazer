@@ -85,6 +85,17 @@ route, plus the fixture identity check in the RPC wrappers). Shapes: `top3` (you
 `legacy-leaderboard-fixture`, plus pins in `menu-render-frame` and the message-inventory guard.
 Guide: it does not describe the leaderboard, so no Guide copy changed (drift test unchanged).
 
+## Boards lab: Level | Streak | Coins (2026-12-19, default OFF)
+
+`?lab=boards` (or localStorage `mazer.lab.boards.v1` = `on`; `?lab=off` clears it) turns the one tab into three equal
+underline tabs, each a full strip-height hit area (>= 44 px). Every open starts on Level. Streak = best streak ever
+(column DAYS), Coins = lifetime coins earned, never reduced by spending (column COINS); both are account-based and
+load from one RPC each (`fetchLegacyLeaderboardBoard`, top 50 plus the caller's own row). The server side is a
+proposal only: `docs/ops/sql-proposals/mazer-boards-20261219/`. Files: `legacyLeaderboardBoards.ts` (flag, defs,
+parser), the `board` view option, `modeHeader.boardTabs` in the plan, `paintLeaderboardModeHeader`. Tests:
+`legacy-leaderboard-boards-sheet`, `legacy-leaderboard-boards-fetch`, `legacyLeaderboardBoards`, `mazer-boards-sql`.
+Flag off is the live sheet unchanged, so no Guide copy changed.
+
 ## Username editor (MAZER-ACCT-011, 2026-11-12) - REMOVED 2026-11-19 (MAZER-ACCT-047)
 
 Superseded: the owner decided names are changed only on the account site (account.fawxzzy.com, Profile, behind its

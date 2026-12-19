@@ -690,11 +690,18 @@ import {
   withMazerSignInContinuation
 } from '../legacy-runtime/legacySignInContinuation';
 import {
+  fetchLegacyLeaderboardBoard,
   fetchLegacyLeaderboardPage,
   fetchLegacyLeaderboardSelfRank,
   type LegacyLeaderboardEntry,
   type LegacyLeaderboardSelfRank
 } from '../legacy-runtime/legacyLeaderboard';
+import {
+  LEGACY_LEADERBOARD_FIRST_BOARD,
+  resolveBoardsLabStateFromWindow,
+  resolveLegacyLeaderboardBoard,
+  type LegacyLeaderboardBoardId
+} from '../legacy-runtime/legacyLeaderboardBoards';
 import {
   LEGACY_LEADERBOARD_SHEET_SIZES,
   buildLegacyLeaderboardOverlayPlan,
@@ -1943,6 +1950,9 @@ export class MenuScene extends Phaser.Scene {
   private leaderboardEntries: readonly LegacyLeaderboardEntry[] = [];
   private leaderboardSelfRank: LegacyLeaderboardSelfRank | null = null;
   private leaderboardSequence = 0;
+  // Boards lab (?lab=boards, default off): Level | Streak | Coins tabs; every open starts on the first tab (Zac 2026-12-19).
+  private readonly leaderboardBoardsLab = resolveBoardsLabStateFromWindow().enabled;
+  private leaderboardBoard: LegacyLeaderboardBoardId = LEGACY_LEADERBOARD_FIRST_BOARD;
   // Deliberately NOT part of authForm/LegacyAuthFieldId -- that state
   // machine is scoped to the signed-out sign-in credential form
   // (its Enter key submits sign-in, its fields reset on sign-in/out). The
@@ -13627,7 +13637,9 @@ export class MenuScene extends Phaser.Scene {
   }
 
   private buildLeaderboardOverlay(): void {
-    const view = buildLegacyLeaderboardViewModel(this.resolveLegacyLeaderboardViewState());
+    const view = buildLegacyLeaderboardViewModel(this.resolveLegacyLeaderboardViewState(), {
+      board: this.leaderboardBoardsLab ? this.leaderboardBoard : null
+    });
     const headerControl = this.resolveLegacyLeaderboardHeaderControl();
     const plan = buildLegacyLeaderboardOverlayPlan(
       view,
@@ -13651,6 +13663,9 @@ export class MenuScene extends Phaser.Scene {
       const host = this.resolveLegacyLeaderboardHeaderHost();
       const colors = this.resolveLegacyLeaderboardHeaderColors();
       paintLeaderboardModeHeader(host, plan.modeHeader, colors);
+      for (const tab of plan.modeHeader.boardTabs ?? []) {
+        this.uiButtons.push(this.createLegacyLeaderboardBoardTab(tab));
+      }
       if (plan.online !== null) {
         this.leaderboardOnlineCounter = LeaderboardOnlineCounterView.create(host, plan.online, colors);
         this.refreshLegacyLeaderboardOnlineCounter(this.time.now);
@@ -13728,6 +13743,44 @@ export class MenuScene extends Phaser.Scene {
         label.destroy();
       }
     };
+  }
+
+  // Boards lab: an invisible full-height hit area over one tab label (the label itself is painted by the header view).
+  private createLegacyLeaderboardBoardTab(
+    tab: NonNullable<NonNullable<LegacyLeaderboardOverlayPlan['modeHeader']>['boardTabs']>[number]
+  ): UiButton {
+    const { rect } = tab;
+    const x = rect.left + (rect.width / 2);
+    const y = rect.top + (rect.height / 2);
+    const background = this.add.rectangle(x, y, rect.width, rect.height, 0, 0.001).setDepth(7);
+    background.setInteractive({ useHandCursor: true });
+    background.on('pointerdown', () => this.selectLegacyLeaderboardBoard(resolveLegacyLeaderboardBoard(tab.id).id));
+    const label = this.add.text(x, y, '', { fontSize: '1px' }).setVisible(false);
+    this.uiTexts.push(label);
+    return {
+      background,
+      bounds: createVisualRect(rect.left, rect.top, rect.width, rect.height),
+      iconOnly: true,
+      label,
+      semanticAction: tab.accessibilityLabel,
+      setActive: () => undefined,
+      text: tab.label.text,
+      destroy: () => {
+        background.destroy();
+        label.destroy();
+      }
+    };
+  }
+
+  private selectLegacyLeaderboardBoard(board: LegacyLeaderboardBoardId): void {
+    if (!this.leaderboardBoardsLab || board === this.leaderboardBoard) {
+      return;
+    }
+    this.leaderboardBoard = board;
+    this.leaderboardEntries = [];
+    this.leaderboardSelfRank = null;
+    this.resetLegacyOverlayScrollState();
+    void this.loadLeaderboard();
   }
 
   private resolveLegacyLeaderboardHeaderHost(): LeaderboardSheetHeaderHost {
@@ -15392,10 +15445,14 @@ export class MenuScene extends Phaser.Scene {
     this.leaderboardErrorMessage = null;
     this.uiDirty = true;
 
-    const [pageResult, selfRankResult] = await Promise.all([
-      fetchLegacyLeaderboardPage(request.offset, request.limit, this.authSnapshot),
-      fetchLegacyLeaderboardSelfRank(this.authSnapshot)
-    ]);
+    const board = this.leaderboardBoardsLab ? this.leaderboardBoard : LEGACY_LEADERBOARD_FIRST_BOARD;
+    // Boards lab: Streak / Coins come from one RPC that returns the page and the caller's own row together.
+    const [pageResult, selfRankResult] = board === 'level'
+      ? await Promise.all([
+        fetchLegacyLeaderboardPage(request.offset, request.limit, this.authSnapshot),
+        fetchLegacyLeaderboardSelfRank(this.authSnapshot)
+      ])
+      : await fetchLegacyLeaderboardBoard(board, this.authSnapshot).then((result) => [result, result] as const);
     if (sequence !== this.leaderboardSequence) {
       // A newer request (or the overlay closing and reopening) has already
       // started -- this response is stale, discard it rather than letting it
@@ -15522,6 +15579,8 @@ export class MenuScene extends Phaser.Scene {
     if (kind === 'leaderboard') {
       // Fresh open: drop the previous standing so a stale You row never shows while loading.
       this.leaderboardSelfRank = null;
+      // Boards lab: every open starts on the first tab (Level), never the last one viewed (Zac 2026-12-19).
+      this.leaderboardBoard = LEGACY_LEADERBOARD_FIRST_BOARD;
       void this.loadLeaderboard();
     }
     this.resetLegacyOverlayScrollState();

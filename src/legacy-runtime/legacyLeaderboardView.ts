@@ -24,6 +24,13 @@ import type {
 } from './legacyLeaderboard';
 import type { LegacyGameModeId } from './legacyGameModes';
 import {
+  buildLegacyLeaderboardBoardTabs,
+  resolveLegacyLeaderboardBoard,
+  type LegacyLeaderboardBoardDef,
+  type LegacyLeaderboardBoardId,
+  type LegacyLeaderboardBoardTabsModel
+} from './legacyLeaderboardBoards';
+import {
   buildLegacyLeaderboardModeTabs,
   type LegacyLeaderboardModeTabsModel
 } from './legacyLeaderboardModeTabs';
@@ -172,12 +179,19 @@ export interface LegacyLeaderboardRowModel {
   accessibilityLabel: string;
 }
 
-const buildRow = (entry: LegacyLeaderboardEntry, usernameMaxChars: number): LegacyLeaderboardRowModel => {
+/** Spoken value of one row: `level 12` on the live board, `7 days` / `1,204 coins` on the lab boards. */
+const speakLevel = (valueText: string): string => `level ${valueText}`;
+
+const buildRow = (
+  entry: LegacyLeaderboardEntry,
+  usernameMaxChars: number,
+  speak: (valueText: string) => string = speakLevel
+): LegacyLeaderboardRowModel => {
   const rankText = formatLegacyProgressionOrdinal(entry.rank);
   const levelText = formatLegacyProgressionOrdinal(entry.playerLevel);
   const tier = resolveLegacyLeaderboardRankTier(entry.rank);
   return {
-    accessibilityLabel: `Position ${rankText}, ${entry.username.trim()}, level ${levelText}${entry.isRequestingUser ? ', you' : ''}`,
+    accessibilityLabel: `Position ${rankText}, ${entry.username.trim()}, ${speak(levelText)}${entry.isRequestingUser ? ', you' : ''}`,
     emphasized: tier !== 'standard',
     isOwn: entry.isRequestingUser,
     key: normalizeLegacyProgressionOrdinal(entry.rank),
@@ -208,7 +222,8 @@ const buildSelfRow = (
   selfRank: LegacyLeaderboardSelfRank | null,
   selfUsername: string,
   loadedRankKeys: ReadonlySet<string>,
-  usernameMaxChars: number
+  usernameMaxChars: number,
+  speak: (valueText: string) => string = speakLevel
 ): LegacyLeaderboardSelfRowModel | null => {
   const name = selfUsername.trim();
   // No usable self-rank: a caller without a username has none (the gate handles that), and a
@@ -231,7 +246,7 @@ const buildSelfRow = (
   const rankText = formatLegacyProgressionOrdinal(selfRank.rank);
   const levelText = formatLegacyProgressionOrdinal(selfRank.playerLevel);
   return {
-    accessibilityLabel: `You are at position ${rankText}, level ${levelText}.`,
+    accessibilityLabel: `You are at position ${rankText}, ${speak(levelText)}.`,
     inList: loadedRankKeys.has(normalizeLegacyProgressionOrdinal(selfRank.rank)),
     levelText,
     ranked: true,
@@ -261,6 +276,11 @@ export interface LegacyLeaderboardViewState {
 
 export interface LegacyLeaderboardViewOptions {
   usernameMaxChars?: number;
+  /**
+   * Boards lab (`?lab=boards`, default OFF): the selected board. Null/absent = the live sheet, byte-for-byte unchanged
+   * (ENDLESS eyebrow, no board tabs). Set = the Level | Streak | Coins tabs replace the eyebrow.
+   */
+  board?: LegacyLeaderboardBoardId | null;
 }
 
 export type LegacyLeaderboardActionId =
@@ -328,6 +348,11 @@ export interface LegacyLeaderboardViewModel {
    */
   modeHeader: { accessibilityLabel: string; caption: string; eyebrow: string } | null;
   /**
+   * Boards lab only: the Level | Streak | Coins tab row that replaces the eyebrow (layout C). Null on the live sheet and
+   * wherever `modeHeader` is null (signed-out and gate bodies).
+   */
+  boardTabs: LegacyLeaderboardBoardTabsModel | null;
+  /**
    * Whether the sheet shows the ONE "<n> online" counter (global, the same for every mode). Only on a loaded board
    * (phase `ready`): never on signed-out, gate, loading, empty or failure bodies. The count itself is live scene state
    * (legacyPresenceDisplay.ts: never 0 or unknown), so this only says where it may appear.
@@ -362,6 +387,7 @@ const base = (
   phase: LegacyLeaderboardPhase,
   patch: Partial<LegacyLeaderboardViewModel>
 ): LegacyLeaderboardViewModel => ({
+  boardTabs: null,
   columns: null,
   exit: { label: LEGACY_LEADERBOARD_COPY.exit },
   header: { title: LEGACY_LEADERBOARD_TITLE },
@@ -421,14 +447,19 @@ export const buildLegacyLeaderboardViewModel = (
 
   const usernameMaxChars = options.usernameMaxChars ?? LEGACY_LEADERBOARD_USERNAME_MAX_CHARS;
   const modeTabs = buildLegacyLeaderboardModeTabs();
-  const modeHeader = resolveLegacyLeaderboardModeHeader(modeTabs);
+  const board: LegacyLeaderboardBoardDef | null = options.board == null ? null : resolveLegacyLeaderboardBoard(options.board);
+  const boardTabs = board === null ? null : buildLegacyLeaderboardBoardTabs(board.id);
+  const modeHeader = board === null
+    ? resolveLegacyLeaderboardModeHeader(modeTabs)
+    : { accessibilityLabel: `${board.label} leaderboard: ${board.caption.toLowerCase()}`, caption: board.caption, eyebrow: board.label.toUpperCase() };
+  const speak = board === null ? speakLevel : board.speak;
   const boardBase = (
     phase: LegacyLeaderboardPhase,
     patch: Partial<LegacyLeaderboardViewModel>
-  ): LegacyLeaderboardViewModel => base(phase, { modeHeader, modeTabs, ...patch });
+  ): LegacyLeaderboardViewModel => base(phase, { boardTabs, modeHeader, modeTabs, ...patch });
   const loaded = state.entries.slice(0, LEGACY_LEADERBOARD_TOP_N);
   const loadedKeys = new Set(loaded.map((entry) => normalizeLegacyProgressionOrdinal(entry.rank)));
-  const selfRow = buildSelfRow(state.selfRank, state.selfUsername, loadedKeys, usernameMaxChars);
+  const selfRow = buildSelfRow(state.selfRank, state.selfUsername, loadedKeys, usernameMaxChars, speak);
 
   if (state.status === 'idle' || state.status === 'loading') {
     return boardBase('loading', { skeletonRowCount: LEGACY_LEADERBOARD_SKELETON_ROWS });
@@ -449,12 +480,14 @@ export const buildLegacyLeaderboardViewModel = (
   }
 
   if (loaded.length === 0) {
-    return boardBase('empty', { state: STATES.empty });
+    return boardBase('empty', {
+      state: board?.emptyBody == null ? STATES.empty : { ...STATES.empty, text: board.emptyBody }
+    });
   }
 
   return boardBase('ready', {
-    columns: { level: COPY.columnLevel, player: COPY.columnPlayer, rank: COPY.columnRank },
-    rows: loaded.map((entry) => buildRow(entry, usernameMaxChars)),
+    columns: { level: board === null ? COPY.columnLevel : board.column, player: COPY.columnPlayer, rank: COPY.columnRank },
+    rows: loaded.map((entry) => buildRow(entry, usernameMaxChars, speak)),
     selfNameHint: selfRow === null ? null : COPY.selfNameHint,
     selfRow,
     showsOnlineCount: true
