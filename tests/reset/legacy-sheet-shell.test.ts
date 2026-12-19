@@ -7,6 +7,8 @@ import {
 } from '../../src/legacy-runtime/legacySheetShell';
 import { buildLegacyLeaderboardOverlayPlan } from '../../src/legacy-runtime/legacyLeaderboardOverlayPlan';
 import { buildLegacyLeaderboardViewModel } from '../../src/legacy-runtime/legacyLeaderboardView';
+import { buildLegacySettingsSheetPlan } from '../../src/legacy-runtime/legacySettingsSheetPlan';
+import { resolveSheetBackArrowGeometry } from '../../src/render/sheetBackControl';
 
 const HEADER = { height: 36, left: 338, top: 14, width: 36 };
 const VIEWPORTS = [{ height: 844, width: 390 }, { height: 568, width: 320 }, { height: 720, width: 1280 }];
@@ -43,6 +45,32 @@ describe('shared sheet shell (design batch A)', () => {
       expect(plan.card.top).toBe(frame.areaTop);
       expect(plan.exit).toEqual(frame.exit);
     }
+  });
+
+  it('Settings (menu) hangs from the same frame, swaps Back to menu for the back arrow; pause keeps Resume', () => {
+    for (const viewport of VIEWPORTS) {
+      const frame = resolveLegacySheetShellFrame({ ...viewport, headerControl: HEADER });
+      const plan = buildLegacySettingsSheetPlan({ ...viewport, context: 'menu', headerControl: HEADER, signedIn: true });
+      expect(plan.card.left).toBe(frame.cardLeft);
+      expect(plan.card.width).toBe(frame.cardWidth);
+      expect(plan.card.top).toBe(frame.areaTop);
+      expect(plan.exit).toEqual(frame.exit);
+      expect(plan.items.map((item) => item.model.id)).not.toContain('back-to-menu');
+    }
+    const legacy = buildLegacySettingsSheetPlan({ context: 'menu', height: 844, signedIn: true, width: 390 });
+    expect(legacy.exit).toBeNull();
+    expect(legacy.items[0]?.model.id).toBe('back-to-menu');
+    const pause = buildLegacySettingsSheetPlan({ context: 'pause', headerControl: HEADER, height: 844, width: 390 });
+    expect(pause.items.map((item) => item.model.id)).toContain('resume');
+  });
+
+  it('draws the back arrow as a shaft plus two wings meeting at a tip left of centre', () => {
+    const arrow = resolveSheetBackArrowGeometry(100, 50, 36);
+    expect(arrow.segments).toHaveLength(3);
+    const tips = arrow.segments.map((segment) => [segment.x1, segment.y1]);
+    expect(new Set(tips.map((tip) => tip.join(',')))).toEqual(new Set(['92.08,50']));
+    expect(arrow.segments[0]!.x2).toBeGreaterThan(100);
+    expect(arrow.lineWidth).toBeGreaterThanOrEqual(2);
   });
 
   it('hands the DOM sheets the same frame as css px variables', () => {

@@ -64,9 +64,12 @@ import {
 } from './legacyFloatingAnchorPreference';
 import { LEGACY_ROTATE_PROMPT_LABEL } from './legacyOrientationFlip';
 import {
-  LEGACY_UI_COMPACT_BREAKPOINT,
+  placeLegacySheetShellCard,
+  resolveLegacySheetShellFrame,
+  type LegacySheetShellRect
+} from './legacySheetShell';
+import {
   LEGACY_UI_MIN_TOUCH_TARGET,
-  resolveLegacyOverlayPanelLayout,
   type LegacyOverlayPanelLayout
 } from './legacyUiStandards';
 
@@ -583,6 +586,8 @@ export interface LegacySettingsSheetPlan {
   settingsExpanded: boolean;
   /** Whether the Level Preview jump list is currently laid out. */
   previewLevelsExpanded: boolean;
+  /** The shell's back control hit rect (>= 44 x 44) when the sheet hangs from the header, else null. */
+  exit: LegacySettingsRect | null;
 }
 
 export interface LegacySettingsPlanInput {
@@ -602,6 +607,12 @@ export interface LegacySettingsPlanInput {
   colourBlindRow?: boolean;
   /** Both contexts: the build stamp line (MAZER-FLOW-019). Absent = no row. */
   buildStamp?: string;
+  /**
+   * The header Menu button's frame (design batch A, 2026-12-19): it turns into the sheet's back arrow and the card hangs
+   * under it (the shared sheet shell). In the menu context the "Back to menu" row goes, the arrow replaces it; the pause
+   * sheet keeps Resume. Absent = the card is centred in the panel and keeps every row (pure tests, old callers).
+   */
+  headerControl?: LegacySheetShellRect;
 }
 
 const rectOf = (left: number, top: number, width: number, height: number): LegacySettingsRect => ({
@@ -733,23 +744,28 @@ const flattenRows = (
 
 export const buildLegacySettingsSheetPlan = (input: LegacySettingsPlanInput): LegacySettingsSheetPlan => {
   const s = LEGACY_SETTINGS_SIZES;
-  const model = buildLegacySettingsSheetModel(input.context, {
+  const fullModel = buildLegacySettingsSheetModel(input.context, {
     levelPreview: input.context === 'pause' ? input.levelPreview : undefined,
     rotatePrompt: input.context === 'pause' ? input.rotatePrompt : undefined,
     signedIn: input.signedIn,
     buildStamp: input.buildStamp,
     colourBlindRow: input.colourBlindRow
   });
-  const panel = resolveLegacyOverlayPanelLayout(input.width, input.height, input.safeArea ?? {});
-  const compact = panel.width < LEGACY_UI_COMPACT_BREAKPOINT;
+  // Design batch A: on the shell the header back arrow is the way out of the menu sheet, so its Back to menu row goes.
+  const model: LegacySettingsSheetModel = input.headerControl !== undefined && input.context === 'menu'
+    ? { ...fullModel, sections: fullModel.sections.filter((section) => section.id !== 'menu-top') }
+    : fullModel;
+  const shell = resolveLegacySheetShellFrame({
+    headerControl: input.headerControl,
+    height: input.height,
+    safeArea: input.safeArea,
+    width: input.width
+  });
+  const { cardLeft, cardPadding, cardWidth, compact, innerWidth, panel, titleHeight } = shell;
   // MAZER-UI-095: neither context collapses the Settings rows any more (the pause disclosure is gone).
   const settingsExpanded = true;
 
-  const cardPadding = compact ? s.cardPaddingCompact : s.cardPaddingRegular;
-  const titleHeight = compact ? s.titleHeightCompact : s.titleHeightRegular;
   const titleGap = compact ? s.titleGapCompact : s.titleGapRegular;
-  const cardWidth = Math.min(compact ? 360 : 400, Math.max(1, panel.width - (compact ? 16 : 48)));
-  const innerWidth = Math.max(1, cardWidth - (cardPadding * 2));
 
   const previewLevelsExpanded = input.context === 'pause'
     && input.levelPreview !== undefined
@@ -797,15 +813,12 @@ export const buildLegacySettingsSheetPlan = (input: LegacySettingsPlanInput): Le
   const layout = layoutItems(innerWidth);
   const contentHeight = layout.contentHeight;
 
-  // No header reserve: there is no Close pill above the card any more, so the card
-  // gets the whole panel height and is centred in it (the panel already carries the
-  // 8/16 px viewport inset plus the safe area).
-  const availableHeight = Math.max(1, panel.height);
+  // The shared shell: with a header control the card hangs under it (the back arrow stays in reach), else it is centred
+  // in the whole panel (the panel already carries the 8/16 px viewport inset plus the safe area).
+  const availableHeight = shell.availableHeight;
   const chrome = (cardPadding * 2) + titleHeight + titleGap;
   const naturalCardHeight = chrome + contentHeight;
-  const cardHeight = Math.min(naturalCardHeight, availableHeight);
-  const cardTop = Math.round(panel.top + ((availableHeight - cardHeight) / 2));
-  const cardLeft = Math.round(panel.centerX - (cardWidth / 2));
+  const { height: cardHeight, top: cardTop } = placeLegacySheetShellCard(shell, naturalCardHeight);
 
   const bodyTop = cardTop + cardPadding + titleHeight + titleGap;
   const bodyHeight = Math.max(0, cardHeight - chrome);
@@ -828,6 +841,7 @@ export const buildLegacySettingsSheetPlan = (input: LegacySettingsPlanInput): Le
     scrollable,
     previewLevelsExpanded,
     settingsExpanded,
+    exit: shell.exit,
     title: {
       centerX: panel.centerX,
       centerY: cardTop + cardPadding + Math.round(titleHeight / 2),
