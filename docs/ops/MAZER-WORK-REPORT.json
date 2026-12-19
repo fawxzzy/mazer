@@ -3,27 +3,27 @@
   "generatedFrom": {
     "registry": "config/mazer-owner-work-registry.json",
     "ledger": "config/mazer-work-ledger.json",
-    "registryUpdatedAt": "2026-12-17T19:07:01.000Z",
+    "registryUpdatedAt": "2026-12-19T00:09:01.000Z",
     "boardSync": {
-      "at": "2026-12-17T19:07:01.000Z",
-      "appliedEventCount": 705,
-      "lastEventId": "49c92310c5c0"
+      "at": "2026-12-19T00:09:01.000Z",
+      "appliedEventCount": 716,
+      "lastEventId": "165dcc7059ac"
     }
   },
   "counters": {
-    "total": 399,
-    "open": 167,
-    "completed": 209,
-    "deferred": 23,
+    "total": 405,
+    "open": 168,
+    "completed": 215,
+    "deferred": 22,
     "buckets": {
       "needs-you": 32,
-      "in-review": 93,
-      "blocked": 9,
+      "in-review": 97,
+      "blocked": 10,
       "ready": 1,
       "in-progress": 3,
-      "unclassified": 29,
-      "deferred": 23,
-      "completed": 209
+      "unclassified": 25,
+      "deferred": 22,
+      "completed": 215
     },
     "needsYou": {
       "decisions": 5,
@@ -31,7 +31,7 @@
     },
     "completedByTier": {
       "device": 11,
-      "headless": 106,
+      "headless": 112,
       "source-only": 35,
       "no-device-surface": 57,
       "unrecorded": 0
@@ -40,7 +40,7 @@
       "Zac": 3,
       "provider": 0,
       "device": 1,
-      "other-card": 5,
+      "other-card": 6,
       "unknown": 0
     }
   },
@@ -877,6 +877,72 @@
       }
     ],
     "headless": [
+      {
+        "id": "MAZER-A11Y-002",
+        "title": "Reduce motion: System / On / Off, account based",
+        "status": "completed",
+        "priority": "medium",
+        "date": "2026-12-19",
+        "tier": "headless",
+        "prs": "#864",
+        "deployedBuild": "ab11d21f",
+        "updatedAt": "2026-12-19T00:07:01.000Z"
+      },
+      {
+        "id": "MAZER-A11Y-001",
+        "title": "Colour-blind mode: Sky and sun palette, goal ring, account based",
+        "status": "completed",
+        "priority": "medium",
+        "date": "2026-12-19",
+        "tier": "headless",
+        "prs": "#866",
+        "deployedBuild": "ab11d21f",
+        "updatedAt": "2026-12-19T00:07:00.000Z"
+      },
+      {
+        "id": "MAZER-GEN-037",
+        "title": "Skip Switch rescue on boards that can never take a Switch",
+        "status": "completed",
+        "priority": "low",
+        "date": "2026-12-18",
+        "tier": "headless",
+        "prs": "#854",
+        "deployedBuild": "dlc98lgrq",
+        "updatedAt": "2026-12-18T11:06:07.000Z"
+      },
+      {
+        "id": "MAZER-GEN-036",
+        "title": "Guarantee a Switch on L22-36 and L70-100",
+        "status": "completed",
+        "priority": "medium",
+        "date": "2026-12-18",
+        "tier": "headless",
+        "prs": "#843, #847",
+        "deployedBuild": "qgq1dzzzk",
+        "updatedAt": "2026-12-18T05:13:32.000Z"
+      },
+      {
+        "id": "MAZER-DATA-013",
+        "title": "Mail read-state account storage",
+        "status": "completed",
+        "priority": "low",
+        "date": "2026-12-18",
+        "tier": "headless",
+        "prs": "#842, #844",
+        "deployedBuild": "qgq1dzzzk",
+        "updatedAt": "2026-12-18T05:13:28.000Z"
+      },
+      {
+        "id": "MAZER-DATA-012",
+        "title": "Account-follow for dark mode, floating anchor, rating prompt and last mode",
+        "status": "completed",
+        "priority": "low",
+        "date": "2026-12-18",
+        "tier": "headless",
+        "prs": "#841, #846",
+        "deployedBuild": "qgq1dzzzk",
+        "updatedAt": "2026-12-18T05:13:23.000Z"
+      },
       {
         "id": "MAZER-DATA-011",
         "title": "Tips follow the account and tip cards stay until Got it",
@@ -3288,6 +3354,14 @@
       "note": ""
     },
     {
+      "id": "MAZER-ACCT-048",
+      "title": "Account delete entry default off with contact guard",
+      "status": "review",
+      "priority": "medium",
+      "prs": "#853",
+      "note": ""
+    },
+    {
       "id": "MAZER-CTRL-004",
       "title": "Floating touch anchor for the controls, off by default",
       "status": "review",
@@ -3317,6 +3391,14 @@
       "status": "review",
       "priority": "medium",
       "prs": "#698, #701",
+      "note": ""
+    },
+    {
+      "id": "MAZER-FLOW-020",
+      "title": "Level 1 teach redo behind a lab flag",
+      "status": "review",
+      "priority": "medium",
+      "prs": "#850",
       "note": ""
     },
     {
@@ -3464,6 +3546,14 @@
       "note": ""
     },
     {
+      "id": "MAZER-PROG-023",
+      "title": "Star ratings per level behind ?stars=on (default off), SQL proposal not applied",
+      "status": "review",
+      "priority": "medium",
+      "prs": "#865",
+      "note": ""
+    },
+    {
       "id": "MAZER-PWA-008",
       "title": "iOS launch image is a flat dark panel: no icon-only screen, no flicker",
       "status": "review",
@@ -3581,6 +3671,14 @@
       "status": "review",
       "priority": "medium",
       "prs": "#818, #819",
+      "note": ""
+    },
+    {
+      "id": "MAZER-UI-117",
+      "title": "Colour-blind mode lab flag default off",
+      "status": "review",
+      "priority": "medium",
+      "prs": "#855",
       "note": ""
     },
     {
@@ -3879,6 +3977,15 @@
         "derived": false
       },
       {
+        "id": "MAZER-CHAL-001",
+        "title": "Add shared-seed daily and weekly challenges",
+        "status": "in_progress",
+        "priority": "low",
+        "kind": "deferred-by-owner",
+        "ask": "Waits on MAZER-ECON-001 and MAZER-HAZ-002.",
+        "derived": false
+      },
+      {
         "id": "MAZER-ECON-002",
         "title": "Add coin pickups, inventory and a data-driven cosmetic catalog",
         "status": "review",
@@ -4010,14 +4117,6 @@
       "waitsOn": "other-card"
     },
     {
-      "id": "MAZER-CHAL-001",
-      "title": "Add shared-seed daily and weekly challenges",
-      "status": "deferred_candidate",
-      "priority": "low",
-      "why": "Shared seed challenges need a provider change and the contracts first.",
-      "waitsOn": "other-card"
-    },
-    {
       "id": "MAZER-DATA-002",
       "title": "Decide whether to raise the server-side difficulty cap and rank steps",
       "status": "deferred_candidate",
@@ -4138,13 +4237,6 @@
       "lane": null
     },
     {
-      "id": "MAZER-GEN-036",
-      "title": "Guarantee a Switch on L22-36 and L70-100",
-      "status": "planning",
-      "priority": "medium",
-      "lane": null
-    },
-    {
       "id": "MAZER-GOV-013",
       "title": "Dispatch the Board sync workflow once on GitHub and record the run",
       "status": "planning",
@@ -4194,20 +4286,6 @@
       "lane": null
     },
     {
-      "id": "MAZER-DATA-012",
-      "title": "Account-follow for dark mode, floating anchor, rating prompt and last mode",
-      "status": "planning",
-      "priority": "low",
-      "lane": null
-    },
-    {
-      "id": "MAZER-DATA-013",
-      "title": "Mail read-state account storage",
-      "status": "planning",
-      "priority": "low",
-      "lane": null
-    },
-    {
       "id": "MAZER-DOC-020",
       "title": "Update the current-truth doc: player ranks removed in PR 722",
       "status": "planning",
@@ -4238,13 +4316,6 @@
     {
       "id": "MAZER-FB-004",
       "title": "Retire the first Help save call and harden the Help alert pipeline",
-      "status": "planning",
-      "priority": "low",
-      "lane": null
-    },
-    {
-      "id": "MAZER-GEN-037",
-      "title": "Skip Switch rescue on boards that can never take a Switch",
       "status": "planning",
       "priority": "low",
       "lane": null
@@ -4853,8 +4924,8 @@
       "sub": null
     },
     "MAZER-CHAL-001": {
-      "bucket": "deferred",
-      "sub": null
+      "bucket": "blocked",
+      "sub": "other-card"
     },
     "MAZER-REPO-HYGIENE-001": {
       "bucket": "completed",
@@ -5893,12 +5964,12 @@
       "sub": null
     },
     "MAZER-GEN-036": {
-      "bucket": "unclassified",
-      "sub": null
+      "bucket": "completed",
+      "sub": "headless"
     },
     "MAZER-GEN-037": {
-      "bucket": "unclassified",
-      "sub": null
+      "bucket": "completed",
+      "sub": "headless"
     },
     "MAZER-GEN-038": {
       "bucket": "unclassified",
@@ -5909,12 +5980,12 @@
       "sub": null
     },
     "MAZER-DATA-012": {
-      "bucket": "unclassified",
-      "sub": null
+      "bucket": "completed",
+      "sub": "headless"
     },
     "MAZER-DATA-013": {
-      "bucket": "unclassified",
-      "sub": null
+      "bucket": "completed",
+      "sub": "headless"
     },
     "MAZER-VIS-073": {
       "bucket": "completed",
@@ -5923,6 +5994,30 @@
     "MAZER-DATA-011": {
       "bucket": "completed",
       "sub": "headless"
+    },
+    "MAZER-FLOW-020": {
+      "bucket": "in-review",
+      "sub": null
+    },
+    "MAZER-ACCT-048": {
+      "bucket": "in-review",
+      "sub": null
+    },
+    "MAZER-UI-117": {
+      "bucket": "in-review",
+      "sub": null
+    },
+    "MAZER-A11Y-001": {
+      "bucket": "completed",
+      "sub": "headless"
+    },
+    "MAZER-A11Y-002": {
+      "bucket": "completed",
+      "sub": "headless"
+    },
+    "MAZER-PROG-023": {
+      "bucket": "in-review",
+      "sub": null
     }
   }
 }
