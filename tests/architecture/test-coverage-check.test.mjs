@@ -189,3 +189,55 @@ test('real verify.yml: a step-level continue-on-error on the folder step is a fi
   assert.ok(realWorkflow.includes(at));
   assert.ok(conditionalRequiredSteps(parse(realWorkflow.replace(at, `${at}        continue-on-error: true\n`))).length > 0);
 });
+
+// CI timeout budget (2026-12-19). The required job is one serial chain that normally takes 13.5-19 minutes; at a 20 minute cap, 7 of
+// ~100 runs in two days were cancelled at exactly the cap with every earlier step green (a slow runner, not a hung step). Guard: every
+// job keeps a cap, the required job keeps real headroom over its normal time, and the long steps carry their own cap so a hang
+// fails fast instead of eating the whole job budget. Line-based on purpose: no regex escapes to get wrong.
+const workflowLines = realWorkflow.split('\n');
+const jobLines = (name) => {
+  const start = workflowLines.indexOf(`  ${name}:`);
+  assert.ok(start >= 0, `job ${name} not found in verify.yml`);
+  let end = workflowLines.length;
+  for (let i = start + 1; i < workflowLines.length; i += 1) {
+    if (/^ {2}[a-z][a-z-]*:$/.test(workflowLines[i])) {
+      end = i;
+      break;
+    }
+  }
+  return workflowLines.slice(start + 1, end);
+};
+const jobTimeout = (name) => {
+  const line = jobLines(name).find((l) => l.startsWith('    timeout-minutes: '));
+  return line ? Number(line.slice('    timeout-minutes: '.length)) : NaN;
+};
+const stepTimeout = (jobName, stepNamePrefix) => {
+  const lines = jobLines(jobName);
+  const at = lines.findIndex((l) => l.startsWith(`      - name: ${stepNamePrefix}`));
+  assert.ok(at >= 0, `step "${stepNamePrefix}" not found in job ${jobName}`);
+  const next = lines[at + 1] ?? '';
+  return next.startsWith('        timeout-minutes: ') ? Number(next.slice('        timeout-minutes: '.length)) : NaN;
+};
+
+test('real verify.yml: every job has a timeout-minutes cap', () => {
+  for (const job of ['verify', 'ai-navigation-acceptance', 'playbook-clean-environment']) {
+    assert.ok(jobTimeout(job) > 0, `job ${job} has no job-level timeout-minutes`);
+  }
+});
+
+test('real verify.yml: the required job has at least 1.5x headroom over its slowest normal run (about 19 minutes)', () => {
+  assert.ok(jobTimeout('verify') >= 30, `verify timeout-minutes is ${jobTimeout('verify')}, expected >= 30`);
+});
+
+test('real verify.yml: the long steps carry their own timeout-minutes, below the job cap', () => {
+  const cap = jobTimeout('verify');
+  for (const name of [
+    'Verify the whole tests/reset folder',
+    'Verify the whole tests/render folder',
+    'Verify menu scene and legacy-runtime UI boundaries',
+    'Verify Wave 4D-B gameplay transfer',
+  ]) {
+    const minutes = stepTimeout('verify', name);
+    assert.ok(minutes > 0 && minutes < cap, `step "${name}" needs a step-level timeout-minutes directly under its name, below the job cap ${cap} (got ${minutes})`);
+  }
+});

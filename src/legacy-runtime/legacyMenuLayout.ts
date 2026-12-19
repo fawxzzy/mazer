@@ -91,6 +91,15 @@ export interface LegacyMenuLayoutOptions {
    * yet (falls back to the boardScale approximation, as before).
    */
   knownCellScale?: number;
+  /**
+   * HUD safe band (design-batch B item 4, 2026-12-19): the portrait play board starts below the HUD lane (lanes.hud,
+   * safe-area top + 56-72 px) instead of under it, so no corridor, start, end star or key sits under the Menu icon or the
+   * coin/key counters. The bottom edge already keeps the home-indicator inset (playControlReserve). Render layout only:
+   * MenuScene's own refreshLayout passes it; the generator inputs (resolveLegacyMenuBoardAspectRatio, full-height growth,
+   * the HUD keep-out footprint, the scale cap search) never do, so the grid and the maze a seed builds are unchanged and
+   * the same grid just fits a slightly shorter box (height-bound phones draw ~7-9% smaller tiles).
+   */
+  reservePlayHudBand?: boolean;
 }
 
 const clamp = (value: number, min: number, max: number): number => Math.max(min, Math.min(max, value));
@@ -470,8 +479,10 @@ export const resolveLegacyMenuLayout = (
   // real reserved lane pushing the board down by playTopHudReserve. Mirrors
   // resolveLegacyMenuBoardAspectRatio's own playTopBoardMargin -- keep both
   // in sync.
+  // HUD safe band (reservePlayHudBand, portrait only): the board starts at the HUD lane's bottom edge instead.
+  // resolveLegacyMenuBoardAspectRatio deliberately does NOT mirror this (see the option's doc comment).
   const playTopBoardMargin = options.useFloatingTouchControls === true
-    ? menuFullBleedTopMargin
+    ? (options.reservePlayHudBand === true && isPortrait ? Math.max(menuFullBleedTopMargin, playTopHudReserve) : menuFullBleedTopMargin)
     : playTopHudReserve + laneGap;
   // Floating-controls playControlReserve already equals exactly
   // menuFullBleedBottomMargin (safeAreaBottom + a hair of margin) -- it IS

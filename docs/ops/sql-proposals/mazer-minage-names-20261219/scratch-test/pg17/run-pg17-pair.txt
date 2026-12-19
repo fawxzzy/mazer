@@ -1,0 +1,16 @@
+# PG17 pair run: scripts/db-scratch/scratch-pg.mjs pair --apply apply.sql --rollback rollback.sql --seed scratch-test/pg17/seed.sql --check scratch-test/pg17/check.sql --reapply --schemas mazer
+# scratch cluster PostgreSQL 17.9, 127.0.0.1 only, runner role postgres (not superuser), template "stub" = auth stub + stub-super.sql + app-stub.sql
+# written by scratch-test/run-evidence.mjs --only pair
+tested_file apply.sql sha256 3801355722395a16a3323b01791494f21957762c7ca17e01a8200a89865ece0d
+tested_file rollback.sql sha256 a952eaca2cf8f34a0d0a2f80211d4ad6cf56f9a32cbcb428ad04c3d01fda0fb9
+tested_file scratch-test/pg17/seed.sql sha256 f88587b92857d6f3c69911b0f8eb3479de6c540e46ef239d127269a5c553c75f
+tested_file scratch-test/pg17/check.sql sha256 76c196fe02e61e09e5f209c979e74de10d15b4e8c594c4d2bc2cd0b07d3335d8
+tested_file scratch-test/pg17/app-stub.sql sha256 d0648a5ebee5c7c7585a5e0ac644f8d32449a34be2a2dd5ef3e6a9a0dd2675b1
+tested_file scratch-test/pg17/stub-super.sql sha256 aea0d4cbd5249b0baed67c2fedc2973947ab191a8df84568c1a029241bd5241c
+PASS  apply file runs clean as the runner role (postgres)
+PASS  apply changed the catalog (not a no-op)
+PASS  check file passes after apply
+PASS  second apply either aborts by its own guard or changes nothing - refused by its guard
+PASS  rollback file runs clean as the runner role (postgres)
+PASS  catalog after rollback equals the catalog before apply
+exit 0
