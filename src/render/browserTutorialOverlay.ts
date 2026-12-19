@@ -13,6 +13,7 @@
  * Reads the live scene (player, maze.solutionPath, board transform); takes no pointer events until the clear.
  */
 import { centerOfCell } from './boardTileBake';
+import { setDomCanvasCssSize } from './domCanvasCssSize';
 import { runMazerInstallGate, MAZER_INSTALL_GATE_OVERLAY_ID } from '../boot/installGate';
 import { getInstallSurfaceState, promptInstallSurface } from '../boot/installSurface';
 import { startBrowserTutorialHold } from '../legacy-runtime/legacyBrowserTutorialHold';
@@ -202,7 +203,10 @@ export const installBrowserTutorialOverlay = (win: Window, game: GameLike, optio
     snap.id = 'tut-snap';
     snap.width = game.canvas.width;
     snap.height = game.canvas.height;
-    snap.style.cssText = `left:${box.left}px;top:${box.top}px;width:${box.width}px;height:${box.height}px;`;
+    snap.style.cssText = `left:${box.left}px;top:${box.top}px;`;
+    // Inline !important: base.css's canvas 100% !important stretched the copy to the whole viewport, off the live
+    // canvas whenever #app is smaller than the window.
+    setDomCanvasCssSize(snap, `${box.width}px`, `${box.height}px`);
     try { snap.getContext('2d')?.drawImage(game.canvas, 0, 0); } catch { /* a blank backdrop is still a valid hand-off */ }
     doc.body.append(snap);
     layer.style.display = 'none';

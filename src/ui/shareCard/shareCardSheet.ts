@@ -2,6 +2,7 @@ import '../dom/primitives.css';
 import './shareCardSheet.css';
 import { createMazerButton } from '../dom/MazerButton';
 import { paintButtonIcon, resolveButtonIconColours } from '../../render/buttonIcons';
+import { setDomCanvasCssSize } from '../../render/domCanvasCssSize';
 import { designTokens } from '../../theme/tokens';
 import { drawShareCard } from './shareCardImage';
 import type { ShareCardModel } from './shareCardModel';
@@ -153,6 +154,9 @@ export const mountShareChip = (clearedLevel: number, onTap: () => void, doc: Doc
   icon.width = Math.round(CHIP_ICON_PX * ratio);
   icon.height = Math.round(CHIP_ICON_PX * ratio);
   icon.setAttribute('aria-hidden', 'true');
+  // Inline !important: base.css's `canvas { width/height: 100% !important }` beat the class size, so the icon drew at
+  // its backing size (60 px at DPR 3) and the chip grew to 62 px tall on phones.
+  setDomCanvasCssSize(icon, `${CHIP_ICON_PX}px`);
   try {
     const ctx = icon.getContext('2d');
     if (ctx) paintButtonIcon(ctx, 'share', { size: icon.width, x: 0, y: 0 }, resolveButtonIconColours('idle'));

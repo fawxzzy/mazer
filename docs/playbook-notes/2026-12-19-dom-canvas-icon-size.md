@@ -1,0 +1,9 @@
+# DOM canvas icons render at their intended size
+
+- WHAT changed: new `src/render/domCanvasCssSize.ts` (`setDomCanvasCssSize`) sets a DOM canvas's CSS size with inline `!important`. Used by `paintMechanicIconCanvas` (in-flow notice icon, first-move hint icon), the share chip icon (`mountShareChip`; the dead class width/height became `flex: none`) and the browser tutorial's frozen-frame copy (`#tut-snap`).
+- WHY it changed: `src/styles/base.css` gives every canvas `width/height: 100% !important` (for the Phaser game canvas). An author `!important` beats a plain inline style and any class rule, so these canvases rendered at 100% of their box: the notice icon filled its 44 px well (meant 34), the hint icon its 32 px well (meant 24), and the share chip icon fell back to its backing size, 60 px at DPR 3 (meant 20), making the chip 62 px tall on phones. The tutorial copy stretched to the window instead of the live canvas box (equal today, so no visible change there).
+- Rule: size any DOM canvas other than the game canvas with `setDomCanvasCssSize` (or an inline `!important`); never with `style.width =`, a `cssText` size, or a class rule.
+- Pattern: a global element rule with `!important` silently turns every later inline or class size for that element into dead code.
+- Failure Mode: unit tests with style doubles saw `style.width === '34px'` and passed while every real browser drew 44 px.
+- Evidence: `tests/render/dom-canvas-css-size.test.ts` (helper, painter uses `important`, and a source scan over `src/**/*.ts` and `src/**/*.css` that fails on a plain inline, `cssText` or class size on a canvas; checked to fail on the old code with 5 offenders). Headless chromium + webkit, 390x844 DPR 3 and 1280x720 DPR 1, computed sizes before -> after: chip icon 60 -> 20 (chip 62 -> 44 tall; DPR 1 already 20), notice icon 44 -> 34, hint icon 32 -> 24; game canvas unchanged (inline = computed = #app). Not checked on a real phone.
+- Status: in review.
