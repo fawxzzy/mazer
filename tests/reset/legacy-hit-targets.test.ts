@@ -197,6 +197,7 @@ describe('MenuScene interactive-zone inventory', () => {
   // without listing it here fails this test, which forces a deliberate size
   // review (>= 44 px effective, or a documented non-touch/full-screen zone).
   const EXPECTED_INTERACTIVE_SITES: Record<string, string> = {
+    createLegacyLeaderboardBoardTab: 'boards lab Level | Streak | Coins tab: full strip-height rect, >= 44 (legacy-leaderboard-boards-sheet test)',
     createLegacyLeaderboardExitX: 'Leaderboard header X: hit rect is the header frame grown to >= 44 (legacyLeaderboardOverlayPlan exitMinHit)',
     createButton: 'generic button; front-door Start/Login use the full-screen zone',
     createLegacyAuthActionButton: 'account failure fallback: the one Try again button (44+)',
