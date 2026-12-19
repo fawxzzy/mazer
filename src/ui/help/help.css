@@ -86,6 +86,56 @@
   flex: none;
 }
 
+/*
+ * Shared sheet shell (main menu, design batch A part 2): the card hangs from the header row like Settings and the Guide
+ * (legacySheetShell.ts hands the frame in as --mazer-sheet-* variables, css px of the game's layout) and the back arrow
+ * sits where the header Menu button was. The scrim stays a full-screen dim; only the card and the arrow are placed.
+ */
+.mazer-help-scrim--shell {
+  /* Near-opaque, like the canvas sheets: the wordmark and the Mail envelope must not show beside the back arrow. */
+  background: color-mix(in srgb, var(--mazer-token-color-overlay-scrim) 96%, transparent);
+  align-items: flex-start;
+  justify-content: flex-start;
+  padding: 0;
+}
+
+.mazer-help-scrim--shell .mazer-help {
+  left: var(--mazer-sheet-left, 16px);
+  max-height: var(--mazer-sheet-max-height, 100%);
+  max-width: none;
+  position: absolute;
+  top: var(--mazer-sheet-top, 72px);
+  width: var(--mazer-sheet-width, calc(100% - 32px));
+}
+
+.mazer-help__sheet-back {
+  -webkit-tap-highlight-color: transparent;
+  appearance: none;
+  background: transparent;
+  border: 0;
+  cursor: pointer;
+  display: block;
+  height: var(--mazer-sheet-exit-size, 44px);
+  left: var(--mazer-sheet-exit-left, 0);
+  margin: 0;
+  padding: 0;
+  position: fixed;
+  top: var(--mazer-sheet-exit-top, 0);
+  width: var(--mazer-sheet-exit-size, 44px);
+  z-index: 1;
+}
+
+.mazer-help__sheet-back:focus-visible {
+  outline: 2px solid var(--mazer-token-color-text-primary);
+  outline-offset: 2px;
+}
+
+.mazer-help__sheet-back-art,
+.mazer-help__back-art {
+  display: block;
+  overflow: visible;
+}
+
 .mazer-help__answers,
 .mazer-help__form,
 .mazer-help__fields {

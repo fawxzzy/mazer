@@ -20,6 +20,7 @@ import {
   resolveLegacyGuideRowHeight,
   type LegacyGuideSheetPlan
 } from './legacyGuideSheetPlan';
+import { LEGACY_SHEET_SHELL_EXIT_LABELS, type LegacySheetShellRect } from './legacySheetShell';
 import { cyberArcadeMaterial, toCyberArcadeCssHex } from '../render/cyberArcadeMaterial';
 import { readMazerViewportGeometry } from '../boot/viewportGeometry';
 import { drawLegacyGuideRowIcon, resolveLegacyGuideCoinIconRadius } from './legacyGuideIconRoute';
@@ -195,11 +196,20 @@ const buildItems = (host: Host, model: LegacyGuideSheetModel, width: number): It
   return items;
 };
 
-/** Paints the Guide sheet for `model`; returns the card rect (the scene stores it as the overlay bounds). */
+/**
+ * Paints the Guide sheet for `model`; returns the card rect (the scene stores it as the overlay bounds).
+ * `headerControl` (the main-menu Guide, design batch A part 2): the card hangs from the shared sheet shell, the header
+ * back arrow is the exit and there is no `Got it` footer. Without it (the pause Guide) the footer is the exit.
+ */
 export const paintGuideGlossarySheet = (
-  host: Host, model: LegacyGuideSheetModel
+  host: Host, model: LegacyGuideSheetModel, headerControl?: LegacySheetShellRect
 ): { left: number; top: number; width: number; height: number } => {
-  const planInput = { height: host.layout.height as number, safeArea: readMazerViewportGeometry().safeArea, width: host.layout.width as number };
+  const planInput = {
+    headerControl,
+    height: host.layout.height as number,
+    safeArea: readMazerViewportGeometry().safeArea,
+    width: host.layout.width as number
+  };
   let plan: LegacyGuideSheetPlan = buildLegacyGuideSheetPlan({
     ...planInput, itemHeights: buildItems(host, model, Number.MAX_SAFE_INTEGER / 4).map((item) => item.height)
   });
@@ -214,6 +224,11 @@ export const paintGuideGlossarySheet = (
   host.overlayMovementSpeedSliderBounds = null;
   host.drawLegacySheetCard(plan.card);
   host.createOverlayTitle(plan.title.text, plan.title.centerY);
+  if (plan.exit !== null && headerControl !== undefined) {
+    host.uiButtons.push(host.createLegacyLeaderboardExitX(
+      plan.exit, headerControl, LEGACY_SHEET_SHELL_EXIT_LABELS.back, 'back', () => host.closeLegacyGuideSheet()
+    ));
+  }
 
   const scrollMetrics = host.applyLegacySheetScroll(plan.scrollRailViewport, plan.contentHeight, plan.scrollable);
   const scrollOffset = (scrollMetrics?.offset ?? 0) as number;
@@ -246,9 +261,11 @@ export const paintGuideGlossarySheet = (
   if (scrollMetrics !== null) {
     host.drawLegacyOverlayScrollFacade(scrollMetrics);
   }
-  host.uiButtons.push(host.createLegacyAuthActionButton(
-    plan.footer.left + (plan.footer.width / 2), plan.footer.top + (plan.footer.height / 2), plan.footer.width, plan.footer.height,
-    model.closeLabel, () => host.closeLegacyGuideSheet(), 'primary'
-  ));
+  if (plan.hasFooter) {
+    host.uiButtons.push(host.createLegacyAuthActionButton(
+      plan.footer.left + (plan.footer.width / 2), plan.footer.top + (plan.footer.height / 2), plan.footer.width, plan.footer.height,
+      model.closeLabel, () => host.closeLegacyGuideSheet(), 'primary'
+    ));
+  }
   return plan.card;
 };

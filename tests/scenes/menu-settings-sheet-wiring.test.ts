@@ -55,13 +55,32 @@ describe('MenuScene wiring: one shared Settings sheet', () => {
     expect(guide).toContain('buildLegacyGuideSheetModel(context,');
     // Guide option C: the glossary painter paints every model row as a tile and owns the Got it footer.
     const painter = readFileSync(resolve(process.cwd(), 'src/legacy-runtime/legacyGuideGlossaryPainter.ts'), 'utf8').replace(/\r\n/g, '\n');
-    expect(guide).toContain('paintGuideGlossarySheet(this, model)');
+    expect(guide).toContain('paintGuideGlossarySheet(this, model, ');
     expect(painter).toContain('rows.forEach(');
     expect(painter).toContain('model.closeLabel,');
     expect(painter).toContain('() => host.closeLegacyGuideSheet(),');
     expect(painter).toContain("'primary'");
     // no guide copy is hard-coded in the scene: it lives in legacyGuideContent.ts only.
     expect(guide).not.toMatch(/Reach the star|green block|green rounded block|Touch and hold|glowing line|colour-shifting line|play marker on a ringed tile|Some mazes wrap|Each cleared maze/);
+  });
+
+  // Design batch A part 2 (Zac 2026-12-19): Guide and Help join the shared sheet shell on the main menu only.
+  test('main-menu Guide and Help hang from the header back arrow and reopen the Menu dropdown; pause keeps Got it / Close', () => {
+    const painter = readFileSync(resolve(process.cwd(), 'src/legacy-runtime/legacyGuideGlossaryPainter.ts'), 'utf8').replace(/\r\n/g, '\n');
+    const guide = method('private buildLegacyGuideSheetOverlay(context: LegacySettingsContext): void');
+    expect(guide).toContain("context === 'menu' ? this.resolveLegacyLeaderboardHeaderControl() : undefined");
+    expect(painter).toContain('plan.hasFooter');
+    expect(painter).toContain('createLegacyLeaderboardExitX');
+    expect(method('private closeLegacyGuideSheet(): void')).toContain('this.reopenLegacyMenuDropdownAfterSheet();');
+    expect(method('private backFromLegacyMenuSheet(): void')).toContain('this.reopenLegacyMenuDropdownAfterSheet();');
+    const reopen = method('private reopenLegacyMenuDropdownAfterSheet(): void');
+    expect(reopen).toContain("this.mode === 'menu'");
+    expect(reopen).toContain("this.overlay === 'none'");
+    expect(reopen).toContain('this.menuDropdown.open();');
+    const help = method('private openLegacyHelp(): void');
+    expect(help).toContain("shell: this.mode === 'menu'");
+    expect(help).toContain('onBack: () => this.reopenLegacyMenuDropdownAfterSheet()');
+    expect(help).toContain('readHeaderControl: () => this.resolveLegacyLeaderboardHeaderControl()');
   });
 });
 

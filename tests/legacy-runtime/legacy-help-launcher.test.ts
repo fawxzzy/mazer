@@ -24,7 +24,7 @@ const fakeMount = () => {
       mounted.push(options);
       let closed = false;
       return {
-        close: () => { if (!closed) { closed = true; closes(); options.onClose(); } },
+        close: () => { if (!closed) { closed = true; closes(); options.onClose('close'); } },
         isClosed: () => closed,
         popup: {} as HelpMountHandle['popup'],
         scrim: {} as HelpMountHandle['scrim']
@@ -66,9 +66,62 @@ describe('help launcher', () => {
     await flush();
     expect(mount.mounted).toHaveLength(1);
     expect(mount.mounted[0]).toMatchObject({ allTipsLabel: 'All tips', includeShards: true, onAllTips, theme: 'dark' });
-    mount.mounted[0]!.onClose();
+    mount.mounted[0]!.onClose('close');
     expect(launcher.isOpen()).toBe(false);
     expect(onClosed).toHaveBeenCalledTimes(1);
+  });
+
+  it('shared sheet shell (main menu): the arrow, Escape and backdrop close with reason back and run onBack once, after onClosed', async () => {
+    const mount = fakeMount();
+    const order: string[] = [];
+    const onBack = vi.fn(() => { order.push('back'); });
+    const launcher = createLegacyHelpLauncher({ isEnabled: () => true, loadMount: mount.loadMount, onClosed: () => { order.push('closed'); } });
+    launcher.open({ gameMode: 'menu', level: '1' }, {
+      shell: {
+        accent: 0x62d9d0,
+        onBack,
+        readHeaderControl: () => ({ height: 40, left: 334, top: 12, width: 40 }),
+        readSafeArea: () => ({ bottom: 0, top: 0 }),
+        readViewport: () => ({ height: 844, width: 390 })
+      }
+    });
+    await flush();
+    const options = mount.mounted[0]!;
+    expect(options.shell?.accent).toBe(0x62d9d0);
+    const vars = options.shell!.resolveCssVars();
+    expect(Object.keys(vars).length).toBeGreaterThan(0);
+    options.onClose('back');
+    expect(order).toEqual(['closed', 'back']);
+    expect(onBack).toHaveBeenCalledTimes(1);
+    expect(launcher.isOpen()).toBe(false);
+  });
+
+  it('shared sheet shell: a plain close, All tips and scene shutdown never run onBack (the pause Help stays as it was)', async () => {
+    const mount = fakeMount();
+    const onBack = vi.fn();
+    const shell = {
+      accent: 0x62d9d0,
+      onBack,
+      readHeaderControl: () => ({ height: 40, left: 334, top: 12, width: 40 }),
+      readSafeArea: () => ({ bottom: 0, top: 0 }),
+      readViewport: () => ({ height: 844, width: 390 })
+    };
+    for (const reason of ['close', 'all-tips'] as const) {
+      const launcher = createLegacyHelpLauncher({ isEnabled: () => true, loadMount: mount.loadMount, onClosed: vi.fn() });
+      launcher.open({ gameMode: 'menu', level: '1' }, { shell });
+      await flush();
+      mount.mounted.at(-1)!.onClose(reason);
+    }
+    const shutdown = createLegacyHelpLauncher({ isEnabled: () => true, loadMount: mount.loadMount, onClosed: vi.fn() });
+    shutdown.open({ gameMode: 'menu', level: '1' }, { shell });
+    await flush();
+    shutdown.destroy();
+    // Without shell hooks (pause) the mount gets no shell at all.
+    const pause = createLegacyHelpLauncher({ isEnabled: () => true, loadMount: mount.loadMount, onClosed: vi.fn() });
+    pause.open({ gameMode: 'play', level: '1' });
+    await flush();
+    expect(mount.mounted.at(-1)!.shell).toBeUndefined();
+    expect(onBack).not.toHaveBeenCalled();
   });
 
   it('submit sends exactly the nine v2 fields: trimmed draft, topic, validated context and the device half', async () => {

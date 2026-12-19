@@ -37,6 +37,8 @@ export interface HelpPopupOptions {
   onAllTips?: () => void;
   /** Close, and Done on the receipt. */
   onClose?: () => void;
+  /** On the shared sheet shell (main menu, design batch A part 2): the header back arrow is the exit, so there is no Close button. */
+  shell?: boolean;
   idPrefix?: string;
 }
 
@@ -85,7 +87,9 @@ export const createHelpPopup = (options: HelpPopupOptions = {}, doc: Document = 
     className: 'mazer-help__close',
     onPress: () => options.onClose?.()
   }, doc);
-  head.append(heading, close);
+  // On the shell the back arrow (helpMount.ts) is the exit: no Close button here.
+  if (options.shell === true) head.append(heading);
+  else head.append(heading, close);
 
   // Help home (1B): four topic tiles first; each opens the form tagged with its topic.
   const answers = el(doc, 'div', 'mazer-help__answers');

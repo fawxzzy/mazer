@@ -1380,9 +1380,9 @@ const OPTIONS_BASE_EXPECTED_LABELS = Object.freeze([
 ]);
 
 // The Guide opened from the main-menu dropdown's Guide row (legacyGuideContent.ts, MAZER-UI-096).
-// Title, one heading per guide row and the fixed `Got it` footer. Cross-checked
-// against LEGACY_GUIDE_ROWS / LEGACY_GUIDE_TITLE / LEGACY_GUIDE_CLOSE_LABEL by the
-// same test file.
+// Title and one heading per guide row. The main-menu Guide hangs from the shared sheet shell (design batch A part 2,
+// Zac 2026-12-19): its exit is the header back arrow (no `Got it` footer; that stays on the pause Guide). Cross-checked
+// against LEGACY_GUIDE_ROWS / LEGACY_GUIDE_TITLE by the same test file.
 const OPTIONS_GUIDE_EXPECTED_LABELS = Object.freeze([
   'How to play',
   'Goal',
@@ -1399,17 +1399,15 @@ const OPTIONS_GUIDE_EXPECTED_LABELS = Object.freeze([
   'Update',
   'Mail',
   'In a maze',
-  'Sound',
-  'Got it'
+  'Sound'
 ]);
 const OPTIONS_GUIDE_OPEN_LABEL = 'Guide';
-const OPTIONS_GUIDE_CLOSE_LABEL = 'Got it';
+const OPTIONS_SETTINGS_OPEN_LABEL = 'Settings';
 // The Guide body scrolls on a short viewport and rows scrolled out of the body
-// are not painted, so only the fixed frame (title + `Got it` footer) is
-// guaranteed everywhere; the full row set is required when the body fits.
+// are not painted, so only the fixed frame (the title) is guaranteed
+// everywhere; the full row set is required when the body fits.
 const OPTIONS_GUIDE_FRAME_LABELS = Object.freeze([
-  OPTIONS_GUIDE_EXPECTED_LABELS[0],
-  OPTIONS_GUIDE_CLOSE_LABEL
+  OPTIONS_GUIDE_EXPECTED_LABELS[0]
 ]);
 export const resolveOptionsGuideRequiredLabels = (surface) => (
   surface?.overlayUi?.scroll?.enabled === true
@@ -1559,11 +1557,19 @@ const openGuideFromOptions = async (page, timeoutMs) => {
   });
 };
 
-// Got it returns to the main menu it was opened from; Settings is reopened for the scroll-to-bottom capture.
+// The Guide's header back arrow returns to the main menu with the dropdown open (like Settings' arrow); Settings is then
+// reopened through its real dropdown row for the scroll-to-bottom capture.
 const closeGuideToOptions = async (page, timeoutMs) => {
-  await clickVisualButton(page, OPTIONS_GUIDE_CLOSE_LABEL, timeoutMs);
+  await clickVisualButton(page, SHEET_SHELL_EXIT_LABELS.back, timeoutMs);
   await waitForSurface(page, { expectedLabels: [], mode: 'menu', overlay: 'none', timeoutMs });
-  await openOptionsOverlayViaQa(page, timeoutMs);
+  const settingsPoint = await revealMenuDropdownActionPoint(page, OPTIONS_SETTINGS_OPEN_LABEL, {
+    timeoutMs,
+    toggle: overlayExitReopensMenuDropdown(SHEET_SHELL_EXIT_LABELS.back) ? 'never' : 'when-hidden'
+  });
+  if (!settingsPoint) {
+    throw new Error(`Missing ${OPTIONS_SETTINGS_OPEN_LABEL} menu row (timeout ${timeoutMs}ms).`);
+  }
+  await clickPoint(page, settingsPoint, OPTIONS_SETTINGS_OPEN_LABEL);
   await waitForSurface(page, {
     expectedLabels: OPTIONS_BASE_EXPECTED_LABELS,
     mode: 'menu',
@@ -3083,7 +3089,7 @@ export const runUiSurfaceCapture = async (options = {}) => {
           })
           : null;
         // The Guide: open it through the real main-menu dropdown Guide row, capture
-        // it, then return through its `Got it` footer and reopen Settings for the
+        // it, then return through its header back arrow and reopen Settings for the
         // scroll-to-bottom capture below (MAZER-UI-096).
         if (transition) {
           optionsGuideSurface = { diagnostics: { runtime: null, visual: null }, nativeInputs: [], screenContract: null, skipped: true };
