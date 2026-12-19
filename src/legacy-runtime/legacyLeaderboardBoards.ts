@@ -113,12 +113,14 @@ export interface LegacyLeaderboardBoardDef {
   readonly speak: (valueText: string) => string;
   /** The server function (null = the live Level board's own two calls). */
   readonly rpc: string | null;
+  /** The empty board's one line (null = the live board's own copy). */
+  readonly emptyBody: string | null;
 }
 
 export const LEGACY_LEADERBOARD_BOARDS: readonly LegacyLeaderboardBoardDef[] = Object.freeze([
-  { caption: 'Highest level reached', column: 'LEVEL', id: 'level', label: 'Level', rpc: null, speak: (v: string) => `level ${v}` },
-  { caption: 'Longest play streak (days)', column: 'DAYS', id: 'streak', label: 'Streak', rpc: 'mazer_leaderboard_streak_v1', speak: (v: string) => `${v} ${v === '1' ? 'day' : 'days'}` },
-  { caption: 'Coins collected, all time', column: 'COINS', id: 'coins', label: 'Coins', rpc: 'mazer_leaderboard_coins_v1', speak: (v: string) => `${v} ${v === '1' ? 'coin' : 'coins'}` }
+  { caption: 'Highest level reached', column: 'LEVEL', emptyBody: null, id: 'level', label: 'Level', rpc: null, speak: (v: string) => `level ${v}` },
+  { caption: 'Longest play streak (days)', column: 'DAYS', emptyBody: 'Play a maze today to start your streak.', id: 'streak', label: 'Streak', rpc: 'mazer_leaderboard_streak_v1', speak: (v: string) => `${v} ${v === '1' ? 'day' : 'days'}` },
+  { caption: 'Coins collected, all time', column: 'COINS', emptyBody: 'Collect a coin in a maze to get on the board.', id: 'coins', label: 'Coins', rpc: 'mazer_leaderboard_coins_v1', speak: (v: string) => `${v} ${v === '1' ? 'coin' : 'coins'}` }
 ]);
 
 /** The sheet ALWAYS opens on this tab (no tab memory, Zac 2026-12-19). */
