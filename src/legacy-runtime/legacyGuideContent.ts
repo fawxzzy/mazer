@@ -316,7 +316,7 @@ export const LEGACY_GUIDE_ROWS: readonly LegacyGuideRow[] = Object.freeze([
       status: 'guide-local'
     },
     id: 'menu-play',
-    text: 'The same menu pauses the run. Reset level restarts the maze, Main menu leaves it.'
+    text: 'The same menu pauses the run: Share last level, Reset level restarts, Main menu leaves.'
   },
   {
     heading: 'Sound',
