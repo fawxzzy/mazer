@@ -107,6 +107,7 @@ All are typed `LegacyPlayerMessage` (`copy`, `durationMs` default 2400 ms, `id`,
 | `publishLegacyRemoteSyncException` inline | `remote.<ctx>.exception` | progression | warning | MenuScene | no (F3) |
 | `createLegacyPlayerMessage` inline | `progression.player.reset` | progression | success | MenuScene `resetLegacyPlayerProgression` | diagnostics only |
 | `resolveLegacyOverlay*Message` (3 resolvers) | `overlay.*` | overlay | success / info | none | dormant (F5) |
+| `resolveLegacySoundToggleMessage` (`legacySoundToggleMessage.ts`) | `overlay.toggle.sound` | overlay | success | MenuScene `applyOverlayToggleFieldChange('soundEnabled')`, from the Sound row of the main-menu dropdown and of the in-game dropdown | yes: the message toast, `Sound on.` / `Sound off.` (design batch A F9, 2026-12-19); one id, so a quick double tap replaces instead of stacking |
 
 Copy tables in `legacyPlayerMessage.ts`: `LEGACY_AUTH_MESSAGE_COPY` (25 strings),
 `LEGACY_BOOT_MESSAGE_COPY` (2), `LEGACY_REMOTE_MESSAGE_COPY` (5), `LEGACY_OFFLINE_MESSAGE_COPY` (2, MAZER-UI-022),
@@ -115,6 +116,9 @@ The two offline notices (`remote.outbox.offline-saved`, `remote.outbox.synced`) 
 `LEGACY_OFFLINE_MESSAGE_COPY` with `resolveLegacyOfflineSavedMessage` / `resolveLegacyOfflineSyncedMessage` (MAZER-UI-022); copy unchanged.
 Section 5 counts are the audit-base snapshot and are not recomputed.
 Guard: every table value must be a sentence with no provider or internal wording.
+The Sound toast table `LEGACY_SOUND_TOGGLE_MESSAGE_COPY` (2 strings, F9) lives in `legacySoundToggleMessage.ts`, outside the
+message module, because one change set may not span Wave 3B (`legacyPlayerMessage.ts`) and Wave 5C (`MenuScene.ts`). The guard
+scans every `*_MESSAGE_COPY` table outside the module, so each of its values must have a section 4 row and a pin in the test.
 
 Shared-account sign-in failures (2026-11-11): `LEGACY_OAUTH_FAILURE_MESSAGE_COPY` (8 class rows: `timedOut`, `contextLost`,
 `cancelled`, `connection`, `session`, `storage`, `providerUnreachable` (MAZER-ACCT-036, account service down before leaving for sign-in), `generic`) is a sixth routed table, resolved by
@@ -486,7 +490,9 @@ Pure modules, not rendered until the Settings wiring lane lands (`docs/ui/MAZER-
 | `src/legacy-runtime/legacyFloatingAnchorPreference.ts` | `When you drag far, your touch point follows your finger, so turning back is short. Follows your account.` | static | Settings sheet description under the Floating anchor row (MAZER-L9); device-local, default on (CTRL-003 option B); every setting row must carry one |
 | `src/legacy-runtime/legacyGuideContent.ts` | `Sound is on by default: soft ticks on steps, bumps and wins. Turn it off from the Menu.` | static | Guide row copy for the Sound effects setting (MAZER-AUDIO-003, default on since MAZER-AUDIO-004); instructions, guide-synced |
 | `src/legacy-runtime/legacyColourBlindPreference.ts` | `Colours that stay apart for colour-blind players. Every meaning also has its own shape. Reloads the game.` | static | Settings sheet description under the Colour-blind row (MAZER-A11Y-001); lab-gated (`?lab=colourblind`), default off; every setting row must carry one |
-| `src/legacy-runtime/legacyDarkModePreference.ts` | `Darker look with purple accents. Your skins keep their colours. Reloads the game.` | static | Settings sheet description under the Dark mode row (MAZER-UI-102); device-local, default off; every setting row must carry one |
+| `src/legacy-runtime/legacyDarkModePreference.ts` | `Darker look with purple accents. Your skins keep their colours. Reloads the game.` | static | Settings sheet description under the Purple theme row (MAZER-UI-102; the row read Dark mode until design batch A F8, 2026-12-19); follows the account (MAZER-DATA-012), default off; every setting row must carry one |
+| `src/legacy-runtime/legacySoundToggleMessage.ts` | `Sound on.` | routed-inline | toast (`createLegacyPlayerMessage`, id `overlay.toggle.sound`, tone success) after the Sound row of the main-menu dropdown or the in-game dropdown turns sound on (design batch A F9, 2026-12-19); fold `LEGACY_SOUND_TOGGLE_MESSAGE_COPY` into the message module in a Wave 3B change |
+| `src/legacy-runtime/legacySoundToggleMessage.ts` | `Sound off.` | routed-inline | toast (`createLegacyPlayerMessage`, id `overlay.toggle.sound`, tone success) after the Sound row of the main-menu dropdown or the in-game dropdown turns sound off (design batch A F9, 2026-12-19); fold `LEGACY_SOUND_TOGGLE_MESSAGE_COPY` into the message module in a Wave 3B change |
 | `src/legacy-runtime/legacyGuideContent.ts` | `Gates open and shut on a beat. Wait for the gap, then go through.` | static | Guide hazard row copy (slice H6), also the HAZ-008 intro card text; with ?lab=firsttime too it is the first-time Pulse Gate card body instead (read from the row, spec slice 8; once per account, HAZ-008 card suppressed); shown only while the hazard layer is on; guide-synced |
 | `src/legacy-runtime/legacyGuideContent.ts` | `Sentries pace a short route. A touch sends you back to your last junction.` | static | Guide hazard row copy (slice H6), also the HAZ-008 intro card text; shown only while the hazard layer is on; guide-synced |
 | `src/legacy-runtime/legacyGuideContent.ts` | `A Hunter chases you, slower than you move. It gives up after three catches.` | static | Guide hazard row copy (slice H6), also the HAZ-008 intro card text; shown only while the hazard layer is on; guide-synced |
