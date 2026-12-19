@@ -9,8 +9,8 @@
  *  - restart(): the same maze again (Reset level).
  *  - complete(): the first goal arrival. Keeps the result in memory for this session only (nothing is stored on the
  *    device), so the pause menu can show "Share last level". After clearing L10, L20, L30, ... the chip is queued.
- *  - frame(): every frame. Shows the queued chip while no overlay or first-time tip is up, for SHARE_CHIP_MS of visible
- *    time; a move after SHARE_CHIP_MIN_MS also hides it.
+ *  - frame(): every frame. Shows the queued chip once the next level is in play and settled, while no overlay or
+ *    first-time tip is up, for SHARE_CHIP_MS of visible time; a move after SHARE_CHIP_MIN_MS also hides it.
  *  - open(): the menu row or the chip. Plans the board's best route if star ratings did not already, draws the card
  *    and opens the share sheet (lazy chunk).
  *
@@ -182,7 +182,9 @@ export class ShareResultPresenter {
 
   frame(input: ShareResultFrameInput): void {
     if (this.destroyed) return;
-    const want = this.chipLevel !== null && !input.overlayUp && input.boardBusy !== true && !this.chipHeld && !this.isSheetOpen();
+    // The chip waits for the next level to be in play (installed, not yet cleared): on the goal frame the board is
+    // still settled for a moment before its outro, and a chip shown there flashed and vanished (QA 2026-12-19).
+    const want = this.chipLevel !== null && this.installed && !this.completed && !input.overlayUp && input.boardBusy !== true && !this.chipHeld && !this.isSheetOpen();
     if (want && this.chipVisible && this.chipLastFrameMs !== null) {
       this.chipVisibleMs += Math.max(0, Math.min(250, input.nowMs - this.chipLastFrameMs));
       if (this.chipVisibleMs >= SHARE_CHIP_MS) {

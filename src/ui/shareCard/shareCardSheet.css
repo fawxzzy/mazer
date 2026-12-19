@@ -69,7 +69,8 @@
   background: color-mix(in srgb, var(--mazer-token-color-bg-panel) 92%, transparent);
   border: 1px solid var(--mazer-token-color-semantic-energy);
   border-radius: var(--mazer-token-radius-round);
-  bottom: calc(max(var(--mazer-token-spacing-16), env(safe-area-inset-bottom, 0px)) + var(--mazer-token-spacing-16));
+  /* As low as the home indicator allows: one spacing step higher sat on the board's bottom row at 320 x 844 (QA 2026-12-19). */
+  bottom: calc(env(safe-area-inset-bottom, 0px) + var(--mazer-token-spacing-8));
   box-shadow: 0 0 18px color-mix(in srgb, var(--mazer-token-color-semantic-energy) 35%, transparent);
   color: var(--mazer-token-color-text-primary);
   cursor: pointer;

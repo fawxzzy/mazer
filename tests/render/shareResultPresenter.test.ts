@@ -39,6 +39,8 @@ const clear = (p: ShareResultPresenter, level: number, moves: number, scope = 'g
   p.complete({ stars: null, timeMs });
 };
 
+const next = (p: ShareResultPresenter, level: number) => p.install({ keys: [], level, maze, scope: 'guest' });
+
 describe('ShareResultPresenter', () => {
   it('has no result until a level is cleared; the result holds level, moves and recorded time', () => {
     const { presenter } = harness();
@@ -109,12 +111,18 @@ describe('ShareResultPresenter', () => {
     clear(presenter, 10, 1);
     presenter.frame({ nowMs: 0, overlayUp: false });
     await flush();
+    // Not on the cleared level's goal frame: only once the next level is in play.
+    expect(chips).toHaveLength(0);
+    next(presenter, 11);
+    presenter.frame({ nowMs: 0, overlayUp: false });
+    await flush();
     expect(chips.map((c) => c.level)).toEqual([10]);
   });
 
   it('the chip waits while a first-time tip or overlay is up, then fades after its visible time', async () => {
     const { chips, presenter } = harness();
     clear(presenter, 20, 1);
+    next(presenter, 21);
     presenter.holdChip(true);
     presenter.frame({ nowMs: 0, overlayUp: false });
     await flush();
@@ -141,6 +149,7 @@ describe('ShareResultPresenter', () => {
   it('the chip waits, unspent, while the board builds or takes itself apart (no flash over the level intro)', async () => {
     const { chips, presenter } = harness();
     clear(presenter, 40, 1);
+    next(presenter, 41);
     presenter.frame({ boardBusy: true, nowMs: 0, overlayUp: false });
     await flush();
     let now = 0;
@@ -179,6 +188,7 @@ describe('ShareResultPresenter', () => {
     const onChipTap = vi.fn();
     presenter.onChipTap = onChipTap;
     clear(presenter, 10, 2);
+    next(presenter, 11);
     presenter.frame({ nowMs: 0, overlayUp: false });
     await flush();
     chips[0]!.tap();
