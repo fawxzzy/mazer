@@ -1,8 +1,8 @@
-### tested_file=docs/ops/sql-proposals/mazer-daily-maze-20261218/apply.sql sha256=cfb0e68d64526558757ea31cad70982833c85286327422e4292b18e996c74c1a (LF-normalised)
+### tested_file=docs/ops/sql-proposals/mazer-daily-maze-20261218/apply.sql sha256=b62be2170057584b06d660d454accf39061dec928e054b88c3b2767c17158d58 (LF-normalised)
 ### tested_file=docs/ops/sql-proposals/mazer-daily-maze-20261218/scratch-test/pg17/seed.sql sha256=f27689e0eff8700d2b4c1ec4173bc98d5ecdd5a3d8d03278111df39ffecf9048 (LF-normalised)
 ### tested_file=docs/ops/sql-proposals/mazer-daily-maze-20261218/scratch-test/pg17/app-stub.sql sha256=8f850853b08f55baaa99e6bfc05c13d0d7d39910a2c8f8dcd9401e3bc38f11f8 (LF-normalised)
 ### tested_file=docs/ops/sql-proposals/mazer-daily-maze-20261218/scratch-test/pg17/stub-super.sql sha256=6b38ab8bc77778b425f6dc7bc5f9568bef781b0d1173599d779f731dcbea8aa1 (LF-normalised)
-### tested_file=docs/ops/sql-proposals/mazer-daily-maze-20261218/scratch-test/run-evidence.mjs sha256=e4d2ba3abf836437388eb4c5d5839a3d1e550b30a825747fe7a57bb2ca9b202b (LF-normalised)
+### tested_file=docs/ops/sql-proposals/mazer-daily-maze-20261218/scratch-test/run-evidence.mjs sha256=87441c4b75426a6c3a85413c2414914a3b3f00dac31befe4b6a2297be94a2605 (LF-normalised)
 PASS  preflight aborts: pre-created attempts table - psql:docs/ops/sql-proposals/mazer-daily-maze-20261218/apply.sql:101: ERROR:  MAZER_DAILY_PREIMAGE_TABLE_EXISTS
 PASS    ... and leaves nothing behind (daily functions = 0) - functions=0
 PASS  preflight aborts: existing mazer_daily_* function - psql:docs/ops/sql-proposals/mazer-daily-maze-20261218/apply.sql:101: ERROR:  MAZER_DAILY_PREIMAGE_FUNCTION_EXISTS
@@ -11,10 +11,10 @@ PASS  preflight aborts: mazer_profiles.leaderboard_hidden missing - psql:docs/op
 PASS    ... and leaves nothing behind (daily functions = 0) - functions=0
 PASS  preflight aborts: mazer_profiles.username missing - psql:docs/ops/sql-proposals/mazer-daily-maze-20261218/apply.sql:101: ERROR:  MAZER_DAILY_PREIMAGE_MISSING_PROFILES
 PASS    ... and leaves nothing behind (daily functions = 0) - functions=0
-PASS  postcondition refuses: salts select granted to service_role - psql:<stdin>:705: ERROR:  MAZER_DAILY_POSTCONDITION_SALT_READABLE (table after: none)
-PASS  postcondition refuses: helper ranked_v1 execute granted to authenticated - psql:<stdin>:705: ERROR:  MAZER_DAILY_POSTCONDITION_HELPER_EXECUTE mazer.mazer_daily_ranked_v1(date) (table after: none)
-PASS  postcondition refuses: insert on attempts granted to authenticated - psql:<stdin>:705: ERROR:  MAZER_DAILY_POSTCONDITION_TABLE_PRIVILEGE mazer.mazer_daily_attempts (table after: none)
-PASS  postcondition refuses: a policy on attempts - psql:<stdin>:705: ERROR:  MAZER_DAILY_POSTCONDITION_RLS mazer.mazer_daily_attempts (table after: none)
+PASS  postcondition refuses: salts select granted to service_role - psql:<stdin>:713: ERROR:  MAZER_DAILY_POSTCONDITION_SALT_READABLE (table after: none)
+PASS  postcondition refuses: helper ranked_v1 execute granted to authenticated - psql:<stdin>:713: ERROR:  MAZER_DAILY_POSTCONDITION_HELPER_EXECUTE mazer.mazer_daily_ranked_v1(date) (table after: none)
+PASS  postcondition refuses: insert on attempts granted to authenticated - psql:<stdin>:713: ERROR:  MAZER_DAILY_POSTCONDITION_TABLE_PRIVILEGE mazer.mazer_daily_attempts (table after: none)
+PASS  postcondition refuses: a policy on attempts - psql:<stdin>:713: ERROR:  MAZER_DAILY_POSTCONDITION_RLS mazer.mazer_daily_attempts (table after: none)
 PASS  real apply passes under widened default privileges
 PASS  no client table privilege and no server-only function execute after the widened apply - none
 SECTION aborts: PASS
