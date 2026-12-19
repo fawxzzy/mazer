@@ -758,6 +758,7 @@ import {
   isLegacyOAuthFailureCopy,
   resolveLegacyAuthFeedbackMessage,
   resolveLegacyOAuthFailureCopy,
+  resolveLegacySoundToggleMessage,
   type LegacyQueuedPlayerMessage,
   type LegacyPlayerMessage
 } from '../legacy-runtime/legacyPlayerMessage';
@@ -15833,6 +15834,7 @@ export class MenuScene extends Phaser.Scene {
     this.settleLegacyReducedMotionChange(wasReducedMotion);
     if (fieldId === 'soundEnabled') {
       this.playLegacySoundEffect('toggleOn');
+      this.pushLegacyPlayerMessage(resolveLegacySoundToggleMessage(this.settings.soundEnabled));
     }
     if (fieldId === 'controlMode') {
       this.resetLegacyPlayInputBuffer();

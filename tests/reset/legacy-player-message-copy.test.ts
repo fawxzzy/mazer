@@ -5,7 +5,8 @@ import {
   LEGACY_OAUTH_FAILURE_MESSAGE_COPY,
   LEGACY_OFFLINE_MESSAGE_COPY,
   LEGACY_OVERLAY_MESSAGE_COPY,
-  LEGACY_REMOTE_MESSAGE_COPY
+  LEGACY_REMOTE_MESSAGE_COPY,
+  resolveLegacySoundToggleMessage
 } from '../../src/legacy-runtime/legacyPlayerMessage';
 import { LEGACY_GUEST_PLAY_ACCESS_ENABLED } from '../../src/legacy-runtime/legacyGuestAccess';
 
@@ -73,6 +74,8 @@ describe('player message copy rows', () => {
           "fieldUpdated": "Setting updated.",
           "movementSpeedUpdated": "Move speed updated.",
           "settingsUpdated": "Settings updated.",
+          "soundOff": "Sound off.",
+          "soundOn": "Sound on.",
         },
         "remote": {
           "cycleReceiptFailed": "Run history saved locally. Cloud sync will retry later.",
@@ -83,5 +86,10 @@ describe('player message copy rows', () => {
         },
       }
     `);
+  });
+
+  test('F9: the Menu Sound row toasts Sound on / Sound off under one id', () => {
+    expect(resolveLegacySoundToggleMessage(true)).toMatchObject({ copy: 'Sound on.', id: 'overlay.toggle.sound', tone: 'success' });
+    expect(resolveLegacySoundToggleMessage(false)).toMatchObject({ copy: 'Sound off.', id: 'overlay.toggle.sound' });
   });
 });

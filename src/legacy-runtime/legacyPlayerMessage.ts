@@ -168,7 +168,10 @@ export const LEGACY_OFFLINE_MESSAGE_COPY = {
 export const LEGACY_OVERLAY_MESSAGE_COPY = {
   fieldUpdated: 'Setting updated.',
   movementSpeedUpdated: 'Move speed updated.',
-  settingsUpdated: 'Settings updated.'
+  settingsUpdated: 'Settings updated.',
+  // F9 (design batch A, Zac 2026-12-19): the Menu Sound row says what it just did.
+  soundOff: 'Sound off.',
+  soundOn: 'Sound on.'
 } as const;
 
 // Saving the leaderboard username (mazer_set_username). The taken and invalid
@@ -453,6 +456,14 @@ export const resolveLegacyOverlayToggleMessage = (
 ): LegacyPlayerMessage => createLegacyPlayerMessage({
   copy: `${label}: ${stateText}.`,
   id: `overlay.toggle.${normalizeLegacyPlayerMessageIdPart(label)}`,
+  source: 'overlay',
+  tone: 'success'
+})!;
+
+/** The toast after the Menu Sound row flips sound (one id, so a quick double tap replaces instead of stacking). */
+export const resolveLegacySoundToggleMessage = (enabled: boolean): LegacyPlayerMessage => createLegacyPlayerMessage({
+  copy: enabled ? LEGACY_OVERLAY_MESSAGE_COPY.soundOn : LEGACY_OVERLAY_MESSAGE_COPY.soundOff,
+  id: 'overlay.toggle.sound',
   source: 'overlay',
   tone: 'success'
 })!;
