@@ -7,6 +7,7 @@ import { describe, expect, test } from 'vitest';
 import type { LegacyInFlowNoticeHost } from '../../src/legacy-runtime/legacyInFlowNoticeHost';
 import type { LegacyMazeSnapshot } from '../../src/legacy-runtime/legacyMaze';
 import { LEVEL_STARS_CARD_MS, LEVEL_STARS_NOTICE_KEY, LevelStarsPresenter } from '../../src/render/levelStarsPresenter';
+import { createLevelStarsStore, levelStarsStorageKey } from '../../src/legacy-runtime/legacyLevelStarsStore';
 import type { LevelStarsLineProps } from '../../src/ui/stars/levelStarsLine';
 import type { InFlowNoticeProps } from '../../src/ui/notice/inFlowNotice';
 
@@ -212,5 +213,32 @@ describe('pause line fit (390 px overlap with the pause "?" control, 2026-12-18)
     await flush();
     presenter.frame({ header, pauseView: true, overlayUp: true, reducedMotion: false });
     expect(lines.at(-1)!.maxRightPx).toBe(187);
+  });
+});
+
+describe('sign-in: the guest stars move to the account when the presenter installs under the account scope', () => {
+  test('best per level, the guest slot ends empty, the pause line total counts them, and a later reinstall changes nothing', () => {
+    const storage = memoryStorage();
+    createLevelStarsStore(storage, 'guest').merge([[3, { stars: 3, bestMoves: 7, par: 7 }], [13, { stars: 1, bestMoves: 40, par: 6 }]]);
+    createLevelStarsStore(storage, 'user:abc').merge([[13, { stars: 2, bestMoves: 9, par: 6 }]]);
+    const notices = fakeNotices();
+    const presenter = new LevelStarsPresenter({ notices: notices.host, resolveSync: () => null, loadLine: async () => { throw new Error('no line'); } });
+    presenter.install({ level: 13, maze: corridor, keys: [], storage, scope: 'user:abc', account: { snapshot: null, preview: false } });
+    const account = createLevelStarsStore(storage, 'user:abc').read();
+    expect(account.get(3)).toEqual({ stars: 3, bestMoves: 7, par: 7 });
+    expect(account.get(13)).toEqual({ stars: 2, bestMoves: 9, par: 6 });
+    expect(createLevelStarsStore(storage, 'guest').read().size).toBe(0);
+    expect(presenter.describe().total).toBe(5);
+    const before = storage.getItem(levelStarsStorageKey('user:abc'));
+    presenter.install({ level: 14, maze: corridor, keys: [], storage, scope: 'user:abc', account: { snapshot: null, preview: false } });
+    expect(storage.getItem(levelStarsStorageKey('user:abc'))).toBe(before);
+  });
+
+  test('a guest install never moves anything', () => {
+    const storage = memoryStorage();
+    createLevelStarsStore(storage, 'guest').merge([[3, { stars: 3, bestMoves: 7, par: 7 }]]);
+    const presenter = new LevelStarsPresenter({ notices: fakeNotices().host, resolveSync: () => null });
+    presenter.install({ level: 3, maze: corridor, keys: [], storage, scope: 'guest', account: { snapshot: null, preview: false } });
+    expect(createLevelStarsStore(storage, 'guest').read().size).toBe(1);
   });
 });

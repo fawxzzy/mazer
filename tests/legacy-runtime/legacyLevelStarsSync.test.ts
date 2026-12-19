@@ -16,6 +16,7 @@ import {
   isLevelStarRecordBetter,
   levelStarsStorageKey,
   mergeLevelStarsMaps,
+  moveGuestLevelStarsToAccount,
   parseLevelStarsMap,
   serializeLevelStarsMap,
   totalLevelStars,
@@ -125,6 +126,80 @@ describe('stars store', () => {
     expect(store.read().size).toBe(0);
     expect(store.merge([[1, rec(3, 5, 5)]])).toEqual([]);
     expect(createLevelStarsStore(null, 'guest').merge([[1, rec(3, 5, 5)]])).toEqual([]);
+  });
+});
+
+describe('sign-in: guest stars move to the account (Zac 2026-12-18)', () => {
+  const USER = 'user:abc';
+  const seed = (storage: ReturnType<typeof memoryStorage>, scope: string, entries: [number, LevelStarRecord][]) => {
+    storage.data.set(levelStarsStorageKey(scope), serializeLevelStarsMap(new Map(entries)));
+  };
+
+  it('keeps the best per level and never lowers an account star; the guest slot ends empty', () => {
+    const storage = memoryStorage();
+    seed(storage, 'guest', [[1, rec(3, 10, 10)], [2, rec(1, 50, 20)], [3, rec(2, 30, 20)], [4, rec(3, 21, 20)]]);
+    seed(storage, USER, [[2, rec(3, 20, 20)], [3, rec(2, 30, 20)], [4, rec(3, 22, 20)], [9, rec(1, 9, 3)]]);
+    expect(moveGuestLevelStarsToAccount(storage, USER)).toEqual([1, 4]);
+    const account = createLevelStarsStore(storage, USER).read();
+    expect(account.get(1)).toEqual(rec(3, 10, 10));
+    expect(account.get(2)).toEqual(rec(3, 20, 20));
+    expect(account.get(3)).toEqual(rec(2, 30, 20));
+    expect(account.get(4)).toEqual(rec(3, 21, 20));
+    expect(account.get(9)).toEqual(rec(1, 9, 3));
+    expect(totalLevelStars(account)).toBe(3 + 3 + 2 + 3 + 1);
+    expect(createLevelStarsStore(storage, 'guest').read().size).toBe(0);
+  });
+
+  it('is idempotent: a second run moves nothing and changes nothing', () => {
+    const storage = memoryStorage();
+    seed(storage, 'guest', [[5, rec(2, 12, 10)]]);
+    expect(moveGuestLevelStarsToAccount(storage, USER)).toEqual([5]);
+    const after = storage.data.get(levelStarsStorageKey(USER));
+    expect(moveGuestLevelStarsToAccount(storage, USER)).toEqual([]);
+    expect(storage.data.get(levelStarsStorageKey(USER))).toBe(after);
+  });
+
+  it('a guest worse than the account changes the account not at all, and the guest slot is still emptied', () => {
+    const storage = memoryStorage();
+    seed(storage, 'guest', [[7, rec(1, 90, 20)]]);
+    seed(storage, USER, [[7, rec(3, 21, 20)]]);
+    const before = storage.data.get(levelStarsStorageKey(USER));
+    expect(moveGuestLevelStarsToAccount(storage, USER)).toEqual([]);
+    expect(storage.data.get(levelStarsStorageKey(USER))).toBe(before);
+    expect(createLevelStarsStore(storage, 'guest').read().size).toBe(0);
+  });
+
+  it('a failed account write keeps the stars on the guest side, never nowhere', () => {
+    const storage = memoryStorage();
+    seed(storage, 'guest', [[1, rec(3, 10, 10)]]);
+    const guestText = storage.data.get(levelStarsStorageKey('guest'));
+    const full = { getItem: storage.getItem, setItem: (key: string) => { throw new Error(`full ${key}`); } };
+    expect(moveGuestLevelStarsToAccount(full, USER)).toEqual([]);
+    expect(storage.data.get(levelStarsStorageKey('guest'))).toBe(guestText);
+    // A write that silently does not stick is treated the same way.
+    const swallow = { getItem: storage.getItem, setItem: () => undefined };
+    expect(moveGuestLevelStarsToAccount(swallow, USER)).toEqual([]);
+    expect(storage.data.get(levelStarsStorageKey('guest'))).toBe(guestText);
+  });
+
+  it('moves nothing for a guest scope, a bare user prefix, no storage, or an empty guest record', () => {
+    const storage = memoryStorage();
+    seed(storage, 'guest', [[1, rec(3, 10, 10)]]);
+    expect(moveGuestLevelStarsToAccount(storage, 'guest')).toEqual([]);
+    expect(moveGuestLevelStarsToAccount(storage, 'user:')).toEqual([]);
+    expect(moveGuestLevelStarsToAccount(null, USER)).toEqual([]);
+    expect(createLevelStarsStore(storage, 'guest').read().size).toBe(1);
+    expect(moveGuestLevelStarsToAccount(memoryStorage(), USER)).toEqual([]);
+  });
+
+  it('after the move the sync pushes the moved levels to the account', async () => {
+    const storage = memoryStorage();
+    seed(storage, 'guest', [[2, rec(3, 10, 10)], [6, rec(2, 15, 10)]]);
+    moveGuestLevelStarsToAccount(storage, USER);
+    const server = fakeServer('abc');
+    const sync = createLegacyLevelStarsAccountSync({ userId: 'abc', transport: server.transport, store: createLevelStarsStore(storage, USER), scheduler: fakeScheduler() });
+    await sync.sync();
+    expect([...server.rows.keys()]).toEqual([2, 6]);
   });
 });
 

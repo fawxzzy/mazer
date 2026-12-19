@@ -1,8 +1,14 @@
 /**
  * Star ratings store (legacyLevelStars.ts): the best rating per level for ONE account scope (`user:<id>`, or `guest` for a
  * signed-out player), kept under `mazer.stars.v1:<scope>`. Stars belong to the account, never to the device: a signed-in
- * player's record is the account's (synced by legacyLevelStarsSync.ts), and signing in never pours the guest record into
- * an account.
+ * player's record is the account's (synced by legacyLevelStarsSync.ts).
+ *
+ * Two owner rules (Zac 2026-12-18):
+ *  - Stars are KEPT when a player resets progress. The reset's local effects are an explicit list of key bases
+ *    (legacyProgressionResetFlow.ts), this key is not on it (a test pins that), and the server reset only touches the
+ *    progression tables, never mazer_level_stars.
+ *  - On sign-in the guest (device) stars move to the account, best per level (moveGuestLevelStarsToAccount below): the
+ *    account's record is only ever raised, never lowered, and the guest slot is emptied once the account holds the result.
  *
  * One record per level: { stars, bestMoves, par }. Merge rule (here and in the SQL): the better record wins whole, under a
  * total order: more stars, then fewer moves, then the lower par. Keeping the record whole (not a per-field max) keeps the
@@ -100,6 +106,38 @@ export const mergeLevelStarsMaps = (
     }
   }
   return { map, changed };
+};
+
+/** The scope of a signed-out player's record. */
+export const LEVEL_STARS_GUEST_SCOPE = 'guest';
+
+/**
+ * Sign-in: move the guest's stars into the account's record, best per level (the same total order as every other merge, so
+ * an account star is never lowered and a re-run changes nothing). The guest record is emptied ONLY after the account
+ * record holds everything that was better, so a failed write leaves the stars on the guest side, never nowhere. Returns the
+ * levels the account gained or improved (empty when there was nothing to move, nothing better, or a write failed).
+ * `userScope` must be `user:<id>`; anything else moves nothing.
+ */
+export const moveGuestLevelStarsToAccount = (storage: LevelStarsStorage | null | undefined, userScope: string): readonly number[] => {
+  if (!storage || !userScope.startsWith('user:') || userScope.length === 'user:'.length) return [];
+  try {
+    const guestKey = levelStarsStorageKey(LEVEL_STARS_GUEST_SCOPE);
+    const guest = parseLevelStarsMap(storage.getItem(guestKey));
+    if (guest.size === 0) return [];
+    const account = createLevelStarsStore(storage, userScope);
+    const accountBefore = account.read();
+    const { map, changed } = mergeLevelStarsMaps(accountBefore, guest);
+    if (changed.length > 0) {
+      const key = levelStarsStorageKey(userScope);
+      storage.setItem(key, serializeLevelStarsMap(map));
+      // A write that did not stick (storage that swallows it) must not cost the guest its stars.
+      if (parseLevelStarsMap(storage.getItem(key)).size < map.size) return [];
+    }
+    storage.setItem(guestKey, serializeLevelStarsMap(new Map()));
+    return changed;
+  } catch {
+    return [];
+  }
 };
 
 export interface LevelStarsStore {

@@ -1,3 +1,4 @@
+import { LEVEL_STARS_STORAGE_PREFIX, levelStarsStorageKey, serializeLevelStarsMap } from '../../src/legacy-runtime/legacyLevelStarsStore';
 import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { describe, expect, test } from 'vitest';
@@ -112,7 +113,27 @@ describe('local effects plan', () => {
       expect(effect.keyBase).not.toMatch(/game-toggles|auth|account-sync|tutorial/);
       // Coins survive a reset on the device and on the account (server reset touches progression only).
       expect(effect.keyBase).not.toMatch(/coins/);
+      // Star ratings survive a reset too (Zac 2026-12-18): same rule, same pin.
+      expect(effect.keyBase).not.toMatch(/stars/);
+      expect(`${effect.keyBase}:`).not.toBe(LEVEL_STARS_STORAGE_PREFIX);
     }
+  });
+
+  test('stars are kept: a reset leaves the account and guest star records byte for byte', () => {
+    const accountKey = levelStarsStorageKey('user:abc');
+    const guestKey = levelStarsStorageKey('guest');
+    const accountText = serializeLevelStarsMap(new Map([[4, { stars: 3, bestMoves: 20, par: 19 }]]));
+    const guestText = serializeLevelStarsMap(new Map([[2, { stars: 1, bestMoves: 40, par: 10 }]]));
+    const store = new Map<string, string>([[accountKey, accountText], [guestKey, guestText]]);
+    const storage = {
+      removeItem: (key: string) => { store.delete(key); },
+      setItem: (key: string, value: string) => { store.set(key, value); }
+    };
+    expect(applyLegacyProgressionResetLocalEffects(storage, (base) => `${base}:user:abc`, NOW).ok).toBe(true);
+    // Same again for a guest reset (scope `guest`).
+    expect(applyLegacyProgressionResetLocalEffects(storage, (base) => `${base}:guest`, NOW).ok).toBe(true);
+    expect(store.get(accountKey)).toBe(accountText);
+    expect(store.get(guestKey)).toBe(guestText);
   });
 
   test('account sync (MAZER-ECON-002): a reset writes the replay time and leaves the coin ledger, coin sync record and seen-sync meta alone', () => {
