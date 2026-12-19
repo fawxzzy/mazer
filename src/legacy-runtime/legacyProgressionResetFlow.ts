@@ -131,6 +131,8 @@ export const LEGACY_PROGRESSION_RESET_LOCAL_EFFECTS = Object.freeze([
   // so the cards replay on every device of the account (D7, Zac 2026-12-17). FIRST_TIME_REPLAY_KEY_BASE in
   // legacyFirstTimeSync.ts (a test pins equality; v2, since builds from 2026-12-12 left a device-only v1 time behind).
   // Coins are NOT here: a reset never clears coins (device or account).
+  // Star ratings (mazer.stars.v1:<scope>) are NOT here either: a reset keeps every star, device and account (Zac 2026-12-18;
+  // a test pins that no key base here is the stars key).
   Object.freeze({ action: 'write-now' as const, keyBase: 'mazer.firsttime.replay.v2' })
 ]);
 

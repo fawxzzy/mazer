@@ -6,10 +6,10 @@ Rule: par must never count a move the player cannot make. The planner is an exac
 
 Failure Mode: a MenuScene method called every frame breaks the scene tests that drive `tick` on a fake prototype (`this.drawLegacyLevelStars is not a function`, 11 failures in `tests/scenes/menu-render-frame.test.ts`). Guard per-frame feature calls on the feature's own field (`if (this.levelStars)`), the same way the hazard gate layer is guarded; that also keeps flag-off frames free of the call.
 
-Decision: (1) Default off; the preview is `?stars=on`. (2) The server recomputes the rule and refuses a `stars` value that does not match `(bestMoves, par)` (22023); par is client-planned and stated as a limit. (3) No Guide or Mail update copy while the flag is off; the release check is `--silent`. (4) Stars survive a progression reset and a guest's stars are not merged into an account at sign-in: open questions for Zac, not built.
+Decision: (1) Default off; the preview is `?stars=on`. (2) The server recomputes the rule and refuses a `stars` value that does not match `(bestMoves, par)` (22023); par is client-planned and stated as a limit. (3) No Guide or Mail update copy while the flag is off; the release check is `--silent`. (4) Stars survive a progression reset and a guest's stars are not merged into an account at sign-in: open questions for Zac, decided 2026-12-18 (keep on reset; move guest stars to the account, best per level) and built in `2026-12-18-level-stars-keep-migrate.md`.
 
 Evidence: unit + source-contract tests (rule, flag, planner on hand boards and real L2-L200 boards, store, sync, presenter, client-SQL parity); pglite scratch run of the SQL proposal PASS (9/9 checks, rollback both ways, body md5 match). No SQL was applied, nothing ran against Supabase, nothing was checked on a real phone.
 
-Follow-up: PG17 scratch pair run + independent review + Zac's box on the apply sha256; guest-to-account stars merge; reset policy for stars.
+Follow-up: PG17 scratch pair run + independent review + Zac's box on the apply sha256; (guest-to-account stars merge and reset policy: done, see `2026-12-18-level-stars-keep-migrate.md`).
 
 Status: source change behind a default-off flag plus a proposed, unapplied SQL folder.

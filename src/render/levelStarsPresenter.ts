@@ -25,7 +25,7 @@ import {
   rateLevelRun,
   type LevelStarCount
 } from '../legacy-runtime/legacyLevelStars';
-import { createLevelStarsStore, isLevelStarsLevel, totalLevelStars, type LevelStarsStorage, type LevelStarsStore } from '../legacy-runtime/legacyLevelStarsStore';
+import { createLevelStarsStore, isLevelStarsLevel, moveGuestLevelStarsToAccount, totalLevelStars, type LevelStarsStorage, type LevelStarsStore } from '../legacy-runtime/legacyLevelStarsStore';
 import type { LegacyLevelStarsAccountSync } from '../legacy-runtime/legacyLevelStarsSync';
 import type { LegacyMazeSnapshot, LegacyPoint } from '../legacy-runtime/legacyMaze';
 import type { LevelStarsLineHandle, LevelStarsLineProps } from '../ui/stars/levelStarsLine';
@@ -111,6 +111,9 @@ export class LevelStarsPresenter {
       this.par = null;
     }
     if (this.store === null || this.store.scope !== input.scope) {
+      // Sign-in (Zac 2026-12-18): the guest's stars move to the account first, best per level, so the account store this
+      // presenter reads (and the sync pushes) already holds them. Idempotent: the guest record is empty afterwards.
+      moveGuestLevelStarsToAccount(input.storage, input.scope);
       this.store = createLevelStarsStore(input.storage, input.scope);
       this.sync = null;
       try {
