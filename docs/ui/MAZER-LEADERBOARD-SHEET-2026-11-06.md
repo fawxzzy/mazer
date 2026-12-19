@@ -27,22 +27,20 @@ Leaderboard                      title (shared createOverlayTitle)
 [ 57   YOU / qa-player    68 ]   pinned You row, always visible under the list (even outside the top N)
 ```
 
-- Header block (Zac's picks 1B + 2B, 2026-12-08; replaces the display-only `Endless` chip strip; layout corrected
-  2026-12-09 after a real-phone check: "title and description centred, a line on either side of the title, the online counter
-  above that"): everything is horizontally centred on the card. The selected mode (from `legacyLeaderboardModeTabs.ts`) is a letter-spaced uppercase mint eyebrow (bold 12 px, letter-spacing 2) sitting in the middle
-  of a 1 px rule (the pinned column header's stroke colour and alpha; equal-length lines each side, 12 px from the glyphs, both
-  dropped together if the title leaves under 16 px), with `Highest level reached` centred under it (muted 12 px). On a loaded
-  board the ONE `● N online` counter is centred in its own 14 px row ABOVE the eyebrow (global, never 0, repainted in place;
-  hidden on signed-out, gate, loading, empty and failure bodies; see `MAZER-ONLINE-COUNTER-2026-11-13.md`). The counter row is
-  part of the plan only when it can show, so the other bodies have no empty row; with it the gaps above and below the block are
-  8 px (not 12) so 320x568 keeps five list rows. Geometry: `legacyLeaderboardOverlayPlan.ts`, `legacyLeaderboardHeaderRule.ts`,
+- Header block (layout C "Menu X", Zac 2026-12-19; replaces the centred block of 2026-12-09): the title row carries the exit as an X
+  (the header Menu button's Beacon drawn open, hit area at least 44x44, same spot as the Menu button). Under the title: one
+  left-aligned underline tab (the selected mode, mint label with a mint indicator over a 1 px hairline), then the meaning line
+  (`Highest level reached`, muted 12 px) on its OWN row, with the ONE `● N online` counter on the right of that row (global,
+  never 0, repainted in place; hidden on signed-out, gate, loading, empty and failure bodies; see `MAZER-ONLINE-COUNTER-2026-11-13.md`).
+  The sheet always opens on the Level (Endless) tab (registry default; no tab memory). Names of 15+ letters end in `…` so the
+  level stays visible at 320 (`legacyLeaderboardNameFit.ts`). Geometry: `legacyLeaderboardOverlayPlan.ts`,
   `render/leaderboardSheetHeaderView.ts`.
 - Top N = 50 in one request (`LEGACY_LEADERBOARD_TOP_N`, RPC cap is 100); no pager, no offset state.
 - Vocabulary: columns `#` (position, a plain number), `PLAYER`, `LEVEL` (standing = level); empty state `No scores yet`; row labels `Position N` (2026-11-26: the word rank is gone from this sheet). The letter rank (E..S)
   still has no player surface (see `legacy-rank-vocabulary-guard.test.ts`); the unresolved "Rank vs Place" naming (audit G6) is
   an owner decision, the column follows the brief.
-- Exit: the primary `Back to menu` row, Escape (`handleBackAction`) and a tap on the dimmed scrim outside the card
-  (`handleOverlayScrimPointerDown`, now for `options` and `leaderboard`). No X, no back arrow. Menu context only: the
+- Exit: the X in the header (accessible name `Back to menu`), Escape (`handleBackAction`) and a tap on the dimmed scrim outside the
+  card (`handleOverlayScrimPointerDown`, now for `options` and `leaderboard`). No Back row. Menu context only: the
   leaderboard is still not reachable from pause.
 - Static apart from the online counter: loading is a static skeleton plus a status line. The counter's dot pulses and the
   counter fades in and out; both are steady/instant under Reduce Motion (2026-12-08).

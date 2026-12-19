@@ -3,9 +3,8 @@
  *
  * The online count used to be a header counter left of the title, then (2026-12-03) the last row of the main-menu
  * dropdown. Zac's 2026-12-08 picks (1B + 2B) moved it to the Leaderboard sheet: ONE "<dot> <n> online" counter in the
- * sheet's header block with the "ENDLESS" mode eyebrow and "Highest level reached" under it. Corrected 2026-12-09 after his
- * real-phone check: all three are horizontally centred, the eyebrow sits between two equal hairlines, and the counter is
- * in its own row ABOVE the eyebrow. For each layout, on the real rendered canvas with the synthetic authenticated QA fixture and the top-3
+ * sheet's header block with the "ENDLESS" mode eyebrow and "Highest level reached" under it. Layout C (2026-12-19): the tab is left aligned over a hairline,
+ * the description is on its own row under it, and the counter is on the right of that row. For each layout, on the real rendered canvas with the synthetic authenticated QA fixture and the top-3
  * leaderboard fixture (no network, no live account):
  *   1. no "Welcome" text and no `header-identity` label exists;
  *   2. header controls (L6, Menu A): the one Menu button sits right of the title, and the retired settings, profile
@@ -103,21 +102,21 @@ const glyphs = (text, trailing = 0) => ({ left: text.box.left + TEXT_PAD_X, righ
 const centreOf = (span) => (span.left + span.right) / 2;
 // The counter group is dot (8) + gap (7) + number + gap (4) + word; it starts 15 px left of the number's glyphs.
 const counterSpan = (header) => ({ left: header.number.box.left + TEXT_PAD_X - 15, right: header.word.box.right - TEXT_PAD_X });
+// Layout C (2026-12-19): a left-aligned tab, the meaning line under it on its own row, the counter on the right of that row.
 const assertCentred = (name, header, viewport) => {
-  assert(header.rules && header.rules.left && header.rules.right, `${name}: the title rules are missing: ${JSON.stringify(header.rules)}`);
-  const { left: leftRule, right: rightRule } = header.rules;
-  const sheetCentre = (leftRule.x1 + rightRule.x2) / 2;
-  const eyebrow = glyphs(header.eyebrow, 2);
-  assert(Math.abs(centreOf(eyebrow) - sheetCentre) <= 1, `${name}: the title is not centred (${centreOf(eyebrow)} vs ${sheetCentre})`);
-  assert(Math.abs(centreOf(glyphs(header.caption)) - sheetCentre) <= 1, `${name}: the description is not centred`);
-  assert(Math.abs((leftRule.x2 - leftRule.x1) - (rightRule.x2 - rightRule.x1)) <= 1, `${name}: the two title rules differ in length: ${JSON.stringify(header.rules)}`);
-  assert(Math.abs((eyebrow.left - leftRule.x2) - 12) <= 1.5 && Math.abs((rightRule.x1 - eyebrow.right) - 12) <= 1.5, `${name}: a rule is not 12 px from the title glyphs`);
-  assert(leftRule.x1 >= 0 && rightRule.x2 <= viewport.width, `${name}: a rule leaves the viewport`);
+  const hair = header.rules;
+  assert(hair && typeof hair.left === 'number' && typeof hair.right === 'number', `${name}: the tab hairline is missing: ${JSON.stringify(hair)}`);
+  const tab = glyphs(header.eyebrow, 2);
+  const caption = glyphs(header.caption);
+  assert(tab.left >= hair.left - 1 && tab.left <= hair.left + 24, `${name}: the tab is not left aligned on the card (${tab.left} vs ${hair.left})`);
+  assert(caption.left >= hair.left - 1 && caption.left <= hair.left + 24, `${name}: the description is not left aligned on the card`);
+  assert(header.caption.box.centerY > header.eyebrow.box.centerY, `${name}: the description is not on its own row under the tab`);
+  assert(hair.left >= 0 && hair.right <= viewport.width, `${name}: the hairline leaves the viewport`);
   if (header.number !== null && header.word !== null) {
     const counter = counterSpan(header);
-    assert(Math.abs(centreOf(counter) - sheetCentre) <= 1.5, `${name}: the counter is not centred (${centreOf(counter)} vs ${sheetCentre})`);
-    assert(counter.left >= leftRule.x1 && counter.right <= rightRule.x2, `${name}: the counter leaves the sheet`);
-    assert(header.number.box.centerY < header.eyebrow.box.centerY - 8, `${name}: the counter is not above the title`);
+    assert(counter.right <= hair.right + 6 && counter.left >= hair.left + ((hair.right - hair.left) / 2), `${name}: the counter is not on the right of the description row ${JSON.stringify({ counter, hair })}`);
+    assert(Math.abs(header.number.box.centerY - header.caption.box.centerY) <= 3, `${name}: the counter is not on the description row`);
+    assert(header.number.box.centerY > header.eyebrow.box.centerY, `${name}: the counter is not under the tab`);
   }
 };
 
@@ -231,8 +230,7 @@ const main = async () => {
         assert.equal(sheet.onlineWords, 1, `${name}: expected exactly one "online" text on the sheet, saw ${sheet.onlineWords}`);
         assert(sheet.word.box.right - TEXT_PAD_X <= viewport.width, `${name}: the counter ends outside the viewport`);
         assertCentred(name, sheet, viewport);
-        assert(sheet.caption.box.centerY > sheet.eyebrow.box.centerY, `${name}: the description is not under the title`);
-        await page.screenshot({ path: join(output, `${name}-leaderboard-7.png`) });
+                await page.screenshot({ path: join(output, `${name}-leaderboard-7.png`) });
 
         // 6: a count change repaints in place (same text object, no rebuild).
         assert(await tagCounterNumber(page), `${name}: no counter number object to tag`);
@@ -247,11 +245,11 @@ const main = async () => {
         await page.evaluate(() => window.__MAZER_QA__.setPresenceCount(undefined));
         const released = await waitFor(() => readSheetHeader(page), (s) => s.number === null && s.word === null, `${name}: the counter hidden after release`);
         assert.equal(released.eyebrow?.text, 'ENDLESS', `${name}: the eyebrow left with the counter`);
-        assert(released.rules?.left && released.rules?.right, `${name}: the title rules left with the counter`);
+        assert(typeof released.rules?.left === 'number', `${name}: the tab hairline left with the counter`);
         assertCentred(name, released, viewport);
         assert.equal(released.onlineWords, 0, `${name}: an online text is still visible after release`);
         report.checks.push({ name, rows: rows.map((row) => row.text), counter: `${sheet.number.text} ${sheet.word.text}`, passed: true });
-        process.stdout.write(`PASS ${name}: no counter on the main screen or in the dropdown (${expectedRows.join(' / ')}); Leaderboard header centred (ENDLESS between equal rules, one "7 online" above), in-place "1.2k", hidden on release\n`);
+        process.stdout.write(`PASS ${name}: no counter on the main screen or in the dropdown (${expectedRows.join(' / ')}); Leaderboard header layout C (left ENDLESS tab, description row with one "7 online" at its right), in-place "1.2k", hidden on release\n`);
       } finally { await context.close(); }
     }
     report.passed = true;

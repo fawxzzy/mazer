@@ -1,16 +1,13 @@
 /**
- * Phaser view of the Leaderboard sheet's header block (owner correction 2026-12-09 on the 2026-12-08 picks 1B + 2B):
+ * Phaser view of the Leaderboard sheet's header block (layout C "Menu X", owner pick 2026-12-19):
  *
- *                 ● 12 online
- *        ------------ ENDLESS ------------
- *              Highest level reached
+ *   Leaderboard                         [X]   (title row; the X is drawn by the scene)
+ *   LEVEL                                      (left underline tab: mint label, mint indicator, 1 px hairline)
+ *   -----------------------------------
+ *   Highest level reached          ● 12 online (meaning line on its own row; counter on the right)
  *
- * Everything is horizontally CENTRED on the card. The mode name is a letter-spaced uppercase mint eyebrow (bold 12 px,
- * letter-spacing 2) with a hairline on each side (same 1 px stroke, colour and alpha as the pinned column header's
- * rule, equal lengths); the muted 12 px line sits under it. Plain text and lines only: no pill, chip or underline, so
- * nothing looks tappable. The ONE online counter (dot, bold number, "online") is centred in its own row ABOVE the
- * eyebrow. Geometry comes from the plan (legacyLeaderboardOverlayPlan.ts), the rule geometry (legacyLeaderboardHeaderRule.ts)
- * and the counter's pure layout (legacyLeaderboardOnlineCounter.ts); this module only creates and repaints the objects.
+ * Geometry comes from the plan (legacyLeaderboardOverlayPlan.ts) and the counter's pure layout
+ * (legacyLeaderboardOnlineCounter.ts); this module only creates and repaints the objects.
  *
  * The counter repaints IN PLACE from the presence tick (`refresh`); the scene never rebuilds the sheet for a count step.
  */
@@ -21,9 +18,8 @@ import {
   layoutLegacyLeaderboardOnlineCounter,
   resolveLegacyLeaderboardOnlineDisplay
 } from '../legacy-runtime/legacyLeaderboardOnlineCounter';
-import type { LegacyLeaderboardOverlayPlan } from '../legacy-runtime/legacyLeaderboardOverlayPlan';
+import { LEGACY_LEADERBOARD_SHEET_SIZES, type LegacyLeaderboardOverlayPlan } from '../legacy-runtime/legacyLeaderboardOverlayPlan';
 import { resolveLegacyPresenceDotAlpha } from '../legacy-runtime/legacyPresenceCounterLayout';
-import { layoutLegacyLeaderboardHeaderRule, titleCenterShift } from '../legacy-runtime/legacyLeaderboardHeaderRule';
 import type { PresenceDisplayFrame } from '../legacy-runtime/legacyPresenceDisplay';
 import { drawPresenceDot } from './presenceCounterView';
 
@@ -59,36 +55,28 @@ export interface LeaderboardSheetHeaderColors {
   readonly ruleAlpha: number;
 }
 
-/** Paints the centred eyebrow with a rule on each side and its meaning line (display-only). */
+/**
+ * Paints the underline tab strip and the left-aligned meaning line (display-only text; the strip is a hairline with the
+ * selected tab's mint indicator on it). Static: nothing here animates, so Reduce Motion needs no branch.
+ */
 export const paintLeaderboardModeHeader = (
   host: LeaderboardSheetHeaderHost,
   header: NonNullable<LegacyLeaderboardOverlayPlan['modeHeader']>,
   colors: LeaderboardSheetHeaderColors
 ): { caption: Phaser.GameObjects.Text; eyebrow: Phaser.GameObjects.Text; rules: Phaser.GameObjects.Graphics } => {
-  const { eyebrow: e, caption: c, rule: r } = header;
-  // Phaser adds a letter-spacing step after the last glyph too: shift the text right by half of it so the GLYPHS are centred.
-  const eyebrow = host.addText(e.centerX + titleCenterShift(e.letterSpacing), e.centerY, e.text, colors.eyebrow, e.fontSize, 0.5, e.maxWidth, { bold: true });
-  eyebrow.setLetterSpacing(e.letterSpacing);
+  const { eyebrow: e, caption: c, rule: r, tabItem } = header;
+  const eyebrow = host.addText(e.centerX, e.centerY, e.text, colors.eyebrow, e.fontSize, 0.5, e.maxWidth, { bold: true });
   eyebrow.setName('leaderboard-mode-eyebrow');
-  const caption = host.addText(c.centerX, c.centerY, c.text, colors.caption, c.fontSize, 0.5, c.maxWidth);
+  const caption = host.addText(c.left, c.centerY, c.text, colors.caption, c.fontSize, 0, c.maxWidth);
   caption.setName('leaderboard-mode-caption');
-  // Measure after letter-spacing (and any fit-to-width shrink) so the rules hug the real glyphs.
-  const glyphWidth = Math.max(0, eyebrow.width - (host.textPadX * 2) - e.letterSpacing);
-  const layout = layoutLegacyLeaderboardHeaderRule({
-    glyphWidth,
-    gap: r.gap,
-    left: r.left,
-    minLength: r.minLength,
-    right: r.right
-  });
   const rules = host.addGraphics().setName('leaderboard-mode-rules');
   rules.lineStyle(1, colors.rule, colors.ruleAlpha);
-  for (const line of [layout.leftRule, layout.rightRule]) {
-    if (line !== null) {
-      rules.lineBetween(line.x1, r.centerY, line.x2, r.centerY);
-    }
-  }
-  rules.setData('rules', { left: layout.leftRule, right: layout.rightRule, y: r.centerY });
+  rules.lineBetween(r.left, r.centerY, r.right, r.centerY);
+  const inset = LEGACY_LEADERBOARD_SHEET_SIZES.tabIndicatorInset;
+  const thick = LEGACY_LEADERBOARD_SHEET_SIZES.tabIndicatorThickness;
+  rules.fillStyle(colors.eyebrow, 1);
+  rules.fillRoundedRect(tabItem.left + inset, tabItem.top + tabItem.height - thick, Math.max(1, tabItem.width - (inset * 2)), thick, thick / 2);
+  rules.setData('rules', { y: r.centerY, left: r.left, right: r.right });
   return { caption, eyebrow, rules };
 };
 

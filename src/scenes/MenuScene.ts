@@ -720,6 +720,7 @@ import {
   type LegacyLeaderboardViewModel,
   type LegacyLeaderboardViewState
 } from '../legacy-runtime/legacyLeaderboardView';
+import { fitLegacyLeaderboardEllipsis } from '../legacy-runtime/legacyLeaderboardNameFit';
 import { readLegacyLeaderboardFixtureShape } from '../legacy-runtime/legacyLeaderboardFixture';
 import {
   LEGACY_ACCOUNT_STATUS_COLORS,
@@ -13505,7 +13506,7 @@ export class MenuScene extends Phaser.Scene {
     fontSize: number,
     originX: number,
     maxWidth: number,
-    options: { alpha?: number; bold?: boolean; mask?: Phaser.Display.Masks.GeometryMask | null } = {}
+    options: { alpha?: number; bold?: boolean; ellipsis?: boolean; mask?: Phaser.Display.Masks.GeometryMask | null } = {}
   ): Phaser.GameObjects.Text {
     const pad = 8;
     const compensatedX = originX === 0 ? x - pad : originX === 1 ? x + pad : x;
@@ -13520,6 +13521,14 @@ export class MenuScene extends Phaser.Scene {
       fontSize,
       Math.min(fontSize, 11)
     ).setOrigin(originX, 0.5).setAlpha(options.alpha ?? 1);
+    // A name that still overflows at the minimum font ends in an ellipsis (the score column stays visible).
+    if (options.ellipsis === true && label.width > maxWidth + (pad * 2)) {
+      const fit = fitLegacyLeaderboardEllipsis(text, (candidate) => {
+        label.setText(candidate);
+        return label.width - (pad * 2);
+      }, maxWidth);
+      label.setText(fit);
+    }
     if (options.mask) {
       label.setMask(options.mask);
     }
@@ -13619,31 +13628,22 @@ export class MenuScene extends Phaser.Scene {
 
   private buildLeaderboardOverlay(): void {
     const view = buildLegacyLeaderboardViewModel(this.resolveLegacyLeaderboardViewState());
+    const headerControl = this.resolveLegacyLeaderboardHeaderControl();
     const plan = buildLegacyLeaderboardOverlayPlan(
       view,
       this.layout.width,
       this.layout.height,
       readMazerViewportGeometry().safeArea,
       {
-        measureBodyLines: (text, maxWidth, fontSize) => this.measureLegacySheetWrappedLines(text, maxWidth, fontSize)
+        headerControl,        measureBodyLines: (text, maxWidth, fontSize) => this.measureLegacySheetWrappedLines(text, maxWidth, fontSize)
       }
     );
-    // Exit: no X, no back arrow. The primary top row (same row as Settings'
-    // Back to menu), Escape (handleBackAction) and a tap on the scrim outside
-    // the card (handleOverlayScrimPointerDown) all close the sheet.
+    // Exit (layout C "Menu X", Zac 2026-12-19): the header Menu button turns into an X and closes the sheet; Escape
+    // (handleBackAction) and a tap on the scrim outside the card close it too. There is no Back to menu row.
     this.overlayScrimCloseBounds = createVisualRect(plan.card.left, plan.card.top, plan.card.width, plan.card.height);
     this.drawLegacySheetCard(plan.card);
     this.createOverlayTitle(plan.title.text, plan.title.centerY);
-    this.uiButtons.push(this.createLegacyAuthActionButton(
-      plan.exit.left + (plan.exit.width / 2),
-      plan.exit.top + (plan.exit.height / 2),
-      plan.exit.width,
-      plan.exit.height,
-      plan.exitLabel,
-      () => this.handleBackAction(),
-      // MAZER-UI-099: one primary per surface. A state action (Retry / Sign in) takes the primary slot.
-      plan.stateBlock?.action != null ? 'secondary' : 'primary'
-    ));
+    this.uiButtons.push(this.createLegacyLeaderboardExitX(plan.exit, headerControl, plan.exitLabel));
 
     // Header block (corrected 2026-12-09): online counter row, ENDLESS between two rules, meaning line, all centred (render module).
     this.leaderboardOnlineCounter = null;
@@ -13684,6 +13684,50 @@ export class MenuScene extends Phaser.Scene {
     if (plan.stateBlock !== null) {
       this.paintLegacyLeaderboardState(plan.stateBlock);
     }
+  }
+
+  // The header Menu button's frame (the same one the closed menu draws); the open leaderboard draws it as an X.
+  private resolveLegacyLeaderboardHeaderControl(): { height: number; left: number; top: number; width: number } {
+    return resolveLegacyHeaderControlFrame({
+      height: this.layout.height,
+      hudHeight: this.layout.lanes.hud?.height ?? 64,
+      hudTop: this.layout.lanes.hud?.top ?? 0,
+      placement: 'trailing',
+      safeArea: this.layout.headerSafeInset,
+      sizeScale: this.layout.headerIconScale,
+      width: this.layout.width
+    });
+  }
+
+  private createLegacyLeaderboardExitX(
+    hit: { height: number; left: number; top: number; width: number },
+    frame: { height: number; left: number; top: number; width: number },
+    text: string
+  ): UiButton {
+    const chrome = this.add.graphics().setDepth(6);
+    // Static Beacon, open as an X (progress 1); the ring is held still, so Reduce Motion needs no branch.
+    drawMenuToggle(chrome, frame.left + (frame.width / 2), frame.top + (frame.height / 2), Math.min(frame.width, frame.height), 1, themeIconColor(MENU_DROPDOWN_ACCENT));
+    const x = hit.left + (hit.width / 2);
+    const y = hit.top + (hit.height / 2);
+    const background = this.add.rectangle(x, y, hit.width, hit.height, 0, 0.001).setDepth(7);
+    background.setInteractive({ useHandCursor: true });
+    background.on('pointerdown', () => this.handleBackAction());
+    const label = this.add.text(x, y, '', { fontSize: '1px' }).setVisible(false);
+    this.uiTexts.push(label);
+    return {
+      background,
+      bounds: createVisualRect(hit.left, hit.top, hit.width, hit.height),
+      iconOnly: true,
+      label,
+      semanticAction: 'Back to menu',
+      setActive: () => undefined,
+      text,
+      destroy: () => {
+        chrome.destroy();
+        background.destroy();
+        label.destroy();
+      }
+    };
   }
 
   private resolveLegacyLeaderboardHeaderHost(): LeaderboardSheetHeaderHost {
@@ -13809,6 +13853,7 @@ export class MenuScene extends Phaser.Scene {
       });
       this.addLegacyLeaderboardText(rect.left + row.nameLeft, centerY, model.usernameText, nameColor, 15, 0, row.nameMaxWidth, {
         bold: model.emphasized || model.isOwn,
+        ellipsis: true,
         mask
       });
       this.addLegacyLeaderboardText(rect.left + row.levelRight, centerY, model.levelText, nameColor, 15, 1, row.levelMaxWidth, {
@@ -13833,7 +13878,7 @@ export class MenuScene extends Phaser.Scene {
     this.addLegacyLeaderboardText(rect.left + self.rankCenterX, centerY, model.rankText, material.rail.mint, 19, 0.5, 52, { bold: true });
     if (model.usernameText !== null) {
       // Username only, vertically centred in the pinned row. Renames live on the account screen.
-      this.addLegacyLeaderboardText(rect.left + self.nameLeft, centerY, model.usernameText, material.rail.white, 15, 0, self.nameMaxWidth, { bold: true });
+      this.addLegacyLeaderboardText(rect.left + self.nameLeft, centerY, model.usernameText, material.rail.white, 15, 0, self.nameMaxWidth, { bold: true, ellipsis: true });
     }
     this.addLegacyLeaderboardText(rect.left + self.levelRight, centerY, model.levelText, material.rail.mint, 19, 1, self.levelMaxWidth, { bold: true });
   }
