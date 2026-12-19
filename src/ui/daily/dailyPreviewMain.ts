@@ -1,7 +1,7 @@
 import '../../styles/base.css';
 import '../dom/primitives.css';
 import './dailyScreen.css';
-import { buildDailyMaze, dailySizeForDate, dailyHasSwitch, dailyWeekday } from '../../legacy-runtime/dailyMazeCore';
+import { buildDailyMaze, dailySizeForDate, dailySwitchCountForDate, dailyWeekday } from '../../legacy-runtime/dailyMazeCore';
 import { createDailyScreen, type DailyBoardRow, type DailyLook } from './dailyScreen';
 import { dailyShareGrid, dailyShareText } from './dailyShare';
 
@@ -30,7 +30,7 @@ const model = {
   dateLabel: dateKey,
   weekdayLabel: WEEKDAYS[dailyWeekday(dateKey)] as string,
   size: dailySizeForDate(dateKey),
-  hasSwitch: dailyHasSwitch(dateKey),
+  hasSwitch: dailySwitchCountForDate(dateKey) > 0,
   resetsInMs: 5 * 3_600_000 + 12 * 60_000,
   streak: 3,
   view: viewParam === 'start' ? ('start' as const) : ('results' as const),
