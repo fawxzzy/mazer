@@ -4,7 +4,9 @@ Process: `docs/ops/MAZER-SQL-CHANGE-PROCESS.md`. Nothing here has touched the li
 never deployed. The apply needs Zac's box on the exact `apply.sql` sha256 below, after the open items in the checklist.
 Design and core contract: `docs/ops/MAZER-DAILY-MAZE.md` (PR 1, `src/legacy-runtime/dailyMazeCore.ts`).
 Revised 2026-12-19 after the independent review (verdict HOLD); every finding that was not a Zac decision is fixed and
-re-tested below. The two Zac decisions are under **OPEN decisions**.
+re-tested below. The two Zac decisions are under **OPEN decisions**. Revised again 2026-12-19 (review round 2, PR
+#872 findings): settled days read their frozen ranks (P2-1), the settle runs in capped, resumable batches (P2-2), the
+streak locks the previous day (P3-3) and a row-lock wait during the settle skips the day instead of failing (P3-4).
 
 ## What and why
 
@@ -21,7 +23,7 @@ ties); the server replays the submitted move list before it accepts a finish; ev
   `rank_final` and `rank_settled`. RLS on, no policy.
 - `mazer.mazer_daily_bad_words`: EMPTY on purpose (see Needs Zac). A public name containing a listed word, after
   lower-casing, stripping non `a-z0-9` and folding leet digits `0 1 3 4 5 7` to `o i e a s t`, shows as `Player xxxx`.
-- 9 functions, all `security definer`, `search_path` empty, `lock_timeout 3s`:
+- 9 functions, all `security definer`, `search_path` empty, `lock_timeout 3s` (1s in `mazer_daily_state_v1`):
   - owner-only helpers: `mazer_daily_today_v1`, `mazer_daily_public_name_v1`, `mazer_daily_ranked_v1(day)`,
     `mazer_daily_outcome_v1(uuid, date)` (the stored outcome of one try, in the record RPC's answer shape).
   - `mazer_daily_start_v1(uuid, date, int)` (authenticated): binds to `auth.uid()` (`28000` on a mismatch); a wrong day
@@ -33,16 +35,23 @@ ties); the server replays the submitted move list before it accepts a finish; ev
     `moves * 40 ms`, or a failed replay is `rejected` with a reason; a finish gets 10 coins plus the streak bonus.
     Idempotent: a second record for the same try changes nothing and returns the stored outcome. A finish of day D
     after midnight also re-counts an already finished day D+1 (streak fix-up), so finish order never changes a streak.
+    It locks the day D-1 row `for update` before it reads the previous streak, so D-1 and D recorded at the same time
+    cannot both miss each other. No lock cycle: a record of D locks D, then D-1, and only while D is `started`; the
+    fix-up of a record of D-1 touches D only when D is already `finished`, and then D's record never locks D-1.
   - `mazer_daily_leaderboard_v1(date)` (anon + authenticated): top 100 finishers with masked public names (no raw
-    username, no user id), population, `final` once the day is 27 h 10 min old, and the caller's own row
-    (status, rank, whether they have a username). A future day raises `22023`.
-  - `mazer_daily_state_v1(uuid)` (authenticated): settles every closed, not yet settled day for ALL its finishers in one
-    transaction under a per-day advisory lock, then returns today's status, the streak and the caller's `coinsTotal`.
-    Today is never settled.
+    username, no user id), population, `final` once the day is 27 h 10 min old, `settled` once every finisher of the
+    day is frozen, and the caller's own row (status, rank, whether they have a username). A future day raises `22023`.
+    Frozen rows show their stored `rank_final` (never recomputed); unfrozen rows rank after the day's highest frozen rank.
+  - `mazer_daily_state_v1(uuid)` (authenticated): freezes the closed, not yet settled days this account finished, for
+    ALL their finishers, in rank order, at most 2000 rows and 1500 ms per call, under a per-day advisory lock (the next
+    call by any finisher continues). Then returns today's status, the streak and the caller's `coinsTotal`. Today is
+    never settled.
 - Ranking population: finished tries whose account was ELIGIBLE WHEN THE FINISH WAS STORED (had a username, not
   `leaderboard_hidden`; column `rank_eligible`) and is not hidden now. A username added later never ranks that try, so
   the unsettled order cannot shift by a late username; a rename changes only the shown name; an owner hide removes the
-  account from a day that is not settled yet. Order: `server_ms`, moves, `finished_at`, `user_id`.
+  account from a day that is not settled yet. Order: `server_ms`, moves, `finished_at`, `user_id`. Once a row is frozen
+  its rank never moves: an account hidden after the freeze keeps its rank and paid coins but leaves the public list, so
+  its rank is a gap in the shown ranks (`finishers` still counts it).
 - Daily coins live in these rows, NOT in the live coin ledger (`mazer_coin_*` only accepts amount 1 per level id); the
   client adds `coinsTotal` to its balance (PR 3).
 - `edge-function/mazer-daily-submit/`: Deno source, NOT deployed. `verify_jwt` on; the account comes from the token
@@ -67,12 +76,17 @@ ties); the server replays the submitted move list before it accepts a finish; ev
 
 ## Hashes (sha256 of the committed bytes)
 
-- apply.sql `b62be2170057584b06d660d454accf39061dec928e054b88c3b2767c17158d58`
-- rollback.sql `464b9021ccb0c651a41aeda4f0f91d2b961d2142a4b6253496cbd9a33653b87d`
+- apply.sql `97ef9192e15c254663cdbd75c3ff18970184c2fb2556e5a27ad85653fea01543`
+- rollback.sql `464b9021ccb0c651a41aeda4f0f91d2b961d2142a4b6253496cbd9a33653b87d` (UNCHANGED since PR #872: review
+  round 2 changed only function bodies and added two partial indexes on `mazer_daily_attempts`; the indexes go with
+  that table when it is dropped, or stay with it when rollback keeps a non-empty table, the intended keep-rows path;
+  `run-pg17-pair.txt` and `run-pg17-extra.txt` re-ran it against the new apply)
 
-SUPERSEDED (draft of 2026-12-18, before the review fixes; never approve or apply these):
-apply.sql `a3edc2c37f2e3e3718d5e6f4b5ba61dbedea853b8b5385729c62dda5198cc91b`,
-rollback.sql `5df62a5997f14096d3de6dfb068d4f1537f22311e2fc6667d5b407be885d5208`.
+SUPERSEDED (never approve or apply these):
+- apply.sql `b62be2170057584b06d660d454accf39061dec928e054b88c3b2767c17158d58` (PR #872, before review round 2).
+- draft of 2026-12-18, before the first review fixes: apply.sql
+  `a3edc2c37f2e3e3718d5e6f4b5ba61dbedea853b8b5385729c62dda5198cc91b`, rollback.sql
+  `5df62a5997f14096d3de6dfb068d4f1537f22311e2fc6667d5b407be885d5208`.
 
 No function-body md5 pin: every object is new, there is no live body to compare before the apply.
 Verify from the repo root: `node docs/ops/sql-proposals/mazer-daily-maze-20261218/scratch-test/make-sums.mjs --check`.
@@ -87,11 +101,11 @@ C:\ATLAS\tmp> --port <free port>`. Every log ends with a `SECTION <name>: PASS|F
 | Log | sha256 headers | Result |
 |---|---|---|
 | `run-pg17-pair.txt` | HASH (7 files) | 7 PASS: apply clean, catalog changed, check passes, re-apply refused by its guard, rollback clean, catalog after rollback equals before |
-| `run-pg17-check.txt` | HASH (6 files) | 52 CHECK_PASS: privileges, start / second start / shared salt, wrong day / version / account write nothing, server clock ranked over the client time, streak coins and fix-ups, idempotent record, late, implausible time, leaderboard order / population / masked name / no raw name or id, `rank_eligible`, hidden later, 121 finishers cap at 100, settle pays the bands and freezes every finisher once, today never settled, settle idempotent, `authenticated` denied on tables and service RPCs |
+| `run-pg17-check.txt` | HASH (6 files) | 58 CHECK_PASS: privileges, start / second start / shared salt, wrong day / version / account write nothing, server clock ranked over the client time, streak coins and fix-ups, idempotent record, late, implausible time, leaderboard order / population / masked name / no raw name or id, `rank_eligible`, hidden later, 121 finishers cap at 100, settle pays the bands and freezes every finisher once, today never settled, settle idempotent, a hide AFTER the settle keeps the frozen ranks (the hidden row leaves the list, the next shows its frozen rank 3, `finishers` 121, `settled` true, the self view keeps rank 2), `authenticated` denied on tables and service RPCs |
 | `run-pg17-extra.txt` | HASH (6 files) | 4 PASS: rollback with rows keeps the attempts and salts tables, drops the empty bad-word table and all 9 functions; a second rollback is idempotent |
 | `run-pg17-aborts.txt` | HASH (5 files) | 14 PASS: 4 preflight refusals, 4 postcondition mutants abort before commit, widened default privileges leak nothing |
-| `run-pg17-mutants.txt` | HASH (6 files) | 4 PASS: `check.sql` catches a changed rank band, a removed `rank_eligible` condition, a removed streak fix-up and a removed streak cap |
-| `run-pg17-concurrency.txt` | HASH (5 files) | 11 PASS, see Concurrency and cost |
+| `run-pg17-mutants.txt` | HASH (6 files) | 6 PASS: `check.sql` catches a changed rank band, a removed `rank_eligible` condition, a removed streak fix-up, a removed streak cap, frozen ranks recomputed live among not-hidden rows, and hidden-now frozen rows kept on the public list |
+| `run-pg17-concurrency.txt` | HASH (5 files) | 22 PASS: batched settle (A), advisory-lock skip (B), row-lock skip (B2), 26000 finishers + hide between batches + timeout probe (C), streak race both orders + mutant (D), record retry race, 8 starts; see Concurrency and cost |
 | `run-pg17-e2e.txt` | HASH (8 files) | 13 PASS: verified finish timed by the DB clock, retry answered with 1 RPC, fingerprint 422 kept, empty 422, wall bump rejected, no-username unranked, time-implausible, 413, 401, 409, anon board shows only the ranked player |
 | `SHA256SUMS.txt` | no hash (it is the hash list) | `make-sums.mjs --check` OK |
 | `README.md` | no log header (written last; hashed only in `SHA256SUMS.txt`) | - |
@@ -109,14 +123,35 @@ routes the test builds from the day's maze, not recorded human play.
 - **Before (superseded draft):** the settle joined the day's rows with `mazer_daily_ranked_v1(day)`. A new day has no
   planner statistics, the join became a nested loop: EXPLAIN ANALYZE 12.6 s for 6000 finishers (35,994,000 rows removed
   by the join filter). This number is a scratch measurement made during the fix, not in the logs.
-- **After:** a loop over `mazer_daily_ranked_v1` with one primary-key update per ranked row, then one single-table update
-  for the rest. Cold statistics, 6002 finishers: 1688 ms in part A, 1833 ms in the cost probe (about 0.3 ms per
-  finisher, linear); a second call on the settled day 0.73 ms. Considered and not chosen: the set-based update with a
-  function-level `set enable_nestloop = off` measured 76 ms, but its speed still depends on the plan.
-- Two sessions settling the same day: no deadlock, no lock timeout; the second waits on the advisory lock and then
-  sees the settled day.
-- `lock_timeout 3s` also bounds the advisory lock wait: a waiter past 3 s skips the unsettled day and returns ok
-  (3069 ms, without those rank coins); its next call sees them (+30).
+- **First fix (PR #872):** a loop over `mazer_daily_ranked_v1` with one primary-key update per ranked row, then one
+  single-table update for the rest. Cold statistics, 6002 finishers: 1688 ms (about 0.28 ms per finisher, linear).
+  Considered and not chosen: the set-based update with a function-level `set enable_nestloop = off` measured 76 ms,
+  but its speed still depends on the plan.
+- **Why a cap (review round 2, P2-2):** the RPC is ONE statement under the caller's `statement_timeout`. Live
+  `authenticator` rolconfig is `statement_timeout=8s, lock_timeout=8s` (read 2026-11-26,
+  `docs/ops/sql-proposals/mazer-help-requests-20261126/preimage/c_help_v1.json`). The `anon` / `authenticated`
+  rolconfig is **UNVERIFIED** (Supabase docs give anon 3s, authenticated 8s; add the read to the live preimage below).
+  A function-level `statement_timeout` does NOT extend the running statement (part C probe: a function set to 60s
+  still fails under a 1s session timeout). An uncapped single call is linear in the day's finishers: about 4.7 s at
+  this run's 0.18 ms per row, about 7.3 s at the earlier 0.28 ms per row, for 26000 finishers, so a big day fails
+  every call and never settles. Production hardware speed is not measured.
+- **Now:** each `mazer_daily_state_v1` call freezes at most `c_settle_max_rows` = 2000 rows and starts no new day after
+  `c_settle_max_ms` = 1500 ms, in rank order; the next call by any finisher of that day continues (resumable, a part
+  frozen day ranks the rest after its highest frozen rank). Rank coins go only to ranks 1..100, which the first batch
+  of a day always freezes; a finisher further down sees `rank_final` once a later call reaches its row.
+- Measured (`run-pg17-concurrency.txt`, cold statistics): 6002 finishers, first batch of 2000 in 357 ms, the day done
+  in 4 calls, ranks 1..6002 each given once, top 100 paid. 26000 finishers: 13 calls of 253-369 ms (max 369 ms, every
+  call ok under an 8s statement_timeout), ranks 1..25999 each once; a hide between batches keeps the frozen rank 1500,
+  drops the not yet frozen account and moves the next one up; the board says `settled` with top 100 = ranks 1..100.
+  A call on a settled day: 4.7 ms.
+- Two sessions settling the same day: no deadlock, no lock timeout; the second waits on the advisory lock (1041 ms)
+  and freezes the next batch.
+- `lock_timeout 1s` in `mazer_daily_state_v1` bounds the advisory lock wait: a waiter past 1 s skips the unsettled day
+  and returns ok (1082 ms, without those rank coins); its next call sees them (+30).
+- P3-4: a ROW lock held past 1 s during the settle (for example a record retry holding a row of that day) undoes that
+  day's batch (subtransaction, no half-frozen day) and the call returns ok (1163 ms); the next call freezes the day.
+- P3-3 streak race: D-1 and D of one account recorded at the same time end at streaks 3, 4, 5 in both orders (the
+  second recorder waits 959 / 837 ms), no deadlock. The mutant without the previous-day `for update` ends at 3, 4, 1.
 - 8 sessions starting the same day at once: all succeed, one salt row, one salt returned to all.
 - Two `mazer_daily_record_v1` calls for the same try at once (Edge retry race): both succeed with the same outcome, one row.
 
@@ -127,6 +162,9 @@ routes the test builds from the day's maze, not recorded human play.
 - `mazer` is among the PostgREST exposed schemas (else the RPCs are unreachable).
 - Default privileges in schema `mazer` (`pg_default_acl`): the postcondition aborts on a widened grant; know it first.
 - PostgreSQL major version (scratch evidence is PG 17).
+- `rolconfig` of `anon`, `authenticated` and `authenticator` (`select rolname, rolconfig from pg_roles where rolname in
+  ('anon','authenticated','authenticator')`): the settle cap assumes a `statement_timeout` of at least about 2 s for
+  `authenticated`; `anon` / `authenticated` were never read live.
 - `run-preimage-pack.ps1 -IncludeVolatile` for long transactions and waiting locks on `auth.users`.
 
 ## Rollback note (spend path)
@@ -146,7 +184,8 @@ roll back the client first, or keep the functions.
 - [x] Mutation and abort tests: `run-pg17-aborts.txt`, `run-pg17-mutants.txt`.
 - [x] Concurrency and cost: `run-pg17-concurrency.txt`, numbers above.
 - [x] Evidence logs carry sha256 headers; index above.
-- [ ] **Independent review**: first review HOLD (2026-12-18), findings fixed here; a re-review of this head is NOT done.
+- [ ] **Independent review**: first review HOLD (2026-12-18), findings fixed in PR #872; review round 2 of #872 (P2-1,
+  P2-2, P3-3, P3-4) fixed here; a re-review of this head is NOT done.
 - [ ] **Fresh read-only preimage** right before the apply (list above, plus the coin proposal's `preimage-extra-acl-members.sql`).
 - [ ] **Box**: Zac's yes on the exact apply sha256; apply through `sb-query.ps1 -Write -ApprovedSha256`; rollback.sql on hand.
 - [ ] Edge Function deploy from FawxzzyWeb `supabase/functions/mazer-daily-submit/`: copy `index.ts`, `submit.ts` and

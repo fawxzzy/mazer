@@ -50,6 +50,17 @@ describe('daily maze: SQL proposal and Edge Function contract', () => {
     expect(apply).toContain(`moves between 1 and ${client.dailyMaxMoves(largest)}`);
   });
 
+  it('the settle work per call stays capped well under the caller statement_timeout (review round 2, P2-2)', () => {
+    // One mazer_daily_state_v1 call is one statement under PostgREST's statement_timeout (authenticator 8s read live
+    // 2026-11-26) and a function-level timeout cannot extend it, so the settle freezes a bounded batch per call.
+    // run-pg17-concurrency.txt measured 2000 rows in at most 369 ms; raising the cap needs a new scratch measurement.
+    expect(constant('c_settle_max_rows')).toBeGreaterThan(0);
+    expect(constant('c_settle_max_rows')).toBeLessThanOrEqual(2000);
+    expect(constant('c_settle_max_ms')).toBeLessThanOrEqual(2000);
+    expect(apply).toMatch(/limit v_budget\s/);
+    expect(apply).toMatch(/exception when lock_not_available then\s+null;/);
+  });
+
   it('every replay failure code fits the stored reject_reason format', () => {
     const reasons = ['bad-maze', 'empty', 'too-long', 'bad-move', 'blocked', 'moves-after-goal', 'not-finished',
       'fingerprint', 'late', 'time-implausible'];
