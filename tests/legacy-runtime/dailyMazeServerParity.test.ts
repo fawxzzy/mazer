@@ -1,3 +1,4 @@
+import { execFileSync } from 'node:child_process';
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 
@@ -10,7 +11,12 @@ import * as server from '../../docs/ops/sql-proposals/mazer-daily-maze-20261218/
 const PROPOSAL = 'docs/ops/sql-proposals/mazer-daily-maze-20261218';
 const read = (path: string): string => readFileSync(path, 'utf8').replace(/\r\n/g, '\n');
 const apply = read(`${PROPOSAL}/apply.sql`);
-const fn = read(`${PROPOSAL}/edge-function/mazer-daily-submit/index.ts`);
+const FN_DIR = `${PROPOSAL}/edge-function/mazer-daily-submit`;
+const entry = read(`${FN_DIR}/index.ts`);
+const submit = read(`${FN_DIR}/submit.ts`);
+// The deployed function = the entry (real clients) + the request flow it hands every request to.
+const fn = `${entry}\n${submit}`;
+const importsOf = (source: string): string[] => [...source.matchAll(/from '([^']+)'/g)].map((m) => m[1]).sort();
 const constant = (name: string): number => {
   const match = new RegExp(`${name} constant (?:integer|interval) := (\\d+)`).exec(apply);
   if (!match) throw new Error(`apply.sql has no constant ${name}`);
@@ -67,10 +73,17 @@ describe('daily maze: SQL proposal and Edge Function contract', () => {
   });
 
   it('the function takes the account from the verified token and imports nothing but the core and supabase-js', () => {
-    expect(fn).toContain('auth.getUser()');
-    expect(fn).toMatch(/p_user_id: userId/);
+    expect(entry).toContain('auth.getUser()');
+    expect(submit).toMatch(/p_user_id: userId/);
     expect(fn).not.toMatch(/body\.(userId|user_id)/);
-    const imports = [...fn.matchAll(/from '([^']+)'/g)].map((m) => m[1]);
-    expect(imports.sort()).toEqual(['./dailyMazeCore.ts', 'jsr:@supabase/supabase-js@2']);
+    expect(importsOf(entry)).toEqual(['./submit.ts', 'jsr:@supabase/supabase-js@2']);
+    // submit.ts stays runnable under vitest and node --experimental-strip-types: no Deno global, no supabase-js.
+    expect(importsOf(submit)).toEqual(['./dailyMazeCore.ts']);
+    expect(submit).not.toMatch(/\bDeno\./);
+  });
+
+  it('the core is the same git blob in the client and in the function folder', () => {
+    const blob = (path: string): string => execFileSync('git', ['hash-object', path], { encoding: 'utf8' }).trim();
+    expect(blob(`${FN_DIR}/dailyMazeCore.ts`)).toBe(blob('src/legacy-runtime/dailyMazeCore.ts'));
   });
 });

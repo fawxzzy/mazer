@@ -3,6 +3,9 @@
 -- flag-off UI path stays hidden). Tables are dropped only while EMPTY: a table with player rows is kept and reported, so
 -- a rollback can never delete results or coins without a verified export (the operator exports, then drops by hand).
 -- Idempotent: every step is "if exists".
+-- Client effect (README, "Rollback"): with mazer_daily_state_v1 gone the client can no longer read its daily coin total,
+-- so daily coins vanish from the shown balance while the rows (and the coins) stay in the kept table. A re-apply of
+-- apply.sql then refuses (MAZER_DAILY_PREIMAGE_TABLE_EXISTS): bringing the kept rows back needs its own proposal.
 
 begin;
 
@@ -14,6 +17,7 @@ drop function if exists mazer.mazer_daily_leaderboard_v1(date);
 drop function if exists mazer.mazer_daily_record_v1(uuid, date, text, text, integer, boolean, text, text);
 drop function if exists mazer.mazer_daily_replay_context_v1(uuid, date);
 drop function if exists mazer.mazer_daily_start_v1(uuid, date, integer);
+drop function if exists mazer.mazer_daily_outcome_v1(uuid, date);
 drop function if exists mazer.mazer_daily_ranked_v1(date);
 drop function if exists mazer.mazer_daily_public_name_v1(uuid, text);
 drop function if exists mazer.mazer_daily_today_v1();
