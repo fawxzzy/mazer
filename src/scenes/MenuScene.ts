@@ -760,10 +760,10 @@ import {
   isLegacyOAuthFailureCopy,
   resolveLegacyAuthFeedbackMessage,
   resolveLegacyOAuthFailureCopy,
-  resolveLegacySoundToggleMessage,
   type LegacyQueuedPlayerMessage,
   type LegacyPlayerMessage
 } from '../legacy-runtime/legacyPlayerMessage';
+import { resolveLegacySoundToggleMessage } from '../legacy-runtime/legacySoundToggleMessage';
 import { resolveLegacyPlayerMessageToastFrame } from '../legacy-runtime/legacyPlayerMessageToast';
 import { RAINBOW_UI_SATURATION, RAINBOW_UI_VALUE } from '../render/rainbowUiPalette';
 import {
