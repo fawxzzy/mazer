@@ -28,7 +28,7 @@ describe('screens consistency (MAZER-UI-099)', () => {
   });
 
   test('a Leaderboard state action (Retry, Sign in) is the one primary: the exit is the header X, not a button row', () => {
-    expect(menuSceneSource).not.toContain("plan.stateBlock?.action != null ? 'secondary' : 'primary'");
+    expect(menuSceneSource).not.toMatch(/stateBlock\?\.action != null \? 'secondary'/);
     expect(menuSceneSource).toContain('private createLegacyLeaderboardExitX(');
     const state = menuSceneSource.slice(menuSceneSource.indexOf('private paintLegacyLeaderboardState('));
     expect(state.slice(0, state.indexOf('private drawLegacyLeaderboardStateGlyph'))).toContain("'primary'");
