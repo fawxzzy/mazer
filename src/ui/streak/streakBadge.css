@@ -1,0 +1,227 @@
+/*
+ * Play streak badge (streakBadge.ts): the Star spark symbol, the day number and, when a daily coin waits, the tap-to-claim
+ * coin with "+N". Lab only (legacyStreakLab.ts), never built unless the switch is on.
+ *
+ * No colour literal lives here: tier colours arrive as inline custom properties from streakArt.ts (--mzs-glow, --mzs-num,
+ * --mzs-claim, --mzs-claim-glow, --mzs-rainbow). The claim coin and "+N" carry NO border, outline, box-shadow or background
+ * (Zac, 2026-12-18): the pulse is a shape glow (filter) around the coin's own pixels, never a box. Motion is gated by the
+ * effective Reduce Motion value (the :root data attribute), never by prefers-reduced-motion.
+ */
+
+.mazer-streak-badge {
+  align-items: center;
+  box-sizing: border-box;
+  display: flex;
+  font-family: "Oxanium", "Space Grotesk", ui-sans-serif, system-ui, sans-serif;
+  gap: 4px;
+  padding: 0 4px;
+  pointer-events: none;
+  position: fixed;
+  user-select: none;
+  white-space: nowrap;
+  -webkit-tap-highlight-color: transparent;
+  /* Above the canvas, below notices (40) and the feedback popup (45), level with the stars line. */
+  z-index: 35;
+}
+
+.mzs-ico {
+  filter: drop-shadow(0 0 4px var(--mzs-glow)) drop-shadow(0 0 9px var(--mzs-glow));
+  flex: none;
+  height: 26px;
+  overflow: visible;
+  transform: scale(var(--mzs-s, 1));
+  width: 26px;
+}
+
+.mzs-n {
+  color: var(--mzs-num);
+  font-size: 18px;
+  font-variant-numeric: tabular-nums;
+  font-weight: 700;
+  letter-spacing: 0.5px;
+  line-height: 1;
+  text-shadow: 0 0 6px var(--mzs-glow), 0 1px 2px rgba(0, 0, 0, 0.9);
+}
+
+.mzs-t0 .mzs-n {
+  font-weight: 600;
+}
+
+.mzs-t7 .mzs-n {
+  background: var(--mzs-rainbow);
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+  filter: drop-shadow(0 0 5px var(--mzs-glow));
+  text-shadow: none;
+}
+
+/* The claim: a plain button with no box of any kind. Padding keeps the coin and "+N" where the bordered pick had them. */
+.mzs-claim {
+  align-items: center;
+  animation: mzsClaim 1.8s ease-in-out infinite;
+  appearance: none;
+  background: none;
+  border: 0;
+  box-shadow: none;
+  color: var(--mzs-claim);
+  cursor: pointer;
+  display: inline-flex;
+  font: inherit;
+  font-size: 14px;
+  font-weight: 700;
+  gap: 3px;
+  height: 26px;
+  margin: 0 0 0 6px;
+  outline: 0;
+  padding: 0 10px 0 5px;
+  pointer-events: auto;
+  position: relative;
+}
+
+/* The 44 px tap target is invisible: it paints nothing. */
+.mzs-claim::after {
+  content: '';
+  inset: -9px -4px;
+  position: absolute;
+}
+
+.mzs-claim:focus-visible {
+  animation: none;
+  filter: drop-shadow(0 0 3px var(--mzs-claim-glow)) drop-shadow(0 0 8px var(--mzs-claim-glow));
+}
+
+.mzs-coin {
+  flex: none;
+  height: 18px;
+  width: 18px;
+}
+
+.mazer-streak-badge.is-fit-coin .mzs-claim-text,
+.mazer-streak-badge.is-fit-small .mzs-claim-text {
+  display: none;
+}
+
+.mazer-streak-badge.is-fit-coin .mzs-claim,
+.mazer-streak-badge.is-fit-small .mzs-claim {
+  padding-right: 4px;
+}
+
+.mazer-streak-badge.is-fit-small .mzs-ico {
+  height: 20px;
+  width: 20px;
+}
+
+.mazer-streak-badge.is-fit-small .mzs-n {
+  font-size: 15px;
+}
+
+.mzs-sr {
+  border: 0;
+  clip-path: inset(50%);
+  height: 1px;
+  margin: -1px;
+  overflow: hidden;
+  padding: 0;
+  position: absolute;
+  white-space: nowrap;
+  width: 1px;
+}
+
+/* Motion */
+.mzs-star {
+  animation: mzsTwinkle 2.4s ease-in-out infinite;
+  transform-origin: 12px 12px;
+}
+
+.mzs-t1 .mzs-star,
+.mzs-t2 .mzs-star {
+  animation-duration: 3.2s;
+}
+
+.mzs-t0 .mzs-star {
+  animation: none;
+}
+
+.mzs-tw {
+  animation: mzsTw 1.6s ease-in-out infinite;
+  transform-box: fill-box;
+  transform-origin: center;
+}
+
+.mzs-ring {
+  animation: mzsSpin 9s linear infinite;
+  transform-origin: 12px 12px;
+}
+
+.mzs-orbit {
+  animation: mzsSpin 6s linear infinite;
+  transform-origin: 12px 12px;
+}
+
+.mzs-t7 .mzs-ico {
+  animation: mzsHue 6s linear infinite;
+}
+
+@keyframes mzsTwinkle {
+  0%,
+  100% {
+    transform: scale(1) rotate(0);
+  }
+
+  50% {
+    transform: scale(0.86) rotate(12deg);
+  }
+}
+
+@keyframes mzsTw {
+  0%,
+  100% {
+    opacity: 0.35;
+    transform: scale(0.7);
+  }
+
+  50% {
+    opacity: 1;
+    transform: scale(1.1);
+  }
+}
+
+@keyframes mzsSpin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+@keyframes mzsHue {
+  to {
+    filter: drop-shadow(0 0 4px var(--mzs-glow)) drop-shadow(0 0 9px var(--mzs-glow)) hue-rotate(360deg);
+  }
+}
+
+/* Shape glow only: the blur breathes around the coin and "+N" pixels. */
+@keyframes mzsClaim {
+  0%,
+  100% {
+    filter: drop-shadow(0 0 2px var(--mzs-claim-glow));
+  }
+
+  50% {
+    filter: drop-shadow(0 0 7px var(--mzs-claim-glow));
+  }
+}
+
+/* Reduce Motion (the effective value on :root): every animated part holds still. Each selector is named so the source scan
+   in tests/render/reduced-motion-sources.test.ts can see it is gated. */
+:root[data-mazer-motion='reduced'] .mzs-star,
+:root[data-mazer-motion='reduced'] .mzs-tw,
+:root[data-mazer-motion='reduced'] .mzs-ring,
+:root[data-mazer-motion='reduced'] .mzs-orbit,
+:root[data-mazer-motion='reduced'] .mzs-t7 .mzs-ico {
+  animation: none;
+}
+
+:root[data-mazer-motion='reduced'] .mzs-claim {
+  animation: none;
+  filter: drop-shadow(0 0 4px var(--mzs-claim-glow));
+}
