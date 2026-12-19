@@ -681,6 +681,8 @@ interface FirstTimeSceneView {
   readonly shards?: LegacyFirstTimeShardView | null;
   readonly hazardGates?: LegacyFirstTimeGateView | null;
   readonly hazardOnboarding?: { record(): { readonly introsShown: readonly HazardUnitKind[] } } | null;
+  /** Share result card: the every-10th-level chip waits while a first-time card (e.g. the L11 coin tip) is up. */
+  readonly shareResult?: { holdChip?(held: boolean): void } | null;
   resolveBrowserLocalStorage?(): TutorialStorage | undefined;
   prefersLegacyReducedMotion?(): boolean;
   applyLegacyUiTextCrispness?(text: Phaser.GameObjects.Text): Phaser.GameObjects.Text;
@@ -805,6 +807,7 @@ const installSceneHost = (scene: Phaser.Scene): SceneHost | null => {
     });
     // One text card at a time: the shard cards (unlock notice) wait while a first-time card is up or pending.
     view.shards?.holdNotices?.(controller.busy());
+    view.shareResult?.holdChip?.(controller.busy());
     const local = draw === null ? null : resolveCellLocal(view, draw.anchor);
     if (draw === null || local === null || !container) {
       coachView.draw(null);

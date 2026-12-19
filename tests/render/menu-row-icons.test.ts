@@ -7,7 +7,8 @@ import {
   LEGACY_PLAY_MENU_ROW_IDS,
   LEGACY_SHARED_MENU_ROW_IDS,
   LEGACY_UPDATE_MENU_ROW_ID,
-  LEGACY_MAIL_MENU_ROW_ID
+  LEGACY_MAIL_MENU_ROW_ID,
+  LEGACY_SHARE_MENU_ROW_ID
 } from '../../src/legacy-runtime/legacyMenuRows';
 import { BUTTON_ICON_HUD_TEXTURE_IDS, isButtonIconId } from '../../src/render/buttonIcons';
 import {
@@ -26,6 +27,7 @@ describe('menu row icons (menuRowIcons.ts)', () => {
     ...LEGACY_PLAY_MENU_ROW_IDS,
     LEGACY_HELP_MENU_ROW_ID,
     LEGACY_UPDATE_MENU_ROW_ID,
+    LEGACY_SHARE_MENU_ROW_ID,
     LEGACY_MAIL_MENU_ROW_ID,
     // Sound and Guide are header chips now, but they draw the same row icons (host.drawIcon).
     ...LEGACY_MENU_QUICK_IDS

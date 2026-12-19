@@ -206,6 +206,7 @@ import { resolveLegacyPlayHudKeepOut } from '../render/hudKeepOutFootprint';
 import { ShardPlayPresenter } from '../render/shardPlayPresenter';
 import { CoinPlayPresenter } from '../render/coinPlayPresenter';
 import { LevelStarsPresenter } from '../render/levelStarsPresenter';
+import { ShareResultPresenter } from '../render/shareResultPresenter';
 import { resolveLevelStarsEnabled } from '../legacy-runtime/legacyLevelStars';
 import { StreakBadgePresenter } from '../render/streakBadgePresenter';
 import { resolveStreakLabStateFromWindow } from '../legacy-runtime/legacyStreakLab';
@@ -2040,6 +2041,8 @@ export class MenuScene extends Phaser.Scene {
   private coins: CoinPlayPresenter | null = null;
   // Star ratings (picks CCBB 2026-12-18): built only with the `?stars=on` preview switch (default off).
   private levelStars: LevelStarsPresenter | null = null;
+  // Share result card (picks 1C + 2D 2026-12-19, always on): the last clear, the pause row and the every-10th chip.
+  private shareResult: ShareResultPresenter | null = null;
   // Play streak badge (lab, default off): built only when `?lab=streak` is on; sample data, never paid or stored.
   private streakBadge: StreakBadgePresenter | null = null;
   private hazardGateImage: Phaser.GameObjects.Image | null = null;
@@ -2732,6 +2735,11 @@ export class MenuScene extends Phaser.Scene {
     // Coins (MAZER-ECON-002): on for everyone. `?coinSpin=off` is the one diagnostic switch (still coins, coinSpinFlag.ts).
     this.coins = new CoinPlayPresenter(this, { spin: resolveCoinSpinEnabled(runtimeSearch), depth: LEGACY_HAZARD_MOMENT_DEPTH, crisp: (text) => this.applyLegacyUiTextCrispness(text) });
     this.levelStars = resolveLevelStarsEnabled(runtimeSearch) ? new LevelStarsPresenter() : null;
+    this.shareResult = new ShareResultPresenter();
+    // The chip opens the pause screen first, so the run is paused under the share sheet.
+    this.shareResult.onChipTap = () => {
+      if (this.mode === 'play' && this.overlay !== 'pause') this.openOverlay('pause');
+    };
     const streakLab = resolveStreakLabStateFromWindow();
     this.streakBadge = streakLab.enabled ? new StreakBadgePresenter(streakLab) : null;
     this.boardZoomContainer.add([
@@ -3003,6 +3011,8 @@ export class MenuScene extends Phaser.Scene {
       this.coins = null;
       this.levelStars?.destroy();
       this.levelStars = null;
+      this.shareResult?.destroy();
+      this.shareResult = null;
       this.streakBadge?.destroy();
       this.streakBadge = null;
       this.detachLegacyPlayKeyboardFallback();
@@ -3910,6 +3920,14 @@ export class MenuScene extends Phaser.Scene {
     this.drawLegacyCoinLayer(time);
     if (this.levelStars) {
       this.drawLegacyLevelStars();
+    }
+    // Idle (no chip queued, the usual case) costs nothing per frame: no call, no input object.
+    if (this.shareResult?.needsFrame()) {
+      this.shareResult.frame({
+        boardBusy: this.menuStaticDrawLifecyclePhase === 'building' || this.menuStaticDrawLifecyclePhase === 'deconstructing',
+        nowMs: this.time.now,
+        overlayUp: this.overlay !== 'none'
+      });
     }
     if (this.streakBadge) {
       this.drawLegacyStreakBadge();
@@ -6519,6 +6537,7 @@ export class MenuScene extends Phaser.Scene {
     if (this.levelStars) {
       this.installLegacyLevelStars();
     }
+    this.installLegacyShareResult();
     this.startHazardMomentsLevel();
     this.nextDemoMoveAtMs = nextDemoMoveAtMs;
     this.optionFieldDrafts = createLegacyOptionFieldDrafts(this.settings);
@@ -8175,6 +8194,24 @@ export class MenuScene extends Phaser.Scene {
     });
   }
 
+  // Share result card: track this level's moves and route (play only; the menu demo never records a result).
+  private installLegacyShareResult(): void {
+    const share = this.shareResult;
+    if (!share) {
+      return;
+    }
+    if (this.mode !== 'play') {
+      share.clear();
+      return;
+    }
+    share.install({
+      level: parseLegacyHazardLevel(resolveLegacyGenerationTrack(this.progressionState, this.mode).level),
+      maze: this.maze,
+      keys: this.resolveLegacyMenuDemoShardCells(),
+      scope: resolveLegacyAuthStorageScope({ userId: this.authSnapshot?.userId ?? null })
+    });
+  }
+
   // Once per frame: the stars card hides under overlays; the pause line shows on the pause screen only.
   private drawLegacyLevelStars(): void {
     this.levelStars?.frame({
@@ -8411,6 +8448,7 @@ export class MenuScene extends Phaser.Scene {
       this.noteLegacyCoinArrival(nextStep.player);
     }
     this.levelStars?.step();
+    this.shareResult?.step(nextStep.player);
 
     // A locked end star (H8 shards not all taken) is a plain tile: standing on it does not finish the level.
     if (nextStep.reachedGoal && this.shards?.goalLocked !== true) {
@@ -8424,7 +8462,8 @@ export class MenuScene extends Phaser.Scene {
       this.playCompletedAtMs ??= this.time.now;
       if (firstGoalArrival) {
         this.noteHazardMomentsLevelCleared();
-        this.levelStars?.complete(this.prefersLegacyReducedMotion());
+        const starsResult = this.levelStars?.complete(this.prefersLegacyReducedMotion()) ?? null;
+        this.shareResult?.complete({ timeMs: this.resolveLegacyPlayElapsedMs(), stars: starsResult });
       }
       this.recordMazeCycleCompletion('play');
       this.armLegacyPlayerTransferEnergy(this.time.now);
@@ -15301,6 +15340,7 @@ export class MenuScene extends Phaser.Scene {
           runCompleted: this.playCompletedAtMs !== null
         }),
         helpAvailable: this.helpLauncher.isEnabled(),
+        shareRow: this.shareResult ? { available: this.shareResult.shareAvailable() } : null,
         soundEnabled: this.settings.soundEnabled
       }),
       panelWidth: LEGACY_PLAY_MENU_PANEL_WIDTH_PX,
@@ -15342,6 +15382,10 @@ export class MenuScene extends Phaser.Scene {
         return;
       case 'main-menu':
         this.pressLegacyQuitToMenu();
+        return;
+      case 'share':
+        // The sheet opens over the pause screen, which stays open under it.
+        void this.shareResult?.open();
         return;
     }
   }
@@ -15672,6 +15716,7 @@ export class MenuScene extends Phaser.Scene {
       this.shards?.restartAttempt();
       this.coins?.restart();
       this.levelStars?.restart();
+      this.shareResult?.restart();
       this.boardPathDirty = true;
       this.player = result.nextPlayer;
       this.syncLegacyPlayerVisualMotionTo(result.nextPlayer);

@@ -1,0 +1,103 @@
+/* Share result card: the sheet and the after-clear chip (Zac's picks 2026-12-19, ring card C + spot D). Tokens only. */
+.mazer-share,
+.mazer-share * {
+  box-sizing: border-box;
+}
+
+.mazer-share {
+  align-items: end;
+  background: color-mix(in srgb, var(--mazer-token-color-overlay-scrim) 72%, transparent);
+  color: var(--mazer-token-color-text-primary);
+  display: grid;
+  font-family: var(--mazer-token-font-ui);
+  inset: 0;
+  justify-items: center;
+  padding: var(--mazer-token-spacing-16) var(--mazer-token-spacing-12) max(var(--mazer-token-spacing-16), env(safe-area-inset-bottom, 0px));
+  position: fixed;
+  /* Above the in-flow notices (40), the daily screen (46) and the feedback popup (45). */
+  z-index: 48;
+}
+
+.mazer-share__panel {
+  background: var(--mazer-token-color-bg-panel);
+  border: 1px solid var(--mazer-token-color-line-normal);
+  border-radius: var(--mazer-token-radius-sheet);
+  display: grid;
+  gap: var(--mazer-token-spacing-12);
+  max-height: 100%;
+  max-width: 380px;
+  overflow-y: auto;
+  padding: var(--mazer-token-spacing-16);
+  width: 100%;
+}
+
+.mazer-share__title {
+  font-size: var(--mazer-token-legacy-font-size-heading);
+  font-weight: 700;
+  margin: 0;
+}
+
+.mazer-share__img {
+  aspect-ratio: 1;
+  background: var(--mazer-token-color-bg-shell);
+  border-radius: var(--mazer-token-radius-panel);
+  display: block;
+  /* The picture never pushes the buttons off a short screen (320 x 568). */
+  max-height: 52vh;
+  object-fit: contain;
+  width: 100%;
+}
+
+.mazer-share__fine {
+  color: var(--mazer-token-color-text-muted);
+  font-size: var(--mazer-token-legacy-font-size-small);
+  margin: 0;
+}
+
+.mazer-share__actions {
+  display: grid;
+  gap: var(--mazer-token-spacing-8);
+  grid-template-columns: 2fr 1fr;
+}
+
+.mazer-share__actions > * {
+  min-height: var(--mazer-token-touch-target-preferred);
+}
+
+.mazer-share-chip {
+  align-items: center;
+  background: color-mix(in srgb, var(--mazer-token-color-bg-panel) 92%, transparent);
+  border: 1px solid var(--mazer-token-color-semantic-energy);
+  border-radius: var(--mazer-token-radius-round);
+  /* As low as the home indicator allows: one spacing step higher sat on the board's bottom row at 320 x 844 (QA 2026-12-19). */
+  bottom: calc(env(safe-area-inset-bottom, 0px) + var(--mazer-token-spacing-8));
+  box-shadow: 0 0 18px color-mix(in srgb, var(--mazer-token-color-semantic-energy) 35%, transparent);
+  color: var(--mazer-token-color-text-primary);
+  cursor: pointer;
+  display: inline-flex;
+  font-family: var(--mazer-token-font-ui);
+  font-size: var(--mazer-token-legacy-font-size-label);
+  font-weight: 600;
+  gap: var(--mazer-token-spacing-8);
+  left: 50%;
+  max-width: calc(100vw - 24px);
+  min-height: var(--mazer-token-touch-target-min);
+  padding: 0 var(--mazer-token-spacing-16);
+  position: fixed;
+  transform: translateX(-50%);
+  /* left: 50% halves the shrink-to-fit width: nowrap alone kept the box at 160 px at 320 wide and the label ran past
+     the border (QA 2026-12-19), so the box sizes to its content, capped by max-width. */
+  white-space: nowrap;
+  width: max-content;
+  /* Under the in-flow notices (40) and every sheet. */
+  z-index: 30;
+}
+
+.mazer-share-chip[hidden] {
+  display: none;
+}
+
+.mazer-share-chip__icon {
+  height: 20px;
+  width: 20px;
+}

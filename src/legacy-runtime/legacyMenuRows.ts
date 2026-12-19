@@ -10,7 +10,7 @@
  * rows (Zac 2026-12-03 "by most likely to be tapped", revised 2026-12-09: Settings and Help below a hairline divider):
  *
  *   main menu   (Mail), Profile, Leaderboard | Settings, (Help)    (no pause: its X just closes)
- *   in a game   Reset level, Main menu | Settings, (Help)          (the dropdown IS the pause: its X is Resume)
+ *   in a game   (Share last level), Reset level, Main menu | Settings, (Help)   (the dropdown IS the pause: its X is Resume)
  *
  * Settings is the trimmed Settings sheet. The hairline sits above Settings (`LEGACY_MENU_DIVIDER_BEFORE_ROW_ID`).
  *
@@ -26,6 +26,10 @@
  * menu's FIRST row is a gold "Update ready" notice; a tap reloads into the new build. Never in the in-game pause
  * dropdown (nothing shows during a run). Kept out of the const lists, like Help, so with no update waiting every list,
  * label set and order is exactly as before.
+ *
+ * Share last level (share result card, Zac's pick 2026-12-19 "2D": menu row always + a chip after every 10th level): the
+ * in-game dropdown's FIRST row whenever the scene passes `shareRow`, dim and inert until a level was cleared this
+ * session. Kept out of the const lists, like Help, so without `shareRow` every list, label set and order is as before.
  *
  * Play-only rules (reset availability, two-tap arming, back steps) live in legacyPlayMenu.ts.
  */
@@ -62,13 +66,21 @@ export type LegacyUpdateMenuRowId = typeof LEGACY_UPDATE_MENU_ROW_ID;
 export const LEGACY_MAIL_MENU_ROW_ID = 'mail' as const;
 export type LegacyMailMenuRowId = typeof LEGACY_MAIL_MENU_ROW_ID;
 
+/** Share last level: play dropdown only, first, while the scene passes `shareRow` (dim until a level is cleared). */
+export const LEGACY_SHARE_MENU_ROW_ID = 'share' as const;
+export type LegacyShareMenuRowId = typeof LEGACY_SHARE_MENU_ROW_ID;
+
 export type LegacyMainMenuRowId =
   | (typeof LEGACY_MAIN_MENU_ROW_IDS)[number]
   | LegacyMenuQuickId
   | LegacyHelpMenuRowId
   | LegacyUpdateMenuRowId
   | LegacyMailMenuRowId;
-export type LegacyPlayMenuRowId = (typeof LEGACY_PLAY_MENU_ROW_IDS)[number] | LegacyMenuQuickId | LegacyHelpMenuRowId;
+export type LegacyPlayMenuRowId =
+  | (typeof LEGACY_PLAY_MENU_ROW_IDS)[number]
+  | LegacyMenuQuickId
+  | LegacyHelpMenuRowId
+  | LegacyShareMenuRowId;
 export type LegacyMenuRowId = LegacyMainMenuRowId | LegacyPlayMenuRowId;
 
 export const LEGACY_MENU_ROW_LABELS: Readonly<Record<LegacyMenuRowId, string>> = Object.freeze({
@@ -80,6 +92,7 @@ export const LEGACY_MENU_ROW_LABELS: Readonly<Record<LegacyMenuRowId, string>> =
   profile: 'Profile',
   'reset-level': 'Reset level',
   settings: 'Settings',
+  share: 'Share last level',
   sound: 'Sound',
   update: 'Update ready'
 });
@@ -97,6 +110,7 @@ export const LEGACY_MENU_ROW_SEMANTIC_ACTIONS: Readonly<Record<LegacyMenuRowId, 
   profile: 'Account',
   'reset-level': 'Reset level',
   settings: 'Settings',
+  share: 'Share',
   sound: 'Sound',
   update: 'Update ready'
 });
@@ -125,9 +139,14 @@ export interface LegacyMenuRowsState {
   readonly updateReady?: boolean;
   /** Main menu only: shows the Mail row, lit while `unread`. Absent/null = no Mail row (the play dropdown never has one). */
   readonly mailRow?: { readonly unread: boolean } | null;
+  /** In a game only: the Share last level row leads the list, dim and inert while not `available`. Absent/null = no row. */
+  readonly shareRow?: { readonly available: boolean } | null;
 }
 
-type LegacyRowAvailability = Pick<LegacyMenuRowsState, 'profileAvailable' | 'helpAvailable' | 'updateReady' | 'mailRow'>;
+type LegacyRowAvailability = Pick<
+  LegacyMenuRowsState,
+  'profileAvailable' | 'helpAvailable' | 'updateReady' | 'mailRow' | 'shareRow'
+>;
 export function resolveLegacyMenuRowIds(screen: 'main', state?: LegacyRowAvailability): readonly LegacyMainMenuRowId[];
 export function resolveLegacyMenuRowIds(screen: 'play', state?: LegacyRowAvailability): readonly LegacyPlayMenuRowId[];
 export function resolveLegacyMenuRowIds(
@@ -140,6 +159,10 @@ export function resolveLegacyMenuRowIds(
   const withHelp = state.helpAvailable !== true ? shown : [...shown, LEGACY_HELP_MENU_ROW_ID];
   // MAZER-MSG-003: the Mail row leads the shared rows (Update ready, when shown, still sits above it). Main menu only.
   const withMail = screen === 'main' && state.mailRow ? [LEGACY_MAIL_MENU_ROW_ID as LegacyMenuRowId, ...withHelp] : withHelp;
+  // Share last level: the in-game dropdown's first row (never on the main menu).
+  if (screen === 'play' && state.shareRow) {
+    return [LEGACY_SHARE_MENU_ROW_ID, ...withMail];
+  }
   // The update notice: main menu only, always first, only while a new version is waiting.
   return screen === 'main' && state.updateReady === true ? [LEGACY_UPDATE_MENU_ROW_ID, ...withMail] : withMail;
 }
@@ -155,6 +178,8 @@ const buildRow = <TId extends LegacyMenuRowId>(id: TId, state: LegacyMenuRowsSta
     if (state.resetArmed === true && available) {
       label = LEGACY_MENU_RESET_ARMED_LABEL;
     }
+  } else if (id === LEGACY_SHARE_MENU_ROW_ID) {
+    disabled = state.shareRow?.available !== true;
   } else if (id === 'main-menu' && state.quitArmed === true) {
     label = LEGACY_QUIT_CONFIRM_ARMED_LABEL;
   }
