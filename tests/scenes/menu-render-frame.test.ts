@@ -2126,11 +2126,13 @@ describe('resolveLegacyMenuPathRenderFrame', () => {
     expect(overlaySource).toContain('buildLegacyLeaderboardViewModel(this.resolveLegacyLeaderboardViewState())');
     expect(overlaySource).toContain('buildLegacyLeaderboardOverlayPlan(');
     expect(overlaySource).not.toContain('drawLegacyLeaderboardTitleGlyph');
-    // Same exit language as Settings: no chevron / X; the primary Back to menu row, Escape (handleBackAction)
-    // and the scrim tap close the sheet. Rows scroll under the shared mask and rail; the You row is painted outside it.
+    // Layout C "Menu X" (2026-12-19): the header Menu button turns into an X (createLegacyLeaderboardExitX), and Escape
+    // (handleBackAction) and the scrim tap close the sheet too. No Back to menu row. Rows scroll under the shared mask and
+    // rail; the You row is painted outside it.
     expect(overlaySource).not.toContain('createOverlayBackChevronButton');
-    expect(overlaySource).toContain('plan.exitLabel,');
-    expect(overlaySource).toContain('() => this.handleBackAction(),');
+    expect(overlaySource).toContain('this.createLegacyLeaderboardExitX(plan.exit, headerControl, plan.exitLabel)');
+    expect(menuSceneSource).toContain("background.on('pointerdown', () => this.handleBackAction());");
+    expect(overlaySource).toContain('headerControl,');
     expect(overlaySource).toContain('this.overlayScrimCloseBounds = createVisualRect(plan.card.left');
     expect(overlaySource).toContain('this.applyLegacySheetScroll(');
     expect(overlaySource).toContain('this.paintLegacyLeaderboardSelfRow(plan.selfRow)');
