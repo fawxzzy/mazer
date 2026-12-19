@@ -1,0 +1,11 @@
+PostgreSQL 17.9 scratch cluster (scripts/db-scratch/scratch-pg.mjs, 127.0.0.1:55447, new dir, stopped + destroyed after the run), 2026-12-19.
+build: --extra-super scratch-test/pg17/stub-super.sql --extra scratch-test/pg17/app-stub.sql --extra supabase/migrations/20261212155959_mazer_coin_seen_sync_v1.sql --extra docs/ops/sql-proposals/mazer-streak-claim-20261219/apply.sql
+pair: --apply apply.sql --rollback rollback.sql --seed scratch-test/pg17/seed.sql --check scratch-test/pg17/check.sql --reapply (runner = non-superuser postgres)
+PASS  apply file runs clean as the runner role (postgres)
+PASS  apply changed the catalog (not a no-op)
+PASS  check file passes after apply
+PASS  second apply either aborts by its own guard or changes nothing - refused by its guard
+PASS  rollback file runs clean as the runner role (postgres)
+PASS  catalog after rollback equals the catalog before apply
+separate clone (seed + apply + check as postgres): CHECK_PASS=13 CHECK_FAILED=0
+md5(prosrc): mazer_leaderboard_coins_v1 97064c722154fa7db0761a2580b7ef6a, mazer_leaderboard_streak_v1 10d46795fcaf0d18dd7ee26f392d6029 (equal to the file bodies)
