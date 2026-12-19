@@ -22,7 +22,7 @@ export interface HelpSheetBackSpec {
   readonly arrow: { readonly color: string; readonly lineWidth: number; readonly segments: readonly SheetBackArrowSegment[] };
 }
 
-const hex = (value: number): string => `#${(value & 0xffffff).toString(16).padStart(6, '0')}`;
+const hex = (value: number): string => `#${(value & ((1 << 24) - 1)).toString(16).padStart(6, '0')}`;
 
 /** Pure: the back control for an exit box of `boxPx` css px, on the theme's `accent` (a 0xRRGGBB number). */
 export const resolveHelpSheetBackSpec = (boxPx: number, accent: number): HelpSheetBackSpec => {
