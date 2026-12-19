@@ -1,13 +1,17 @@
-### tested_file=docs/ops/sql-proposals/mazer-daily-maze-20261218/apply.sql sha256=97ef9192e15c254663cdbd75c3ff18970184c2fb2556e5a27ad85653fea01543 (LF-normalised)
+### tested_file=docs/ops/sql-proposals/mazer-daily-maze-20261218/apply.sql sha256=a6636878422e9a5bda565071eecee31092de3fe56da400ac25ba042acd99b7d2 (LF-normalised)
 ### tested_file=docs/ops/sql-proposals/mazer-daily-maze-20261218/scratch-test/pg17/seed.sql sha256=f27689e0eff8700d2b4c1ec4173bc98d5ecdd5a3d8d03278111df39ffecf9048 (LF-normalised)
-### tested_file=docs/ops/sql-proposals/mazer-daily-maze-20261218/scratch-test/pg17/check.sql sha256=07099b0d4434a071ff5bd41ea40a97428878f8ae6ebc2e7b9c95bad083b80624 (LF-normalised)
+### tested_file=docs/ops/sql-proposals/mazer-daily-maze-20261218/scratch-test/pg17/check.sql sha256=ac85665317c3ca6cfd7c7172cdb62401117d37cd1d454bd6934e4521f429118b (LF-normalised)
 ### tested_file=docs/ops/sql-proposals/mazer-daily-maze-20261218/scratch-test/pg17/app-stub.sql sha256=8f850853b08f55baaa99e6bfc05c13d0d7d39910a2c8f8dcd9401e3bc38f11f8 (LF-normalised)
 ### tested_file=docs/ops/sql-proposals/mazer-daily-maze-20261218/scratch-test/pg17/stub-super.sql sha256=6b38ab8bc77778b425f6dc7bc5f9568bef781b0d1173599d779f731dcbea8aa1 (LF-normalised)
-### tested_file=docs/ops/sql-proposals/mazer-daily-maze-20261218/scratch-test/run-evidence.mjs sha256=252c6be2e775c22a4611c6c97950dcea286f9468cfddeaf2795285e58e5f6398 (LF-normalised)
+### tested_file=docs/ops/sql-proposals/mazer-daily-maze-20261218/scratch-test/run-evidence.mjs sha256=ee81566961f987e06938c34047d66456829346c876dd731b76951d108c19ea53 (LF-normalised)
 PASS  check.sql catches mutant: rank band coins changed (50 -> 40) - CHECK_FAILED state: rank-1 bonus 50 settled, coins total 82 (132 after 03:10 UTC), streak 2
 PASS  check.sql catches mutant: rank_eligible condition removed from ranked_v1 - CHECK_FAILED population = finished + username + not hidden (B, A, E)
 PASS  check.sql catches mutant: streak fix-up loop removed - CHECK_FAILED today re-counted to streak 5 (+8)
 PASS  check.sql catches mutant: streak cap removed - CHECK_FAILED streak day 7 stays at the +10 cap
 PASS  check.sql catches mutant: frozen ranks recomputed live among not-hidden rows - CHECK_FAILED hide after settle: the hidden row leaves the list, P2 still shows its frozen rank 3 (not a live 2)
 PASS  check.sql catches mutant: hidden-now frozen rows kept on the public list - CHECK_FAILED hide after settle: the hidden row leaves the list, P2 still shows its frozen rank 3 (not a live 2)
+PASS  check.sql catches mutant: ties split by row_number (no shared rank) - CHECK_FAILED live ties: equal server_ms share a rank (1,1,3,3,5,5,5,8); fewer moves first inside a tie (1,2,3,4,5,6,7,8 / T2,T1,T4,T3,T5,T6,T7,T8)
+PASS  check.sql catches mutant: moves made part of the ranked score - CHECK_FAILED live ties: equal server_ms share a rank (1,1,3,3,5,5,5,8); fewer moves first inside a tie (1,2,3,4,5,5,5,8 / T2,T1,T4,T3,T5,T6,T7,T8)
+PASS  check.sql catches mutant: tie with the last frozen group not kept across a batch boundary - CHECK_FAILED tie split by a batch boundary: the unfrozen half of the tie shows the frozen rank 3, the rest keep 5 and 8 (1,1,3,4,5,5,5,8)
+PASS  check.sql catches mutant: near-floor review flag never written - CHECK_FAILED near-floor finish: accepted, flagged near-floor for support, flag never in the answer
 SECTION mutants: PASS
