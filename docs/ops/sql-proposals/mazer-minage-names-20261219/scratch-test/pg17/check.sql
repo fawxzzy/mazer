@@ -2,7 +2,7 @@
 -- (postgres, NOT a superuser). Every check is a DO block that raises CHECK_FAILED on a miss and NOTICE CHECK_PASS on a
 -- pass. The whole file runs in one transaction that is rolled back at the end, so the rollback sees an empty age table.
 -- Seed (seed.sql): a1 Swift.Fox claimed, a2 Mazer-123456 generated, a3 / a4 / a6 existing refused names (blocked,
--- reserved brand, reserved), a5 an allowed word; b7 and b8 have no profile yet.
+-- reserved brand, reserved), a5 an allowed word; b7 and b8 have no profile yet; check 11 adds c1-c3 (no profile).
 -- The NAME-CASES and AUDIT-QUERY blocks and the two pins are written by ../make-sql.mjs (never edit them by hand).
 -- Case names stay rot13-encoded; a miss is reported by case number only, so no log line spells a refused word.
 \set ON_ERROR_STOP 1
@@ -342,7 +342,7 @@ select p.user_id, p.username, p.username_origin, p.leaderboard_hidden, v.reason
 from verdict v
 join profiles p on p.user_id = v.user_id
 where v.reason is not null
-  and not (p.username_origin = 'generated' and p.username ~ '^Mazer-[0-9]{6}$')
+  and p.username !~ '^Mazer-[0-9]{6}$'
 order by v.reason collate "C", p.username collate "C";
 -- AUDIT-QUERY-END
 
@@ -748,7 +748,7 @@ begin
   create temp table fn_v as
   select p.user_id, mazer.mazer_username_check_v1(p.username) as reason
   from mazer.mazer_profiles p
-  where not (p.username_origin = 'generated' and p.username ~ '^Mazer-[0-9]{6}$');
+  where p.username !~ '^Mazer-[0-9]{6}$';
   select count(*) into v_profiles from fn_v;
   select count(*) into v_refused from fn_v where reason is not null;
   select count(*) into v_diff from (
@@ -760,6 +760,118 @@ begin
     raise exception 'CHECK_FAILED audit vs function: % differences, % refused of %', v_diff, v_refused, v_profiles;
   end if;
   perform pg_temp.ok(format('9 audit query == function on %s saved profiles (%s refused), generated handles skipped by both', v_profiles, v_refused));
+end $$;
+
+-- 10. Owner data step: reset a refused saved name to a generated handle (README decision 2) -------------------------
+do $$
+declare
+  v_detail text;
+  v_state text;
+begin
+  perform set_config('request.jwt.claim.sub', '', true);
+  begin
+    update mazer.mazer_profiles set username = 'Mazer-100003' where user_id = pg_temp.uid('a3');
+    raise exception 'CHECK_FAILED owner reset without the flag saved';
+  exception when sqlstate '22023' then
+    get stacked diagnostics v_detail = pg_exception_detail;
+  end;
+  if v_detail <> 'reason=reserved' then raise exception 'CHECK_FAILED owner reset without the flag answered %', v_detail; end if;
+  perform set_config('mazer.username_owner_step', 'rename', true);
+  begin
+    update mazer.mazer_profiles set username = 'Mazer-100003' where user_id = pg_temp.uid('a3');
+    raise exception 'CHECK_FAILED owner reset with a wrong flag value saved';
+  exception when sqlstate '22023' then null;
+  end;
+  perform set_config('mazer.username_owner_step', 'rename_to_generated', true);
+  begin
+    update mazer.mazer_profiles set username = 'Mazer-10000' where user_id = pg_temp.uid('a3');
+    raise exception 'CHECK_FAILED owner reset to a wrong-shape handle saved';
+  exception when sqlstate '22023' then null;
+  end;
+  begin
+    update mazer.mazer_profiles set username = pg_temp.rot13('Ovt_Nff_Zvxr') where user_id = pg_temp.uid('a3');
+    raise exception 'CHECK_FAILED the owner flag let a bad word through';
+  exception when sqlstate '22023' then null;
+  end;
+  -- The flag does nothing for a signed-in client: direct UPDATE and the rename RPC are both still checked.
+  perform set_config('request.jwt.claim.sub', pg_temp.uid('a2')::text, true);
+  perform set_config('role', 'authenticated', true);
+  begin
+    update mazer.mazer_profiles set username = 'Mazer-200002' where user_id = pg_temp.uid('a2');
+    raise exception 'CHECK_FAILED a client used the owner flag (direct update)';
+  exception when sqlstate '22023' then null;
+  end;
+  begin
+    perform mazer.mazer_set_username(pg_temp.uid('a2'), 'Mazer-200002');
+    raise exception 'CHECK_FAILED a client used the owner flag (set_username)';
+  exception when sqlstate '22023' then null;
+  end;
+  perform set_config('role', 'postgres', true);
+  perform set_config('request.jwt.claim.sub', '', true);
+  -- The data step itself (the README template): flag set, no end-user session, exact Mazer-###### handle.
+  update mazer.mazer_profiles set username = 'Mazer-100003', display_name = 'Mazer-100003'
+  where user_id = pg_temp.uid('a3') and username = pg_temp.rot13('Ovt_Nff');
+  if not found then raise exception 'CHECK_FAILED owner reset did not save'; end if;
+  perform set_config('mazer.username_owner_step', '', true);
+  begin
+    update mazer.mazer_profiles set username = 'Mazer-100006' where user_id = pg_temp.uid('a6');
+    raise exception 'CHECK_FAILED owner reset saved after the flag was cleared';
+  exception when sqlstate '22023' then null;
+  end;
+  select p.username || '/' || p.username_origin || '/' || (select count(*) from mazer.mazer_username_changes c where c.user_id = p.user_id)
+    into v_state from mazer.mazer_profiles p where p.user_id = pg_temp.uid('a3');
+  if v_state <> 'Mazer-100003/claimed/0' then raise exception 'CHECK_FAILED after the owner reset: %', v_state; end if;
+  if exists (select 1 from audit_v a where a.user_id = pg_temp.uid('a3'))
+     or not exists (select 1 from audit_v a where a.user_id = pg_temp.uid('a6')) then
+    raise exception 'CHECK_FAILED audit after the owner reset';
+  end if;
+  if (select p.username from mazer.mazer_profiles p where p.user_id = pg_temp.uid('a2')) <> 'Quiet.Owl' then
+    raise exception 'CHECK_FAILED a client rename saved during check 10';
+  end if;
+  perform pg_temp.ok('10 owner data step: reset to Mazer-###### saves only with the flag + no session + exact shape (origin becomes claimed via the live origin trigger, no rename budget used, audit drops it); no flag, wrong value, wrong shape, a bad word or a signed-in client are refused');
+end $$;
+
+-- 11. The INSERT writers (stand-ins for mazer_ensure_profile and mazer_register_profile_for) -------------------------
+do $$
+declare
+  v_name text;
+  v_again text;
+  v_detail text;
+begin
+  insert into auth.users (id) values (pg_temp.uid('c1')), (pg_temp.uid('c2')), (pg_temp.uid('c3'));
+  perform set_config('request.jwt.claim.sub', pg_temp.uid('c1')::text, true);
+  perform set_config('role', 'authenticated', true);
+  v_name := mazer.mazer_ensure_profile(pg_temp.uid('c1'), null);
+  v_again := mazer.mazer_ensure_profile(pg_temp.uid('c1'), null);
+  perform set_config('role', 'postgres', true);
+  if v_name !~ '^Mazer-[0-9]{6}$' or v_again is distinct from v_name
+     or (select p.username_origin from mazer.mazer_profiles p where p.user_id = pg_temp.uid('c1')) <> 'generated' then
+    raise exception 'CHECK_FAILED ensure_profile: % / %', v_name, v_again;
+  end if;
+  perform set_config('request.jwt.claim.sub', '', true);
+  if mazer.mazer_register_profile_for(pg_temp.uid('c2'), 'Brave.Wolf', null) is distinct from 'Brave.Wolf' then
+    raise exception 'CHECK_FAILED register_profile_for did not save a good typed name';
+  end if;
+  begin
+    -- A name no earlier check saved (check 9 saved every fixture name, so the stand-in would fall back to a handle).
+    perform mazer.mazer_register_profile_for(pg_temp.uid('c3'), pg_temp.rot13('Ovt_Nff_Pbqre'), null);
+    raise exception 'CHECK_FAILED register_profile_for saved a blocked typed name';
+  exception when sqlstate '22023' then
+    get stacked diagnostics v_detail = pg_exception_detail;
+  end;
+  if v_detail <> 'reason=blocked' or exists (select 1 from mazer.mazer_profiles p where p.user_id = pg_temp.uid('c3')) then
+    raise exception 'CHECK_FAILED register_profile_for refusal: %', v_detail;
+  end if;
+  -- The preimage text scan passes on both INSERT-only bodies and would flag an UPDATE or an upsert.
+  if exists (select 1 from pg_proc p
+             where p.oid in ('mazer.mazer_ensure_profile(uuid,text)'::regprocedure,
+                             'mazer.mazer_register_profile_for(uuid,text,text)'::regprocedure)
+               and (p.prosrc ~* 'update\s+mazer\.mazer_profiles' or p.prosrc ~* 'do\s+update'))
+     or 'update mazer.mazer_profiles p set username = x' !~* 'update\s+mazer\.mazer_profiles'
+     or 'on conflict (user_id) do  update set username = x' !~* 'do\s+update' then
+    raise exception 'CHECK_FAILED INSERT-only text scan';
+  end if;
+  perform pg_temp.ok('11 INSERT writers: ensure_profile saves a generated handle unchecked and is idempotent, register_profile_for saves a good typed name and its blocked name is refused with reason=blocked (no row), the preimage no-UPDATE scan passes and flags an update/upsert');
 end $$;
 
 rollback;

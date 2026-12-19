@@ -4,7 +4,9 @@
 -- inlined here (same steps as mazer.mazer_username_check_v1 and src/legacy-runtime/legacyNameRules.ts) and the term list
 -- is inlined rot13-encoded (the block is written by scratch-test/make-sql.mjs; the PG17 scratch check proves this query
 -- and the function agree on every fixture name). Run it through the read-only wrapper.
--- A generated handle (origin 'generated' AND exactly Mazer-######) is skipped, as the trigger skips it at signup.
+-- Every exact Mazer-###### handle is skipped, whatever its origin: the signup trigger inserts it as 'generated' (the
+-- trigger skips it), and the README decision 2 data step resets a refused name to one, which the live origin trigger
+-- then marks 'claimed'. A Mazer-###### handle is never a bad word, so the audit has nothing to decide about it.
 -- Output: one row per refused name: user_id, username, username_origin, leaderboard_hidden, reason
 -- (length | charset | letter | blocked | reserved), ordered by reason then name. Zero rows = nothing to decide.
 -- Privacy: the result names real accounts. Keep it in the owner's session; never paste it into a PR, board or log.
@@ -206,5 +208,5 @@ select p.user_id, p.username, p.username_origin, p.leaderboard_hidden, v.reason
 from verdict v
 join profiles p on p.user_id = v.user_id
 where v.reason is not null
-  and not (p.username_origin = 'generated' and p.username ~ '^Mazer-[0-9]{6}$')
+  and p.username !~ '^Mazer-[0-9]{6}$'
 order by v.reason collate "C", p.username collate "C";

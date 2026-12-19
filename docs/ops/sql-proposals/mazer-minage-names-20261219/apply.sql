@@ -17,7 +17,10 @@
 --      refuses a NEW or CHANGED name with SQLSTATE 22023, message MAZER_USERNAME_INVALID (the message the live rename
 --      path already raises, so every caller keeps working) and DETAIL reason=<reason>. Existing names are never
 --      touched or re-checked; the audit query in this folder lists them for the owner. A generated handle
---      (origin 'generated' AND exactly Mazer-######) inserted by the signup trigger is not re-checked.
+--      (origin 'generated' AND exactly Mazer-######) inserted by the signup trigger is not re-checked. One owner
+--      bypass for UPDATE: the README decision 2 data step that resets a refused name to a Mazer-###### handle sets
+--      `set local mazer.username_owner_step = 'rename_to_generated'` and runs with no end-user session; anything
+--      else (a client, a wrong shape, the flag missing) is checked as usual.
 --      The name sorts first among the BEFORE triggers (c < e < p < t), so a refused name never reaches the
 --      rename throttle.
 --   5. mazer.mazer_age_confirmations           ONE row per account that confirmed it meets the minimum age:
@@ -46,9 +49,12 @@
 -- Privacy: no new personal data except one row per confirming account (a timestamp and two small integers). The
 -- precheck function reads only the list, never a profile, so it cannot tell whether a name is taken.
 --
--- Locks: CREATE TRIGGER takes SHARE ROW EXCLUSIVE on mazer.mazer_profiles; the age table's foreign key takes SHARE ROW
--- EXCLUSIVE on auth.users (shared sign-in table) until COMMIT. lock_timeout 3s bounds the queue wait; a blocked apply
--- fails and changes nothing. Apply in a low-traffic window after a fresh waiting-locks read.
+-- Locks: the age table's foreign key takes SHARE ROW EXCLUSIVE on auth.users (shared sign-in table) FIRST, then CREATE
+-- TRIGGER takes SHARE ROW EXCLUSIVE on mazer.mazer_profiles; both are held until COMMIT. That is the order a signup
+-- takes them (insert into auth.users, then the signup trigger's profile insert), so the apply and a signup can queue
+-- behind each other but never wait on each other in a cycle (review 2026-12-19: the first draft locked the profile
+-- table first). lock_timeout 3s bounds the queue wait; a blocked apply fails and changes nothing. Apply in a
+-- low-traffic window after a fresh waiting-locks read.
 
 begin;
 
@@ -366,6 +372,15 @@ begin
   if tg_op = 'INSERT' and new.username_origin = 'generated' and new.username ~ '^Mazer-[0-9]{6}$' then
     return new;
   end if;
+  -- Owner data step only (README decision 2): reset a saved name to a generated handle. All three must hold: the
+  -- transaction set mazer.username_owner_step, no end-user session is present (auth.uid() is null, as for the
+  -- owner's SQL session; a PostgREST or RPC caller always has one), and the new name is exactly Mazer-######.
+  if tg_op = 'UPDATE'
+     and pg_catalog.current_setting('mazer.username_owner_step', true) = 'rename_to_generated'
+     and (select auth.uid()) is null
+     and new.username ~ '^Mazer-[0-9]{6}$' then
+    return new;
+  end if;
   v_reason := mazer.mazer_username_check_v1(new.username);
   if v_reason is not null then
     raise exception using
@@ -381,9 +396,8 @@ $fn$;
 alter function mazer.mazer_check_username_before_write() owner to postgres;
 revoke all on function mazer.mazer_check_username_before_write() from public, anon, authenticated, service_role;
 
-create trigger mazer_check_username_before_write
-before insert or update of username on mazer.mazer_profiles
-for each row execute function mazer.mazer_check_username_before_write();
+-- The trigger itself is created after the age table (below), so this file locks auth.users before
+-- mazer.mazer_profiles: the same order a signup takes them (row into auth.users, then the profile insert).
 
 -- 4. Minimum-age confirmation --------------------------------------------------------------------------------------
 
@@ -401,6 +415,11 @@ grant select on table mazer.mazer_age_confirmations to service_role;
 
 comment on table mazer.mazer_age_confirmations is
   'One row per account that confirmed it meets the Mazer minimum age (13, Zac 2026-12-18). No birth date or age is stored; an under-age answer stores nothing.';
+
+-- Attach the name check now: auth.users is already locked (the foreign key above), mazer.mazer_profiles comes second.
+create trigger mazer_check_username_before_write
+before insert or update of username on mazer.mazer_profiles
+for each row execute function mazer.mazer_check_username_before_write();
 
 create function mazer.mazer_age_confirmation_state_v1(p_expected_user_id uuid)
 returns jsonb
