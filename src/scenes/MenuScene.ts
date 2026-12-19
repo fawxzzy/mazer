@@ -450,6 +450,13 @@ import {
 } from '../legacy-runtime/legacyAccountActionHandoff';
 import { MENU_DROPDOWN_ACCENT, MENU_DROPDOWN_FOREGROUND } from '../render/menuDropdownArt';
 import { drawMenuToggle, resolveMenuToggleRingPhase } from '../render/menuToggleArt';
+import { resolveMenuToggleIdleAlpha } from '../render/menuToggleIdleDim';
+import { resolveLegacyMenuWordmarkCell } from '../legacy-runtime/legacyMenuWordmarkCell';
+import {
+  LEGACY_PHONE_PLAY_LABEL_RISE_PX,
+  resolveFrontDoorLabelReveal,
+  resolvePhonePlayLabelCell
+} from '../legacy-runtime/legacyFrontDoorLabelReveal';
 import { drawPresenceDot } from '../render/presenceCounterView';
 import { LeaderboardOnlineCounterView, paintLeaderboardModeHeader, type LeaderboardSheetHeaderHost } from '../render/leaderboardSheetHeaderView';
 import {
@@ -1736,8 +1743,8 @@ const LEGACY_TILE_FONT_GLYPH_POOL_SIZE = 8;
 // glyph it used to be drawn from exclusively.
 const LEGACY_TITLE_WORD = 'MAZER';
 // MAZER-UI-050: the front-door play label sits this far above the old Start spot
-// (px, whole numbers so Images stay pixel-aligned).
-const LEGACY_MENU_PLAY_LABEL_RISE_PX = 14;
+// (px, whole numbers so Images stay pixel-aligned). Design batch B raised it (legacyFrontDoorLabelReveal.ts).
+const LEGACY_MENU_PLAY_LABEL_RISE_PX = LEGACY_PHONE_PLAY_LABEL_RISE_PX;
 const LEGACY_MENU_PLAY_LABEL_PHONE_MAX_WIDTH_PX = 600;
 // "MAZER", "START", and "LOGIN" are all exactly 5 characters -- covers the
 // title wordmark and both primary front-door button labels with no waste.
@@ -2530,6 +2537,10 @@ export class MenuScene extends Phaser.Scene {
   private hudDirty = true;
   private backdropDirty = true;
   private uiDirty = true;
+  /** Scene time of the last touch / pointer move / key press (the Menu button's idle dim, menuToggleIdleDim.ts). */
+  private menuToggleLastActivityMs = 0;
+  /** TAP TO PLAY stays whole once built during a menu visit (legacyFrontDoorLabelReveal.ts); reset on leaving the menu. */
+  private frontDoorLabelRevealLatched = false;
   private menuStaticDrawLifecyclePhase: LegacyMenuStaticDrawLifecyclePhase = 'idle';
   private menuStaticDrawRowsVisible: number | null = null;
   private menuStaticDrawTileOrder: LegacyPoint[] = [];
@@ -4688,6 +4699,14 @@ export class MenuScene extends Phaser.Scene {
   }
 
   private installInput(): void {
+    // Design batch B: any touch, pointer move or key press wakes the idle-dimmed Menu button (menuToggleIdleDim.ts).
+    this.menuToggleLastActivityMs = this.time.now;
+    const noteMenuToggleActivity = (): void => {
+      this.menuToggleLastActivityMs = this.time.now;
+    };
+    this.input.on('pointerdown', noteMenuToggleActivity);
+    this.input.on('pointermove', noteMenuToggleActivity);
+    this.input.keyboard?.on('keydown', noteMenuToggleActivity);
     this.input.keyboard?.on('keydown', (event: KeyboardEvent) => {
       this.handleLegacyKeyboardDown(event);
     });
@@ -6457,6 +6476,9 @@ export class MenuScene extends Phaser.Scene {
     // path, not a discard of the maze this very call is about to install.
     this.clearPendingLegacyMenuDemoResetTransition();
     const generationState = consumeLegacyGenerationRequestState(request, request.budget.scale);
+    if (request.mode !== 'menu') {
+      this.frontDoorLabelRevealLatched = false;
+    }
     this.mode = request.mode;
     this.mazeSeed = request.seed;
     // Keys behind Switches (manifest v4): a play maze with keys and Switches gets its walls and moved Switches here,
@@ -7741,6 +7763,7 @@ export class MenuScene extends Phaser.Scene {
     // play request. This is the Start -> loading -> menu race.
     this.pendingGenerationRequest = null;
     this.clearPendingLegacyMenuDemoResetTransition();
+    this.frontDoorLabelRevealLatched = false;
     this.mode = 'play';
     this.pendingOverlayMazeRebuild = false;
     this.pendingResetRequest = null;
@@ -9740,7 +9763,12 @@ export class MenuScene extends Phaser.Scene {
       // (LEGACY_GLYPH_LETTER_ROWS in legacyMenuTitle.ts) -- deriving the
       // per-tile pixel size from the title's own already-computed height
       // keeps this the same overall footprint the raster path used to fill.
-      const titleGlyphCellSize = Math.max(1, Math.round(titleLayout.height / 7));
+      // Design batch B: then fill the width the header fit reserved (legacyMenuWordmarkCell.ts), a bigger MAZER.
+      const titleGlyphCellSize = resolveLegacyMenuWordmarkCell({
+        pathCell: Math.max(1, Math.round(titleLayout.height / 7)),
+        pathColumns: titleLayout.columns,
+        glyphColumns: resolveLegacyGlyphWordColumns(LEGACY_TITLE_WORD)
+      });
       const titleGlyphLayout = resolveLegacyGlyphWordLayout(LEGACY_TITLE_WORD, titleCenterX, titleCenterY, titleGlyphCellSize);
       this.drawLegacyGlyphWordTileBlock(
         this.titleGraphics,
@@ -11997,7 +12025,13 @@ export class MenuScene extends Phaser.Scene {
     // reads as the same material as the title and level number instead of a
     // third, visually distinct treatment.
     const visiblePieceCount = this.resolveLegacyMenuPathTitleVisiblePieces(layout.cells.length);
-    const revealProgress = layout.cells.length > 0 ? visiblePieceCount / layout.cells.length : 1;
+    // Design batch B: latch the label once fully built, so the demo board's deconstruct no longer drops its letters.
+    const reveal = resolveFrontDoorLabelReveal({
+      rawProgress: layout.cells.length > 0 ? visiblePieceCount / layout.cells.length : 1,
+      latched: this.frontDoorLabelRevealLatched && this.mode === 'menu'
+    });
+    this.frontDoorLabelRevealLatched = reveal.latched && this.mode === 'menu';
+    const revealProgress = reveal.progress;
     // Selector polish 2026-12-08: TAP TO PLAY wears the selector Play button's rainbow glass border (menuPlayLabelBorder.ts).
     if (playBorder) {
       graphics.clear();
@@ -12299,8 +12333,21 @@ export class MenuScene extends Phaser.Scene {
       frame.width,
       0,
       themeIconColor(MENU_DROPDOWN_ACCENT),
-      { ring: resolveMenuToggleRingPhase(time, this.prefersLegacyReducedMotion(), LEGACY_MENU_BLINK_PULSE_MS) }
+      {
+        ring: resolveMenuToggleRingPhase(time, this.prefersLegacyReducedMotion(), LEGACY_MENU_BLINK_PULSE_MS),
+        alpha: this.resolveLegacyMenuToggleIdleAlpha(time, false)
+      }
     );
+  }
+
+  // Design batch B: the Menu button rests 15% dimmer and halves after 1.75 s without input (menuToggleIdleDim.ts).
+  private resolveLegacyMenuToggleIdleAlpha(time: number, held: boolean): number {
+    return resolveMenuToggleIdleAlpha({
+      nowMs: time,
+      lastActivityMs: this.menuToggleLastActivityMs,
+      reducedMotion: this.prefersLegacyReducedMotion(),
+      held
+    });
   }
 
   private resolveLegacyPlayMenuToggleFrame(
@@ -14988,7 +15035,9 @@ export class MenuScene extends Phaser.Scene {
       // Desktop only: the 262 px button box fits just a 3 px cell, so the play label takes its cell from the viewport.
       const glyphCellSize = isLegacyPlayLabel(text) && this.layout.width >= LEGACY_MENU_PLAY_LABEL_PHONE_MAX_WIDTH_PX && isLegacyDesktopPointerDevice(this.readLegacyPlayLabelDeviceFacts())
         ? resolveLegacyDesktopPlayLabelCell({ fallbackCell: fittedGlyphCellSize, glyphColumns, viewportWidth: this.layout.width })
-        : fittedGlyphCellSize;
+        : isLegacyPlayLabel(text) && this.layout.width < LEGACY_MENU_PLAY_LABEL_PHONE_MAX_WIDTH_PX
+          ? resolvePhonePlayLabelCell(fittedGlyphCellSize)
+          : fittedGlyphCellSize;
       // Drawn in local coordinates around (0,0) with `panel` itself
       // positioned at (x, y) -- setScale on the graphics object then scales
       // around its own (x, y) origin correctly for the blink/grow-shrink
@@ -15071,6 +15120,7 @@ export class MenuScene extends Phaser.Scene {
   private resolveLegacyMenuDropdownSharedHost<TId extends LegacyMenuRowId>(): Omit<MenuDropdownHost<TId>, 'select'> {
     return {
       ringPhase: (time) => resolveMenuToggleRingPhase(time, this.prefersLegacyReducedMotion(), LEGACY_MENU_BLINK_PULSE_MS),
+      toggleAlpha: (time, held) => this.resolveLegacyMenuToggleIdleAlpha(time, held),
       drawIcon: (graphics, id, centerX, centerY, size, alpha, lit) => {
         drawMenuRowVectorIcon(graphics, id, centerX, centerY, size, alpha, { soundEnabled: this.settings.soundEnabled }, lit);
       },
