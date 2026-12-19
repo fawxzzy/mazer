@@ -157,7 +157,7 @@ describe('source pins', () => {
     const scene = read('src/scenes/MenuScene.ts');
     expect(scene).toContain('this.levelStars = resolveLevelStarsEnabled(runtimeSearch) ? new LevelStarsPresenter() : null;');
     expect(scene).toContain('this.levelStars?.step();');
-    expect(scene).toContain('this.levelStars?.complete(this.prefersLegacyReducedMotion());');
+    expect(scene).toContain('this.levelStars?.complete(this.prefersLegacyReducedMotion()) ?? null;');
     expect(scene).toContain('this.levelStars?.restart();');
     expect(scene).toContain('this.levelStars?.destroy();');
   });
