@@ -1,0 +1,7 @@
+# 2026-12-19 - Leaderboard boards lab (Level | Streak | Coins tabs)
+
+- WHAT changed: behind `?lab=boards` / localStorage `mazer.lab.boards.v1` (default OFF) the Leaderboard sheet shows three equal underline tabs, Level | Streak | Coins, in the existing tab strip (pick B, layout C). Streak ranks the BEST EVER streak (DAYS), Coins ranks lifetime coins earned, never reduced by spending (COINS). Every open starts on Level. New modules `legacyLeaderboardBoards.ts` (flag, board defs, answer parser) and `fetchLegacyLeaderboardBoard` in `legacyLeaderboard.ts`; the view takes `board`, the plan adds `modeHeader.boardTabs`, the painter draws one label per tab, MenuScene adds the tab hit areas and loads the board RPC. With the flag off the sheet is byte-for-byte the live one (tests pin `board: null` = the old model).
+- SQL: proposal only, NOT applied: `docs/ops/sql-proposals/mazer-boards-20261219/` (two read-only RPCs `mazer_leaderboard_streak_v1` / `mazer_leaderboard_coins_v1`, QA rows hidden via `leaderboard_hidden`). Until it is applied the Streak / Coins tabs show the designed "not set up" / error state.
+- WHY: Zac's picks 2026-12-19 (boards as tabs, first tab always, best streak, lifetime coins, account-based, names public).
+- Rule: a new MenuScene `setInteractive` site must be listed in `legacy-hit-targets.test.ts` with its >= 44 px reason.
+- Evidence: see the PR body. Status: source only until merged, the SQL applied and the flag turned on. Not covered: a real phone.

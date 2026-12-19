@@ -2123,7 +2123,7 @@ describe('resolveLegacyMenuPathRenderFrame', () => {
       menuSceneSource.indexOf('private buildLeaderboardOverlay(): void'),
       menuSceneSource.indexOf('private buildProgressionResetConfirmationOverlay(): void')
     );
-    expect(overlaySource).toContain('buildLegacyLeaderboardViewModel(this.resolveLegacyLeaderboardViewState())');
+    expect(overlaySource).toContain('buildLegacyLeaderboardViewModel(this.resolveLegacyLeaderboardViewState(), {');
     expect(overlaySource).toContain('buildLegacyLeaderboardOverlayPlan(');
     expect(overlaySource).not.toContain('drawLegacyLeaderboardTitleGlyph');
     // Layout C "Menu X" (2026-12-19): the header Menu button turns into an X (createLegacyLeaderboardExitX), and Escape
