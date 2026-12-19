@@ -5133,8 +5133,9 @@ export class MenuScene extends Phaser.Scene {
     return this.setLegacyOverlayScrollOffset(this.overlayScrollOffset + (Math.sign(deltaY) * wheelStep));
   }
 
-  // Menu Settings and the Leaderboard have no Close pill: besides the primary Back to menu row and
-  // Escape, a tap on the dimmed scrim outside the card closes them. Only the
+  // Menu Settings and the Leaderboard have no Close pill: besides the header exit (the Leaderboard X, the Settings back
+  // arrow) and Escape, a tap on the dimmed scrim outside the card closes them. The back arrow alone steps back to the
+  // Menu dropdown; Escape and the scrim dismiss to the bare menu, like Esc in a paused run (batch D). Only the
   // un-covered scrim counts (nothing under the pointer, outside the card), and
   // never the Guide sub-view, which keeps its own Got it exit.
   private handleOverlayScrimPointerDown(pointer: Phaser.Input.Pointer, objectsUnderPointer: number): boolean {

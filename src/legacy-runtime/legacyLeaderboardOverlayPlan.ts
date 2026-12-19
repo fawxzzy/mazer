@@ -31,7 +31,7 @@ import type {
   LegacyLeaderboardStateModel,
   LegacyLeaderboardViewModel
 } from './legacyLeaderboardView';
-import { placeLegacySheetShellCard, resolveLegacySheetShellFrame } from './legacySheetShell';
+import { LEGACY_SHEET_SHELL_SIZES, placeLegacySheetShellCard, resolveLegacySheetShellFrame } from './legacySheetShell';
 import type { LegacyOverlayPanelLayout } from './legacyUiStandards';
 
 export type LegacyLeaderboardPlanRect = LegacySettingsRect;
@@ -80,10 +80,10 @@ export const LEGACY_LEADERBOARD_SHEET_SIZES = Object.freeze({
   onlineFontSize: 12,
   /** Width kept at the right end of the meaning row for the online counter. */
   onlineRoom: 96,
-  /** Gap between the header Menu X and the card. */
-  headerGap: 10,
-  /** The header X's hit rect is never smaller than this. */
-  exitMinHit: 44,
+  /** Gap between the header Menu X and the card (read from the shared sheet shell, never a second copy). */
+  headerGap: LEGACY_SHEET_SHELL_SIZES.headerGap,
+  /** The header X's hit rect is never smaller than this (read from the shared sheet shell). */
+  exitMinHit: LEGACY_SHEET_SHELL_SIZES.exitMinHit,
   /** The tab indicator: inset from each side of the tab and thickness. */
   tabIndicatorInset: 14,
   /** Estimated bold 15 px glyph width used to size the tab. */

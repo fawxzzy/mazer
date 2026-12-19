@@ -3,8 +3,8 @@
   "releasedOn": "2026-12-19",
   "headline": "Settings, a step back",
   "lines": [
-    "Settings opens under a back arrow, in the Menu button's spot, that returns to the Menu.",
+    "The back arrow on Settings returns to the Menu. Escape or a tap outside just closes it.",
     "Dark mode is now called Purple theme.",
-    "Tapping Sound in the Menu now says Sound on or Sound off."
+    "Tapping Sound in either Menu now says Sound on or Sound off."
   ]
 }
