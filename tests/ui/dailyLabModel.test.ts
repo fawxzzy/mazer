@@ -16,21 +16,18 @@ const DAYS = ['2026-12-14', '2026-12-15', '2026-12-16', '2026-12-17', '2026-12-1
 describe('daily lab sample runs', () => {
   for (const day of DAYS) {
     const maze = buildDailyMaze(day);
-    it(`replays every sample route on ${day} (${maze.size}x${maze.size}, Switch ${maze.switchTile ? 'yes' : 'no'})`, () => {
-      const plain = dailyShortestMoves(maze);
-      expect(plain.length).toBe(maze.plainRouteMoves);
-      expect(replayDailyMoves(maze, plain).ok).toBe(true);
-
+    it(`replays every sample route on ${day} (${maze.size}x${maze.size}, ${maze.switches.length} Switch, ${maze.keys.length} key)`, () => {
+      // Rules v2: there is no plain route; the shortest finish is the par route through the Switch wraps.
       const best = dailyBestMoves(maze);
+      expect(dailyShortestMoves(maze)).toBe(best);
       const bestReplay = replayDailyMoves(maze, best);
-      expect(bestReplay.ok).toBe(true);
+      expect(bestReplay).toMatchObject({ ok: true, switchLit: true });
       expect(best.length).toBe(maze.parMoves);
-      if (maze.switchTile && bestReplay.ok) expect(bestReplay.switchLit).toBe(true);
 
       const slow = dailyDetourMoves(maze, DAILY_LAB_OUT_EXTRA_STEPS);
-      expect(replayDailyMoves(maze, slow).ok).toBe(true);
-      expect(slow.length).toBeGreaterThanOrEqual(plain.length);
-      expect(slow.length).toBeLessThanOrEqual(plain.length + DAILY_LAB_OUT_EXTRA_STEPS + 2);
+      expect(replayDailyMoves(maze, slow)).toMatchObject({ ok: true, switchLit: true });
+      expect(slow.length).toBeGreaterThan(best.length);
+      expect(slow.length).toBeLessThanOrEqual(best.length + DAILY_LAB_OUT_EXTRA_STEPS + 2);
     });
   }
 });
