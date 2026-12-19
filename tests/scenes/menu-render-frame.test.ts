@@ -2126,13 +2126,13 @@ describe('resolveLegacyMenuPathRenderFrame', () => {
     expect(overlaySource).toContain('buildLegacyLeaderboardViewModel(this.resolveLegacyLeaderboardViewState(), {');
     expect(overlaySource).toContain('buildLegacyLeaderboardOverlayPlan(');
     expect(overlaySource).not.toContain('drawLegacyLeaderboardTitleGlyph');
-    // Layout C "Menu X" (2026-12-19): the header Menu button turns into an X (createLegacyLeaderboardExitX), and Escape
+    // Layout C (2026-12-19), exit swapped to the shared back arrow: the header Menu button turns into the arrow (createLegacyLeaderboardExitX, 'back'), and Escape
     // (handleBackAction) and the scrim tap close the sheet too. No Back to menu row. Rows scroll under the shared mask and
     // rail; the You row is painted outside it.
     expect(overlaySource).not.toContain('createOverlayBackChevronButton');
-    expect(overlaySource).toContain('this.createLegacyLeaderboardExitX(plan.exit, headerControl, plan.exitLabel)');
+    expect(overlaySource).toContain("LEGACY_SHEET_SHELL_EXIT_LABELS.back, 'back', () => this.backFromLegacyMenuSheet()");
     // Design A (2026-12-19): the exit control takes an onActivate callback (Settings passes the back-to-dropdown route);
-    // the Leaderboard keeps the default, which is still handleBackAction.
+    // the Leaderboard passes the same back-to-dropdown route (2026-12-19, X replaced by the back arrow).
     expect(menuSceneSource).toContain('onActivate: () => void = () => this.handleBackAction()');
     expect(menuSceneSource).toContain("background.on('pointerdown', onActivate);");
     expect(overlaySource).toContain('headerControl,');

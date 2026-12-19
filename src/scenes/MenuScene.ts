@@ -13771,7 +13771,9 @@ export class MenuScene extends Phaser.Scene {
     this.overlayScrimCloseBounds = createVisualRect(plan.card.left, plan.card.top, plan.card.width, plan.card.height);
     this.drawLegacySheetCard(plan.card);
     this.createOverlayTitle(plan.title.text, plan.title.centerY);
-    this.uiButtons.push(this.createLegacyLeaderboardExitX(plan.exit, headerControl, plan.exitLabel));
+    this.uiButtons.push(this.createLegacyLeaderboardExitX(
+      plan.exit, headerControl, LEGACY_SHEET_SHELL_EXIT_LABELS.back, 'back', () => this.backFromLegacyMenuSheet()
+    ));
 
     // Header block (corrected 2026-12-09): online counter row, ENDLESS between two rules, meaning line, all centred (render module).
     this.leaderboardOnlineCounter = null;
