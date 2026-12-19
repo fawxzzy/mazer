@@ -103,6 +103,8 @@ export interface MenuDropdownHost<TId extends string = LegacyMenuDropdownItemId>
   reducedMotion(): boolean;
   /** The Beacon ring's phase 0..1 for the closed toggle (resolveMenuToggleRingPhase: one sweep per header blink loop, quantised, held still by Reduced Motion). */
   ringPhase(time: number): number;
+  /** The closed toggle's whole-control alpha (menuToggleIdleDim.ts: rest strength, half after an idle spell); default 1. `held` = open or pressed. */
+  toggleAlpha?(time: number, held: boolean): number;
   /** Texture for a row's icon image; null = the row has no image (it is painted by `drawIcon`). */
   textureKey(id: TId): string | null;
   /** Optional named frame on that texture (the HUD atlas glyphs). */
@@ -390,6 +392,9 @@ export class LegacyMenuDropdownController<TId extends string = LegacyMenuDropdow
       // The host hands it already quantised to MENU_TOGGLE_RING_STEPS, so the block and glyph are redrawn about 8 times a
       // second on a still header (in play the HUD already redraws every frame), not on every frame; open / pressed hold it (the ring is not drawn then), so those states never redraw for it.
       const ring = this.state.open || pressed ? MENU_TOGGLE_RING_REDUCED_PHASE : this.host.ringPhase(time);
+      // Design batch B: the whole control rests 15% dimmer and halves after an idle spell (menuToggleIdleDim.ts). Alpha on
+      // the Graphics object only, so it never forces a redraw.
+      const toggleAlpha = this.host.toggleAlpha?.(time, this.state.open || pressed) ?? 1;
       const key = `${progress.toFixed(3)}|${open}|${pressed}|${ring.toFixed(2)}`;
       if (key !== drawnKey) {
         drawnKey = key;
@@ -398,8 +403,9 @@ export class LegacyMenuDropdownController<TId extends string = LegacyMenuDropdow
         // block takes the theme's accent, the same one the Guide's Menu row passes, so the guide and the button remain one draw.
         drawMenuToggle(graphics, 0, 0, size, progress, themeIconColor(MENU_DROPDOWN_ACCENT), { pressed, ring });
       }
-      // The Beacon never fades as a whole: the header pulse lives in its ring (menuToggleArt.ts), so the lines hold contrast.
-      graphics.setAlpha(1).setScale(1);
+      // The header pulse lives in the ring (menuToggleArt.ts), never in a whole-control blink; the only whole-control fade is
+      // the idle dim above, which is driven by input, not by a loop.
+      graphics.setAlpha(toggleAlpha).setScale(1);
       openLabel?.setAlpha(progress).setVisible(this.state.open && progress > 0.01);
       if (badgeGraphics !== null) {
         const plan = resolveUpdateReadyBadgePlan({
