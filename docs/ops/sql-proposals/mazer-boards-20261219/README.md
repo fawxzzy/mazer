@@ -1,118 +1,148 @@
-# Lifetime-coins board + best-streak board (leaderboard tabs) - SQL proposal
+# Coins, streak and level boards (leaderboard tabs) - SQL proposal
 
-Status: **PROPOSED, NOT APPLIED.** Draft of 2026-12-19. Nothing here has run against production. An apply needs Zac's box on
-the sha256 of `apply.sql` (see `SHA256SUMS.txt`), a fresh live preimage, and an independent review, per
-`docs/ops/MAZER-SQL-CHANGE-PROCESS.md`. **Dependency: the streak-claim proposal
-(`docs/ops/sql-proposals/mazer-streak-claim-20261219`) must be applied first**; this preflight refuses otherwise
-(`MAZER_BOARDS_PREIMAGE_STREAK_NOT_APPLIED`).
+Status: **PROPOSED, NOT APPLIED.** Round 3 of 2026-12-19 (Zac's decisions of 2026-12-19). Nothing here has run against
+production. An apply needs Zac's box on the sha256 of `apply.sql` (below and in `SHA256SUMS.txt`), a fresh live
+preimage, and an independent review, per `docs/ops/MAZER-SQL-CHANGE-PROCESS.md`.
+
+**Dependencies (the preflight refuses otherwise):** the streak-claim proposal
+(`docs/ops/sql-proposals/mazer-streak-claim-20261219`, `MAZER_BOARDS_PREIMAGE_STREAK_NOT_APPLIED`) and the daily-maze
+proposal (`docs/ops/sql-proposals/mazer-daily-maze-20261218`, `MAZER_BOARDS_PREIMAGE_DAILY_NOT_APPLIED`) must be applied
+first. Apply order: coin ledger (live since 2026-12-12) -> streak-claim -> daily-maze -> this boards proposal.
 
 ## Why
 
-Zac's picks (2026-12-18/19): boards live in TABS on the leaderboard sheet (pick B, layout C); the streak board ranks the
-BEST-EVER streak; the coins board ranks LIFETIME coins (total earned, never reduced by spending); account-based only;
-usernames are public; QA accounts are hidden exactly like the live Endless board. The client tabs ship behind
-`?lab=boards` (default OFF) and show an error state until these two functions exist.
+Zac's picks (2026-12-18/19): boards live in TABS on the leaderboard sheet (pick B, layout C): Level, Streak, Coins;
+account-based only; usernames are public; QA accounts are hidden exactly like the live Endless board. The client tabs ship
+behind `?lab=boards` (default OFF) and show an error state until these functions exist.
+
+## Decisions
+
+Zac 2026-12-19: "ties share a rank on every board" (daily, level, streak, coins). The three choices below were delegated
+("go with your recommendation"); each names the reason and the alternative it beat.
+
+| # | Decision | Reason | Rejected alternative (why it loses) |
+| --- | --- | --- | --- |
+| 1 | **Ties share a rank, competition style 1, 2, 2, 4** (`rank()`), on all three boards here and on the daily board | Zac's call. Equal value = equal place; the next place counts the players ahead (standard sports ranking) | `row_number()` (round 2): two equal players got different places by a hidden key. `dense_rank()` (1, 2, 2, 3): understates how many are ahead |
+| 2 | **Streak = best streak of SERVER-VERIFIED daily-maze finishes** (`max(mazer_daily_attempts.streak)` over status `finished`) | The daily streak is computed by `mazer_daily_record_v1` from the previous day's stored, replay-verified finish; the client sends no counter, so a public board cannot be farmed by a scripted client | `mazer_streak_states.best_streak` (round 2): a **client-attested** play streak (`mazer_streak_play_v1` records a play when the client says so). Kept for the streak claim, never ranked |
+| 3 | **Lifetime coins = every coin EARNED**: grant rows + daily coins (finish + streak + rank) + `claimed_coins_total`; never reduced by spending | Every amount is set by the server (grant amount 1 by a check constraint, one per coin id; daily coins written only by the daily functions on a verified finish; a claim is a server constant once per UTC day), so the client cannot inflate it | (a) grants only (round 2): understates the total once the daily and claim stores exist. (b) one ledger first: right long-term, but it is a write-path migration of two unapplied proposals; this board needs no change when that happens if the stores stay additive |
+| 4 | **Order inside a tie** (display only, never splits the rank): streak = the FIRST day that best streak was reached asc (got there first), then `user_id`; level = `level_reached_at` asc nulls last (the live board's own key), then `user_id`; coins = username (`collate "C"`), then `user_id` | "Got there first" is the fairest visible tie order; coins has no shared "reached at" across three stores, so no invented precision | Latest day / `created_at` of the streak row (round 2: first play, not first time at that streak) |
+
+Known edge (also on the daily board): the list is cut at N rows, so a tie that straddles row N shows only the first rows
+of that tie; every player of it still gets the shared rank in `self`.
 
 ## What it creates (new objects only)
 
 | Object | Shape |
 | --- | --- |
-| `mazer.mazer_leaderboard_coins_v1(p_limit integer default 50)` | top N by lifetime coins + the caller's own row |
-| `mazer.mazer_leaderboard_streak_v1(p_limit integer default 50)` | top N by best-ever streak + the caller's own row |
+| `mazer.mazer_leaderboard_coins_v1(p_limit integer default 50)` | top N by lifetime coins earned + the caller's own row |
+| `mazer.mazer_leaderboard_streak_v1(p_limit integer default 50)` | top N by best server-verified daily streak + the caller's own row |
+| `mazer.mazer_leaderboard_level_v1(p_limit integer default 50)` | top N by highest Endless level (shared ranks) + the caller's own row |
 
-Both: `language sql`, `STABLE`, SECURITY DEFINER, `search_path ''`, no DML (read-only, so no md5 guard), EXECUTE for
+All three: `language sql`, `STABLE`, SECURITY DEFINER, `search_path ''`, no DML (read-only, so no md5 guard), EXECUTE for
 `authenticated` only (anon, public, service_role: nothing). N = `least(greatest(coalesce(p_limit, 50), 1), 100)`.
 
-Answer: `{"rows": [{rank, username, value, isRequestingUser}] (rank asc), "self": null | {rank: int|null, value, hasUsername}}`.
-Only a username, a rank and a number leave the server: never a user id, an address or a coin event.
+Answer: `{"rows": [{rank, username, value, isRequestingUser}] (display order; ranks can repeat), "self": null | {rank:
+int|null, value, hasUsername}}`. Only a username, a rank and a number leave the server: never a user id, an address, a
+coin event or a day.
 
 ## Sources: which number is authoritative
 
-| Board | Source (exact) | Live? | Notes |
-| --- | --- | --- | --- |
-| Coins | `mazer.mazer_coin_events`, `sum(amount)` where `kind = 'grant'` | APPLIED 2026-12-12 (`supabase/migrations/20261212155959_mazer_coin_seen_sync_v1.sql`) | append-only, one row per collected coin, amount 1 |
-| Streak | `mazer.mazer_streak_states.best_streak` | PROPOSED (streak-claim apply.sql:72, written at :157) | never goes down |
+| Board | Source (exact) | Live? |
+| --- | --- | --- |
+| Coins | `mazer_coin_events` `amount` where `kind = 'grant'` + `mazer_daily_attempts` `coins_finish + coins_streak + coins_rank` + `mazer_streak_states.claimed_coins_total` | ledger APPLIED 2026-12-12; daily + claim PROPOSED |
+| Streak | `max(mazer_daily_attempts.streak)` where `status = 'finished'`, first day reached | PROPOSED (daily-maze) |
+| Level | `mazer_progression_states.player_level` where `mode = 'endless'`, ties by `level_reached_at` | LIVE table (the live Endless board's number) |
 
-**Lifetime coins are split across three stores today** (independent review, 2026-12-19). Only the first is live:
+Spends (ECON-001, unsigned) will be rows of another `kind`; the `kind = 'grant'` filter keeps them out (check 13).
+The client-attested play streak (`mazer_streak_states.best_streak` / `current_streak`, written by `mazer_streak_play_v1`)
+is not read by any board. Any future "current streak" board must treat a row as live only when
+`last_play_day >= today - 1` (UTC), as `mazer_streak_state_v1` does.
 
-1. `mazer_coin_events` grant rows: coins collected on boards. LIVE, and today the only account-bound coin store, so today it
-   IS the whole lifetime total. This board counts it.
-2. `mazer_daily_*` rows (`coins_finish/streak/rank`, daily-maze proposal 20261218): PROPOSED, not applied. Not counted.
-3. `mazer_streak_states.claimed_coins_total` (daily claim): PROPOSED, not applied, and not in the spendable balance. Not counted.
+The live Endless board (`mazer_leaderboard_page` / `_self_rank`, last defined in
+`supabase/migrations/20260828170000_mazer_leaderboard_game_mode.sql`) is NOT touched and still splits ties with `row_number()`.
+`mazer_leaderboard_level_v1` is the shared-rank version for the Level tab (TS follow-up 1). Changing the live board is a
+body replacement that needs a live md5 pin: its own proposal (follow-up).
 
-Decision for the owner (flagged, not assumed): when 2 and 3 are applied, either (a) a `mazer_leaderboard_coins_v2` sums all
-three stores, or (b) both pay through one ledger first and v1 keeps working unchanged. Recommendation: (b), one ledger is
-the only shape where "lifetime" and "balance" cannot drift; (a) is the fallback if the ledger stays level-bound. Until then
-the tab caption says "Coins collected, all time", which is exactly what v1 counts.
+## Population
 
-Spends (ECON-001, unsigned) will be rows of another `kind`; the `kind = 'grant'` filter keeps them out, so spending never
-lowers a lifetime total (check 11).
-
-## Ranking, ties, population
-
-- Population = the live Endless board's (`mazer_leaderboard_page`): username set AND `not leaderboard_hidden` (QA and
-  scripted accounts, MAZER-ACCT-044; the flag is operator-only behind `mazer_protect_leaderboard_hidden`). A zero total is
-  not listed. The caller always gets `self` (rank null when not listed), like `mazer_leaderboard_self_rank`.
-- Rank = `row_number()`: dense 1..N, no shared places, same as the live board.
-- Coins tie-break: the newest counted grant's `created_at` asc (= the moment that total was reached), then `user_id`.
-- Streak tie-break: the streak row's `created_at` asc (first recorded play), then `user_id`. **Gap:** the streak table keeps
-  no "best reached on" day, so two players on best 7 are ordered by who started playing first, not who reached 7 first.
-  Follow-up for the streak-claim lane (not edited here, it owns that file): add `best_streak_reached_day date` written when
-  `best_streak` rises, before that proposal is applied; this board then orders by it with no answer-shape change.
-- The board ranks BEST, never `current_streak`. `current_streak` is stale after a missed day (the row is only rewritten on a
-  play); any future "current streak" board must treat a row as live only when `last_play_day >= today - 1` (UTC), as
-  `mazer_streak_state_v1` does.
-
-## Trust: a streak "play" is client-attested
-
-`mazer_streak_play_v1` records a play when the signed-in client says one happened; the server does not see the level finish.
-So the streak board ranks a client-attested number (one write per UTC day per account bounds the damage; a scripted client
-can still keep a streak alive without playing). **Zac decision pending** on whether that is acceptable for a public board
-or the play must be tied to a server-seen event (a progression write or a coin grant that day). This proposal does not
-change the play rule; the client tab stays behind the default-off flag until that decision. The coins board has the same
-trust level as the live coin sync (client-sent grants, amount 1, level-bound event ids, unique per account).
+Username set AND `not leaderboard_hidden` (QA and scripted accounts, MAZER-ACCT-044; the flag is operator-only behind
+`mazer_protect_leaderboard_hidden`). A zero coins total or no daily finish is not listed. The caller always gets `self`
+(rank null when not listed, the real value still shown), like `mazer_leaderboard_self_rank`.
 
 ## Cost and locks
 
-Coins sums the whole grant ledger per call (seq scan + hash aggregate). Fine at today's size; `preimage-absence.sql` reads
-the row count. Follow-up if it grows: a per-account totals table maintained by the grant writer. Locks: CREATE FUNCTION +
-GRANT only; `lock_timeout 3s`, `statement_timeout 15s`.
+Coins and streak aggregate their whole source tables per call (seq scan + hash aggregate). Fine at today's size;
+`preimage-absence.sql` reads the row counts. Follow-up if they grow: a per-account totals table maintained by the writers.
+Locks: CREATE FUNCTION + GRANT only; `lock_timeout 3s`, `statement_timeout 15s`.
 
 ## Files
 
 | File | Use |
 | --- | --- |
 | `apply.sql` | The change (one transaction; preflight refuses on a missing source or an existing function; postcondition aborts on unexpected access or shape) |
-| `rollback.sql` | Drops both functions; never touches a table |
+| `rollback.sql` | Drops the three functions; never touches a table |
 | `preimage-absence.sql` | Read-only, right before the apply (expected values in its header) |
-| `postimage-readback.sql` | Read-only, after the apply; two `body_md5` values must equal the md5s below |
-| `readback-after-rollback.sql` | Read-only, after a rollback (functions 0, coin_ledger true, streak_table true) |
-| `scratch-test/pg17/*.sql` | Stubs, seed and `check.sql` (13 checks, one rolled-back transaction), psql-compatible |
-| `scratch-test/pg17/run-pg17-pair.txt` | PG17 pair transcript |
+| `postimage-readback.sql` | Read-only, after the apply; three `body_md5` values must equal the md5s below |
+| `readback-after-rollback.sql` | Read-only, after a rollback (functions 0, all four source tables present) |
+| `scratch-test/pg17/*.sql` | Stubs, seed and `check.sql` (16 checks, one rolled-back transaction), psql-compatible |
+| `scratch-test/pg17/run-pg17.mjs` | Reruns the PG17 evidence on a NEW scratch cluster; writes `run-pg17-pair.txt` and `run-pg17-mutants.txt` with `### tested_file=` sha256 headers |
 | `scratch-test/pglite/run-pglite.cjs` + `run-pglite.txt` | In-memory run and its transcript |
-| `scratch-test/make-sums.mjs` | Writes / `--check`s `SHA256SUMS.txt` and prints the two function-body md5 values |
+| `scratch-test/make-sums.mjs` | Writes / `--check`s `SHA256SUMS.txt` and prints the three function-body md5 values |
+
+## Hashes
+
+- apply.sql `09e997ce1695ec3842f4588648afd67cb3c4a859c470f9c804c91af0c18ee811` (round 3).
+- rollback.sql `4067b20cc519d238a40232eaedf49cc1aae6f7cedba6e3657629fe4b52c9c5a5`: **CHANGED** from round 2 (it now also drops `mazer_leaderboard_level_v1`).
+- Function body md5 (between `as $$` and `$$;`, LF): coins `07d7f9a972ef4fb8b270ab2f8aa3f969`, streak
+  `667fe75d13acf24bf6de8eb89fc6ac9c`, level `2a2e2381e224c2ca500e0195ec34ce6b`.
+
+SUPERSEDED (never approve or apply these): round 2 (PR #873) apply.sql
+`62adf1ec50251970c5633e8a27ced162a2d93e481d0881c5505c9124d6df0da7`, rollback.sql
+`0bd35b722241a2525210786898963bc77b18de3b837fa36ed4fab7a04f4cfcee`, body md5 coins `97064c722154fa7db0761a2580b7ef6a`,
+streak `10d46795fcaf0d18dd7ee26f392d6029`.
+
+Verify from the repo root: `node docs/ops/sql-proposals/mazer-boards-20261219/scratch-test/make-sums.mjs --check`.
 
 ## Evidence
 
-Both engines load the REAL coin migration file and the REAL streak-claim `apply.sql` unchanged before this apply.
+Both engines load the REAL coin migration file and the REAL streak-claim and daily-maze `apply.sql` files unchanged before
+this apply.
 
-- pglite 0.5.13, 2026-12-19 (`scratch-test/pglite/run-pglite.txt`): apply; 13/13 checks (catalog shape, anon refused 42501,
-  coins order + tie-break + own flag, streak order + tie-break, QA hidden on both boards with its own row unranked, no
-  username, zero totals and missing rows, no caller, answer keys carry no user id, N bounds 1/50/100 and self rank beyond N,
-  a future spend row not counted, hiding re-ranks densely, read-only row counts); second apply refused
-  (`MAZER_BOARDS_PREIMAGE_FUNCTION_EXISTS`); rollback; read-back `{functions 0, coin_ledger true, streak_table true}`;
-  clean re-apply; stored body md5 = file body md5.
-- PostgreSQL 17.9 `scratch-pg.mjs pair`, 2026-12-19 (`scratch-test/pg17/run-pg17-pair.txt`, non-superuser runner, cluster
-  stopped and destroyed after): apply clean, catalog changed, check passes (13 CHECK_PASS, 0 CHECK_FAILED in a separate
-  clone), second apply refused by its guard, rollback clean, catalog after rollback equals the catalog before apply.
-- Function body md5 (between `as $$` and `$$;`, LF): coins `97064c722154fa7db0761a2580b7ef6a`, streak
-  `10d46795fcaf0d18dd7ee26f392d6029`. File sha256 values: `SHA256SUMS.txt`.
-- NOT done: the live preimage pack, the independent review of this file. No live database was read.
+- PostgreSQL 17.9, 2026-12-19, `node docs/ops/sql-proposals/mazer-boards-20261219/scratch-test/pg17/run-pg17.mjs --dir
+  <new dir under C:\ATLAS\tmp> --port <free port>` (new cluster, runner `postgres` NOT a superuser, `bypassrls` on as on
+  Supabase, cluster destroyed after):
+  - `run-pg17-pair.txt` (12 tested_file headers, 11 PASS): `scratch-pg.mjs pair` 6 PASS (apply clean, catalog changed, check
+    passes, second apply refused by its guard, rollback clean, catalog after rollback equals before); separate clone:
+    `preimage-absence.sql` returns the expected values, 16 CHECK_PASS / 0 CHECK_FAILED, md5(prosrc) x3 = the file bodies,
+    `postimage-readback.sql` 3 rows (security definer, `s`, `search_path=""`, authenticated only).
+  - `run-pg17-mutants.txt` (9 tested_file headers): 14 mutants, each caught by `check.sql`: shown rank by
+    `row_number()` (coins, streak, level), daily store dropped, claim store dropped, non-grant (spend) rows counted,
+    streak status filter removed, streak read from the client play table, streak tie order by the latest day, coins tie
+    order reversed, level nulls first, level mode filter removed, row cap removed, QA hidden listed.
+- pglite 0.5.13 (`scratch-test/pglite/run-pglite.txt`): apply; 16/16 checks; second apply refused
+  (`MAZER_BOARDS_PREIMAGE_FUNCTION_EXISTS`); rollback; read-back functions 0 and all four tables present; clean
+  re-apply; stored body md5 = file body md5. pglite runs as a superuser (the PG17 run is the least-privilege proof).
+- `check.sql` covers: catalog shape; anon refused 42501; coins 20 > 12 = 12 = 12 (ranks 1, 2, 2, 2, 5) and each total =
+  grants + daily + claims; streak 5 > 3 = 3 (bravo reached 3 first on 12-03 and again on 12-12, alpha on 12-08: bravo is
+  listed first) > 1; client streak rows and a rejected attempt never count; level 40 > 30 x3 (09:00, 10:00, no time last)
+  > 12; QA hidden; no username; zero / no finish / non-endless row / no profile; no caller; answer keys; a future spend
+  row not counted; hiding an account re-ranks all three boards with shared ranks; N bounds and a 120-way tie cut at N
+  with `self` keeping the shared rank; read-only row counts.
+- NOT done: the live preimage pack, the independent review of this round. No live database was read.
+
+## TS follow-ups (not edited here; `src/` is out of this lane's scope)
+
+1. `src/legacy-runtime/legacyLeaderboardBoards.ts`: the Level tab calls `mazer_leaderboard_level_v1` (shared ranks), not
+   the live Endless page RPC.
+2. Streak tab caption / empty body: daily-maze wording ("Best daily maze streak"; empty = "Finish a daily maze to start a
+   streak").
+3. Coins tab caption: "Coins earned, all time".
+4. The sheet must not key or dedupe rows by `rank` (ranks repeat); key by row index or username.
 
 ## Apply order (coordinator, after Zac's box)
 
-1. Streak-claim proposal applied and read back first.
+1. Streak-claim and daily-maze proposals applied and read back first.
 2. Fresh live preimage pack plus `preimage-absence.sql`.
 3. Run `apply.sql` through the wrapper.
-4. `postimage-readback.sql`; compare the two md5 values with this README. Any difference: stop and report.
+4. `postimage-readback.sql`; compare the three md5 values with this README. Any difference: stop and report.
 5. Keep `rollback.sql` and `readback-after-rollback.sql` ready. Rollback deletes no data.
