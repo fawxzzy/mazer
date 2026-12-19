@@ -1,0 +1,115 @@
+# PG17 lifecycle + concurrency + rollback-keeps-rows run for mazer-streak-claim-20261219
+# server: PostgreSQL 17.9 on x86_64-windows, compiled by msvc-19.44.35225, 64-bit
+# port 55447 (127.0.0.1 only, throwaway cluster, no env/credential/Supabase involvement)
+PASS  frozen file apply.sql sha256 equals the pinned hash - b315e9a5815a
+PASS  frozen file rollback.sql sha256 equals the pinned hash - 12090c0e8190
+PASS  frozen file preimage-absence.sql sha256 equals the pinned hash - 14acda32e6dc
+PASS  frozen file postimage-readback.sql sha256 equals the pinned hash - aa50d095a47b
+PASS  frozen file readback-after-rollback.sql sha256 equals the pinned hash - 561323e165e6
+PASS  runner role is a non-superuser - postgres,super=false,bypassrls=true
+
+## A. lifecycle as the non-superuser runner (clean clone, seed, no streak rows)
+preimage-absence row (schema_mazer|auth_users|auth_uid|table_exists|function_exists|runner_superuser|postgres_member_of_authenticated|client_default_acl): t|t|t|f|f|f|t|0
+PASS  preimage-absence matches the header expectation (t|t|t|f|f|f|*|0)
+preimage-absence output md5=0cfc229cd601e4cd7bf1bc2ffe35843c (md5 of the one-line row + LF)
+PASS  apply.sql runs clean
+postimage-readback rows (function|body_md5|secdef|config|owner|auth_exec|anon_exec|svc_exec|rls|policies|client_table_privs|svc_select|rows):
+mazer_streak_state_build_v1|7c106af9f8016cc3ea77639f92ca1d76|t|{"search_path=\"\""}|postgres|f|f|f|t|0|f|t|0
+mazer_streak_state_v1|52363f05a29033185eff0d44da03386d|t|{"search_path=\"\"",lock_timeout=3s}|postgres|t|f|f|t|0|f|t|0
+mazer_streak_play_v1|038e4e7680d96194204d81535eefa06d|t|{"search_path=\"\"",lock_timeout=3s}|postgres|t|f|f|t|0|f|t|0
+mazer_streak_claim_v1|03e81eec77c827f4a94d951bb759f551|t|{"search_path=\"\"",lock_timeout=3s}|postgres|t|f|f|t|0|f|t|0
+postimage-readback output md5=d87bcf784b05c04bad96e48dbca963a1
+PASS  postimage: 4 rows
+PASS  postimage md5 of mazer_streak_state_build_v1 equals the reviewed body md5 - 7c106af9f8016cc3ea77639f92ca1d76
+PASS  postimage md5 of mazer_streak_state_v1 equals the reviewed body md5 - 52363f05a29033185eff0d44da03386d
+PASS  postimage md5 of mazer_streak_play_v1 equals the reviewed body md5 - 038e4e7680d96194204d81535eefa06d
+PASS  postimage md5 of mazer_streak_claim_v1 equals the reviewed body md5 - 03e81eec77c827f4a94d951bb759f551
+PASS  postimage: security definer on all, owner postgres, anon/service_role cannot execute, helper not executable by authenticated
+PASS  postimage: RLS on, 0 policies, no client table privilege, service_role select true, 0 rows
+PASS  postimage config: helper {search_path=""}, client functions also lock_timeout=3s - {"search_path=\"\""} {"search_path=\"\"",lock_timeout=3s} {"search_path=\"\"",lock_timeout=3s} {"search_path=\"\"",lock_timeout=3s}
+PASS  check.sql: exit 0 and 10 CHECK_PASS notices as the non-superuser runner - exit=0 passes=10
+   NOTICE:  00000: CHECK_PASS table: no client privilege, service_role select-only, RLS on, no policy, cascade, 8 columns
+   NOTICE:  00000: CHECK_PASS functions: authenticated only (helper: nobody), security definer, search_path empty, lock_timeout 3s
+   NOTICE:  00000: CHECK_PASS 28000 on mismatched or missing account for all three functions, nothing written
+   NOTICE:  00000: CHECK_PASS read with no row: zeros, not claimable, writes nothing
+   NOTICE:  00000: CHECK_PASS first play: streak 1, claimable; a second play the same day is a no-op (row untouched)
+   NOTICE:  00000: CHECK_PASS consecutive day extends, a gap resets to 1 and keeps best, a dead streak reads 0 without a write, yesterday is alive
+   NOTICE:  00000: CHECK_PASS claim: refused before a play today, paid once per UTC day (3 coins), again the next day; no state for an untouched account
+   NOTICE:  00000: CHECK_PASS accounts are isolated: B reads zeros, B play does not touch A
+   NOTICE:  00000: CHECK_PASS client roles: no direct read/write, no helper; anon cannot execute
+   NOTICE:  00000: CHECK_PASS account delete cascades to its streak row
+PASS  check.sql left no rows behind (it rolls back)
+PASS  rollback.sql (empty table) runs clean
+readback-after-rollback (empty table): f||0  output md5=61f16a052ab87bbc73e01598954db440
+PASS  readback-after-rollback = f||0 0 (table gone, no functions) - f||0
+PASS  re-apply after rollback runs clean
+PASS  re-apply postimage readback is byte-identical to the first apply - md5=d87bcf784b05c04bad96e48dbca963a1
+PASS  a third apply on top is refused by its preflight and changes nothing - psql:docs/ops/sql-proposals/mazer-streak-claim-20261219/apply.sql:65: ERROR:  P0001: MAZER_STREAK_PREIMAGE_TABLE_EXISTS
+
+## B. concurrency (real separate connections, role authenticated, released together by an advisory-lock barrier)
+PASS  apply.sql on the race database
+PASS  B1 round 1: 12 simultaneous claims -> exactly 1 claimed + 11 already_claimed, coins_total 3 - {"already_claimed":11,"claimed":1} total=3
+PASS  B1 round 1: every response reports claimedCoinsTotal 3 (no response shows 6)
+PASS  B1 round 2: 12 simultaneous claims -> exactly 1 claimed + 11 already_claimed, coins_total 3 - {"already_claimed":11,"claimed":1} total=3
+PASS  B1 round 2: every response reports claimedCoinsTotal 3 (no response shows 6)
+PASS  B1 round 3: 12 simultaneous claims -> exactly 1 claimed + 11 already_claimed, coins_total 3 - {"already_claimed":11,"claimed":1} total=3
+PASS  B1 round 3: every response reports claimedCoinsTotal 3 (no response shows 6)
+PASS  B1 round 4: 12 simultaneous claims -> exactly 1 claimed + 11 already_claimed, coins_total 3 - {"already_claimed":11,"claimed":1} total=3
+PASS  B1 round 4: every response reports claimedCoinsTotal 3 (no response shows 6)
+PASS  B1 round 5: 12 simultaneous claims -> exactly 1 claimed + 11 already_claimed, coins_total 3 - {"already_claimed":11,"claimed":1} total=3
+PASS  B1 round 5: every response reports claimedCoinsTotal 3 (no response shows 6)
+PASS  B2 round 1: 16 unsynchronised claims -> 1 claimed, coins_total 3 - {"already_claimed":15,"claimed":1}
+PASS  B2 round 2: 16 unsynchronised claims -> 1 claimed, coins_total 3 - {"already_claimed":15,"claimed":1}
+PASS  B2 round 3: 16 unsynchronised claims -> 1 claimed, coins_total 3 - {"already_claimed":15,"claimed":1}
+PASS  B3 10 simultaneous FIRST plays (no row yet): all succeed, one row, streak 1 - {"user_id":"00000000-0000-0000-0000-000000000041","best_streak":1,"last_play_day":"2026-12-19","current_streak":1,"last_claim_day":null,"claimed_coins_total":0}
+PASS  B4 10 simultaneous plays the day after a streak of 5: streak is 6 (not 5+10), best 6 - {"user_id":"00000000-0000-0000-0000-000000000042","best_streak":6,"last_play_day":"2026-12-19","current_streak":6,"last_claim_day":null,"claimed_coins_total":0}
+PASS  B5 round 1: 8 claims + 8 plays at once: streak 3 once, coins 0 or 3 (never more), claimed count matches coins - claimed=1 coins=3 streak=3
+PASS  B5 round 2: 8 claims + 8 plays at once: streak 3 once, coins 0 or 3 (never more), claimed count matches coins - claimed=1 coins=3 streak=3
+PASS  B5 round 3: 8 claims + 8 plays at once: streak 3 once, coins 0 or 3 (never more), claimed count matches coins - claimed=1 coins=3 streak=3
+PASS  B6 claim blocked behind a long row lock fails with 55P03 after ~3 s (lock_timeout) and pays nothing - elapsed=3077ms ERROR:  55P03: canceling statement due to lock timeout
+PASS  B6 the retry afterwards pays exactly once
+
+## B7. single-flow rules over separate connections (no barrier)
+PASS  claim with no play at all -> not_played, no row created - {"today":"2026-12-19","status":"not_played","claimable":false,"bestStreak":0,"claimCoins":3,"lastPlayDay":null,"playedToday":false,"lastClaimDay":null,"currentStreak":0,"claimedCoinsTotal":0}
+PASS  read with no row -> zeros, claimable false, writes nothing
+PASS  claim when the last play was YESTERDAY (no play today) -> not_played, 0 coins - {"today":"2026-12-19","status":"not_played","claimable":false,"bestStreak":1,"claimCoins":3,"lastPlayDay":"2026-12-18","playedToday":false,"lastClaimDay":null,"currentStreak":1,"claimedCoinsTotal":0}
+PASS  play today after yesterday -> streak 2, claimable
+PASS  claim, then replay x2 -> claimed, already_claimed, already_claimed; total stays 3
+PASS  second device (new connection, same account) sees played+claimed, not claimable, total 3, same answer as the last claim
+PASS  a play from the second device does not re-open the claim or add coins
+PASS  claim from the second device -> already_claimed (account-wide, not per device)
+PASS  rollover: the morning after, before playing: streak still alive (2), played false, claimable false (needs a play) - {"today":"2026-12-19","claimable":false,"bestStreak":2,"claimCoins":3,"lastPlayDay":"2026-12-18","playedToday":false,"lastClaimDay":"2026-12-18","currentStreak":2,"claimedCoinsTotal":3}
+PASS  rollover: claim the morning after, before playing -> not_played (yesterday claim does not carry)
+PASS  rollover: play + claim the next day -> claimed, streak 3, total 6 - {"today":"2026-12-19","status":"claimed","claimable":false,"bestStreak":3,"claimCoins":3,"lastPlayDay":"2026-12-19","playedToday":true,"lastClaimDay":"2026-12-19","currentStreak":3,"claimedCoinsTotal":6}
+PASS  gap: 2 days idle -> read shows streak 0 (best 3 kept), no write
+PASS  gap: next play restarts at 1, best 3 kept
+PASS  gap: claim after the restart pays again (total 9)
+PASS  day is the UTC date regardless of the session time zone (Pacific/Kiritimati: local date 2026-12-19, answer 2026-12-19)
+PASS  day is the UTC date regardless of the session time zone (Etc/GMT+12: local date 2026-12-18, answer 2026-12-19)
+PASS  day is the UTC date regardless of the session time zone (America/Los_Angeles: local date 2026-12-18, answer 2026-12-19)
+PASS  claiming for another account id -> 28000, nothing paid - ERROR:  28000: mazer_streak_claim_v1 account mismatch
+
+## C. rollback keeps player rows (database B now holds many real rows)
+rows before rollback (count|md5 of all rows incl. timestamps): 18|d42158726a968e6e4e15aee124bfd72f
+PASS  there are player rows to protect
+PASS  rollback.sql runs clean with rows present - psql:docs/ops/sql-proposals/mazer-streak-claim-20261219/rollback.sql:40: NOTICE:  00000: MAZER_STREAK_ROLLBACK_KEPT_TABLE rows=18
+PASS  rollback raised MAZER_STREAK_ROLLBACK_KEPT_TABLE with the row count - MAZER_STREAK_ROLLBACK_KEPT_TABLE rows=18
+rows after rollback  (count|md5): 18|d42158726a968e6e4e15aee124bfd72f
+PASS  every player row is byte-identical after the rollback (same count, same md5)
+readback-after-rollback (rows kept): t|18|0  output md5=92c3002ab732b8b090f9b97b0144a59a
+PASS  readback-after-rollback = t|<rows>|0 (table kept, 0 functions) - t|18|0
+PASS  kept table still has no client privilege and RLS on
+PASS  claim function is gone after rollback (undefined_function 42883) - ERROR:  42883: function mazer.mazer_streak_claim_v1(unknown) does not exist
+PASS  rollback is idempotent when run again (still keeps the rows)
+PASS  apply over a KEPT table is refused by the preflight (MAZER_STREAK_PREIMAGE_TABLE_EXISTS); rows untouched - psql:docs/ops/sql-proposals/mazer-streak-claim-20261219/apply.sql:65: ERROR:  P0001: MAZER_STREAK_PREIMAGE_TABLE_EXISTS
+NOTE (owner decision, documented): after a rollback that kept the table, a re-apply needs the kept table dealt with first (preflight refuses by design).
+PASS  after the owner empties the table: rollback drops it
+PASS  clean re-apply runs and body md5 values still equal the reviewed ones
+
+## D. negative control on a THROWAWAY copy: claim function with the row lock removed must double-pay under the same race
+PASS  apply.sql on the control database
+PASS  control copy really lost its FOR UPDATE - edited copy only; apply.sql untouched
+PASS  control function installed
+PASS  control: without the row lock the same race pays MORE than once (so the real test can detect a missing guard) - claimed=12 coins_total=36
+
+ALL PASS
