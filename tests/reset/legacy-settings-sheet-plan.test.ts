@@ -134,7 +134,7 @@ describe('settings sheet model', () => {
       ['Reduce motion', 'On', 'System'],
       ['Haptics', 'On', 'Off'],
       ['Floating anchor', 'On', 'Off'],
-      ['Dark mode', 'On', 'Off']
+      ['Purple theme', 'On', 'Off']
     ]);
     for (const toggle of toggles) {
       expect(toggle.label).not.toContain(':');

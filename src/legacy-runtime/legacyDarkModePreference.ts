@@ -19,9 +19,9 @@ import {
 
 export const DARK_MODE_STORAGE_KEY = 'mazer.dark-mode.v1';
 
-export const DARK_MODE_SETTING_LABEL = 'Dark mode';
+export const DARK_MODE_SETTING_LABEL = 'Purple theme';
 export const DARK_MODE_SETTING_DESCRIPTION =
-  'Dark look with purple accents. Your skins keep their colours. Reloads the game.';
+  'Darker look with purple accents. Your skins keep their colours. Reloads the game.';
 
 export const readDarkModePreference = (
   storage: Pick<Storage, 'getItem'> | null | undefined,
