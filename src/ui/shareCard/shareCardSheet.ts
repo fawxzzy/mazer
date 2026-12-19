@@ -6,7 +6,7 @@ import { designTokens } from '../../theme/tokens';
 import { drawShareCard } from './shareCardImage';
 import type { ShareCardModel } from './shareCardModel';
 import { SHARE_FILE_NAME, sendShareCard, shareOutcomeMessage, type ShareSendNavigator, type ShareSendOutcome } from './shareCardSend';
-import { installShareSheetKeyGuard } from './shareSheetKeys';
+import { installShareSheetKeyGuard, isolateSharePointers } from './shareSheetKeys';
 
 /**
  * The share sheet and the after-clear chip (lazy chunk: loaded the first time either is needed).
@@ -126,7 +126,8 @@ export const mountShareSheet = (model: ShareCardModel, options: ShareSheetOption
   layer.addEventListener('click', (event) => {
     if (event.target === layer) close();
   });
-  layer.addEventListener('pointerdown', (event) => event.stopPropagation());
+  // Taps on the sheet never reach the game under it (Phaser reads window mouse / touch events): shareSheetKeys.ts.
+  isolateSharePointers(layer, 'sheet');
   doc.body.append(layer);
   // Focus the panel's first action once the picture is ready, so Enter shares and the game keys stay out.
   closeButton.focus({ preventScroll: true });
@@ -159,7 +160,7 @@ export const mountShareChip = (clearedLevel: number, onTap: () => void, doc: Doc
     // The label alone still reads.
   }
   chip.append(icon, el(doc, 'span', 'mazer-share-chip__label', `Share level ${clearedLevel}`));
-  chip.addEventListener('pointerdown', (event) => event.stopPropagation());
+  isolateSharePointers(chip, 'chip');
   chip.addEventListener('click', (event) => {
     event.stopPropagation();
     onTap();

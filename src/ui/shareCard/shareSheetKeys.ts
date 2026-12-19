@@ -1,6 +1,6 @@
 /**
- * The share sheet's key guard (review-fix 2026-12-19). Pure DOM wiring, no CSS or kit imports, so it is testable
- * without a browser.
+ * The share sheet's key guard and tap isolation (review-fix 2026-12-19). Pure DOM wiring, no CSS or kit imports, so
+ * it is testable without a browser.
  *
  * Keys are caught on the window in the CAPTURE phase, before Phaser's window listener and the scene's document
  * fallback, wherever focus is. A listener on the sheet's own layer is not enough: a tap on the picture moves focus to
@@ -21,6 +21,29 @@ export interface ShareSheetKeyGuardOptions {
 }
 
 export const SHARE_SHEET_GUARDED_KEY_EVENTS = Object.freeze(['keydown', 'keypress'] as const);
+
+/**
+ * Taps stop at the share surfaces too (review-fix QA 2026-12-19). Phaser listens for mousedown / touchstart on the
+ * WINDOW and hit-tests its own objects at those coordinates even when the press began on a DOM node, so a tap on the
+ * sheet's picture reached the in-game menu's outside-tap scrim under it and resumed the run. Stopping `pointerdown`
+ * alone was not enough: Phaser reads the mouse and touch events, not pointer events.
+ *  - The sheet (modal, full screen) stops presses and releases: nothing under it may act.
+ *  - The chip stops presses only: a board swipe that ends on the chip must still release in the game.
+ */
+export const SHARE_SURFACE_PRESS_EVENTS = Object.freeze(['pointerdown', 'mousedown', 'touchstart'] as const);
+export const SHARE_SHEET_RELEASE_EVENTS = Object.freeze(['pointerup', 'mouseup', 'touchend', 'touchcancel'] as const);
+
+/** Bubble-phase listeners on the node itself, so the sheet's own buttons still get the tap first. */
+export const isolateSharePointers = (
+  node: Pick<EventTarget, 'addEventListener'>,
+  surface: 'sheet' | 'chip'
+): void => {
+  const stop = (event: Event): void => event.stopPropagation();
+  const types = surface === 'sheet'
+    ? [...SHARE_SURFACE_PRESS_EVENTS, ...SHARE_SHEET_RELEASE_EVENTS]
+    : [...SHARE_SURFACE_PRESS_EVENTS];
+  for (const type of types) node.addEventListener(type, stop);
+};
 
 type GuardedKeyEvent = Pick<KeyboardEvent, 'type' | 'key' | 'shiftKey' | 'preventDefault' | 'stopPropagation'>;
 

@@ -1,5 +1,11 @@
 import { describe, expect, it, vi } from 'vitest';
-import { installShareSheetKeyGuard, SHARE_SHEET_GUARDED_KEY_EVENTS } from '../../src/ui/shareCard/shareSheetKeys';
+import {
+  installShareSheetKeyGuard,
+  isolateSharePointers,
+  SHARE_SHEET_GUARDED_KEY_EVENTS,
+  SHARE_SHEET_RELEASE_EVENTS,
+  SHARE_SURFACE_PRESS_EVENTS
+} from '../../src/ui/shareCard/shareSheetKeys';
 
 /**
  * Review-fix 2026-12-19 (PR #874 HOLD, P3): the share sheet said aria-modal but only caught keys on its own layer, so
@@ -110,6 +116,29 @@ describe('share sheet key guard', () => {
     expect(doc.activeElement).toBe(close);
     fire('keydown', 'Tab');
     expect(doc.activeElement).toBe(close);
+  });
+
+  it('taps on the sheet stop at the sheet: Phaser reads window mouse/touch events, not only pointerdown (QA 2026-12-19)', () => {
+    // A tap on the picture reached the in-game menu's outside-tap scrim through Phaser's window mousedown and resumed
+    // the run under the open sheet. Every press AND release type must stop, in the bubble phase (own buttons first).
+    const node = fakeWindow();
+    isolateSharePointers(node as never, 'sheet');
+    for (const type of ['pointerdown', 'mousedown', 'touchstart', 'pointerup', 'mouseup', 'touchend', 'touchcancel']) {
+      const entries = node.listeners.get(type) ?? [];
+      expect(entries.map((l) => l.capture), type).toEqual([false]);
+      const event = { stopPropagation: vi.fn(), preventDefault: vi.fn() };
+      entries[0]!.fn(event as never);
+      expect(event.stopPropagation, type).toHaveBeenCalled();
+      // No preventDefault: the sheet's own click and scroll keep working.
+      expect(event.preventDefault, type).not.toHaveBeenCalled();
+    }
+    expect([...SHARE_SURFACE_PRESS_EVENTS, ...SHARE_SHEET_RELEASE_EVENTS].sort()).toEqual([...node.listeners.keys()].sort());
+  });
+
+  it('the chip stops presses only, so a board swipe that ends on it still releases in the game', () => {
+    const node = fakeWindow();
+    isolateSharePointers(node as never, 'chip');
+    expect([...node.listeners.keys()].sort()).toEqual(['mousedown', 'pointerdown', 'touchstart']);
   });
 
   it('removing the guard (sheet closed) gives the keys back to the game, once', () => {
