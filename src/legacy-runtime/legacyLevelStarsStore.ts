@@ -131,7 +131,8 @@ export const moveGuestLevelStarsToAccount = (storage: LevelStarsStorage | null |
       const key = levelStarsStorageKey(userScope);
       storage.setItem(key, serializeLevelStarsMap(map));
       // A write that did not stick (storage that swallows it) must not cost the guest its stars.
-      if (parseLevelStarsMap(storage.getItem(key)).size < map.size) return [];
+      // Compare by value, not size: a dropped write that would only IMPROVE an existing level keeps the same size.
+      if (mergeLevelStarsMaps(parseLevelStarsMap(storage.getItem(key)), map).changed.length > 0) return [];
     }
     storage.setItem(guestKey, serializeLevelStarsMap(new Map()));
     return changed;

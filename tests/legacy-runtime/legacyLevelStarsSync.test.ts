@@ -182,6 +182,19 @@ describe('sign-in: guest stars move to the account (Zac 2026-12-18)', () => {
     expect(storage.data.get(levelStarsStorageKey('guest'))).toBe(guestText);
   });
 
+  it('a dropped write that would only improve an existing account level keeps the guest stars (same size, different value)', () => {
+    const storage = memoryStorage();
+    seed(storage, USER, [[1, rec(1, 20, 10)]]);
+    seed(storage, 'guest', [[1, rec(3, 10, 10)]]);
+    const guestText = storage.data.get(levelStarsStorageKey('guest'));
+    const swallow = { getItem: storage.getItem, setItem: () => undefined };
+    expect(moveGuestLevelStarsToAccount(swallow, USER)).toEqual([]);
+    expect(storage.data.get(levelStarsStorageKey('guest'))).toBe(guestText);
+    // A write that sticks still moves it.
+    expect(moveGuestLevelStarsToAccount(storage, USER)).toEqual([1]);
+    expect(createLevelStarsStore(storage, USER).read().get(1)).toEqual(rec(3, 10, 10));
+  });
+
   it('moves nothing for a guest scope, a bare user prefix, no storage, or an empty guest record', () => {
     const storage = memoryStorage();
     seed(storage, 'guest', [[1, rec(3, 10, 10)]]);
