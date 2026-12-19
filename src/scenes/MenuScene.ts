@@ -3911,11 +3911,14 @@ export class MenuScene extends Phaser.Scene {
     if (this.levelStars) {
       this.drawLegacyLevelStars();
     }
-    this.shareResult?.frame({
-      boardBusy: this.menuStaticDrawLifecyclePhase === 'building' || this.menuStaticDrawLifecyclePhase === 'deconstructing',
-      nowMs: this.time.now,
-      overlayUp: this.overlay !== 'none'
-    });
+    // Idle (no chip queued, the usual case) costs nothing per frame: no call, no input object.
+    if (this.shareResult?.needsFrame()) {
+      this.shareResult.frame({
+        boardBusy: this.menuStaticDrawLifecyclePhase === 'building' || this.menuStaticDrawLifecyclePhase === 'deconstructing',
+        nowMs: this.time.now,
+        overlayUp: this.overlay !== 'none'
+      });
+    }
     if (this.streakBadge) {
       this.drawLegacyStreakBadge();
     }
@@ -15284,7 +15287,7 @@ export class MenuScene extends Phaser.Scene {
           runCompleted: this.playCompletedAtMs !== null
         }),
         helpAvailable: this.helpLauncher.isEnabled(),
-        shareRow: this.shareResult ? { available: this.shareResult.hasResult() } : null,
+        shareRow: this.shareResult ? { available: this.shareResult.shareAvailable() } : null,
         soundEnabled: this.settings.soundEnabled
       }),
       panelWidth: LEGACY_PLAY_MENU_PANEL_WIDTH_PX,

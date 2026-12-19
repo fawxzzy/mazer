@@ -7,8 +7,9 @@ import { formatDailyTime, SHARE_CELL, SHARE_GRID_SIZE } from '../daily/dailyShar
  *
  * Real values only: the level the player just cleared, the run time the game recorded for it, the accepted moves, the
  * board's true best route (par, the star planner's BFS) and the star count when star ratings are on. No name, no
- * account data, no maze walls: the route is squeezed onto the same 7 x 7 grid the daily share text uses, so the card
- * shows the rough shape of the run and never the solution.
+ * account data, no maze walls. The picture (shareCardImage.ts) shows the level, time, moves, stars and the "Shortest
+ * route" pill only; it does not draw the route. The share TEXT carries the route squeezed onto the same 7 x 7 emoji
+ * grid the daily share text uses (the rough shape of the run, never the solution). `cells` feeds that text only.
  */
 export const SHARE_SITE = 'mazer.fawxzzy.com';
 export const SHARE_URL = `https://${SHARE_SITE}`;
@@ -53,6 +54,7 @@ export interface ShareCardModel {
   /** Gold ring when the run matched the best route; the energy green otherwise. */
   readonly gold: boolean;
   readonly stars: number | null;
+  /** The squeezed route, for the share text's emoji grid only (the picture does not draw it). */
   readonly cells: readonly (readonly ShareCell[])[];
   /** The text sent with (or, where pictures are dropped, instead of) the picture. Ends with the site address. */
   readonly text: string;

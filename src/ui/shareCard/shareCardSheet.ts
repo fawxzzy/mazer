@@ -6,13 +6,15 @@ import { designTokens } from '../../theme/tokens';
 import { drawShareCard } from './shareCardImage';
 import type { ShareCardModel } from './shareCardModel';
 import { SHARE_FILE_NAME, sendShareCard, shareOutcomeMessage, type ShareSendNavigator, type ShareSendOutcome } from './shareCardSend';
+import { installShareSheetKeyGuard } from './shareSheetKeys';
 
 /**
  * The share sheet and the after-clear chip (lazy chunk: loaded the first time either is needed).
  *
  * Sheet: shows exactly the picture that will be sent, then Share (system share sheet with the picture and the text;
  * download + copy where there is none) and Close. It opens over the pause screen, so the run stays paused. Escape, a
- * tap outside the panel and Close all close it; keys pressed while it is open never reach the game.
+ * tap outside the panel and Close all close it; a key pressed while it is open never reaches the game, wherever focus
+ * is (window capture listener), and Tab stays on its two buttons.
  *
  * Chip: "Share level N" with the game's own share icon, after clearing every 10th level only (spot D). The presenter
  * decides when it shows and hides; this file only draws it.
@@ -84,9 +86,17 @@ export const mountShareSheet = (model: ShareCardModel, options: ShareSheetOption
 
   let closed = false;
   let file: File | null = null;
+  // Escape or P must never resume the run under the open sheet, wherever focus is (shareSheetKeys.ts).
+  const removeKeyGuard = installShareSheetKeyGuard({
+    doc,
+    onEscape: () => close(),
+    stops: () => [share, closeButton],
+    win: doc.defaultView
+  });
   const close = (): void => {
     if (closed) return;
     closed = true;
+    removeKeyGuard();
     layer.remove();
     options.onClose?.();
   };
@@ -117,10 +127,6 @@ export const mountShareSheet = (model: ShareCardModel, options: ShareSheetOption
     if (event.target === layer) close();
   });
   layer.addEventListener('pointerdown', (event) => event.stopPropagation());
-  layer.addEventListener('keydown', (event) => {
-    event.stopPropagation();
-    if (event.key === 'Escape') close();
-  });
   doc.body.append(layer);
   // Focus the panel's first action once the picture is ready, so Enter shares and the game keys stay out.
   closeButton.focus({ preventScroll: true });

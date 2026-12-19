@@ -213,4 +213,75 @@ describe('ShareResultPresenter', () => {
     presenter.destroy();
     await expect(presenter.open()).resolves.toBe(false);
   });
+
+  // Review-fix 2026-12-19 (PR #874 HOLD, P2): the chip must open the level it names.
+  it('a clear that is not a 10th level spends a queued chip that never showed (no "Share level 10" opening L11)', async () => {
+    const { chips, presenter, sheets } = harness();
+    clear(presenter, 10, 1);
+    next(presenter, 11);
+    // An overlay is up the whole of L11, so the chip never shows; then L11 is cleared.
+    presenter.frame({ nowMs: 0, overlayUp: true });
+    await flush();
+    clear(presenter, 11, 1);
+    expect(presenter.describe().chipLevel).toBeNull();
+    next(presenter, 12);
+    presenter.frame({ nowMs: 16, overlayUp: false });
+    await flush();
+    expect(chips).toHaveLength(0);
+    expect(presenter.needsFrame()).toBe(false);
+    // The pause row still shares the latest clear.
+    await presenter.open();
+    expect(sheets[0]!.model.title).toBe('Level 11');
+  });
+
+  it('a clear destroys a chip that was mounted but hidden, and every chip tap opens the level on its label', async () => {
+    const { chips, presenter, sheets } = harness();
+    clear(presenter, 10, 1);
+    next(presenter, 11);
+    presenter.frame({ nowMs: 0, overlayUp: false });
+    await flush();
+    presenter.frame({ nowMs: 16, overlayUp: true });
+    expect(chips[0]!.visible).toBe(false);
+    clear(presenter, 11, 1);
+    expect(chips[0]!.destroyed).toBe(true);
+    // L20 queues a fresh chip whose tap opens L20.
+    clear(presenter, 20, 1);
+    next(presenter, 21);
+    presenter.frame({ nowMs: 32, overlayUp: false });
+    await flush();
+    expect(chips.map((c) => c.level)).toEqual([10, 20]);
+    chips[1]!.tap();
+    await flush();
+    expect(sheets.map((s) => s.model.title)).toEqual(['Level 20']);
+  });
+
+  it('needsFrame() is false while idle, so the scene skips frame() and its input object', async () => {
+    const { presenter } = harness();
+    expect(presenter.needsFrame()).toBe(false);
+    clear(presenter, 9, 1);
+    expect(presenter.needsFrame()).toBe(false);
+    clear(presenter, 10, 1);
+    expect(presenter.needsFrame()).toBe(true);
+    next(presenter, 11);
+    presenter.frame({ nowMs: 0, overlayUp: false });
+    await flush();
+    presenter.frame({ nowMs: 100, overlayUp: false });
+    for (let t = 200; t <= SHARE_CHIP_MS + 600; t += 200) presenter.frame({ nowMs: t, overlayUp: false });
+    expect(presenter.needsFrame()).toBe(false);
+    presenter.destroy();
+    expect(presenter.needsFrame()).toBe(false);
+  });
+
+  it('a sheet chunk that will not load dims the pause row for the session (no dead tap)', async () => {
+    const presenter = new ShareResultPresenter({
+      loadSheet: () => Promise.reject(new Error('chunk failed')),
+      planPar: (() => 4) as never
+    });
+    presenter.install({ keys: [], level: 3, maze, scope: 'guest' });
+    presenter.complete({ stars: null, timeMs: 1 });
+    expect(presenter.shareAvailable()).toBe(true);
+    await expect(presenter.open()).resolves.toBe(false);
+    expect(presenter.hasResult()).toBe(true);
+    expect(presenter.shareAvailable()).toBe(false);
+  });
 });

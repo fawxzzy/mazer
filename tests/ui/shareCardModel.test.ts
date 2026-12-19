@@ -1,3 +1,5 @@
+import { readFileSync } from 'node:fs';
+import { resolve } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { SHARE_CELL, SHARE_GRID_SIZE } from '../../src/ui/daily/dailyShare';
 import {
@@ -106,5 +108,19 @@ describe('buildLevelShareCard', () => {
     }
     expect(shareGridText(card.cells)).toBe(grid.join('\n'));
     expect(card.text).not.toMatch(/@|user|guest/i);
+  });
+
+  // Review-fix 2026-12-19 (PR #874 HOLD, P1): the Mail entry promised "a picture of your time, moves and route" but the
+  // picture never draws the route. Player copy may only name what the picture draws; the route lives in the share text.
+  it('player copy never promises a route picture the card does not draw', () => {
+    const root = resolve(__dirname, '../..');
+    const imageSource = readFileSync(resolve(root, 'src/ui/shareCard/shareCardImage.ts'), 'utf8');
+    const drawsRoute = /\bcells\b|\.route\b/.test(imageSource);
+    const entry = JSON.parse(readFileSync(resolve(root, 'content/updates/entries/2026-12-19-b.json'), 'utf8')) as { lines: string[] };
+    const pictureLines = entry.lines.filter((line) => /picture|image|card/i.test(line));
+    expect(pictureLines.length).toBeGreaterThan(0);
+    if (!drawsRoute) {
+      for (const line of pictureLines) expect(line).not.toMatch(/route|path|shape|map/i);
+    }
   });
 });

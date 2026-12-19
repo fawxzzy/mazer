@@ -8,8 +8,9 @@
  *  - step(): one accepted player move.
  *  - restart(): the same maze again (Reset level).
  *  - complete(): the first goal arrival. Keeps the result in memory for this session only (nothing is stored on the
- *    device), so the pause menu can show "Share last level". After clearing L10, L20, L30, ... the chip is queued.
- *  - frame(): every frame. Shows the queued chip once the next level is in play and settled, while no overlay or
+ *    device), so the pause menu can show "Share last level". Every clear spends a chip still waiting (it must open the
+ *    level it names); after clearing L10, L20, L30, ... a new chip is queued.
+ *  - frame(): every frame while needsFrame() is true (the scene skips it when idle). Shows the queued chip once the next level is in play and settled, while no overlay or
  *    first-time tip is up, for SHARE_CHIP_MS of visible time; a move after SHARE_CHIP_MIN_MS also hides it.
  *  - open(): the menu row or the chip. Plans the board's best route if star ratings did not already, draws the card
  *    and opens the share sheet (lazy chunk).
@@ -97,6 +98,7 @@ export class ShareResultPresenter {
   private chipLoading = false;
   private sheet: ShareSheetHandle | null = null;
   private opening = false;
+  private sheetLoadFailed = false;
   private destroyed = false;
   /** The scene's "open the pause screen" (the chip opens the sheet over it, so the run is paused while sharing). */
   onChipTap: (() => void) | null = null;
@@ -160,11 +162,11 @@ export class ShareResultPresenter {
       stars: input.stars?.stars ?? null,
       timeMs
     };
+    // The chip always names the result it opens: any clear spends a queued chip (a "Share level 10" chip still
+    // waiting when L11 is cleared would otherwise open the L11 card), and only a 10th-level clear queues a new one.
+    this.spendChip();
     if (shareChipShowsAfter(this.level)) {
-      this.spendChip();
       this.chipLevel = this.level;
-      this.chipVisibleMs = 0;
-      this.chipLastFrameMs = null;
     }
   }
 
@@ -174,6 +176,17 @@ export class ShareResultPresenter {
 
   hasResult(): boolean {
     return this.last !== null;
+  }
+
+  /** The pause row is live: a result exists and the sheet's chunk has not failed to load this session. */
+  shareAvailable(): boolean {
+    return this.last !== null && !this.sheetLoadFailed;
+  }
+
+  /** frame() has work to do (a chip queued or still mounted). The scene skips the call, and its input object, when
+   *  this is false, so an idle presenter costs nothing per frame. */
+  needsFrame(): boolean {
+    return !this.destroyed && (this.chipLevel !== null || this.chip !== null || this.chipLoading);
   }
 
   isSheetOpen(): boolean {
@@ -216,6 +229,7 @@ export class ShareResultPresenter {
       this.chipVisible = false;
     }).catch(() => {
       this.chipLoading = false;
+      this.sheetLoadFailed = true;
       this.spendChip();
     });
   }
@@ -260,6 +274,9 @@ export class ShareResultPresenter {
       this.sheet = mod.mountShareSheet(model, { onClose: () => { this.sheet = null; } });
       return true;
     } catch {
+      // The chunk would not load (offline after a deploy, a blocked request): the pause row dims for the session
+      // instead of staying a dead tap.
+      this.sheetLoadFailed = true;
       return false;
     } finally {
       this.opening = false;
