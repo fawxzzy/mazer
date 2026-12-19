@@ -3911,7 +3911,11 @@ export class MenuScene extends Phaser.Scene {
     if (this.levelStars) {
       this.drawLegacyLevelStars();
     }
-    this.shareResult?.frame({ nowMs: this.time.now, overlayUp: this.overlay !== 'none' });
+    this.shareResult?.frame({
+      boardBusy: this.menuStaticDrawLifecyclePhase === 'building' || this.menuStaticDrawLifecyclePhase === 'deconstructing',
+      nowMs: this.time.now,
+      overlayUp: this.overlay !== 'none'
+    });
     if (this.streakBadge) {
       this.drawLegacyStreakBadge();
     }

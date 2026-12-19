@@ -47,6 +47,9 @@ export interface ShareResultFrameInput {
   readonly nowMs: number;
   /** Any overlay (pause, Guide, Help, ...) is up: the chip hides without being spent. */
   readonly overlayUp: boolean;
+  /** The board is building or taking itself apart (level intro, clear outro): the chip waits, unspent, so it never
+   *  shows over the intro digit and then vanishes for the next level's first-time card. */
+  readonly boardBusy?: boolean;
 }
 
 interface StoredResult {
@@ -179,7 +182,7 @@ export class ShareResultPresenter {
 
   frame(input: ShareResultFrameInput): void {
     if (this.destroyed) return;
-    const want = this.chipLevel !== null && !input.overlayUp && !this.chipHeld && !this.isSheetOpen();
+    const want = this.chipLevel !== null && !input.overlayUp && input.boardBusy !== true && !this.chipHeld && !this.isSheetOpen();
     if (want && this.chipVisible && this.chipLastFrameMs !== null) {
       this.chipVisibleMs += Math.max(0, Math.min(250, input.nowMs - this.chipLastFrameMs));
       if (this.chipVisibleMs >= SHARE_CHIP_MS) {

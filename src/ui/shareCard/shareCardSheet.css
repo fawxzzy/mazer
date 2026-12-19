@@ -84,8 +84,10 @@
   padding: 0 var(--mazer-token-spacing-16);
   position: fixed;
   transform: translateX(-50%);
-  /* left: 50% halves the shrink-to-fit width, so the label wrapped at 320 px (webkit) without this. */
+  /* left: 50% halves the shrink-to-fit width: nowrap alone kept the box at 160 px at 320 wide and the label ran past
+     the border (QA 2026-12-19), so the box sizes to its content, capped by max-width. */
   white-space: nowrap;
+  width: max-content;
   /* Under the in-flow notices (40) and every sheet. */
   z-index: 30;
 }

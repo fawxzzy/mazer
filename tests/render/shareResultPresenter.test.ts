@@ -138,6 +138,24 @@ describe('ShareResultPresenter', () => {
     expect(presenter.describe().chipLevel).toBeNull();
   });
 
+  it('the chip waits, unspent, while the board builds or takes itself apart (no flash over the level intro)', async () => {
+    const { chips, presenter } = harness();
+    clear(presenter, 40, 1);
+    presenter.frame({ boardBusy: true, nowMs: 0, overlayUp: false });
+    await flush();
+    let now = 0;
+    while (now < SHARE_CHIP_MS + 1_000) {
+      now += 200;
+      presenter.frame({ boardBusy: true, nowMs: now, overlayUp: false });
+    }
+    expect(chips.every((c) => !c.visible)).toBe(true);
+    expect(presenter.describe().chipLevel).toBe(40);
+    presenter.frame({ boardBusy: false, nowMs: now + 16, overlayUp: false });
+    await flush();
+    presenter.frame({ boardBusy: false, nowMs: now + 32, overlayUp: false });
+    expect(chips.at(-1)!.visible).toBe(true);
+  });
+
   it('a move hides the chip only after it was seen for the minimum time', async () => {
     const { chips, presenter } = harness();
     clear(presenter, 30, 1);
