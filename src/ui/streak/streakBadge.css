@@ -12,7 +12,7 @@
   align-items: center;
   box-sizing: border-box;
   display: flex;
-  font-family: Oxanium, var(--mazer-token-font-ui);
+  font-family: "Oxanium", "Space Grotesk", ui-sans-serif, system-ui, sans-serif;
   gap: 4px;
   padding: 0 4px;
   pointer-events: none;

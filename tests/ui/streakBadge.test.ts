@@ -5,7 +5,7 @@ import { buildStreakBadgeMarkup } from '../../src/ui/streak/streakBadge';
 import { STREAK_RAINBOW, STREAK_SPARK_TIERS, buildClaimCoinSvg, buildSparkSvg, buildStarPath, buildStreakColourVars } from '../../src/ui/streak/streakArt';
 
 const root = resolve(__dirname, '../..');
-const css = readFileSync(resolve(root, 'src/ui/streak/streakBadge.css'), 'utf8').replace(/\/\*[\s\S]*?\*\//g, '');
+const css = readFileSync(resolve(root, 'src/ui/streak/streakBadge.css'), 'utf8').split('\r').join('').replace(/\/\*[\s\S]*?\*\//g, '');
 const rule = (selector: string): string => {
   const at = css.indexOf(`${selector} {`);
   expect(at, `rule ${selector}`).toBeGreaterThanOrEqual(0);
