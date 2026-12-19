@@ -97,7 +97,7 @@
   display: none;
 }
 
+/* The 20 px size is set inline with !important (mountShareChip): base.css's canvas 100% !important beats a class rule. */
 .mazer-share-chip__icon {
-  height: 20px;
-  width: 20px;
+  flex: none;
 }
