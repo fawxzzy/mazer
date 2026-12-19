@@ -4699,14 +4699,6 @@ export class MenuScene extends Phaser.Scene {
   }
 
   private installInput(): void {
-    // Design batch B: any touch, pointer move or key press wakes the idle-dimmed Menu button (menuToggleIdleDim.ts).
-    this.menuToggleLastActivityMs = this.time.now;
-    const noteMenuToggleActivity = (): void => {
-      this.menuToggleLastActivityMs = this.time.now;
-    };
-    this.input.on('pointerdown', noteMenuToggleActivity);
-    this.input.on('pointermove', noteMenuToggleActivity);
-    this.input.keyboard?.on('keydown', noteMenuToggleActivity);
     this.input.keyboard?.on('keydown', (event: KeyboardEvent) => {
       this.handleLegacyKeyboardDown(event);
     });
@@ -4764,6 +4756,22 @@ export class MenuScene extends Phaser.Scene {
 
     this.installLegacyPlayKeyboardFallback();
     this.installLegacyPlayTouchControlFallback();
+    this.installMenuToggleIdleWake();
+  }
+
+  /**
+   * Design batch B: any touch, pointer move or key press wakes the idle-dimmed Menu button (menuToggleIdleDim.ts).
+   * Registered after installInput's own handlers so the scene's primary pointerdown handler stays the first one
+   * (tests/reset/legacy-ui-tap-recovery.test.ts reads installInput in source order).
+   */
+  private installMenuToggleIdleWake(): void {
+    this.menuToggleLastActivityMs = this.time.now;
+    const noteMenuToggleActivity = (): void => {
+      this.menuToggleLastActivityMs = this.time.now;
+    };
+    this.input.on('pointerdown', noteMenuToggleActivity);
+    this.input.on('pointermove', noteMenuToggleActivity);
+    this.input.keyboard?.on('keydown', noteMenuToggleActivity);
   }
 
   private installLegacyPlayKeyboardFallback(): void {
