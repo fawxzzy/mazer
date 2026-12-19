@@ -1264,7 +1264,9 @@ export const getVisualButtonPoint = (visual, text) => {
 // L6 (Menu A): the main menu's Settings / Profile (semanticAction 'Account') / Leaderboard entries are rows of
 // the dropdown behind the one Menu button. Returns the row's centre, opening the dropdown with a real click
 // first when the row is not on screen yet. Anything already visible (e.g. the in-play Settings cog) is used as is.
-export const revealMenuDropdownActionPoint = async (page, semanticAction, { timeoutMs = DEFAULT_TIMEOUT_MS } = {}) => {
+// `toggle: 'never'` waits for the row without clicking the Menu button: use it when the dropdown is already open
+// (after the Settings back arrow), where a toggle click would close it.
+export const revealMenuDropdownActionPoint = async (page, semanticAction, { timeoutMs = DEFAULT_TIMEOUT_MS, toggle = 'when-hidden' } = {}) => {
   const findPoint = (visual) => {
     const button = (visual?.buttons ?? []).find((entry) => (
       (entry?.semanticAction === semanticAction || entry?.text === semanticAction)
@@ -1277,8 +1279,10 @@ export const revealMenuDropdownActionPoint = async (page, semanticAction, { time
   if (point) {
     return point;
   }
-  const togglePoint = getVisualButtonPoint((await readDiagnostics(page)).visual, MENU_DROPDOWN_TOGGLE_ACTION);
-  await clickPoint(page, togglePoint, MENU_DROPDOWN_TOGGLE_ACTION);
+  if (toggle !== 'never') {
+    const togglePoint = getVisualButtonPoint((await readDiagnostics(page)).visual, MENU_DROPDOWN_TOGGLE_ACTION);
+    await clickPoint(page, togglePoint, MENU_DROPDOWN_TOGGLE_ACTION);
+  }
   const deadline = Date.now() + timeoutMs;
   while (!point && Date.now() < deadline) {
     point = findPoint((await readDiagnostics(page)).visual);
@@ -1367,7 +1371,7 @@ export const evaluateAuthStatusAnatomy = (surface) => {
 // src/legacy-runtime/legacySettingsSheetPlan.ts; tests/reset/ui-surface-capture-script.test.mjs
 // asserts each one still exists in buildLegacySettingsSheetModel, so a renamed or
 // removed row fails a test instead of silently going stale here. The header
-// affordance (Close pill / `Back to menu` row) is deliberately NOT listed: it is
+// affordance (the sheet shell's `Back` arrow in the menu, the `Resume` row in pause) is deliberately NOT listed: it is
 // owned by the sheet header and changes independently of the rows.
 // MAZER-UI-095/096: the `How to play` and Sound rows left the sheet for the Menu dropdown (legacyMenuRows.ts).
 const OPTIONS_BASE_EXPECTED_LABELS = Object.freeze([
@@ -1533,11 +1537,16 @@ const clickVisualButton = async (page, label, timeoutMs) => {
 };
 
 // MAZER-UI-096: the Guide is a row of the main-menu dropdown, not of the Settings sheet. Leave Settings through its
-// Back to menu row, then open the Guide through the real dropdown row (the same overlay hosts it).
+// header back arrow (design batch A: it closes the sheet AND reopens the dropdown it came from), then open the Guide
+// through the real dropdown row (the same overlay hosts it). The dropdown is already open, so the row is awaited
+// without a toggle click: a toggle click here would close it again.
 const openGuideFromOptions = async (page, timeoutMs) => {
-  await clickVisualButton(page, 'Back to menu', timeoutMs);
+  await clickVisualButton(page, SHEET_SHELL_EXIT_LABELS.back, timeoutMs);
   await waitForSurface(page, { expectedLabels: [], mode: 'menu', overlay: 'none', timeoutMs });
-  const guidePoint = await revealMenuDropdownActionPoint(page, OPTIONS_GUIDE_OPEN_LABEL, { timeoutMs });
+  const guidePoint = await revealMenuDropdownActionPoint(page, OPTIONS_GUIDE_OPEN_LABEL, {
+    timeoutMs,
+    toggle: overlayExitReopensMenuDropdown(SHEET_SHELL_EXIT_LABELS.back) ? 'never' : 'when-hidden'
+  });
   if (!guidePoint) {
     throw new Error(`Missing ${OPTIONS_GUIDE_OPEN_LABEL} menu row (timeout ${timeoutMs}ms).`);
   }
@@ -1563,36 +1572,52 @@ const closeGuideToOptions = async (page, timeoutMs) => {
   });
 };
 
-// Overlay-exit controls the Settings sheet header may expose, in preference
-// order: the sheet's own back affordance (`backChevron` diagnostics, the Close
-// pill today) and the labelled buttons the header can carry instead (a
-// `Back to menu` primary row in the menu context). Resolving through the live
-// diagnostics keeps this proof independent of which one a given build ships.
-const OVERLAY_EXIT_BUTTON_LABELS = Object.freeze(['Back to menu', 'Close']);
+// The shared sheet shell's exit labels (LEGACY_SHEET_SHELL_EXIT_LABELS in src/legacy-runtime/legacySheetShell.ts; this
+// plain-node script cannot import TS, so tests/reset/ui-surface-capture-script.test.mjs pins the two copies equal):
+// `back` is the header arrow on a sheet opened from the Menu dropdown (Settings), which reopens that dropdown;
+// `close` is the Leaderboard X, which closes to the bare menu.
+export const SHEET_SHELL_EXIT_LABELS = Object.freeze({ back: 'Back', close: 'Back to menu' });
 
-export const resolveOverlayExitPoint = (visual) => {
+// Overlay-exit controls a sheet header may expose, in preference order: the sheet's own back affordance
+// (`backChevron` diagnostics), the shared sheet shell exits (back arrow, Leaderboard X) and a Close pill.
+// Resolving through the live diagnostics keeps this proof independent of which one a given build ships.
+export const OVERLAY_EXIT_BUTTON_LABELS = Object.freeze([SHEET_SHELL_EXIT_LABELS.back, SHEET_SHELL_EXIT_LABELS.close, 'Close']);
+
+/** True when pressing the exit with this label leaves the Menu dropdown open (the sheet shell's back arrow). */
+export const overlayExitReopensMenuDropdown = (label) => label === SHEET_SHELL_EXIT_LABELS.back;
+
+/** The exit control to press and its label (null for the published back affordance). */
+export const resolveOverlayExit = (visual) => {
   const bounds = visual?.overlayUi?.backChevron;
   if (isFiniteBounds(bounds)) {
-    return { x: Math.round(bounds.centerX), y: Math.round(bounds.centerY) };
+    return { label: null, point: { x: Math.round(bounds.centerX), y: Math.round(bounds.centerY) } };
   }
   for (const label of OVERLAY_EXIT_BUTTON_LABELS) {
     const point = getVisualButtonPoint(visual, label);
     if (point) {
-      return point;
+      return { label, point };
     }
   }
   return null;
 };
 
+export const resolveOverlayExitPoint = (visual) => resolveOverlayExit(visual)?.point ?? null;
+
+// Leaves the open sheet for the bare main menu. The Settings back arrow reopens the Menu dropdown, which blocks TAP TO
+// PLAY (isFrontDoorStartBlocked), so Escape closes it again (Esc closes an open dropdown before anything else).
 const closeOverlayToMenu = async (page, timeoutMs) => {
   const diagnostics = await readDiagnostics(page);
-  const point = resolveOverlayExitPoint(diagnostics.visual);
-  if (!point) {
+  const exit = resolveOverlayExit(diagnostics.visual);
+  if (!exit) {
     throw new Error('Missing Back control for overlay close.');
   }
 
-  await clickPoint(page, point, 'Back');
+  await clickPoint(page, exit.point, exit.label ?? 'Back');
   await waitForSurface(page, { mode: 'menu', overlay: 'none', timeoutMs });
+  if (overlayExitReopensMenuDropdown(exit.label)) {
+    await page.keyboard.press('Escape');
+    await waitForVisualBuildSettled(page, { timeoutMs });
+  }
 };
 
 const createCheck = (id, passed, detail) => ({
