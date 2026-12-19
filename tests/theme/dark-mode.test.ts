@@ -53,13 +53,13 @@ describe('MAZER-UI-102 dark mode preference', () => {
   test('the Settings sheet carries exactly one new row: a Dark mode toggle that is not a synced game toggle', () => {
     const row = LEGACY_SETTINGS_GROUP_ROWS.find((entry) => entry.id === 'dark-mode');
     expect(row?.kind).toBe('toggle');
-    expect(row?.label).toBe('Dark mode');
+    expect(row?.label).toBe('Purple theme');
     expect(row?.description).toBe(DARK_MODE_SETTING_DESCRIPTION);
     expect(row?.settingKey).toBe('darkMode');
   });
 
   test('the in-app Guide mentions Dark mode inside the 90 character cap', () => {
-    const menuRow = LEGACY_GUIDE_ROWS.find((entry) => entry.text.includes('Dark mode'));
+    const menuRow = LEGACY_GUIDE_ROWS.find((entry) => entry.text.includes('Purple theme'));
     expect(menuRow).toBeDefined();
     expect(menuRow!.text.length).toBeLessThanOrEqual(90);
   });

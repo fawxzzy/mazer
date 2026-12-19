@@ -31,11 +31,8 @@ import type {
   LegacyLeaderboardStateModel,
   LegacyLeaderboardViewModel
 } from './legacyLeaderboardView';
-import {
-  LEGACY_UI_COMPACT_BREAKPOINT,
-  resolveLegacyOverlayPanelLayout,
-  type LegacyOverlayPanelLayout
-} from './legacyUiStandards';
+import { LEGACY_SHEET_SHELL_SIZES, placeLegacySheetShellCard, resolveLegacySheetShellFrame } from './legacySheetShell';
+import type { LegacyOverlayPanelLayout } from './legacyUiStandards';
 
 export type LegacyLeaderboardPlanRect = LegacySettingsRect;
 
@@ -83,10 +80,10 @@ export const LEGACY_LEADERBOARD_SHEET_SIZES = Object.freeze({
   onlineFontSize: 12,
   /** Width kept at the right end of the meaning row for the online counter. */
   onlineRoom: 96,
-  /** Gap between the header Menu X and the card. */
-  headerGap: 10,
-  /** The header X's hit rect is never smaller than this. */
-  exitMinHit: 44,
+  /** Gap between the header Menu X and the card (read from the shared sheet shell, never a second copy). */
+  headerGap: LEGACY_SHEET_SHELL_SIZES.headerGap,
+  /** The header X's hit rect is never smaller than this (read from the shared sheet shell). */
+  exitMinHit: LEGACY_SHEET_SHELL_SIZES.exitMinHit,
   /** The tab indicator: inset from each side of the tab and thickness. */
   tabIndicatorInset: 14,
   /** Estimated bold 15 px glyph width used to size the tab. */
@@ -242,16 +239,9 @@ export const buildLegacyLeaderboardOverlayPlan = (
 ): LegacyLeaderboardOverlayPlan => {
   const s = LEGACY_SETTINGS_SIZES;
   const z = LEGACY_LEADERBOARD_SHEET_SIZES;
-  const panel = resolveLegacyOverlayPanelLayout(width, height, safeArea);
-  const compact = panel.width < LEGACY_UI_COMPACT_BREAKPOINT;
-
-  const cardPadding = compact ? s.cardPaddingCompact : s.cardPaddingRegular;
-  const titleHeight = compact ? s.titleHeightCompact : s.titleHeightRegular;
-  const cardWidth = Math.min(compact ? 360 : 400, Math.max(1, panel.width - (compact ? 16 : 48)));
-  const innerWidth = Math.max(1, cardWidth - (cardPadding * 2));
-  const header = options.headerControl;
-  const areaTop = header === undefined ? panel.top : Math.max(panel.top, header.top + header.height + z.headerGap);
-  const availableHeight = Math.max(1, (panel.top + panel.height) - areaTop);
+  // Design batch A (2026-12-19): the frame (panel, card width/padding, header hang, exit hit rect) is the shared sheet shell.
+  const shell = resolveLegacySheetShellFrame({ headerControl: options.headerControl, height, safeArea, width });
+  const { availableHeight, cardPadding, cardWidth, compact, innerWidth, panel, titleHeight } = shell;
 
   const showList = view.rows.length > 0 || view.skeletonRowCount > 0;
   // The header slot is kept while loading (a status line takes the captions' place) so the layout does not jump.
@@ -287,23 +277,12 @@ export const buildLegacyLeaderboardOverlayPlan = (
   const naturalCardHeight = showList
     ? fixedHeight + listContentHeight
     : headBlock + stateHeight;
-  const cardHeight = Math.min(naturalCardHeight, availableHeight);
   // The card hangs from the header row when there is one (the X stays in reach); otherwise it centres like before.
-  const cardTop = header === undefined
-    ? Math.round(areaTop + ((availableHeight - cardHeight) / 2))
-    : areaTop;
-  const cardLeft = Math.round(panel.centerX - (cardWidth / 2));
-  const innerLeft = cardLeft + cardPadding;
+  const { height: cardHeight, top: cardTop } = placeLegacySheetShellCard(shell, naturalCardHeight);
+  const { cardLeft, innerLeft } = shell;
   const headerCenterX = innerLeft + (innerWidth / 2);
 
-  const exit = header === undefined
-    ? rectOf(innerLeft, cardTop, 0, 0)
-    : rectOf(
-      header.left - Math.max(0, Math.ceil((z.exitMinHit - header.width) / 2)),
-      header.top - Math.max(0, Math.ceil((z.exitMinHit - header.height) / 2)),
-      Math.max(z.exitMinHit, header.width),
-      Math.max(z.exitMinHit, header.height)
-    );
+  const exit = shell.exit ?? rectOf(innerLeft, cardTop, 0, 0);
 
   const tabTop = cardTop + cardPadding + titleHeight + z.titleToTabs;
   const metaTop = tabTop + z.tabHeight + z.tabsToMeta;

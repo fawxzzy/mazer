@@ -457,6 +457,8 @@ import {
   resolveFrontDoorLabelReveal,
   resolvePhonePlayLabelCell
 } from '../legacy-runtime/legacyFrontDoorLabelReveal';
+import { drawSheetBackControl } from '../render/sheetBackControl';
+import { LEGACY_SHEET_SHELL_EXIT_LABELS, type LegacySheetShellExitKind } from '../legacy-runtime/legacySheetShell';
 import { drawPresenceDot } from '../render/presenceCounterView';
 import { LeaderboardOnlineCounterView, paintLeaderboardModeHeader, type LeaderboardSheetHeaderHost } from '../render/leaderboardSheetHeaderView';
 import {
@@ -768,6 +770,7 @@ import {
   type LegacyQueuedPlayerMessage,
   type LegacyPlayerMessage
 } from '../legacy-runtime/legacyPlayerMessage';
+import { resolveLegacySoundToggleMessage } from '../legacy-runtime/legacySoundToggleMessage';
 import { resolveLegacyPlayerMessageToastFrame } from '../legacy-runtime/legacyPlayerMessageToast';
 import { RAINBOW_UI_SATURATION, RAINBOW_UI_VALUE } from '../render/rainbowUiPalette';
 import {
@@ -5130,8 +5133,9 @@ export class MenuScene extends Phaser.Scene {
     return this.setLegacyOverlayScrollOffset(this.overlayScrollOffset + (Math.sign(deltaY) * wheelStep));
   }
 
-  // Menu Settings and the Leaderboard have no Close pill: besides the primary Back to menu row and
-  // Escape, a tap on the dimmed scrim outside the card closes them. Only the
+  // Menu Settings and the Leaderboard have no Close pill: besides the header exit (the Leaderboard X, the Settings back
+  // arrow) and Escape, a tap on the dimmed scrim outside the card closes them. The back arrow alone steps back to the
+  // Menu dropdown; Escape and the scrim dismiss to the bare menu, like Esc in a paused run (batch D). Only the
   // un-covered scrim counts (nothing under the pointer, outside the card), and
   // never the Guide sub-view, which keeps its own Got it exit.
   private handleOverlayScrimPointerDown(pointer: Phaser.Input.Pointer, objectsUnderPointer: number): boolean {
@@ -12659,7 +12663,11 @@ export class MenuScene extends Phaser.Scene {
       this.buildLegacyGuideSheetOverlay(context);
       return;
     }
+    // Design batch A: the main-menu sheet hangs from the header Menu button, which turns into a back arrow (the pause
+    // sheet keeps its Resume row: the in-game header belongs to the HUD).
+    const headerControl = context === 'menu' ? this.resolveLegacyLeaderboardHeaderControl() : undefined;
     const plan = buildLegacySettingsSheetPlan({
+      headerControl,
       context,
       height: this.layout.height,
       safeArea: readMazerViewportGeometry().safeArea,
@@ -12689,14 +12697,18 @@ export class MenuScene extends Phaser.Scene {
     });
     this.overlayMovementSpeedSliderBounds = null;
 
-    // No Close pill / X / back arrow: the primary top row (Resume in pause,
-    // Back to menu in the menu) is the exit. In the menu a tap on the scrim
-    // outside the card also closes the sheet (handleOverlayScrimPointerDown).
+    // Exit: in the menu the header back arrow (back to the open dropdown) and a tap on the scrim outside the card
+    // (handleOverlayScrimPointerDown); in pause the Resume row.
     this.overlayScrimCloseBounds = context === 'menu'
       ? createVisualRect(plan.card.left, plan.card.top, plan.card.width, plan.card.height)
       : null;
     this.drawLegacySheetCard(plan.card);
     this.createOverlayTitle(plan.title.text, plan.title.centerY);
+    if (plan.exit !== null && headerControl !== undefined) {
+      this.uiButtons.push(this.createLegacyLeaderboardExitX(
+        plan.exit, headerControl, LEGACY_SHEET_SHELL_EXIT_LABELS.back, 'back', () => this.backFromLegacyMenuSheet()
+      ));
+    }
 
     const scrollMetrics = this.applyLegacySheetScroll(plan.scrollRailViewport, plan.contentHeight, plan.scrollable);
     const scrollOffset = scrollMetrics?.offset ?? 0;
@@ -12707,6 +12719,14 @@ export class MenuScene extends Phaser.Scene {
     }
     if (scrollMetrics !== null) {
       this.drawLegacyOverlayScrollFacade(scrollMetrics);
+    }
+  }
+
+  // The sheet shell's back arrow on a main-menu sheet: close it and reopen the Menu dropdown it came from.
+  private backFromLegacyMenuSheet(): void {
+    this.closeOverlay();
+    if (this.mode === 'menu' && this.overlay === 'none') {
+      this.menuDropdown.open();
     }
   }
 
@@ -13810,19 +13830,29 @@ export class MenuScene extends Phaser.Scene {
     });
   }
 
+  // The shared sheet shell's exit (legacySheetShell.ts): an X on the Leaderboard, a back arrow (sheetBackControl.ts) on a
+  // sheet opened from the Menu dropdown. Both sit on the header Menu button's Beacon block, exactly where it was.
   private createLegacyLeaderboardExitX(
     hit: { height: number; left: number; top: number; width: number },
     frame: { height: number; left: number; top: number; width: number },
-    text: string
+    text: string,
+    kind: LegacySheetShellExitKind = 'close',
+    onActivate: () => void = () => this.handleBackAction()
   ): UiButton {
     const chrome = this.add.graphics().setDepth(6);
-    // Static Beacon, open as an X (progress 1); the ring is held still, so Reduce Motion needs no branch.
-    drawMenuToggle(chrome, frame.left + (frame.width / 2), frame.top + (frame.height / 2), Math.min(frame.width, frame.height), 1, themeIconColor(MENU_DROPDOWN_ACCENT));
+    const frameX = frame.left + (frame.width / 2);
+    const frameY = frame.top + (frame.height / 2);
+    // Static Beacon (the ring is held still, so Reduce Motion needs no branch): open as an X (progress 1), or the arrow.
+    if (kind === 'back') {
+      drawSheetBackControl(chrome, frameX, frameY, Math.min(frame.width, frame.height), themeIconColor(MENU_DROPDOWN_ACCENT));
+    } else {
+      drawMenuToggle(chrome, frameX, frameY, Math.min(frame.width, frame.height), 1, themeIconColor(MENU_DROPDOWN_ACCENT));
+    }
     const x = hit.left + (hit.width / 2);
     const y = hit.top + (hit.height / 2);
     const background = this.add.rectangle(x, y, hit.width, hit.height, 0, 0.001).setDepth(7);
     background.setInteractive({ useHandCursor: true });
-    background.on('pointerdown', () => this.handleBackAction());
+    background.on('pointerdown', onActivate);
     const label = this.add.text(x, y, '', { fontSize: '1px' }).setVisible(false);
     this.uiTexts.push(label);
     return {
@@ -13830,7 +13860,7 @@ export class MenuScene extends Phaser.Scene {
       bounds: createVisualRect(hit.left, hit.top, hit.width, hit.height),
       iconOnly: true,
       label,
-      semanticAction: 'Back to menu',
+      semanticAction: LEGACY_SHEET_SHELL_EXIT_LABELS[kind],
       setActive: () => undefined,
       text,
       destroy: () => {
@@ -15893,6 +15923,7 @@ export class MenuScene extends Phaser.Scene {
     this.settleLegacyReducedMotionChange(wasReducedMotion);
     if (fieldId === 'soundEnabled') {
       this.playLegacySoundEffect('toggleOn');
+      this.pushLegacyPlayerMessage(resolveLegacySoundToggleMessage(this.settings.soundEnabled));
     }
     if (fieldId === 'controlMode') {
       this.resetLegacyPlayInputBuffer();

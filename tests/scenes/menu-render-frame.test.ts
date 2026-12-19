@@ -2131,7 +2131,10 @@ describe('resolveLegacyMenuPathRenderFrame', () => {
     // rail; the You row is painted outside it.
     expect(overlaySource).not.toContain('createOverlayBackChevronButton');
     expect(overlaySource).toContain('this.createLegacyLeaderboardExitX(plan.exit, headerControl, plan.exitLabel)');
-    expect(menuSceneSource).toContain("background.on('pointerdown', () => this.handleBackAction());");
+    // Design A (2026-12-19): the exit control takes an onActivate callback (Settings passes the back-to-dropdown route);
+    // the Leaderboard keeps the default, which is still handleBackAction.
+    expect(menuSceneSource).toContain('onActivate: () => void = () => this.handleBackAction()');
+    expect(menuSceneSource).toContain("background.on('pointerdown', onActivate);");
     expect(overlaySource).toContain('headerControl,');
     expect(overlaySource).toContain('this.overlayScrimCloseBounds = createVisualRect(plan.card.left');
     expect(overlaySource).toContain('this.applyLegacySheetScroll(');
