@@ -31,6 +31,8 @@ export interface HelpPopupOptions {
   clipboard?: { writeText: (text: string) => Promise<void> } | null;
   /** The shard answer shows only while shards can appear (the hazard layer). */
   includeShards?: boolean;
+  /** The Streak and Coins answers show only while those boards exist (the capability probe answered). */
+  includeBoards?: boolean;
   /** The "All tips" label when the first-time Guide hides tips; null/absent = no All tips block. */
   allTipsLabel?: string | null;
   onSubmit?: (draft: HelpDraft) => void;
@@ -66,7 +68,7 @@ const el = <K extends keyof HTMLElementTagNameMap>(
 export const createHelpPopup = (options: HelpPopupOptions = {}, doc: Document = document): HelpPopupHandle => {
   const prefix = options.idPrefix ?? 'mazer-help';
   let draft = options.draft ?? createHelpDraft({ signedIn: options.signedIn === true });
-  const viewOptions = { allTipsLabel: options.allTipsLabel ?? null, includeShards: options.includeShards === true };
+  const viewOptions = { allTipsLabel: options.allTipsLabel ?? null, includeBoards: options.includeBoards === true, includeShards: options.includeShards === true };
 
   const root = el(doc, 'section', 'mazer-help');
   root.dataset.mazerComponent = 'HelpPopup';

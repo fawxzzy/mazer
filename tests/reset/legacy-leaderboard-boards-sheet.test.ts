@@ -1,5 +1,5 @@
 /**
- * Boards lab (?lab=boards, default off; Zac 2026-12-19): Level | Streak | Coins | Daily as underline tabs on the leaderboard
+ * Boards (build default on since 2026-12-20, tabs only when the server answers; Zac 2026-12-19): Level | Streak | Coins | Daily as underline tabs on the leaderboard
  * sheet. Covers the view (flag off = the live sheet unchanged), the plan geometry at 320 and 390 wide, the painter, and
  * the scene's "always open on the first tab" rule.
  */
@@ -7,7 +7,12 @@ import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { describe, expect, test } from 'vitest';
 import type { LegacyLeaderboardEntry } from '../../src/legacy-runtime/legacyLeaderboard';
-import { LEGACY_LEADERBOARD_BOARDS, LEGACY_LEADERBOARD_FIRST_BOARD, type LegacyLeaderboardBoardId } from '../../src/legacy-runtime/legacyLeaderboardBoards';
+import {
+  LEGACY_LEADERBOARD_BOARDS,
+  LEGACY_LEADERBOARD_COINS_NOTE,
+  LEGACY_LEADERBOARD_FIRST_BOARD,
+  LEGACY_LEADERBOARD_STREAK_NOTE,
+  type LegacyLeaderboardBoardId } from '../../src/legacy-runtime/legacyLeaderboardBoards';
 import { buildLegacyLeaderboardOverlayPlan, type LegacyLeaderboardPlanRect } from '../../src/legacy-runtime/legacyLeaderboardOverlayPlan';
 import { buildLegacyLeaderboardViewModel, type LegacyLeaderboardViewState } from '../../src/legacy-runtime/legacyLeaderboardView';
 import { LEGACY_UI_MIN_TOUCH_TARGET } from '../../src/legacy-runtime/legacyUiStandards';
@@ -59,7 +64,7 @@ describe('boards lab view', () => {
   test('Streak and Coins: own column, caption and spoken unit (singular at 1)', () => {
     const streak = buildLegacyLeaderboardViewModel(state(), { board: 'streak' });
     expect(streak.columns?.level).toBe('DAYS');
-    expect(streak.modeHeader?.caption).toBe('Longest play streak (days)');
+    expect(streak.modeHeader?.caption).toBe('Best daily maze streak');
     expect(streak.modeHeader?.eyebrow).toBe('STREAK');
     expect(streak.rows[0]?.accessibilityLabel).toBe('Position 1, player1, 90 days');
     expect(streak.selfRow?.accessibilityLabel).toBe('You are at position 57, 1 day.');
@@ -173,9 +178,44 @@ describe('MenuScene boards wiring (source pins)', () => {
     expect(reset).toBeLessThan(open.indexOf('void this.loadLeaderboard();'));
   });
 
-  test('the board is passed to the view only when the lab flag is on, and the loader picks the board RPC off Level', () => {
-    expect(source).toContain('board: this.leaderboardBoardsLab ? this.leaderboardBoard : null');
+  test('the board reaches the view only through the capability resolver (tabs only when a second board is present), and the loader picks the board RPC off Level', () => {
+    expect(source).toContain('board: resolveLegacyLeaderboardActiveBoard(this.leaderboardBoardsLab, this.leaderboardBoard)');
+    expect(source).toContain('availableBoards: getLegacyLeaderboardAvailableBoards()');
     expect(source).toContain('fetchLegacyLeaderboardBoard(board, this.authSnapshot)');
     expect(source).toContain('private readonly leaderboardBoardsLab = resolveBoardsLabStateFromWindow().enabled;');
+  });
+});
+
+describe('boards note (what the number counts)', () => {
+  test('Streak and Coins carry their one sentence in every phase; Level and the old sheet carry none', () => {
+    const phases: Array<Partial<LegacyLeaderboardViewState>> = [{}, { status: 'loading' }, { entries: [], status: 'empty' }, { status: 'error' }];
+    for (const patch of phases) {
+      expect(buildLegacyLeaderboardViewModel(state(patch), { board: 'streak' }).boardNote).toBe(LEGACY_LEADERBOARD_STREAK_NOTE);
+      expect(buildLegacyLeaderboardViewModel(state(patch), { board: 'coins' }).boardNote).toBe(LEGACY_LEADERBOARD_COINS_NOTE);
+      expect(buildLegacyLeaderboardViewModel(state(patch), { board: 'level' }).boardNote).toBeNull();
+      expect(buildLegacyLeaderboardViewModel(state(patch), { board: null }).boardNote).toBeNull();
+      expect(buildLegacyLeaderboardViewModel(state(patch)).boardNote).toBeNull();
+    }
+  });
+
+  test('the plan reserves the note inside the mode header, so the card is taller by the note and nothing overlaps', () => {
+    for (const [width, height] of WIDTHS) {
+      const level = planFor('level', width, height).modeHeader!;
+      expect(level.note).toBeNull();
+      for (const board of ['streak', 'coins'] as const) {
+        const plan = planFor(board, width, height);
+        const header = plan.modeHeader!;
+        const note = header.note!;
+        expect(note.text).toBe(board === 'streak' ? LEGACY_LEADERBOARD_STREAK_NOTE : LEGACY_LEADERBOARD_COINS_NOTE);
+        expect(note.lines).toBeGreaterThanOrEqual(1);
+        expect(note.height).toBeGreaterThanOrEqual(note.lines * note.lineHeight);
+        expect(note.left).toBeGreaterThanOrEqual(header.rect.left);
+        expect(note.left + note.maxWidth).toBeLessThanOrEqual(header.rect.left + header.rect.width);
+        expect(note.top).toBeGreaterThanOrEqual(header.rect.top);
+        expect(note.top + note.height).toBeLessThanOrEqual(header.rect.top + header.rect.height);
+        // the header with a note is taller than the Level header by at least the note's own height
+        expect(header.rect.height).toBeGreaterThanOrEqual(level.rect.height + note.height);
+      }
+    }
   });
 });

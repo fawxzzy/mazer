@@ -1,0 +1,8 @@
+# Leaderboard boards live: Level | Streak | Coins tabs behind a capability probe (2026-12-20)
+
+- Decision: `BOARDS_BUILD_DEFAULT = true` (src/legacy-runtime/legacyLeaderboardBoards.ts). The tabs are NOT a lab any more, but a board gets its tab only when its server function answered a one-row probe (`legacyLeaderboardBoardsLive.ts`). While the SQL proposal (docs/ops/sql-proposals/mazer-boards-20261219) is unapplied the sheet is exactly the old Level-only sheet: no tabs, no error, no note. `?lab=off` turns the boards off for that load.
+- Rule: absent (PGRST202 / 42883 / "could not find the function" / "does not exist") and present are cached for the page load; unknown (offline, auth, 500, throw) is never cached, so a flaky network never hides the tabs for a session. A function that vanishes after the probe resets to Level and reloads (no error screen).
+- Rule: one sentence per board says what the number counts. The SAME text is the tab note, the Help row answer and the proposal README line; one test (legacyLeaderboardBoardsWording.test.ts) pins all three. Help rows appear only once the probe answered.
+- Pattern: ties. The Streak and Coins boards rank with rank(), so tied rows share a rank. The row key is `${rank}:${index}` (rank alone is not unique) and the You row counts as "in the list" only when a loaded row is flagged as the requesting user AND has the same rank.
+- Failure Mode: a green build default can ship a feature whose server half is not applied; the probe, not the flag, is what keeps the player view unchanged.
+- Discrepancy to settle with the owner: the streak board ranks the best-ever server-verified daily-maze streak (per the proposal), not the current streak.

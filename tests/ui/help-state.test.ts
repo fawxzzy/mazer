@@ -374,7 +374,9 @@ describe('help view model', () => {
   it('the shard answer shows only while shards can appear', () => {
     expect(resolveHelpFaqRows().map((row) => row.id)).toEqual(['progress', 'sound', 'name', 'age']);
     expect(resolveHelpFaqRows({ includeShards: true }).map((row) => row.id)).toEqual(['progress', 'shards', 'sound', 'name', 'age']);
-    expect(resolveHelpViewModel(createHelpDraft(), { includeShards: true }).faqRows).toBe(HELP_FAQ_ROWS);
+    expect(resolveHelpFaqRows({ includeBoards: true }).map((row) => row.id)).toEqual(['progress', 'sound', 'name', 'streak-board', 'coins-board', 'age']);
+    expect(resolveHelpFaqRows({ includeBoards: true, includeShards: true })).toBe(HELP_FAQ_ROWS);
+    expect(resolveHelpViewModel(createHelpDraft(), { includeBoards: true, includeShards: true }).faqRows).toBe(HELP_FAQ_ROWS);
   });
 
   it('"All tips" (moved from the Guide foot) shows only when the scene passes its label', () => {

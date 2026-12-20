@@ -23,6 +23,7 @@
  *    points to the "Contact us" address instead of a text box;
  *  - a failed send keeps every field, so a retry loses nothing.
  */
+import { LEGACY_LEADERBOARD_COINS_NOTE, LEGACY_LEADERBOARD_STREAK_NOTE } from '../../legacy-runtime/legacyLeaderboardBoards';
 import type { HelpSendContext } from './helpContext';
 
 /** Server cap on the message (characters, after trimming). */
@@ -124,7 +125,7 @@ export const HELP_COPY = Object.freeze({
 });
 
 export interface HelpFaqRow {
-  readonly id: 'progress' | 'shards' | 'sound' | 'name' | 'age';
+  readonly id: 'progress' | 'shards' | 'sound' | 'name' | 'streak-board' | 'coins-board' | 'age';
   readonly question: string;
   readonly answer: string;
 }
@@ -136,6 +137,11 @@ export interface HelpFaqRow {
  * (FawxzzyWeb `src/config/legal.ts`, sections "Leaderboard and your name" and "Children"). They must say no more than that
  * policy does: the leaderboard RPC returns only rank, username and level; the minimum age is 13 (decided, not inferred).
  * Change the policy and these two lines together (tests/ui/help-state.test.ts pins them).
+ *
+ * `streak-board` and `coins-board` (leaderboards live, 2026-12-20) show only while the board's server function answered
+ * the capability probe (resolveHelpFaqRows includeBoards). Their answers are the SAME sentences as the note under the tab
+ * (legacyLeaderboardBoards.ts), pinned across both surfaces and the SQL proposal README in
+ * tests/legacy-runtime/legacyLeaderboardBoardsWording.test.ts.
  */
 export const HELP_FAQ_ROWS: readonly HelpFaqRow[] = Object.freeze([
   Object.freeze({
@@ -159,14 +165,29 @@ export const HELP_FAQ_ROWS: readonly HelpFaqRow[] = Object.freeze([
     answer: 'Your username and level are public on the leaderboard. Change your name in Profile.'
   }),
   Object.freeze({
+    id: 'streak-board' as const,
+    question: 'Streak board',
+    answer: LEGACY_LEADERBOARD_STREAK_NOTE
+  }),
+  Object.freeze({
+    id: 'coins-board' as const,
+    question: 'Coins board',
+    answer: LEGACY_LEADERBOARD_COINS_NOTE
+  }),
+  Object.freeze({
     id: 'age' as const,
     question: 'How old must I be?',
     answer: 'You must be at least 13 years old to have a Mazer account.'
   })
 ]);
 
-export const resolveHelpFaqRows = (options: { includeShards?: boolean } = {}): readonly HelpFaqRow[] => (
-  options.includeShards === true ? HELP_FAQ_ROWS : HELP_FAQ_ROWS.filter((row) => row.id !== 'shards')
+export const resolveHelpFaqRows = (options: { includeShards?: boolean; includeBoards?: boolean } = {}): readonly HelpFaqRow[] => (
+  options.includeShards === true && options.includeBoards === true
+    ? HELP_FAQ_ROWS
+    : HELP_FAQ_ROWS.filter((row) => (
+      (row.id !== 'shards' || options.includeShards === true)
+      && ((row.id !== 'streak-board' && row.id !== 'coins-board') || options.includeBoards === true)
+    ))
 );
 
 /** "N minutes" from a wait in seconds: ceil to whole minutes, shown in hours when over 90 minutes. */
@@ -375,14 +396,14 @@ export interface HelpViewModel {
 
 export const resolveHelpViewModel = (
   draft: HelpDraft,
-  options: { includeShards?: boolean; allTipsLabel?: string | null; replyChannel?: HelpReplyChannel } = {}
+  options: { includeShards?: boolean; includeBoards?: boolean; allTipsLabel?: string | null; replyChannel?: HelpReplyChannel } = {}
 ): HelpViewModel => {
   const sent = draft.phase === 'sent';
   const reply = HELP_REPLY_COPY[options.replyChannel ?? HELP_REPLY_CHANNEL_LIVE];
   return {
     view: draft.view,
     title: draft.view === 'form' ? HELP_COPY.formTitle : HELP_COPY.title,
-    faqRows: resolveHelpFaqRows({ includeShards: options.includeShards }),
+    faqRows: resolveHelpFaqRows({ includeBoards: options.includeBoards, includeShards: options.includeShards }),
     allTips: typeof options.allTipsLabel === 'string' && options.allTipsLabel.length > 0
       ? { label: options.allTipsLabel, lede: HELP_COPY.allTipsLede }
       : null,
