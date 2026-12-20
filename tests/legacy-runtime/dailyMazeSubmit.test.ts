@@ -5,6 +5,7 @@ import { dailyBestMoves, dailyDetourMoves } from '../../src/ui/daily/dailyLabMod
 import * as server from '../../docs/ops/sql-proposals/mazer-daily-maze-20261218/edge-function/mazer-daily-submit/dailyMazeCore';
 import {
   MAX_BODY_BYTES,
+  MAX_TRY_NO,
   handleDailySubmit,
   type DailyRpcName,
   type DailySubmitDeps,
@@ -15,10 +16,8 @@ import {
 // i.e. what the daily screen submits). The database is faked here; the same flow against PG 17 is
 // scratch-test/run-evidence.mjs (run-pg17-e2e.txt).
 //
-// Rules v2 (2026-12-19): submit.ts runs the SERVER copy of the core. Until the SQL lane copies the v2 core into the
-// function folder (dailyMazeServerParity.test.ts pins that pending state), the client's routes are for another maze,
-// so the client-route block runs only once both copies carry the same version; meanwhile the server flow keeps an
-// accept path on its own (v1) maze. Every other test builds with the server copy, the one submit.ts really uses.
+// Rules v2 (2026-12-19): submit.ts runs the SERVER copy of the core, synced to v2 on 2026-12-20 (paid retry lane;
+// dailyMazeServerParity.test.ts pins the copy). Every other test builds with the server copy, the one submit.ts uses.
 const synced = server.DAILY_MAZE_VERSION === client.DAILY_MAZE_VERSION;
 const { buildDailyMaze, dailyMazeFingerprint } = server;
 const USER = '00000000-0000-0000-0000-0000000000a1';
@@ -36,52 +35,7 @@ const fakeDeps = (context: Record<string, unknown>, calls: Call[] = []): DailySu
   },
 });
 
-const started = { found: true, status: 'started', mazeVersion: server.DAILY_MAZE_VERSION, salt: SALT };
-
-// Plain floor BFS from start to goal on the server copy's maze (a v1 maze always has a plain route).
-const plainRoute = (maze: { size: number; grid: boolean[][]; start: { x: number; y: number }; goal: { x: number; y: number } }): string => {
-  const key = (x: number, y: number): number => (y * maze.size) + x;
-  const prev = new Map<number, [number, string]>([[key(maze.start.x, maze.start.y), [-1, '']]]);
-  const queue = [maze.start];
-  for (let head = 0; head < queue.length; head += 1) {
-    const p = queue[head]!;
-    for (const [code, dx, dy] of [['U', 0, -1], ['D', 0, 1], ['L', -1, 0], ['R', 1, 0]] as const) {
-      if (maze.grid[p.y + dy]?.[p.x + dx] !== true || prev.has(key(p.x + dx, p.y + dy))) continue;
-      prev.set(key(p.x + dx, p.y + dy), [key(p.x, p.y), code]);
-      queue.push({ x: p.x + dx, y: p.y + dy });
-    }
-  }
-  let moves = '';
-  for (let at = key(maze.goal.x, maze.goal.y); at !== key(maze.start.x, maze.start.y);) {
-    const [back, code] = prev.get(at)!;
-    moves = code + moves;
-    at = back;
-  }
-  return moves;
-};
-
-describe.runIf(!synced)('daily submit: pending v2 sync, the server flow still accepts a finish on its own maze', () => {
-  for (const day of DAYS) {
-    it(`${day} plain route on the server copy's v${server.DAILY_MAZE_VERSION} maze is recorded as verified`, async () => {
-      const maze = buildDailyMaze(day, SALT);
-      const moves = plainRoute(maze);
-      expect(server.replayDailyMoves(maze, moves).ok).toBe(true);
-      const calls: Call[] = [];
-      const res = await handleDailySubmit(post(submitBody(day, moves)), fakeDeps(started, calls));
-      expect(res.status).toBe(200);
-      expect(calls[1]!.args).toMatchObject({ p_user_id: USER, p_day: day, p_verdict: 'verified', p_move_list: moves, p_reject_reason: null });
-    });
-  }
-
-  it('a v2 client route is answered 422 fingerprint (try kept) until the server copy is synced', async () => {
-    const day = DAYS[2]!;
-    const v2 = client.buildDailyMaze(day, SALT);
-    const calls: Call[] = [];
-    const res = await handleDailySubmit(post(submitBody(day, dailyBestMoves(v2), client.dailyMazeFingerprint(v2))), fakeDeps(started, calls));
-    expect(res.status).toBe(422);
-    expect(await res.json()).toMatchObject({ reason: 'fingerprint', tryKept: true });
-  });
-});
+const started = { found: true, tryNo: 1, status: 'started', mazeVersion: server.DAILY_MAZE_VERSION, salt: SALT };
 
 const post = (body: unknown, headers: Record<string, string> = {}): Request => new Request('https://fn.example.invalid/', {
   method: 'POST',
@@ -122,7 +76,8 @@ describe('daily submit: a bad route burns the try', () => {
     const calls: Call[] = [];
     const day = DAYS[0]!;
     const maze = buildDailyMaze(day, SALT);
-    const wall = ['U', 'D', 'L', 'R'].find((m) => !plainRoute(maze).startsWith(m)) ?? 'U';
+    const step = { U: [0, -1], D: [0, 1], L: [-1, 0], R: [1, 0] } as const;
+    const wall = (['U', 'D', 'L', 'R'] as const).find((m) => maze.grid[maze.start.y + step[m][1]]?.[maze.start.x + step[m][0]] !== true) ?? 'U';
     const res = await handleDailySubmit(post(submitBody(day, wall.repeat(maze.size))), fakeDeps(started, calls));
     expect(res.status).toBe(200);
     expect(calls[1]!.args).toMatchObject({ p_verdict: 'rejected', p_move_list: null });
@@ -201,5 +156,37 @@ describe('daily submit: cheap checks first', () => {
     });
     expect((await handleDailySubmit(notUtf8, fakeDeps(started))).status).toBe(400);
     expect((await handleDailySubmit(post(submitBody(DAYS[0]!, 'R')), fakeDeps({ found: false }))).status).toBe(409);
+  });
+});
+
+describe('daily submit: paid retry tries (tryNo)', () => {
+  const day = DAYS[1]!;
+  const route = (): string => dailyBestMoves(client.buildDailyMaze(day, SALT));
+
+  it('records the CURRENT try from the context (p_try_no), with or without a body tryNo', async () => {
+    for (const body of [submitBody(day, route()), { ...submitBody(day, route()), tryNo: 3 }]) {
+      const calls: Call[] = [];
+      const res = await handleDailySubmit(post(body), fakeDeps({ ...started, tryNo: 3 }, calls));
+      expect(res.status).toBe(200);
+      expect(calls[1]!.args).toMatchObject({ p_try_no: 3, p_verdict: 'verified' });
+    }
+  });
+
+  it('a submit for an older try (a paid retry started a newer one) answers 409 stale-try and records nothing', async () => {
+    const calls: Call[] = [];
+    const res = await handleDailySubmit(post({ ...submitBody(day, route()), tryNo: 1 }), fakeDeps({ ...started, tryNo: 2 }, calls));
+    expect(res.status).toBe(409);
+    expect(await res.json()).toEqual({ ok: false, reason: 'stale-try', tryNo: 2 });
+    expect(calls.map((c) => c.name)).toEqual(['mazer_daily_replay_context_v1']);
+  });
+
+  it('a tryNo outside 1..MAX_TRY_NO (or not an integer) is a bad body', async () => {
+    expect(MAX_TRY_NO).toBe(4);
+    for (const tryNo of [0, 5, 1.5, '2']) {
+      const calls: Call[] = [];
+      const res = await handleDailySubmit(post({ ...submitBody(day, route()), tryNo }), fakeDeps(started, calls));
+      expect(res.status).toBe(400);
+      expect(calls).toEqual([]);
+    }
   });
 });

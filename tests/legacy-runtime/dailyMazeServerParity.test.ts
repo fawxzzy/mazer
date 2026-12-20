@@ -24,32 +24,30 @@ const constant = (name: string): number => {
   return Number(match[1]);
 };
 
-// Pending sync (rules v2, 2026-12-19): the client core moved to DAILY_MAZE_VERSION 2 (keys and Switch wraps every
-// day), but the SQL proposal folder belongs to the SQL lane, which copies the new core and bumps apply.sql c_version
-// in its own PR. While the function folder still holds EXACTLY the v1 copy pinned below (sha256 of its text with LF
-// line endings), the strict byte/blob/version checks are skipped and the pending state is pinned instead; any change
-// to that copy turns strict mode back on by itself, so a half-done sync cannot pass.
+// Every occurrence of a named constant (the retry constants and c_version appear in several functions).
+const constants = (name: string): number[] =>
+  [...apply.matchAll(new RegExp(`${name} constant (?:integer|interval) := (\\d+)`, 'g'))].map((m) => Number(m[1]));
+// Paid retry contract (2026-12-20): ONE value each, shared by the server (apply.sql, submit.ts) and the client copy.
+const retryContract = JSON.parse(read('tests/fixtures/daily-maze-retry-contract.v1.json')) as {
+  retryCostCoins: number;
+  maxPaidRetries: number;
+  maxTriesPerDay: number;
+  mazeVersion: number;
+  refusals: string[];
+  rpcs: Record<string, string>;
+};
+// The v1 server copy (sha256, LF) that was pending sync until 2026-12-20; it must never come back.
 const SERVER_CORE_V1_SHA256 = '692443e0ce6203129399985e01dc7a04fa551550273b402b7cf1e205f042d9c0';
 const serverCoreSha = createHash('sha256').update(read(`${FN_DIR}/dailyMazeCore.ts`)).digest('hex');
-const pendingSync = serverCoreSha === SERVER_CORE_V1_SHA256 && client.DAILY_MAZE_VERSION === 2;
 
-describe.runIf(pendingSync)('daily maze: server copy pending sync to rules v2 (SQL lane follow-up)', () => {
-  it('the server copy, its version and apply.sql all still say v1, consistently', () => {
-    expect(server.DAILY_MAZE_VERSION).toBe(1);
-    expect(constant('c_version')).toBe(1);
-    expect(client.DAILY_MAZE_VERSION).toBe(2);
+describe('daily maze: server copy parity', () => {
+  it('the server copy is synced to the client core version (no pending-sync v1 copy left)', () => {
+    expect(serverCoreSha).not.toBe(SERVER_CORE_V1_SHA256);
+    expect(server.DAILY_MAZE_VERSION).toBe(client.DAILY_MAZE_VERSION);
+    expect(constants('c_version').length).toBeGreaterThanOrEqual(2);
+    for (const value of constants('c_version')) expect(value).toBe(client.DAILY_MAZE_VERSION);
   });
 
-  it('the shared scoring limits did not move, so the sync is a copy plus the version bump', () => {
-    expect(server.DAILY_MIN_MS_PER_MOVE).toBe(client.DAILY_MIN_MS_PER_MOVE);
-    expect(server.DAILY_MAX_MOVES_PER_TILE).toBe(client.DAILY_MAX_MOVES_PER_TILE);
-    expect([...server.DAILY_SIZE_BY_WEEKDAY]).toEqual([...client.DAILY_SIZE_BY_WEEKDAY]);
-    expect(constant('c_min_ms_per_move')).toBe(client.DAILY_MIN_MS_PER_MOVE);
-    expect(constant('c_max_moves')).toBe(client.dailyMaxMoves(Math.max(...client.DAILY_SIZE_BY_WEEKDAY)));
-  });
-});
-
-describe.skipIf(pendingSync)('daily maze: server copy parity', () => {
   it('the Edge Function core is a byte copy of the client core (line endings aside)', () => {
     expect(read(`${PROPOSAL}/edge-function/mazer-daily-submit/dailyMazeCore.ts`)).toBe(read('src/legacy-runtime/dailyMazeCore.ts'));
   });
@@ -69,7 +67,7 @@ describe.skipIf(pendingSync)('daily maze: server copy parity', () => {
 
 describe('daily maze: SQL proposal and Edge Function contract', () => {
   it('the SQL limits match the core', () => {
-    expect(constant('c_version')).toBe(pendingSync ? server.DAILY_MAZE_VERSION : client.DAILY_MAZE_VERSION);
+    expect(constant('c_version')).toBe(client.DAILY_MAZE_VERSION);
     expect(constant('c_min_ms_per_move')).toBe(client.DAILY_MIN_MS_PER_MOVE);
     const largest = Math.max(...client.DAILY_SIZE_BY_WEEKDAY);
     expect(constant('c_max_moves')).toBe(client.dailyMaxMoves(largest));
@@ -119,8 +117,45 @@ describe('daily maze: SQL proposal and Edge Function contract', () => {
     expect(submit).not.toMatch(/\bDeno\./);
   });
 
-  it.skipIf(pendingSync)('the core is the same git blob in the client and in the function folder', () => {
+  it('the core is the same git blob in the client and in the function folder', () => {
     const blob = (path: string): string => execFileSync('git', ['hash-object', path], { encoding: 'utf8' }).trim();
     expect(blob(`${FN_DIR}/dailyMazeCore.ts`)).toBe(blob('src/legacy-runtime/dailyMazeCore.ts'));
+  });
+});
+
+describe('daily maze: paid retry contract (fixture daily-maze-retry-contract.v1.json)', () => {
+  it('every copy of the retry cost and the retry cap in apply.sql equals the fixture', () => {
+    expect(retryContract.maxTriesPerDay).toBe(1 + retryContract.maxPaidRetries);
+    expect(retryContract.mazeVersion).toBe(client.DAILY_MAZE_VERSION);
+    // start, retry and state each carry the two lines (retry uses them, start and state report them).
+    expect(constants('c_retry_cost_coins')).toEqual([retryContract.retryCostCoins, retryContract.retryCostCoins,
+      retryContract.retryCostCoins]);
+    expect(constants('c_max_paid_retries')).toEqual([retryContract.maxPaidRetries, retryContract.maxPaidRetries,
+      retryContract.maxPaidRetries]);
+  });
+
+  it('the try bounds in the tables, the spend ledger, record and the Edge Function match the cap', () => {
+    const max = retryContract.maxTriesPerDay;
+    expect(apply).toContain(`current_try between 1 and ${max}`);
+    expect(apply).toContain(`try_no between 1 and ${max} and ((try_no = 1) = (spend_request_id is null))`);
+    expect(apply).toContain(`try_no between 2 and ${max}`);
+    expect(apply).toContain(`p_try_no < 1 or p_try_no > ${max}`);
+    expect(submit).toContain(`export const MAX_TRY_NO = ${max};`);
+  });
+
+  it('every client RPC of the contract is created and granted to authenticated (leaderboard also anon)', () => {
+    for (const name of Object.values(retryContract.rpcs)) {
+      expect(apply).toMatch(new RegExp(`create function mazer\\.${name}\\(`));
+      expect(apply).toMatch(new RegExp(`grant execute on function mazer\\.${name}\\([^)]*\\) to (anon, )?authenticated;`));
+    }
+    for (const reason of retryContract.refusals) expect(apply).toContain(`'${reason}'`);
+  });
+
+  it('the spend is its own ledger, under one per-account lock, and never a negative grant', () => {
+    expect(apply).toContain(`pg_catalog.pg_advisory_xact_lock(pg_catalog.hashtextextended('mazer_coin_spend_v1:' || v_user_id::text, 0))`);
+    expect(apply).toContain('create table mazer.mazer_coin_spends (');
+    expect(apply).not.toMatch(/insert into mazer\.mazer_coin_events/);
+    // The finish and streak coins are paid on the day's first finish only.
+    expect(apply.match(/coins_finish = c_coins_finish/g)?.length).toBe(1);
   });
 });
