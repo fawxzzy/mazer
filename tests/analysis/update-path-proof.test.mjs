@@ -30,7 +30,7 @@ describe('update path proof helpers (MAZER-PWA-010)', () => {
       { base: 'modeSelectMount', a: null, b: 'modeSelectMount-DDDDDDDD.js', renamed: false },
       { base: 'inFlowNotice', a: 'inFlowNotice-CCCCCCCC.js', b: null, renamed: false }
     ]);
-    expect(LAZY_CHUNK_BASENAMES).toEqual(['helpMount', 'feedbackMount', 'modeSelectMount', 'inFlowNotice', 'mailMount', 'bundledUpdateCatalog', 'colourBlindPrompt', 'shareCardSheet']);
+    expect(LAZY_CHUNK_BASENAMES).toEqual(['helpMount', 'feedbackMount', 'modeSelectMount', 'inFlowNotice', 'mailMount', 'bundledUpdateCatalog', 'colourBlindPrompt', 'shareCardSheet', 'levelStarsLine']);
   });
 
   test('the proof probes exactly the chunks the app prefetches (src/boot/lazyChunks.ts)', () => {
