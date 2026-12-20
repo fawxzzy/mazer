@@ -11,6 +11,29 @@ Round 3 (2026-12-19, Zac's decisions): both open decisions are DECIDED (see **De
 (competition ranking 1, 2, 2, 4, also across a settle batch boundary), a near-floor finish is flagged for support
 (`review_flag`), and a cheat-proof audit table lists what is closed and what is a follow-up.
 
+## Client contract
+
+DRAFT (2026-12-20, daily v2 + paid retry lane). What the client calls; every other function is owner-only or
+`service_role`. All RPCs are PostgREST `rpc/<name>` in schema `mazer`. Times are ISO strings, `day` is `YYYY-MM-DD`
+(UTC). Authenticated RPCs raise SQLSTATE `28000` when `p_expected_user_id` is not the token's account. Shared constants
+(one copy each, pinned by `tests/fixtures/daily-maze-retry-contract.v1.json`): retry cost `5` coins
+(`c_retry_cost_coins`), max paid retries per day `3` (`c_max_paid_retries`, 4 tries a day), maze version `2`.
+UI copy: first try button `Enter`; after a try ends `Try Again  -5` with the coin icon.
+
+| Use | Call | Answer (JSON) |
+| --- | --- | --- |
+| Start try (free, try 1) | `mazer_daily_start_v1(p_expected_user_id uuid, p_day date, p_maze_version integer)` | `{ok:true, firstTry, day, mazeVersion, salt, status, tryNo, tryStatus, startedAt, deadline, triesUsed, retriesLeft, retryCost, serverNow}`; refusals `{ok:false, reason:'wrong-day', today, serverNow}`, `{ok:false, reason:'maze-version', mazeVersion}`. A second call returns the CURRENT try and never resets its clock. |
+| Retry (paid) | `mazer_daily_retry_v1(p_expected_user_id uuid, p_day date, p_maze_version integer, p_request_id uuid)` | `{ok:true, replayed, day, mazeVersion, salt, tryNo, tryStatus:'started', startedAt, deadline, triesUsed, retriesLeft, retryCost, spent, spendable, serverNow}`; refusals `{ok:false, reason, retryCost, retriesLeft, spendable}` with reason `wrong-day` / `maze-version` / `no-first-try` / `retry-cap` / `not-enough-coins`. `p_request_id` = one new uuid per tap, reused on a network retry: the same id never spends twice (`replayed:true` answers the try it bought). A still-running try is closed as `rejected` `abandoned` first. Null id: `22023`. |
+| Record finish | Edge Function `POST /functions/v1/mazer-daily-submit`, body `{day, moves, clientMs, fingerprint, tryNo}` (`tryNo` optional) | `200 {ok:true, tryNo, status, rejectReason, serverMs, moves, switchLit, dayStatus, bestTryNo, bestServerMs, bestMoves, improved, streak, coinsFinish, coinsStreak, rankEligible}`; `400 bad-body`, `401 auth`, `409 no-attempt` / `stale-try` (sent `tryNo` is not the current try), `413 too-large`, `422 empty` / `fingerprint` (`tryKept:true`, nothing recorded), `502 context` / `record`. |
+| State | `mazer_daily_state_v1(p_expected_user_id uuid)` | `{today, todayStatus, todayServerMs, todayMoves, todayRejectReason, todayTryNo, todayTryStatus, triesUsed, retriesLeft, retryCost, streak, coinsTotal, coinsSpent, spendable, serverNow}` |
+| Leaderboard | `mazer_daily_leaderboard_v1(p_day date)` (anon or authenticated) | `{day, final, settled, finishers, top:[{rank, name, serverMs, moves, isSelf}], self:{status, rank, serverMs, moves, hasUsername, rankEligible, triesUsed} or null}` |
+
+Meanings: `status` / `todayStatus` / `dayStatus` = the DAY (`none` / `started` / `finished` / `rejected`): `finished`
+once any try of the day finished, and then `serverMs` / `moves` of the day are the BEST finished try (fastest server
+time, then fewest moves). `tryStatus` / `todayTryStatus` = the current try. `coinsTotal` = daily coins earned (finish +
+streak + rank, never reduced); `coinsSpent` = every coin spend of the account; `spendable` = the server's spendable
+balance (`mazer_coin_spendable_v1`, see "Paid retry"). Shown balance = `spendable`.
+
 ## What and why
 
 One shared maze per UTC day; the FIRST try is the scored one, ranked by the SERVER's start-to-finish clock (equal times
