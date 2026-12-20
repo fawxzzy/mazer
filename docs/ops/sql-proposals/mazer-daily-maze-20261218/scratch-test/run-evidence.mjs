@@ -27,6 +27,13 @@ const F = {
   submit: P('edge-function/mazer-daily-submit/submit.ts'),
   core: P('edge-function/mazer-daily-submit/dailyMazeCore.ts'),
 };
+// v2 (paid retry): apply.sql requires the coin ledger, the streak claim and the S10 streak payout applied first. The REAL
+// files are applied in apply order when the template database is built (after the app stub).
+const PREREQ = [
+  'docs/ops/sql-proposals/mazer-coin-seen-sync-20261211/apply.sql',
+  'docs/ops/sql-proposals/mazer-streak-claim-20261219/apply.sql',
+  'docs/ops/sql-proposals/mazer-streak-payout-20261219/apply.sql',
+];
 const OUT = (name) => join(ROOT, REL, 'scratch-test', 'pg17', name);
 const SCRATCH = join(ROOT, 'scripts', 'db-scratch', 'scratch-pg.mjs');
 const PG_BIN = process.env.MAZER_SCRATCH_PG_BIN ?? 'C:\\Program Files\\PostgreSQL\\17\\bin';
@@ -92,12 +99,13 @@ function sh(cmd, a) { const r = spawnSync(process.execPath, [SCRATCH, cmd, ...a]
 // ------------------------------------------------------------------------------------------------- cluster
 if (!existsSync(join(dir, 'scratch.json'))) {
   console.log(sh('init', ['--dir', dir, '--port', port]).trim());
-  console.log(sh('build', ['--dir', dir, '--extra', F.appStub, '--extra-super', F.stubSuper]).trim());
+  const extras = [F.appStub, ...PREREQ].flatMap((f) => ['--extra', f]);
+  console.log(sh('build', ['--dir', dir, '--extra-super', F.stubSuper, ...extras]).trim());
 }
 const version = q('postgres', SUPER, 'select version()').out;
 const runnerRole = q('postgres', SUPER, "select rolsuper::text||','||rolbypassrls::text from pg_roles where rolname='postgres'").out;
 console.log(`cluster: ${version}; runner postgres super,bypassrls=${runnerRole}`);
-const BUILD = [F.appStub, F.stubSuper];
+const BUILD = [F.stubSuper, F.appStub, ...PREREQ];
 
 // ------------------------------------------------------------------------------------------------- 1. pair
 section('pair', [F.apply, F.rollback, F.seed, F.check, ...BUILD, F.runner], ({ log, step }) => {
