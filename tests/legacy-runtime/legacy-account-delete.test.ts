@@ -2,7 +2,9 @@ import { describe, expect, it } from 'vitest';
 import {
   ACCOUNT_DELETE_COPY,
   ACCOUNT_DELETE_ENTRY_BUILD_DEFAULT,
+  ACCOUNT_DELETE_STEP_DELAY_MS,
   buildAccountDeleteHandoffUrl,
+  resolveAccountDeleteConfirmView,
   resolveAccountDeleteEntry,
   stepAccountDelete
 } from '../../src/legacy-runtime/legacyAccountDelete';
@@ -56,5 +58,40 @@ describe('account delete hand-off and confirm steps', () => {
     expect(text).not.toContain('@');
     expect(text).not.toContain(HELP_CONTACT_EMAIL);
     expect(text).not.toMatch(/[^\x20-\x7e]/);
+  });
+});
+
+describe('account delete confirm card view (Settings option A, 2026-12-18)', () => {
+  it('opens on Keep my account / Continue to delete, arms to Keep my account / Go to account page', () => {
+    const closed = resolveAccountDeleteConfirmView('closed', 10_000);
+    expect(closed.title).toBe(ACCOUNT_DELETE_COPY.title);
+    expect(closed.body).toBe(ACCOUNT_DELETE_COPY.body);
+    expect(closed.buttons.map((b) => [b.label, b.tone, b.event])).toEqual([
+      [ACCOUNT_DELETE_COPY.cancelLabel, 'secondary', 'cancel'],
+      [ACCOUNT_DELETE_COPY.armLabel, 'danger', 'arm']
+    ]);
+    const armed = resolveAccountDeleteConfirmView('armed', 10_000);
+    expect(armed.buttons.map((b) => [b.label, b.tone, b.event])).toEqual([
+      [ACCOUNT_DELETE_COPY.cancelLabel, 'secondary', 'cancel'],
+      [ACCOUNT_DELETE_COPY.confirmLabel, 'danger', 'confirm']
+    ]);
+  });
+
+  it('holds the danger step disabled briefly after each phase change (ghost-tap guard); Cancel never waits', () => {
+    for (const phase of ['closed', 'armed'] as const) {
+      expect(resolveAccountDeleteConfirmView(phase, 0).buttons.map((b) => b.enabled)).toEqual([true, false]);
+      expect(resolveAccountDeleteConfirmView(phase, ACCOUNT_DELETE_STEP_DELAY_MS - 1).buttons[1].enabled).toBe(false);
+      expect(resolveAccountDeleteConfirmView(phase, ACCOUNT_DELETE_STEP_DELAY_MS).buttons[1].enabled).toBe(true);
+      expect(resolveAccountDeleteConfirmView(phase, Number.NaN).buttons[1].enabled).toBe(false);
+    }
+  });
+
+  it('only the full open -> arm -> confirm walk produces the hand-off', () => {
+    let phase = stepAccountDelete('closed', 'open').phase;
+    const events = resolveAccountDeleteConfirmView(phase, 10_000).buttons.map((b) => b.event);
+    expect(events).not.toContain('confirm');
+    phase = stepAccountDelete(phase, 'arm').phase;
+    const confirmEvent = resolveAccountDeleteConfirmView(phase, 10_000).buttons[1].event;
+    expect(stepAccountDelete(phase, confirmEvent).navigateTo).toBe(buildAccountDeleteHandoffUrl());
   });
 });

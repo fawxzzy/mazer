@@ -530,6 +530,14 @@ import {
   type LegacyProgressionResetStrategy
 } from '../legacy-runtime/legacyProgressionResetFlow';
 import {
+  ACCOUNT_DELETE_STEP_DELAY_MS,
+  resolveAccountDeleteConfirmView,
+  resolveAccountDeleteEntry,
+  stepAccountDelete,
+  type AccountDeleteEvent,
+  type AccountDeletePhase
+} from '../legacy-runtime/legacyAccountDelete';
+import {
   isLegacyGlyphWordRenderable,
   resolveLegacyGlyphWordColumns,
   resolveLegacyGlyphWordLayout,
@@ -1867,6 +1875,9 @@ const visualRectFromBounds = (rect: { left: number; top: number; width: number; 
 
 const copyPoint = (point: LegacyPoint): LegacyPoint => ({ x: point.x, y: point.y });
 
+/** Body text of the Settings confirm cards (Reset progress, Delete account): one literal shared, not a copy per card. */
+const LEGACY_CONFIRM_CARD_BODY_COLOR = '#d9fff5';
+
 export class MenuScene extends Phaser.Scene {
   private settings: LegacySettings = copyLegacySettings(LEGACY_DEFAULTS);
   private optionFieldDrafts: LegacyOptionFieldDrafts = createLegacyOptionFieldDrafts(LEGACY_DEFAULTS);
@@ -2412,6 +2423,10 @@ export class MenuScene extends Phaser.Scene {
   private overlayGuideBounds: VisualRect | null = null;
   // The Guide is a sub-view of the options/pause sheet, not its own overlay (Pause must keep holding the run).
   private settingsGuideOpen = false;
+  // Privacy lane 2026-12-18 (option A): the Delete account confirm card, a sub-view of the menu Settings sheet like the
+  // Guide. null = not open; otherwise the two-tap phase from legacyAccountDelete.ts. It only ever hands off.
+  private accountDeletePhase: AccountDeletePhase | null = null;
+  private accountDeletePhaseChangedAt = 0;
   /** MAZER-UI-096: the Guide was opened from a Menu dropdown row, so its Close goes back to that Menu, not to Settings. */
   private guideOpenedFromMenu = false;
   private progressionResetState: LegacyProgressionResetState = INITIAL_LEGACY_PROGRESSION_RESET_STATE;
@@ -12663,6 +12678,10 @@ export class MenuScene extends Phaser.Scene {
       this.buildLegacyGuideSheetOverlay(context);
       return;
     }
+    if (context === 'menu' && this.accountDeletePhase !== null) {
+      this.buildAccountDeleteConfirmCard(this.accountDeletePhase);
+      return;
+    }
     // Design batch A: the main-menu sheet hangs from the header Menu button, which turns into a back arrow (the pause
     // sheet keeps its Resume row: the in-game header belongs to the HUD).
     const headerControl = context === 'menu' ? this.resolveLegacyLeaderboardHeaderControl() : undefined;
@@ -12693,7 +12712,11 @@ export class MenuScene extends Phaser.Scene {
         resolveColourBlindLabStateFromWindow(),
         this.colourBlindAccountId !== null,
         this.colourBlindEnabled
-      )
+      ),
+      // Privacy lane 2026-12-18: default off (ACCOUNT_DELETE_ENTRY_BUILD_DEFAULT); signed-in menu sheet only.
+      accountDeleteRow: context === 'menu'
+        && this.authSnapshot.status === 'authenticated'
+        && resolveAccountDeleteEntry({ search: typeof window === 'undefined' ? '' : window.location.search }).enabled
     });
     this.overlayMovementSpeedSliderBounds = null;
 
@@ -12779,6 +12802,99 @@ export class MenuScene extends Phaser.Scene {
       case 'SIGN_OUT':
         void this.handleLegacyAuthSignOut();
         return;
+      case 'BEGIN_ACCOUNT_DELETE':
+        this.stepLegacyAccountDelete('open');
+        return;
+    }
+  }
+
+  // Privacy lane 2026-12-18 (option A): the two-tap Delete account confirm (legacyAccountDelete.ts). 'open' shows the
+  // card, the first danger tap arms it, the second hands off to the account page, where the password proof and the
+  // typed confirmation run. Cancel (and Back / Escape) returns to Settings. Mazer never deletes anything itself.
+  private stepLegacyAccountDelete(event: AccountDeleteEvent): void {
+    if (event === 'cancel') {
+      this.accountDeletePhase = null;
+      this.resetLegacyOverlayScrollState();
+      this.uiDirty = true;
+      return;
+    }
+    const step = stepAccountDelete(this.accountDeletePhase ?? 'closed', event);
+    if (step.navigateTo !== null) {
+      this.accountDeletePhase = null;
+      this.uiDirty = true;
+      window.location.assign(step.navigateTo);
+      return;
+    }
+    if (step.phase !== this.accountDeletePhase || event === 'open') {
+      this.accountDeletePhaseChangedAt = this.time.now;
+      // Redraw once the danger button settles (ghost-tap guard).
+      this.time.delayedCall(ACCOUNT_DELETE_STEP_DELAY_MS + 40, () => {
+        if (this.overlay === 'options' && this.accountDeletePhase !== null) {
+          this.uiDirty = true;
+        }
+      });
+    }
+    this.accountDeletePhase = step.phase;
+    this.resetLegacyOverlayScrollState();
+    this.uiDirty = true;
+  }
+
+  // Same card, title, body and button look as the Reset progress confirm (buildProgressionResetConfirmationOverlay):
+  // Cancel first (outlined secondary), the danger step second, both full inner width.
+  private buildAccountDeleteConfirmCard(phase: AccountDeletePhase): void {
+    const view = resolveAccountDeleteConfirmView(phase, this.time.now - this.accountDeletePhaseChangedAt);
+    const panel = this.resolveOverlayPanelFrame();
+    const compact = panel.width < LEGACY_UI_COMPACT_BREAKPOINT;
+    const sizes = LEGACY_SETTINGS_SIZES;
+    const cardPadding = compact ? sizes.cardPaddingCompact : sizes.cardPaddingRegular;
+    const titleHeight = compact ? sizes.titleHeightCompact : sizes.titleHeightRegular;
+    const titleGap = compact ? sizes.titleGapCompact : sizes.titleGapRegular;
+    const cardWidth = Math.min(compact ? 360 : 400, Math.max(1, panel.width - (compact ? 16 : 48)));
+    const innerWidth = cardWidth - (cardPadding * 2);
+    const bodyFontSize = 16;
+    const bodyLineHeight = 22;
+    const blockGap = 16;
+    const buttonHeight = sizes.actionHeight;
+    const buttonGap = sizes.sectionGap;
+    const bodyLines = this.measureLegacySheetWrappedLines(view.body, innerWidth, bodyFontSize);
+    const contentHeight = (bodyLines * bodyLineHeight) + blockGap + (view.buttons.length * buttonHeight)
+      + ((view.buttons.length - 1) * buttonGap);
+    const availableHeight = Math.max(1, panel.height);
+    const cardHeight = Math.min(availableHeight, (cardPadding * 2) + titleHeight + titleGap + contentHeight);
+    const cardLeft = Math.round(panel.centerX - (cardWidth / 2));
+    const cardTop = Math.round(panel.top + ((availableHeight - cardHeight) / 2));
+
+    // The scrim never closes a confirm card: only Cancel, Back or Escape leave it.
+    this.overlayScrimCloseBounds = null;
+    this.drawLegacySheetCard({ height: cardHeight, left: cardLeft, top: cardTop, width: cardWidth });
+    this.createOverlayTitle(view.title, cardTop + cardPadding + Math.round(titleHeight / 2));
+    let cursorY = cardTop + cardPadding + titleHeight + titleGap;
+    const body = this.addLegacySheetWrappedText(
+      view.body,
+      panel.centerX,
+      cursorY + ((bodyLines * bodyLineHeight) / 2),
+      innerWidth,
+      LEGACY_CONFIRM_CARD_BODY_COLOR,
+      bodyFontSize,
+      14,
+      bodyLines + 1,
+      { alpha: 0.96, originX: 0.5 }
+    );
+    body.setAlign('center');
+    cursorY += (bodyLines * bodyLineHeight) + blockGap;
+    for (const button of view.buttons) {
+      this.uiButtons.push(this.createLegacyAuthActionButton(
+        cardLeft + (cardWidth / 2),
+        cursorY + (buttonHeight / 2),
+        innerWidth,
+        buttonHeight,
+        button.label,
+        () => this.stepLegacyAccountDelete(button.event),
+        button.tone,
+        undefined,
+        { disabled: !button.enabled }
+      ));
+      cursorY += buttonHeight + buttonGap;
     }
   }
 
@@ -14226,7 +14342,7 @@ export class MenuScene extends Phaser.Scene {
     }
     const bodyColor = state.phase === 'failed' || state.phase === 'blocked'
       ? '#ffb4c4'
-      : state.phase === 'done' ? '#72e0bf' : '#d9fff5';
+      : state.phase === 'done' ? '#72e0bf' : LEGACY_CONFIRM_CARD_BODY_COLOR;
     const body = this.addLegacySheetWrappedText(
       bodyCopy,
       panel.centerX,
@@ -15692,6 +15808,7 @@ export class MenuScene extends Phaser.Scene {
     const previousOverlay = this.overlay;
     this.orientationFlipOriginLandscape = null;
     this.settingsGuideOpen = false;
+    this.accountDeletePhase = null;
     this.guideOpenedFromMenu = false;
     this.overlayGuideBounds = null;
     if (previousOverlay === 'confirm-progression-reset' && kind !== 'confirm-progression-reset') {
@@ -15755,6 +15872,7 @@ export class MenuScene extends Phaser.Scene {
     }
     this.orientationFlipOriginLandscape = null;
     this.settingsGuideOpen = false;
+    this.accountDeletePhase = null;
     this.guideOpenedFromMenu = false;
     this.overlayGuideBounds = null;
     if (this.overlay === 'confirm-progression-reset') {
@@ -16697,6 +16815,11 @@ export class MenuScene extends Phaser.Scene {
     // -- the account overlay can only close by actually signing in (see
     // pendingAuthGateTransition in update()).
     if (this.authGateLocked && this.overlay === 'auth') {
+      return;
+    }
+    // The Delete account confirm card sits on top of the menu Settings sheet: back returns to Settings first.
+    if (this.accountDeletePhase !== null && this.overlay === 'options') {
+      this.stepLegacyAccountDelete('cancel');
       return;
     }
     // The Guide sits on top of its Settings sheet: back returns to Settings first.
