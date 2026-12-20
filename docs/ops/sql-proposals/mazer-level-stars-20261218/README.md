@@ -1,15 +1,17 @@
 # Level star ratings account sync (stars preview) - SQL proposal
 
-Status: **PROPOSED, NOT APPLIED.** Draft of 2026-12-18. Nothing here has run against production. An apply needs Zac's box on
-the sha256 of `apply.sql` (see `SHA256SUMS.txt`), a fresh live preimage, and an independent review, per
-`docs/ops/MAZER-SQL-CHANGE-PROCESS.md`.
+Status: **APPLIED to production on 2026-12-19 (20:44 ET)**, readback matches (live function body md5 `ebfa3e5c`). `apply.sql`
+sha256 `f31847f9f14c617ecc4dfb7d1b8a5d0fecd5d6c09b70fc7dad54c3d285fc1c2c` (see `SHA256SUMS.txt`). The table was empty after the
+apply and `mazer.mazer_level_stars_sync_v1` exists; whether PostgREST exposes the function to the client is **UNVERIFIED**
+(until it does, the client sees PGRST202, stops syncing for the session and keeps the device copy). Draft of 2026-12-18, applied
+under the owner box and review in `docs/ops/MAZER-SQL-CHANGE-PROCESS.md`. The files below are the reviewed proposal and stay unchanged.
 
 ## Why
 
-The stars preview (`?stars=on`, build default off) keeps each level's best result on the device in
+Level stars (on for everyone since the 2026-12-19 default flip; `?stars=off` hides them) keep each level's best result on the device in
 `mazer.stars.v1:<scope>` (`src/legacy-runtime/legacyLevelStarsStore.ts`). Signed-in players should see the same stars on
 every device, so the client (`src/legacy-runtime/legacyLevelStarsSync.ts`) pushes better local results to, and pulls the
-account's results from, `mazer.mazer_level_stars_sync_v1`. Until this SQL is applied the client sees "function does not
+account's results from, `mazer.mazer_level_stars_sync_v1`. If the function is missing or not exposed the client sees "function does not
 exist" (PGRST202 / 42883), stops syncing for the session and keeps the device copy: nothing breaks.
 
 ## What it creates (new objects only)

@@ -1,6 +1,6 @@
 /**
  * Star ratings in the play scene (Zac's picks CCBB, 2026-12-18): the one object the scene talks to. Built only while the
- * preview switch is on (`?stars=on`, legacyLevelStars.ts), so with the switch off play never constructs any of it.
+ * switch is on (on by default, `?stars=off` turns it off, legacyLevelStars.ts), so with the switch off play never constructs any of it.
  *
  *  - install(): a play maze was installed. Plans par with the game's own step function (computeRoutePlan) and resets the
  *    move count. The account's stars sync is asked for once (a pull).

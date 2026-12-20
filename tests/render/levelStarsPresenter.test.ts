@@ -1,6 +1,6 @@
 // Star ratings in the play scene (picks CCBB, 2026-12-18): the presenter counts accepted moves, rates the first goal
 // arrival, keeps the best record, shows the "Level N" + stars card (auto-hides, no tap) and the pause line. Plus source
-// pins: the scene builds it only behind `?stars=on`, counts a move only on an accepted step, and the card draws the stars row.
+// pins: the scene builds it only while the stars switch is on (on by default, `?stars=off`), counts a move only on an accepted step, and the card draws the stars row.
 import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { describe, expect, test } from 'vitest';
@@ -8,6 +8,8 @@ import type { LegacyInFlowNoticeHost } from '../../src/legacy-runtime/legacyInFl
 import type { LegacyMazeSnapshot } from '../../src/legacy-runtime/legacyMaze';
 import { LEVEL_STARS_CARD_MS, LEVEL_STARS_NOTICE_KEY, LevelStarsPresenter } from '../../src/render/levelStarsPresenter';
 import { createLevelStarsStore, levelStarsStorageKey } from '../../src/legacy-runtime/legacyLevelStarsStore';
+import { createLegacyLevelStarsAccountSync } from '../../src/legacy-runtime/legacyLevelStarsSync';
+import type { LegacyAccountSyncTransport } from '../../src/legacy-runtime/legacyAccountSyncTransport';
 import type { LevelStarsLineProps } from '../../src/ui/stars/levelStarsLine';
 import type { InFlowNoticeProps } from '../../src/ui/notice/inFlowNotice';
 
@@ -153,7 +155,7 @@ describe('LevelStarsPresenter', () => {
 describe('source pins', () => {
   const read = (path: string) => readFileSync(resolve(__dirname, '../..', path), 'utf8');
 
-  test('MenuScene builds the presenter only behind ?stars=on and counts only accepted moves', () => {
+  test('MenuScene builds the presenter only while the stars switch is on and counts only accepted moves', () => {
     const scene = read('src/scenes/MenuScene.ts');
     expect(scene).toContain('this.levelStars = resolveLevelStarsEnabled(runtimeSearch) ? new LevelStarsPresenter() : null;');
     expect(scene).toContain('this.levelStars?.step();');
@@ -213,6 +215,42 @@ describe('pause line fit (390 px overlap with the pause "?" control, 2026-12-18)
     await flush();
     presenter.frame({ header, pauseView: true, overlayUp: true, reducedMotion: false });
     expect(lines.at(-1)!.maxRightPx).toBe(187);
+  });
+});
+
+describe('the account function is not applied yet (default on for everyone, quiet fallback)', () => {
+  test.each(['PGRST202', '42883', '28000', '22023'])('error %s: the sync stops quietly, the local rating, card and total still work', async (code) => {
+    const calls: string[] = [];
+    const transport: LegacyAccountSyncTransport = {
+      rpc: async (name) => { calls.push(name); return { data: null, error: { code, message: 'function does not exist' } }; }
+    };
+    let sync: ReturnType<typeof createLegacyLevelStarsAccountSync> | null = null;
+    const notices = fakeNotices();
+    const presenter = new LevelStarsPresenter({
+      notices: notices.host,
+      resolveSync: (input) => {
+        sync = createLegacyLevelStarsAccountSync({
+          userId: 'abc',
+          transport,
+          store: input.store,
+          scheduler: { clearTimeout: () => undefined, now: () => 0, setTimeout: (callback) => { void Promise.resolve().then(callback); return 1; } }
+        });
+        return sync;
+      },
+      loadLine: async () => { throw new Error('no line'); }
+    });
+    const storage = memoryStorage();
+    presenter.install({ level: 13, maze: corridor, keys: [], storage, scope: 'user:abc', account: { snapshot: null, preview: false } });
+    await flush();
+    await flush();
+    expect(calls.length).toBeGreaterThan(0);
+    expect(sync!.stoppedBy).not.toBeNull();
+    for (let i = 0; i < 6; i += 1) presenter.step();
+    expect(presenter.complete(true)).toEqual({ level: 13, moves: 6, par: 6, stars: 3 });
+    expect(notices.shown).toHaveLength(1);
+    expect(notices.shown[0]!.props.headingStars).toBe(3);
+    expect(presenter.describe().total).toBe(3);
+    expect(createLevelStarsStore(storage, 'user:abc').read().get(13)).toEqual({ stars: 3, bestMoves: 6, par: 6 });
   });
 });
 

@@ -2060,7 +2060,7 @@ export class MenuScene extends Phaser.Scene {
   private shards: ShardPlayPresenter | null = null;
   // MAZER-ECON-002: coin pickups, on for everyone. null only before create / after teardown.
   private coins: CoinPlayPresenter | null = null;
-  // Star ratings (picks CCBB 2026-12-18): built only with the `?stars=on` preview switch (default off).
+  // Star ratings (picks CCBB 2026-12-18): on for everyone (`?stars=off` turns it off for one page load).
   private levelStars: LevelStarsPresenter | null = null;
   // Share result card (picks 1C + 2D 2026-12-19, always on): the last clear, the pause row and the every-10th chip.
   private shareResult: ShareResultPresenter | null = null;
@@ -8226,7 +8226,7 @@ export class MenuScene extends Phaser.Scene {
     }
   }
 
-  // Star ratings (`?stars=on`): plan par for this play maze (same level, storage and account inputs as the coins).
+  // Star ratings (on by default, `?stars=off` off): plan par for this play maze (same level, storage and account inputs as the coins).
   private installLegacyLevelStars(): void {
     const stars = this.levelStars;
     if (!stars) {

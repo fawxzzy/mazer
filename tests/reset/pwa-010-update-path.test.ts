@@ -625,9 +625,6 @@ describe('idle prefetch of the lazy chunks (PWA-010 follow-up)', () => {
       // Browser-tab tutorial lab (default off): loaded at boot, before any deploy can rename it; a failed load shows the
       // install gate instead (browserTutorialBoot.ts).
       [`${srcRoot.replace(/\\/g, '/')}/render/browserTutorialOverlay`]: 'browser tutorial lab (boot-time load, default off, failure shows the gate)',
-      // Star ratings pause line (`?stars=on`, default off): prefetching would cost every player bytes. A failed load is
-      // caught in levelStarsPresenter (the line is optional; the card and rating still work).
-      [`${srcRoot.replace(/\\/g, '/')}/ui/stars/levelStarsLine`]: 'stars pause line (preview only, default off, load failure caught)',
       [`${srcRoot.replace(/\\/g, '/')}/ui/streak/streakBadge`]: 'streak badge (lab switch only, default off, load failure caught)'
     };
     const walk = (dir: string): string[] => readdirSync(dir, { withFileTypes: true }).flatMap((entry) => (
@@ -652,7 +649,7 @@ describe('idle prefetch of the lazy chunks (PWA-010 follow-up)', () => {
     expect(missing).toEqual([]);
     expect(unreadable).toEqual([]);
     // And the list really holds the four launcher chunks named in the proof plus Mail.
-    for (const name of ['ui/help/helpMount', 'ui/feedback/feedbackMount', 'ui/notice/inFlowNotice', 'ui/modeSelect/modeSelectMount', 'ui/mail/mailMount', 'ui/mail/bundledUpdateCatalog', 'ui/shareCard/shareCardSheet']) {
+    for (const name of ['ui/help/helpMount', 'ui/feedback/feedbackMount', 'ui/notice/inFlowNotice', 'ui/modeSelect/modeSelectMount', 'ui/mail/mailMount', 'ui/mail/bundledUpdateCatalog', 'ui/shareCard/shareCardSheet', 'ui/stars/levelStarsLine']) {
       expect([...prefetched].some((target) => target.endsWith(`/src/${name}`))).toBe(true);
     }
   });
