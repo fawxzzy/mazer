@@ -162,6 +162,19 @@ refuse('coin ledger missing', (db) => q(db, 'drop table mazer.mazer_coin_events'
   check('rollback refused when a function is missing, nothing created', r.status !== 0 && r.err.includes('MAZER_STREAKPAY_ROLLBACK_MISSING_FUNCTION') && md5s(db) === before, errLine(r));
   drop(db);
 }
+{
+  // Review P3 (2026-12-19): the rollback postcondition re-checks the ACL like the apply postcondition, including
+  // service_role. CREATE OR REPLACE keeps grants, so a stray service_role EXECUTE must abort the whole rollback.
+  const db = clone('rbacl');
+  run(db, 'apply.sql');
+  q(db, 'grant execute on function mazer.mazer_coin_state_v1(uuid) to service_role');
+  const before = md5s(db);
+  const r = run(db, 'rollback.sql');
+  check('rollback refused by its postcondition when service_role can EXECUTE, whole rollback undone',
+    r.status !== 0 && r.err.includes('MAZER_STREAKPAY_ROLLBACK_POSTCONDITION_FUNCTION_ACL') && md5s(db) === before
+      && before === `${MD5.stateAfter}|${MD5.syncAfter}`, errLine(r));
+  drop(db);
+}
 
 // D. Rollback order: why this rollback runs BEFORE the streak-claim rollback --------------------------------------
 say('\n## D. rollback order with the streak-claim proposal');

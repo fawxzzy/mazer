@@ -61,6 +61,26 @@ describe('streak payout SQL (proposed 2026-12-19, not applied)', () => {
     expect(rollback).not.toMatch(/\bdelete\s+from\b|\btruncate\b|\bdrop\s+table\b/i);
   });
 
+  test('rollback bodies are byte-equal to the 2026-12-12 base bodies (mazer-coin-seen-sync-20261211/apply.sql)', () => {
+    const fnBody = (sql: string, header: string) => {
+      const start = sql.indexOf(header);
+      expect(start, header).toBeGreaterThanOrEqual(0);
+      const m = /\nas \$\$\n([\s\S]*?)\n\$\$;/.exec(sql.slice(start));
+      expect(m, header).not.toBeNull();
+      return m![1];
+    };
+    for (const name of ['mazer_coin_sync_v1(', 'mazer_coin_state_v1(']) {
+      expect(fnBody(rollback, `create or replace function mazer.${name}`), name).toBe(fnBody(base, `create function mazer.${name}`));
+    }
+  });
+
+  test('rollback postcondition re-checks config and ACL like the apply postcondition', () => {
+    expect(rollback).toContain("raise exception 'MAZER_STREAKPAY_ROLLBACK_POSTCONDITION_FUNCTION_CONFIG'");
+    expect(rollback).toContain("p.prosecdef and p.provolatile = 's' and p.proconfig = array['search_path=\"\"']");
+    expect(rollback).toContain("p.prosecdef and p.provolatile = 'v' and p.proconfig = array['search_path=\"\"', 'lock_timeout=3s']");
+    expect(rollback).toContain("or has_function_privilege('service_role', v_fn, 'execute') then");
+  });
+
   test('SHA256SUMS.txt lists the reviewed bytes of every file in the folder (real listing, not a fixed list)', () => {
     const walk = (d: string): string[] => readdirSync(d).flatMap((n) => (statSync(resolve(d, n)).isDirectory() ? walk(resolve(d, n)) : [resolve(d, n)]));
     const files = walk(dir).map((p) => relative(dir, p).split(sep).join('/')).filter((f) => f !== 'SHA256SUMS.txt').sort();

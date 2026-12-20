@@ -79,7 +79,8 @@ straight through, and the client never adds claim coins locally. Two follow-ups 
 
 **Boards** (`../mazer-boards-20261219`, NOT applied). The coins board sums the source tables directly: ledger rows + daily-maze
 attempt coins + `claimed_coins_total`. It does not read this balance, so nothing is counted twice. Once this is applied:
-board coins = this balance + daily-maze coins. The two agree while daily-maze is unapplied.
+board coins = this balance + daily-maze coins. The two agree for any account with no daily-maze coins. (Boards cannot be
+applied without daily-maze, so the boards never run with daily-maze absent.)
 
 **Note for the daily-maze lane.** Its design adds daily `coinsTotal` on the client. If daily coins are ever folded into
 the server balance the way this proposal folds in claims, that client addition must go, or those coins count twice.
@@ -108,7 +109,9 @@ uses data the server already owns and needs no new table. (c) penalises real pla
 ## Rollback
 
 `rollback.sql` restores the exact 2026-12-12 bodies and the old column comment. Re-running it is a no-op. It refuses
-`MAZER_STREAKPAY_ROLLBACK_UNEXPECTED_BODY` when a body is neither the before nor the after value. Then run
+`MAZER_STREAKPAY_ROLLBACK_UNEXPECTED_BODY` when a body is neither the before nor the after value. Its postcondition
+re-checks what the apply postcondition does: the before md5s, `SECURITY DEFINER`, volatility, config, and EXECUTE for
+`authenticated` only (not `anon`, not `service_role`). Then run
 `readback-after-rollback.sql`: it must equal the preimage. No row is touched, so `claimed_coins_total` keeps its values and
 the balance returns to ledger-only. Coins already spent from claims are not clawed back: nothing spends today.
 
@@ -173,7 +176,8 @@ mazer_coin_sync_v1|aa0722f22f292c156c3f09e04e3dab77|0|t|v|{"search_path=\"\"",lo
     - CRLF body;
     - streak table missing, without its primary key, or with the wrong column type;
     - function missing; ledger missing;
-    - rollback on an unknown body; rollback with a function missing.
+    - rollback on an unknown body; rollback with a function missing;
+    - rollback when `service_role` can EXECUTE (its postcondition aborts the whole rollback; added after the review).
   - **rollback order:** proved (section D).
   - **mutants, all caught:**
     - edited apply body (caught by its own postcondition);

@@ -1,5 +1,5 @@
 ### tested_file=docs/ops/sql-proposals/mazer-streak-payout-20261219/apply.sql sha256=6a36645d55c14eec47b461f12cf83ef74cd07d052d4229e1bf4b52d40e3acbf8
-### tested_file=docs/ops/sql-proposals/mazer-streak-payout-20261219/rollback.sql sha256=0368fb66f87aa82911810ba62570b7d301f2ed00d7957db69054ec74fe8cb933
+### tested_file=docs/ops/sql-proposals/mazer-streak-payout-20261219/rollback.sql sha256=67e28f3b02ca8f06e54606490c36247fbe8ce1dfed8d6fc198837c974ff0f725
 ### tested_file=docs/ops/sql-proposals/mazer-streak-payout-20261219/scratch-test/pg17/seed.sql sha256=57dafd1986b96af6597b0f7bbc5eee0ed73ce2d6c19164049f7b914d8e20b37a
 ### tested_file=docs/ops/sql-proposals/mazer-streak-payout-20261219/scratch-test/pg17/check.sql sha256=1870bc11e7ee77a8a7acf47302d23b83ecba5eaa34aad90bbb675f67f29a5feb
 PASS  apply file runs clean as the runner role (postgres)

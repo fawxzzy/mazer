@@ -209,6 +209,7 @@ do $postcondition$
 declare
   c_state_before constant text := 'ba14f2c1aefaa2ec70552ef689168b51';
   c_sync_before constant text := 'aa0722f22f292c156c3f09e04e3dab77';
+  v_fn text;
 begin
   if (select pg_catalog.md5(p.prosrc) from pg_catalog.pg_proc p where p.oid = 'mazer.mazer_coin_state_v1(uuid)'::regprocedure)
        is distinct from c_state_before
@@ -216,12 +217,20 @@ begin
        is distinct from c_sync_before then
     raise exception 'MAZER_STREAKPAY_ROLLBACK_POSTCONDITION_BODY_MD5';
   end if;
-  if not has_function_privilege('authenticated', 'mazer.mazer_coin_state_v1(uuid)', 'execute')
-     or not has_function_privilege('authenticated', 'mazer.mazer_coin_sync_v1(uuid,jsonb)', 'execute')
-     or has_function_privilege('anon', 'mazer.mazer_coin_state_v1(uuid)', 'execute')
-     or has_function_privilege('anon', 'mazer.mazer_coin_sync_v1(uuid,jsonb)', 'execute') then
-    raise exception 'MAZER_STREAKPAY_ROLLBACK_POSTCONDITION_FUNCTION_ACL';
+  -- Same config check as the apply postcondition: definer, volatility and search_path / lock_timeout as reviewed.
+  if not exists (select 1 from pg_catalog.pg_proc p where p.oid = 'mazer.mazer_coin_state_v1(uuid)'::regprocedure
+                   and p.prosecdef and p.provolatile = 's' and p.proconfig = array['search_path=""'])
+     or not exists (select 1 from pg_catalog.pg_proc p where p.oid = 'mazer.mazer_coin_sync_v1(uuid,jsonb)'::regprocedure
+                   and p.prosecdef and p.provolatile = 'v' and p.proconfig = array['search_path=""', 'lock_timeout=3s']) then
+    raise exception 'MAZER_STREAKPAY_ROLLBACK_POSTCONDITION_FUNCTION_CONFIG';
   end if;
+  foreach v_fn in array array['mazer.mazer_coin_sync_v1(uuid,jsonb)', 'mazer.mazer_coin_state_v1(uuid)'] loop
+    if not has_function_privilege('authenticated', v_fn, 'execute')
+       or has_function_privilege('anon', v_fn, 'execute')
+       or has_function_privilege('service_role', v_fn, 'execute') then
+      raise exception 'MAZER_STREAKPAY_ROLLBACK_POSTCONDITION_FUNCTION_ACL %', v_fn;
+    end if;
+  end loop;
 end;
 $postcondition$;
 

@@ -1,8 +1,8 @@
 ﻿# PG17 lifecycle, refusals, rollback and mutants for mazer-streak-payout-20261219
 # server: PostgreSQL 17.9 on x86_64-windows, compiled by msvc-19.44.35225, 64-bit
-# port 3201 (127.0.0.1 only, throwaway cluster, no env/credential/Supabase involvement)
+# port 3200 (127.0.0.1 only, throwaway cluster, no env/credential/Supabase involvement)
 ### tested_file=docs/ops/sql-proposals/mazer-streak-payout-20261219/apply.sql sha256=6a36645d55c14eec47b461f12cf83ef74cd07d052d4229e1bf4b52d40e3acbf8
-### tested_file=docs/ops/sql-proposals/mazer-streak-payout-20261219/rollback.sql sha256=0368fb66f87aa82911810ba62570b7d301f2ed00d7957db69054ec74fe8cb933
+### tested_file=docs/ops/sql-proposals/mazer-streak-payout-20261219/rollback.sql sha256=67e28f3b02ca8f06e54606490c36247fbe8ce1dfed8d6fc198837c974ff0f725
 ### tested_file=docs/ops/sql-proposals/mazer-streak-payout-20261219/preimage.sql sha256=2f23429957b5f0057ada4126987f598e0432e85feee1e377250ac1cbf3ba4f18
 ### tested_file=docs/ops/sql-proposals/mazer-streak-payout-20261219/postimage-readback.sql sha256=529174c842de70e3bed0d6c3f48b8891e5b943234c42ce8130c7d124e1a70e52
 ### tested_file=docs/ops/sql-proposals/mazer-streak-payout-20261219/readback-after-rollback.sql sha256=852e463eafebb5f70da4206a99e0b44fff04b71a2bdfeab20dd736abf88981f5
@@ -65,6 +65,7 @@ PASS  apply refused: coin state function missing - MAZER_STREAKPAY_PREIMAGE_MISS
 PASS  apply refused: coin ledger missing - MAZER_STREAKPAY_PREIMAGE_MISSING_COIN_LEDGER | md5s ba14f2c1aefaa2ec70552ef689168b51|aa0722f22f292c156c3f09e04e3dab77
 PASS  rollback refused on a third (unknown) body, nothing overwritten - MAZER_STREAKPAY_ROLLBACK_UNEXPECTED_BODY state=e0e6b3b8107f0669ab8a68bc9266c504 sync=0858cba14f09780c064bec27e27c7b5f
 PASS  rollback refused when a function is missing, nothing created - MAZER_STREAKPAY_ROLLBACK_MISSING_FUNCTION
+PASS  rollback refused by its postcondition when service_role can EXECUTE, whole rollback undone - MAZER_STREAKPAY_ROLLBACK_POSTCONDITION_FUNCTION_ACL mazer.mazer_coin_state_v1(uuid)
 
 ## D. rollback order with the streak-claim proposal
 PASS  streak-claim rollback run first (empty table) drops mazer_streak_states
