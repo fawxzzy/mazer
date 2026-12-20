@@ -4,7 +4,7 @@
 // streak coins are B "tap to claim" with no border around the coin and "+N" (src/ui/streak, legacyStreakBadge.ts).
 //
 // Why a lab: no login streak or claim exists in the game yet (the only streak is the daily-maze lab's). The real streak
-// and the claim are account data, so they need a server table and two functions; those are a SQL PROPOSAL (not applied,
+// and the claim are account data, so they need a server table and three client functions; those are a SQL PROPOSAL (not applied,
 // docs/ops/sql-proposals/mazer-streak-claim-20261219). Until it is applied and wired, the badge shows SAMPLE data and
 // the claim only changes what is on screen: it never pays a coin, and nothing about the streak is kept on the device.
 //

@@ -45,7 +45,7 @@ changes. The read shows `currentStreak` 0 when a full day was missed (no write).
 | `apply.sql` | The change (one transaction, preflight refuses if anything exists, postcondition aborts on unexpected access) |
 | `rollback.sql` | Drops the four functions; drops the table only when empty, else keeps it and raises `MAZER_STREAK_ROLLBACK_KEPT_TABLE` |
 | `preimage-absence.sql` | Read-only, right before the apply (expected values in its header) |
-| `postimage-readback.sql` | Read-only, after the apply; four `body_md5` values must equal the md5s below |
+| `postimage-readback.sql` | Read-only, after the apply; four `body_md5` values must equal the md5s below, plus a one-row shape check (columns, cascade FK, schema USAGE) |
 | `readback-after-rollback.sql` | Read-only, after a rollback |
 | `scratch-test/pg17/*.sql` | Stubs, seed and `check.sql` (10 checks), psql-compatible |
 | `scratch-test/pglite/run-pglite.cjs` + `run-pglite.txt` | In-memory run and its transcript |
@@ -59,9 +59,24 @@ changes. The read shows `currentStreak` 0 when a full day was missed (no write).
   rollback with a row keeps the table (read-back true, 1, 0), clean re-apply, stored body md5 values equal the file bodies:
   build `7c106af9f8016cc3ea77639f92ca1d76`, state `52363f05a29033185eff0d44da03386d`, play
   `038e4e7680d96194204d81535eefa06d`, claim `03e81eec77c827f4a94d951bb759f551`.
-- NOT done yet: the PG17 `scratch-pg.mjs pair` run (non-superuser runner, real clone, lock measurements), the live preimage
-  pack, the independent review. pglite's runner is a superuser, so it is a second engine, not the authoritative one. Two
-  simultaneous claims are serialised by the row lock but were not exercised concurrently in pglite (single connection).
+- PG17 runs (#871): `scratch-test/pg17/run-pg17-pair.txt` (the `scratch-pg.mjs pair` run, non-superuser runner on a real
+  clone) and `scratch-test/pg17/run-pg17-extra.txt` (driver `pg17-extra.mjs`, extra and concurrency cases). Two
+  simultaneous claims are serialised by the row lock; read the transcripts for the exact cases.
+- Independent review of the SQL: PASS (2026-12-19). This section's doc fixes came from it.
+- NOT done yet: lock measurements on `auth.users` (the cascade FK adds a lock on it at apply time) and the live preimage
+  pack.
+
+## Rollback order with the boards proposal
+
+If `mazer-boards-20261219` is applied too, roll back boards BEFORE this rollback: its coins board reads
+`mazer_streak_states.claimed_coins_total`, so dropping the table first makes the board fail with 42P01 (relation missing).
+`rollback.sql` is unchanged by this note.
+
+## Known limit: play is taken on the client's word
+
+`mazer_streak_play_v1` records a play when the signed-in client says it played; the server cannot verify a real game. A
+signed-in script can therefore claim 3 coins per day per account. Harmless while the coins are not spendable; it matters
+once they are wired to a balance or to the boards Coins total.
 
 ## Apply order (coordinator, after Zac's box)
 
