@@ -52,7 +52,7 @@ describe('legacyTuning has no dead values (MAZER-MOTION-010)', () => {
     expect(legacyTuning.menu.runtime.ambientUpdateIntervalMs).toEqual({ full: 33, throttled: 100, hidden: 1000 });
     expect(legacyTuning.menu.runtime.diagnosticsPublishIntervalMs).toBe(1500);
     expect(legacyTuning.menu.layout.narrowBreakpoint).toBe(620);
-    expect(legacyTuning.menu.intentFeed.holdDurationMs).toBe(2600);
+    expect(legacyTuning.menu.intentFeed.fadeDurationMs).toBe(540);
     expect(legacyTuning.demo.cadence.goalHoldMs).toBe(3900);
     expect(legacyTuning.board.goalPulse.waveSpeed).toBe(0.0054);
   });
