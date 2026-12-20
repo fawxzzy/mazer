@@ -14,6 +14,7 @@ import {
 import { createLegacyStreakAccountSync, resetLegacyStreakAccountSyncsForTests, type StreakServerState } from '../../src/legacy-runtime/legacyStreakSync';
 import { StreakBadgePresenter, type StreakBadgeAccountInput } from '../../src/render/streakBadgePresenter';
 import type { StreakBadgeHandle, StreakBadgeProps } from '../../src/ui/streak/streakBadge';
+import { readAccountStreakDay } from '../../src/legacy-runtime/legacyAccountStreakDay';
 
 const HEADER = { height: 844, hudHeight: 61, hudTop: 0, sizeScale: 0.78, titleReserveHeight: 46, titleX: 195, titleY: 31, width: 390 };
 
@@ -89,6 +90,22 @@ describe('StreakBadgePresenter (lab, sample data)', () => {
     presenter.frame({ header: HEADER, visible: true });
     await flush();
     expect(f.mounted).toHaveLength(1);
+  });
+});
+
+describe('the Daily screens read the badge streak (picks D1-A: one streak, no second counter)', () => {
+  test('the sample day is readable while the presenter lives, and gone after destroy', () => {
+    const f = fakeBadge();
+    const presenter = new StreakBadgePresenter({ claimReady: false, day: 6 }, { loadBadge: f.loadBadge });
+    expect(readAccountStreakDay()).toBe(6);
+    presenter.destroy();
+    expect(readAccountStreakDay()).toBeNull();
+  });
+
+  test('a sample day of 0 (nothing to show) reads as no streak, never 0', () => {
+    const presenter = new StreakBadgePresenter({ claimReady: false, day: 0 }, { loadBadge: fakeBadge().loadBadge });
+    expect(readAccountStreakDay()).toBeNull();
+    presenter.destroy();
   });
 });
 

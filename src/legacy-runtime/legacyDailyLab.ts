@@ -1,14 +1,16 @@
 // MAZER-CHAL-001 PR 3 (UI, lab only): the daily maze lab switch. Build default OFF: players see no change.
 //
-// Look A "Card" (Zac's pick 2026-12-18): four stat tiles, full-width Start, Top 100; the finished state is a big time,
-// a place line, the done image, a coin banner and Share / Done. The done image is B "Place ring" (Zac's pick
+// Look A "Card" (Zac's pick 2026-12-18); the picks of 2026-12-20 (D1-D4) removed its duplicates: the Daily card in the mode
+// selector plays directly (size, streak and countdown on the card), so this screen is the RESULTS only (a big time, a place
+// line, the done image that opens the one shared share sheet, a coin banner and Done); the Top 100 is the Daily tab of the
+// leaderboard sheet; the streak is the menu badge's own account streak (legacyAccountStreakDay.ts). The done image is B "Place ring" (Zac's pick
 // 2026-12-18, src/ui/daily/dailyDoneImage.ts); the route / ticket candidates and the on-screen emoji grid are gone.
 //
 // Ways in (all lab, none player-visible):
 //  - URL: `?lab=daily` turns the lab on and remembers it in localStorage (`mazer.lab.daily.v1`), `?lab=off` clears it.
 //    The retired `?lab=daily-done-0..3` links from the done-image round still turn it on. Other labs ride the same URL
-//    as repeated `lab` params. Per-load only (never stored): `dailyOpen=start|top|out` opens the daily screen at boot in
-//    that state, `dailyStreak=N` sets the sample streak.
+//    as repeated `lab` params. Per-load only (never stored): `dailyOpen=top|out` opens the daily results at boot in that
+//    sample state (`start` is an old alias of `top`). The sample streak is `?lab=streak&streakDay=N`, the menu badge's own.
 //  - In the installed app (a home-screen app cannot take a URL): tap the locked Daily card in the mode selector
 //    DAILY_LAB_UNLOCK_TAPS times within DAILY_LAB_UNLOCK_WINDOW_MS. The installed app keeps its own storage, so the
 //    switch is remembered there. The lab screen has a "Lab off" button.
@@ -20,7 +22,6 @@ export const DAILY_LAB_QUERY_ON = 'daily';
 export const DAILY_LAB_QUERY_OFF = 'off';
 export const DAILY_LAB_STORAGE_KEY = 'mazer.lab.daily.v1';
 export const DAILY_LAB_OPEN_PARAM = 'dailyOpen';
-export const DAILY_LAB_STREAK_PARAM = 'dailyStreak';
 export const DAILY_LAB_UNLOCK_TAPS = 7;
 export const DAILY_LAB_UNLOCK_WINDOW_MS = 4_000;
 
@@ -34,9 +35,11 @@ export const DAILY_LAB_LEGACY_STORED_ON: readonly string[] = ['grid', 'route', '
 /** The done-image round's `?lab=daily-done-N` links: still turn the lab on (the look part is ignored). */
 export const DAILY_LAB_LEGACY_QUERY_ON: readonly string[] = ['daily-done-0', 'daily-done-1', 'daily-done-2', 'daily-done-3'];
 
-/** Sample states the lab can show (no server yet: the SQL is not applied). */
-export type DailyLabView = 'start' | 'top' | 'out';
-export const DAILY_LAB_VIEWS: readonly DailyLabView[] = ['start', 'top', 'out'];
+/** Sample result states the lab can show (no server yet: the SQL is not applied): 7th of the top 100, 412th outside it. */
+export type DailyLabView = 'top' | 'out';
+export const DAILY_LAB_VIEWS: readonly DailyLabView[] = ['top', 'out'];
+/** `dailyOpen=start` was the middle start screen (removed, D3-A): it now opens the first results state. */
+const DAILY_LAB_VIEW_ALIASES: Readonly<Record<string, DailyLabView>> = { start: 'top' };
 
 export type DailyLabStorage = Pick<Storage, 'getItem' | 'setItem' | 'removeItem'>;
 
@@ -44,8 +47,6 @@ export interface DailyLabState {
   readonly enabled: boolean;
   /** Per-load: open the daily screen at boot in this state (null = do not open). */
   readonly openView: DailyLabView | null;
-  /** Per-load sample streak override (null = the default sample). */
-  readonly streak: number | null;
 }
 
 const toParams = (search?: string | URLSearchParams | null): URLSearchParams => {
@@ -99,10 +100,10 @@ export const resolveDailyLabState = (options: DailyLabResolveOptions = {}): Dail
     enabled = true;
   }
   const openRaw = params.get(DAILY_LAB_OPEN_PARAM);
-  const openView = enabled && (DAILY_LAB_VIEWS as readonly string[]).includes(openRaw ?? '') ? (openRaw as DailyLabView) : null;
-  const streakRaw = params.get(DAILY_LAB_STREAK_PARAM);
-  const streakNum = streakRaw !== null && /^\d{1,3}$/.test(streakRaw) ? Number(streakRaw) : null;
-  return { enabled, openView, streak: enabled ? streakNum : null };
+  const openView = enabled
+    ? ((DAILY_LAB_VIEWS as readonly string[]).includes(openRaw ?? '') ? (openRaw as DailyLabView) : (DAILY_LAB_VIEW_ALIASES[openRaw ?? ''] ?? null))
+    : null;
+  return { enabled, openView };
 };
 
 /** Reads the real window (guarded); off in node. */

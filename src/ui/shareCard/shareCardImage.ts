@@ -1,6 +1,6 @@
 import { resolveRainbowUiColor } from '../../render/rainbowUiPalette';
 import { designTokens } from '../../theme/tokens';
-import { SHARE_SITE, type ShareCardModel } from './shareCardModel';
+import { SHARE_SITE, type ShareCardDots, type ShareCardModel } from './shareCardModel';
 
 /**
  * The share picture, look C "Ring card" (Zac's pick 2026-12-19): one square 1080 px canvas in the game's own dark neon
@@ -20,6 +20,9 @@ export const SHARE_IMAGE_LAYOUT = Object.freeze({
   ringStroke: 34,
   statY: 790,
   starsY: 866,
+  dotsY: 842,
+  dotsLabelY: 892,
+  pillYWithDots: 936,
   pillY: 870,
   pillYWithStars: 944,
   footerY: SHARE_IMAGE_PX - 70
@@ -93,13 +96,16 @@ const ring = (ctx: CanvasRenderingContext2D, m: ShareCardModel, cx: number): voi
   ctx.arc(cx, cy, r, 0, Math.PI * 2);
   ctx.stroke();
   const arc = m.gold ? color['semantic.reward'] : color['semantic.energy'];
-  ctx.strokeStyle = arc;
-  ctx.shadowColor = arc;
-  ctx.shadowBlur = 40;
-  ctx.beginPath();
-  ctx.arc(cx, cy, r, -Math.PI / 2, Math.PI * 1.5);
-  ctx.stroke();
-  ctx.shadowBlur = 0;
+  const fill = m.ringFill === undefined ? 1 : Math.max(0, Math.min(1, m.ringFill));
+  if (fill > 0) {
+    ctx.strokeStyle = arc;
+    ctx.shadowColor = arc;
+    ctx.shadowBlur = 40;
+    ctx.beginPath();
+    ctx.arc(cx, cy, r, -Math.PI / 2, (-Math.PI / 2) + (Math.PI * 2 * fill));
+    ctx.stroke();
+    ctx.shadowBlur = 0;
+  }
   ctx.textAlign = 'center';
   ctx.textBaseline = 'alphabetic';
   font(ctx, m.ringBig.length > 3 ? 112 : 150, 700);
@@ -147,6 +153,38 @@ const starsRow = (ctx: CanvasRenderingContext2D, stars: number, cx: number): voi
   ctx.shadowBlur = 0;
 };
 
+/** The daily streak row: `total` dots, the last `lit` lit, today's (the right-most) ringed, and a label under it. */
+const dotsRow = (ctx: CanvasRenderingContext2D, dots: ShareCardDots, cx: number): void => {
+  const size = 34;
+  const gap = 16;
+  const left = cx - (((dots.total * size) + ((dots.total - 1) * gap)) / 2);
+  const y = SHARE_IMAGE_LAYOUT.dotsY;
+  for (let i = 0; i < dots.total; i += 1) {
+    const lit = i >= dots.total - dots.lit;
+    const x = left + (i * (size + gap));
+    roundRect(ctx, x, y - (size / 2), size, size, 8);
+    ctx.fillStyle = lit ? color['semantic.reward'] : color['bg.shell'];
+    ctx.shadowColor = color['semantic.reward'];
+    ctx.shadowBlur = lit ? 22 : 0;
+    ctx.fill();
+    ctx.shadowBlur = 0;
+    ctx.strokeStyle = lit ? color['semantic.reward'] : color['line.subtle'];
+    ctx.lineWidth = 3;
+    ctx.stroke();
+    if (lit && i === dots.total - 1) {
+      ctx.strokeStyle = color['text.primary'];
+      ctx.lineWidth = 4;
+      roundRect(ctx, x - 6, y - (size / 2) - 6, size + 12, size + 12, 12);
+      ctx.stroke();
+    }
+  }
+  font(ctx, 30, 500);
+  ctx.fillStyle = color['text.muted'];
+  ctx.textAlign = 'center';
+  ctx.textBaseline = 'alphabetic';
+  ctx.fillText(dots.label, cx, SHARE_IMAGE_LAYOUT.dotsLabelY);
+};
+
 const pill = (ctx: CanvasRenderingContext2D, text: string, cx: number, cy: number, gold: boolean): void => {
   const px = 34;
   font(ctx, px, 700);
@@ -187,8 +225,13 @@ export const drawShareCard = (canvas: HTMLCanvasElement, m: ShareCardModel): HTM
   wordmark(ctx, cx, SHARE_IMAGE_LAYOUT.wordmarkY, 64);
   ring(ctx, m, cx);
   statLine(ctx, m, cx);
+  const dots = m.dots ?? null;
   if (m.stars !== null) starsRow(ctx, m.stars, cx);
-  if (m.badge) pill(ctx, m.badge, cx, m.stars !== null ? SHARE_IMAGE_LAYOUT.pillYWithStars : SHARE_IMAGE_LAYOUT.pillY, m.gold);
+  if (dots !== null) dotsRow(ctx, dots, cx);
+  if (m.badge) {
+    const pillY = dots !== null ? SHARE_IMAGE_LAYOUT.pillYWithDots : m.stars !== null ? SHARE_IMAGE_LAYOUT.pillYWithStars : SHARE_IMAGE_LAYOUT.pillY;
+    pill(ctx, m.badge, cx, pillY, m.gold);
+  }
   footer(ctx, cx);
   return canvas;
 };

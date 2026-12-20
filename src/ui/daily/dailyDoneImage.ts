@@ -97,6 +97,8 @@ export const createDailyDoneImage = (m: DailyScreenModel, doc: Document = docume
   pic.append(big, small);
   const cap = el(doc, 'figcaption', 'mazer-daily-done__cap');
   cap.append(el(doc, 'b', '', `Faster than ${Math.floor(beat * 100)}% of today's players`));
-  box.append(pic, cap, streakRow(doc, m.streak));
+  // No known account streak = no streak row (never a made-up number).
+  box.append(pic, cap);
+  if (m.streak !== null) box.append(streakRow(doc, m.streak));
   return box;
 };

@@ -497,12 +497,30 @@ describe('mode-select fx loop (Play in the TAP TO PLAY look, chip glyphs, starfi
     const odd = doc.createElement('span');
     odd.className = 'mms-chip';
     odd.text = 'Lv. 3';
-    chips.replaceChildren(fresh, odd);
+    chips.replaceChildren(fresh);
     expect(fresh.querySelector('.mms-chip-fx')).not.toBeNull();
-    expect(odd.querySelector('.mms-chip-fx')).toBeNull();
-    expect(odd.classList.contains('mms-chip--fx')).toBe(false);
     view.runFrame(16);
     expect(fresh.querySelector('.mms-chip-fx')!.context!.count('fill')).toBeGreaterThan(0);
+    chips.replaceChildren(odd);
+    expect(odd.querySelector('.mms-chip-fx')).toBeNull();
+    expect(odd.classList.contains('mms-chip--fx')).toBe(false);
+  });
+
+  it('a row of several chips (the Daily card: size, streak, countdown) keeps plain pills, so one row never mixes two looks', () => {
+    const { chips, doc, layer, view } = buildLayer();
+    startModeSelectFx(layer as unknown as HTMLElement, null);
+    const row = ['Size 25 x 25', 'Streak 5 days', 'New maze in 18h 19m'].map((text) => {
+      const el = doc.createElement('span');
+      el.className = 'mms-chip';
+      el.text = text;
+      return el;
+    });
+    chips.replaceChildren(...row);
+    for (const el of row) {
+      expect(el.querySelector('.mms-chip-fx')).toBeNull();
+      expect(el.classList.contains('mms-chip--fx')).toBe(false);
+    }
+    expect(() => view.runFrame(16)).not.toThrow();
   });
 
   it('keeps the button and chips as plain DOM when the browser gives no 2D context', () => {

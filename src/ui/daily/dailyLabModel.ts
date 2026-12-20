@@ -1,19 +1,17 @@
 import { buildDailyMaze, dailyDateKeyForInstant, dailyStep, dailyWeekday, solveDailyMaze, type DailyMaze } from '../../legacy-runtime/dailyMazeCore';
 import type { DailyLabView } from '../../legacy-runtime/legacyDailyLab';
-import type { DailyBoardRow, DailyScreenModel } from './dailyScreen';
+import type { DailyScreenModel } from './dailyScreen';
 import { dailyShareGrid, dailyShareText } from './dailyShare';
 
 /**
  * Sample data for the daily maze LAB (MAZER-CHAL-001 PR 3). The server is not live (the SQL proposal is not applied),
- * so the board, place and coins are fixed samples; the maze is today's real maze (unsalted) and each sample run is a real
+ * so the place and coins are fixed samples (the Top 100 now lives on the leaderboard sheet's Daily tab); the maze is today's real maze (unsalted) and each sample run is a real
  * route on it (7th: the par route through the Switch wraps; 412th: the par route with side trips), so the share text
  * describes a run that really replays. Pure: the clock comes in.
  */
 const WEEKDAYS = ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday', 'Sunday'];
 const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
-const NAMES = ['mazefox', 'Player 3f2a', 'quietlynx', 'nightowl', 'Player 91bc', 'greenlamp', 'tinker', 'Player 07de', 'northwind', 'bluejay'];
 export const DAILY_LAB_FIELD = 1_310;
-export const DAILY_LAB_DEFAULT_STREAK = 3;
 export const DAILY_LAB_OUT_EXTRA_STEPS = 40;
 
 const STEPS: readonly [string, number, number][] = [['U', 0, -1], ['D', 0, 1], ['L', -1, 0], ['R', 1, 0]];
@@ -99,7 +97,8 @@ export const ordinal = (n: number): string => {
 export interface DailyLabModelInput {
   readonly nowMs: number;
   readonly view: DailyLabView;
-  readonly streak: number;
+  /** The account streak the menu badge shows (legacyAccountStreakDay.ts), or null when there is none (no streak row). */
+  readonly streak: number | null;
 }
 
 export const buildDailyLabModel = (input: DailyLabModelInput): DailyScreenModel => {
@@ -110,25 +109,16 @@ export const buildDailyLabModel = (input: DailyLabModelInput): DailyScreenModel 
   // 7th: the par route. 412th: the par route with side trips, about 40 steps slower.
   const moves = out ? dailyDetourMoves(maze, DAILY_LAB_OUT_EXTRA_STEPS) : best;
   const [year, month, day] = dateKey.split('-').map(Number) as [number, number, number];
-  const nextDayMs = Date.UTC(year, month - 1, day + 1);
-  const board: DailyBoardRow[] = NAMES.map((name, i) => ({ moves: best.length + (i * 2), name, place: i + 1, timeMs: 21_400 + (i * 1_870) }));
   const place = out ? 412 : 7;
   const timeMs = out ? 118_300 : 33_900;
-  // The streak counts today. Once today's maze is done the streak is at least 1, so "No streak" on a results
-  // screen reads as a first day ("Streak started"), never "Play tomorrow to start a streak".
-  const streak = input.view === 'start' ? Math.max(0, input.streak) : Math.max(1, input.streak);
+  // The streak counts today. Once today's maze is done a KNOWN streak is at least 1 ("Streak started", never "Play
+  // tomorrow to start a streak"); an unknown one (null) stays null: no row, no made-up number.
+  const streak = input.streak === null ? null : Math.max(1, input.streak);
   const fieldText = DAILY_LAB_FIELD.toLocaleString('en-US');
   return {
-    board: input.view === 'start'
-      ? board
-      : out
-        ? [...board.slice(0, 5), { moves: moves.length, name: 'You', place, self: true, timeMs }]
-        : board.map((row) => (row.place === place ? { ...row, moves: moves.length, name: 'You', self: true, timeMs } : row)),
     dateLabel: `${day} ${MONTHS[month - 1]} ${year}`,
-    hasSwitch: maze.switches.length > 0,
     look: 'card',
     placeRing: true,
-    resetsInMs: Math.max(0, nextDayMs - input.nowMs),
     result: {
       coins: out ? 12 : 30,
       field: DAILY_LAB_FIELD,
@@ -139,12 +129,10 @@ export const buildDailyLabModel = (input: DailyLabModelInput): DailyScreenModel 
       rank: place,
       routeMoves: moves,
       shareGrid: dailyShareGrid(maze, moves),
-      shareText: dailyShareText({ maze, moves, place: out ? null : place, streak, timeMs }),
+      shareText: dailyShareText({ maze, moves, place: out ? null : place, streak: streak ?? 0, timeMs }),
       timeMs
     },
-    size: maze.size,
     streak,
-    view: input.view === 'start' ? 'start' : 'results',
     weekdayLabel: WEEKDAYS[dailyWeekday(dateKey)] as string
   };
 };
