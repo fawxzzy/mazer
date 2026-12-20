@@ -211,7 +211,7 @@ describe('key pick-up fly: curve plus ghosts', () => {
     const painter = read('src/render/keyFlyPainter.ts');
     expect(painter).toContain('if (f.index >= count - 1) continue;');
     expect(painter).toContain('if (reducedMotion || index >= count - 1) return false;');
-    expect(read('src/render/shardPlayPresenter.ts')).toContain('input.hudVisible, keepClear, input.toScreen);');
+    expect(read('src/render/shardPlayPresenter.ts')).toContain('input.hudVisible, keepClear, input.toScreen, slotClear,');
     expect(read('src/render/shardSceneLayer.ts')).toContain('if (this.fly.isActive(nowMs, reducedMotion)) return true;');
   });
 });
