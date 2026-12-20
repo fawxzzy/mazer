@@ -418,6 +418,7 @@ import {
 } from '../legacy-runtime/legacyMenuRows';
 import { createLegacyFeedbackLauncher } from '../legacy-runtime/legacyFeedbackLauncher';
 import { createLegacyHelpLauncher } from '../legacy-runtime/legacyHelpLauncher';
+import { createLegacyAgeGateController } from '../legacy-runtime/legacyAgeGateController';
 import { createMenuMailHook } from '../legacy-runtime/legacyMailHook'; // MAIL HOOK
 import {
   mazerUpdateReady,
@@ -2125,6 +2126,12 @@ export class MenuScene extends Phaser.Scene {
     isSignedIn: () => this.authSnapshot.status === 'authenticated',
     onClosed: () => { this.uiDirty = true; this.noteFrontDoorSurfaceClosed(); }
   });
+  // Minimum age 13 (README decision 6 = option A): the age check sheet, asked once a session on the first leaderboard open,
+  // only after the server probe says this account has not answered. Silent while the SQL is not applied.
+  private readonly ageGate = createLegacyAgeGateController({
+    isDarkTheme: () => this.darkModeEnabled,
+    onClosed: () => { this.uiDirty = true; }
+  });
   // MAIL HOOK (MAZER-MSG-003): the Mail row, the Menu-button envelope and the inbox sheet live in legacyMailHook.ts.
   private readonly frontDoorMailCloseEdge = createSurfaceCloseEdge();
   private readonly mailHook = createMenuMailHook({
@@ -2821,6 +2828,8 @@ export class MenuScene extends Phaser.Scene {
     this.feedbackLauncher.activate();
     this.events.once(Phaser.Scenes.Events.SHUTDOWN, () => this.feedbackLauncher.destroy());
     this.helpLauncher.activate();
+    this.ageGate.activate();
+    this.events.once(Phaser.Scenes.Events.SHUTDOWN, () => this.ageGate.destroy());
     this.mailHook.activate(); // MAIL HOOK
     this.events.once(Phaser.Scenes.Events.SHUTDOWN, () => this.helpLauncher.destroy());
     this.events.once(Phaser.Scenes.Events.SHUTDOWN, () => this.mailHook.destroy()); // MAIL HOOK
@@ -5418,7 +5427,7 @@ export class MenuScene extends Phaser.Scene {
   private isFrontDoorStartBlocked(): boolean {
     return isFrontDoorStartBlocked({
       domSurfaceClosedAtMs: this.frontDoorSurfaceClosedAtMs,
-      domSurfaceOpen: this.mailHook.isOpen() || this.helpLauncher.isOpen() || this.feedbackLauncher.isShown() || this.modeSelectLayer.isOpen(),
+      domSurfaceOpen: this.mailHook.isOpen() || this.helpLauncher.isOpen() || this.ageGate.isOpen() || this.feedbackLauncher.isShown() || this.modeSelectLayer.isOpen(),
       dropdownShown: this.menuDropdown?.isShown() === true,
       nowMs: performance.now(),
       overlay: this.overlay
@@ -15860,6 +15869,7 @@ export class MenuScene extends Phaser.Scene {
       // Boards lab: every open starts on the first tab (Level), never the last one viewed (Zac 2026-12-19).
       this.leaderboardBoard = LEGACY_LEADERBOARD_FIRST_BOARD;
       void this.loadLeaderboard();
+      this.ageGate.maybeAsk({ userId: this.levelPreviewLevel === null && isLegacyRemoteAccountProviderEligible(this.authSnapshot) ? this.authSnapshot.userId : null });
     }
     this.resetLegacyOverlayScrollState();
     this.activeInputField = null;
