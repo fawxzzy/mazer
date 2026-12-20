@@ -180,7 +180,7 @@ describe('legacy control hint (MAZER-FLOW-001)', () => {
       storage.getItem.mock.calls.length + storage.setItem.mock.calls.length + storage.removeItem.mock.calls.length
     );
 
-    for (const search of ['?previewLevel=1', '?runtimeDiagnostics=1&previewLevel=1', '?lab=hazards&level=1']) {
+    for (const search of ['?previewLevel=1', '?runtimeDiagnostics=1&previewLevel=1']) {
       it(`${search}: shows the hint, hides it on the first move, and never touches device storage`, () => {
         const page = fakeWindow(search);
         page.tick();

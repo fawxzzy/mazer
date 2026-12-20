@@ -196,7 +196,6 @@ const MECHANIC_KIND_ORDER: readonly DemoBoardTelegraph['kind'][] = [
   'key-item',
   'pressure-plate',
   'pressure-door',
-  'hazard-tile',
   'timed-gate',
   'patrol-lane'
 ];
@@ -205,7 +204,6 @@ const MECHANIC_KIND_LABELS: Record<DemoBoardTelegraph['kind'], string> = {
   'key-item': 'key',
   'pressure-plate': 'plate',
   'pressure-door': 'door',
-  'hazard-tile': 'hazard',
   'timed-gate': 'gate',
   'patrol-lane': 'lane'
 };
@@ -214,7 +212,6 @@ const MECHANIC_KIND_GLYPHS: Record<DemoBoardTelegraph['kind'], string> = {
   'key-item': 'K',
   'pressure-plate': 'P',
   'pressure-door': 'D',
-  'hazard-tile': 'H',
   'timed-gate': 'G',
   'patrol-lane': 'L'
 };
@@ -245,8 +242,6 @@ const resolveMechanicStateLabel = (telegraph: DemoBoardTelegraph): string => {
       return `${prefix}/${telegraph.active ? 'pressed' : 'armed'}`;
     case 'pressure-door':
       return `${prefix}/${telegraph.active ? 'linked' : 'waiting'}`;
-    case 'hazard-tile':
-      return `${prefix}/${telegraph.active ? 'armed' : 'cooling'}`;
     case 'timed-gate':
       return `${prefix}/${telegraph.active ? 'open' : 'cycling'}`;
     case 'patrol-lane':
@@ -262,8 +257,6 @@ const resolveMechanicRiskLabel = (telegraph: DemoBoardTelegraph): string => {
       return 'plate link';
     case 'pressure-door':
       return 'door link';
-    case 'hazard-tile':
-      return 'hazard arming';
     case 'timed-gate':
       return 'gate cycle';
     case 'patrol-lane':
@@ -276,7 +269,6 @@ const resolveMechanicRiskScore = (telegraph: DemoBoardTelegraph): number => {
     'key-item': 0.12,
     'pressure-plate': 0.64,
     'pressure-door': 0.74,
-    'hazard-tile': 1.08,
     'timed-gate': 0.98,
     'patrol-lane': 0.88
   }[telegraph.kind];
@@ -1490,7 +1482,7 @@ export class BoardRenderer {
         continue;
       }
 
-      if (telegraph.kind === 'hazard-tile' || telegraph.kind === 'pressure-plate') {
+      if (telegraph.kind === 'pressure-plate') {
         this.signal.fillRect(
           primaryX + tileInset,
           primaryY + tileInset,
@@ -1508,20 +1500,6 @@ export class BoardRenderer {
         this.signal.fillCircle(primaryCenter.x, primaryCenter.y, tileSize * 0.14);
         this.signal.lineStyle(Math.max(1, tileSize * 0.025), coreColor, 0.4 + (telegraph.readiness * 0.28));
         this.signal.strokeCircle(primaryCenter.x, primaryCenter.y, tileSize * (0.2 + (telegraph.readiness * 0.06)));
-        if (telegraph.kind === 'hazard-tile') {
-          this.signal.lineBetween(
-            primaryX + tileInset,
-            primaryY + tileInset,
-            primaryX + tileSize - tileInset,
-            primaryY + tileSize - tileInset
-          );
-          this.signal.lineBetween(
-            primaryX + tileSize - tileInset,
-            primaryY + tileInset,
-            primaryX + tileInset,
-            primaryY + tileSize - tileInset
-          );
-        }
         this.drawTileBrackets(this.signal, primaryX, primaryY, tileSize, bracketInset, bracketLength);
         continue;
       }
