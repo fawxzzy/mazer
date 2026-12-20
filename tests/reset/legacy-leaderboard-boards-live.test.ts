@@ -74,15 +74,16 @@ describe('capability probe', () => {
     expect(resolveLegacyLeaderboardActiveBoard(true, 'streak')).toBeNull();
   });
 
-  test('both functions answer: both tabs, one p_limit:1 call each, and a second probe asks nothing', async () => {
-    const rpc = clientAnswering({ mazer_leaderboard_coins_v1: OK, mazer_leaderboard_streak_v1: OK });
+  test('all three functions answer: all tabs, one one-row call each (Daily asks for today), and a second probe asks nothing', async () => {
+    const rpc = clientAnswering({ mazer_daily_leaderboard_v1: OK, mazer_leaderboard_coins_v1: OK, mazer_leaderboard_streak_v1: OK });
     await expect(probeLegacyLeaderboardBoards(signedIn)).resolves.toBe(true);
-    expect(rpc).toHaveBeenCalledTimes(2);
+    expect(rpc).toHaveBeenCalledTimes(3);
     expect(rpc).toHaveBeenCalledWith('mazer_leaderboard_streak_v1', { p_limit: LEGACY_LEADERBOARD_PROBE_LIMIT });
     expect(rpc).toHaveBeenCalledWith('mazer_leaderboard_coins_v1', { p_limit: 1 });
-    expect(getLegacyLeaderboardAvailableBoards()).toEqual(['level', 'streak', 'coins']);
+    expect(rpc).toHaveBeenCalledWith('mazer_daily_leaderboard_v1', { p_day: expect.stringMatching(/^\d{4}-\d{2}-\d{2}$/) });
+    expect(getLegacyLeaderboardAvailableBoards()).toEqual(['level', 'streak', 'coins', 'daily']);
     await expect(probeLegacyLeaderboardBoards(signedIn)).resolves.toBe(false);
-    expect(rpc).toHaveBeenCalledTimes(2);
+    expect(rpc).toHaveBeenCalledTimes(3);
   });
 
   test('SQL not applied (PGRST202, 42883, message): no tabs, no error, cached as absent', async () => {
@@ -93,18 +94,18 @@ describe('capability probe', () => {
     ];
     for (const answer of answers) {
       resetLegacyLeaderboardBoardCapabilities();
-      const rpc = clientAnswering({ mazer_leaderboard_coins_v1: answer, mazer_leaderboard_streak_v1: answer });
+      const rpc = clientAnswering({ mazer_daily_leaderboard_v1: answer, mazer_leaderboard_coins_v1: answer, mazer_leaderboard_streak_v1: answer });
       await expect(probeLegacyLeaderboardBoards(signedIn)).resolves.toBe(false);
       expect(getLegacyLeaderboardAvailableBoards()).toEqual(['level']);
       expect(getLegacyLeaderboardBoardCapability('coins')).toBe('absent');
       expect(resolveLegacyLeaderboardActiveBoard(true, 'coins')).toBeNull();
       await probeLegacyLeaderboardBoards(signedIn);
-      expect(rpc).toHaveBeenCalledTimes(2);
+      expect(rpc).toHaveBeenCalledTimes(3);
     }
   });
 
   test('a mixed server: only the board that exists gets a tab', async () => {
-    clientAnswering({ mazer_leaderboard_coins_v1: ABSENT, mazer_leaderboard_streak_v1: OK });
+    clientAnswering({ mazer_daily_leaderboard_v1: ABSENT, mazer_leaderboard_coins_v1: ABSENT, mazer_leaderboard_streak_v1: OK });
     await expect(probeLegacyLeaderboardBoards(signedIn)).resolves.toBe(true);
     expect(getLegacyLeaderboardAvailableBoards()).toEqual(['level', 'streak']);
     expect(resolveLegacyLeaderboardActiveBoard(true, 'streak')).toBe('streak');
@@ -114,20 +115,20 @@ describe('capability probe', () => {
 
   test('unknown (offline, auth, 500, throw, no client) is never cached: the next open asks again', async () => {
     const offline: RpcAnswer = { data: null, error: { message: 'TypeError: Failed to fetch' } };
-    const rpc = clientAnswering({ mazer_leaderboard_coins_v1: offline, mazer_leaderboard_streak_v1: offline });
+    const rpc = clientAnswering({ mazer_daily_leaderboard_v1: offline, mazer_leaderboard_coins_v1: offline, mazer_leaderboard_streak_v1: offline });
     await expect(probeLegacyLeaderboardBoards(signedIn)).resolves.toBe(false);
     expect(getLegacyLeaderboardBoardCapability('streak')).toBe('unknown');
     expect(getLegacyLeaderboardAvailableBoards()).toEqual(['level']);
     await probeLegacyLeaderboardBoards(signedIn);
-    expect(rpc).toHaveBeenCalledTimes(4);
+    expect(rpc).toHaveBeenCalledTimes(6);
     rpc.mockImplementation(async () => { throw new Error('boom'); });
     await expect(probeLegacyLeaderboardBoards(signedIn)).resolves.toBe(false);
     vi.mocked(getLegacyAuthClient).mockResolvedValue(null);
     await expect(probeLegacyLeaderboardBoards(signedIn)).resolves.toBe(false);
     expect(getLegacyLeaderboardBoardCapability('coins')).toBe('unknown');
-    clientAnswering({ mazer_leaderboard_coins_v1: OK, mazer_leaderboard_streak_v1: OK });
+    clientAnswering({ mazer_daily_leaderboard_v1: OK, mazer_leaderboard_coins_v1: OK, mazer_leaderboard_streak_v1: OK });
     await expect(probeLegacyLeaderboardBoards(signedIn)).resolves.toBe(true);
-    expect(getLegacyLeaderboardAvailableBoards()).toEqual(['level', 'streak', 'coins']);
+    expect(getLegacyLeaderboardAvailableBoards()).toEqual(['level', 'streak', 'coins', 'daily']);
   });
 
   test('signed-out players are not probed', async () => {
@@ -138,24 +139,24 @@ describe('capability probe', () => {
   });
 
   test('concurrent probes share one run', async () => {
-    const rpc = clientAnswering({ mazer_leaderboard_coins_v1: OK, mazer_leaderboard_streak_v1: OK });
+    const rpc = clientAnswering({ mazer_daily_leaderboard_v1: OK, mazer_leaderboard_coins_v1: OK, mazer_leaderboard_streak_v1: OK });
     const [a, b] = await Promise.all([probeLegacyLeaderboardBoards(signedIn), probeLegacyLeaderboardBoards(signedIn)]);
     expect([a, b]).toEqual([true, true]);
-    expect(rpc).toHaveBeenCalledTimes(2);
+    expect(rpc).toHaveBeenCalledTimes(3);
   });
 
   test('a board that vanishes mid-session loses its tab', async () => {
-    clientAnswering({ mazer_leaderboard_coins_v1: OK, mazer_leaderboard_streak_v1: OK });
+    clientAnswering({ mazer_daily_leaderboard_v1: OK, mazer_leaderboard_coins_v1: OK, mazer_leaderboard_streak_v1: OK });
     await probeLegacyLeaderboardBoards(signedIn);
     markLegacyLeaderboardBoardAbsent('coins');
     markLegacyLeaderboardBoardAbsent('level');
-    expect(getLegacyLeaderboardAvailableBoards()).toEqual(['level', 'streak']);
+    expect(getLegacyLeaderboardAvailableBoards()).toEqual(['level', 'streak', 'daily']);
   });
 
   test('the diagnostics fixture is provider-inert: tabs by default, none with boardsFixture=off', async () => {
     const fixture = { status: 'authenticated' as const, userId: LEGACY_RUNTIME_DIAGNOSTICS_AUTH_FIXTURE_USER_ID };
     await expect(probeLegacyLeaderboardBoards(fixture)).resolves.toBe(true);
-    expect(getLegacyLeaderboardAvailableBoards()).toEqual(['level', 'streak', 'coins']);
+    expect(getLegacyLeaderboardAvailableBoards()).toEqual(['level', 'streak', 'coins', 'daily']);
     expect(getLegacyAuthClient).not.toHaveBeenCalled();
     resetLegacyLeaderboardBoardCapabilities();
     vi.stubGlobal('window', { location: { search: '?runtimeDiagnostics=1&boardsFixture=off' } });
