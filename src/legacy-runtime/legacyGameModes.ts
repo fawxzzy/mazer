@@ -8,11 +8,10 @@
  * place a mode becomes real: the leaderboard tabs, the score-to-mode mapping and the "unknown
  * becomes Endless" fallback all read the registry, nothing else lists modes.
  *
- * Reserved slots are documentation only. `hazards` (obstacles and enemies, kept OUT of Endless by
- * the owner decision of 2026-11-19) is named so the future mode has a place to land, but it is not
- * in `LEGACY_GAME_MODES`, cannot be resolved, has no tab, no route, no flag and no code. Building
- * it is its own card; moving it from `LEGACY_RESERVED_GAME_MODE_SLOTS` into the registry is the
- * deliberate source change that makes it reachable.
+ * There are no reserved slots. `hazards` and `sprint` were once named as placeholders (a locked "Coming soon" card in the
+ * selector); the owner removed both on 2026-12-19 (picks page R6). Neither was ever registered, so no stored score, mode
+ * value, coin or record refers to them; a stray 'hazards' or 'sprint' string (an old setting or a score row) resolves to
+ * Endless like any other unknown value.
  *
  * Pure: no Phaser, no DOM, no storage, no network.
  */
@@ -26,7 +25,7 @@ export interface LegacyGameMode {
   readonly label: string;
   /** What the mode's score is, in plain words (contract section 3). */
   readonly scoreMeaning: string;
-  /** Always true for a registered mode; reserved slots are not registered. */
+  /** Always true for a registered mode. */
   readonly playable: true;
 }
 
@@ -42,32 +41,13 @@ export const LEGACY_GAME_MODES: readonly LegacyGameMode[] = Object.freeze([
 /** The mode every unknown, missing or legacy value maps to. */
 export const LEGACY_DEFAULT_GAME_MODE_ID: LegacyGameModeId = 'endless';
 
-export interface LegacyReservedGameModeSlot {
-  /** Working name only; not a registered id and never resolvable. */
-  readonly slot: string;
-  readonly status: 'reserved';
-  readonly note: string;
-}
-
-/**
- * Future modes that have a documented place and nothing else. Not playable, not listed in any
- * tab, not accepted by `isLegacyGameModeId`.
- */
-export const LEGACY_RESERVED_GAME_MODE_SLOTS: readonly LegacyReservedGameModeSlot[] = Object.freeze([
-  Object.freeze({
-    note: 'Obstacles and enemies. Stay out of Endless; a separate mode with its own ladder and leaderboard tab. Nothing is built.',
-    slot: 'hazards',
-    status: 'reserved'
-  } satisfies LegacyReservedGameModeSlot)
-]);
-
 const REGISTERED_IDS: ReadonlySet<string> = new Set(LEGACY_GAME_MODES.map((mode) => mode.id));
 
 export const isLegacyGameModeId = (value: unknown): value is LegacyGameModeId => (
   typeof value === 'string' && REGISTERED_IDS.has(value)
 );
 
-/** The registered mode for an id; anything else (null, unknown, a reserved slot) is Endless. */
+/** The registered mode for an id; anything else (null, unknown, a removed placeholder id) is Endless. */
 export const resolveLegacyGameMode = (value: unknown): LegacyGameMode => (
   LEGACY_GAME_MODES.find((mode) => mode.id === value)
   ?? LEGACY_GAME_MODES.find((mode) => mode.id === LEGACY_DEFAULT_GAME_MODE_ID)

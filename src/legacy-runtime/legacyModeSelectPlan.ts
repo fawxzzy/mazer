@@ -9,22 +9,21 @@
  * The rail itself is DOM (src/ui/modeSelect, loaded by legacyModeSelectLayer.ts); this module is the one item model it
  * draws, so adding a mode only changes the list here.
  *
- * Entries: every registered mode (playable) in registry order, then the locked "Coming soon" entries. Hazards is the
- * reserved slot of legacyGameModes.ts: it is SHOWN locked, and it stays unregistered, unresolvable and unplayable (the
- * hazard lab is still only the ?lab=hazards flag, default off). Sprint and Daily are placeholder names.
+ * Entries: every registered mode (playable) in registry order, then the locked "Coming soon" entries (today only
+ * Daily, a placeholder name). Hazards and Sprint were removed from the selector on 2026-12-19 (owner pick R6): they were
+ * only ever locked placeholders, never registered, so no saved value, score or coin refers to them.
  *
  * Pure: no Phaser, no DOM, no storage, no network.
  */
 import { LEGACY_DEFAULT_GAME_MODE_ID, LEGACY_GAME_MODES, type LegacyGameModeId } from './legacyGameModes';
 
 /** Ids of the locked entries. Never registered mode ids: nothing resolves, starts or stores them. */
-export type LegacyModeSelectLockedId = 'hazards' | 'sprint' | 'daily';
+export type LegacyModeSelectLockedId = 'daily';
 
 /**
- * One cell of an entry's small maze picture, drawn as Chip tiles: S start, E end, t trail, . corridor, # wall,
- * g gate, x hazard.
+ * One cell of an entry's small maze picture, drawn as Chip tiles: S start, E end, t trail, . corridor, # wall.
  */
-export type LegacyModeSelectArtCell = 'S' | 'E' | 't' | '.' | '#' | 'g' | 'x';
+export type LegacyModeSelectArtCell = 'S' | 'E' | 't' | '.' | '#';
 
 export interface LegacyModeSelectItem {
   /** A registered mode id for a playable entry; a locked id for a "Coming soon" entry. */
@@ -56,25 +55,8 @@ export const LEGACY_MODE_SELECT_ART: Readonly<Record<LegacyGameModeId, readonly 
 /** The label every locked entry shows on its card and on the disabled Play button. */
 export const LEGACY_MODE_SELECT_COMING_SOON_LABEL = 'Coming soon';
 
-/** The locked entries, after the playable ones. Hazards first: it is the reserved slot of legacyGameModes.ts. */
+/** The locked entries, after the playable ones. */
 export const LEGACY_MODE_SELECT_LOCKED_ITEMS: readonly LegacyModeSelectItem[] = Object.freeze([
-  Object.freeze({
-    // (a row that starts with a capital and ends in '...' reads as a sentence to the message-inventory scan)
-    art: Object.freeze(['S.g..#.', '#.#.##.', '#...x..', '#.####.', '#E.....']),
-    id: 'hazards',
-    label: 'Hazards',
-    playable: false,
-    stats: Object.freeze([]),
-    tagline: 'Obstacles and enemies in the corridors'
-  } satisfies LegacyModeSelectItem),
-  Object.freeze({
-    art: Object.freeze(['#######', 'S.....E', '#######', '#.#.#.#', '#######']),
-    id: 'sprint',
-    label: 'Sprint',
-    playable: false,
-    stats: Object.freeze([]),
-    tagline: 'Beat the clock on short mazes'
-  } satisfies LegacyModeSelectItem),
   Object.freeze({
     art: Object.freeze(['S.#...E', '#.#.#.#', '#...#..', '#.###.#', '#.....#']),
     id: 'daily',

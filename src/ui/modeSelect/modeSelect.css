@@ -20,8 +20,6 @@
 
 .mazer-mode-select {
   --mms-c-endless: var(--mazer-token-color-semantic-energy);
-  --mms-c-hazards: var(--mms-gate);
-  --mms-c-sprint: var(--mazer-token-color-semantic-reward);
   --mms-c-daily: var(--mms-accent-deep);
   --mms-hue: var(--mms-c-endless);
   --mms-item-w: min(62cqw, 250px, 34vh);
@@ -51,12 +49,8 @@
 .mazer-mode-select *, .mazer-mode-select *::before, .mazer-mode-select *::after { box-sizing: border-box; }
 
 .mazer-mode-select:has(.mms-item.is-active[data-mode-id="endless"]) { --mms-hue: var(--mms-c-endless); }
-.mazer-mode-select:has(.mms-item.is-active[data-mode-id="hazards"]) { --mms-hue: var(--mms-c-hazards); }
-.mazer-mode-select:has(.mms-item.is-active[data-mode-id="sprint"]) { --mms-hue: var(--mms-c-sprint); }
 .mazer-mode-select:has(.mms-item.is-active[data-mode-id="daily"]) { --mms-hue: var(--mms-c-daily); }
 .mms-item[data-mode-id="endless"] { --mc: var(--mms-c-endless); }
-.mms-item[data-mode-id="hazards"] { --mc: var(--mms-c-hazards); }
-.mms-item[data-mode-id="sprint"] { --mc: var(--mms-c-sprint); }
 .mms-item[data-mode-id="daily"] { --mc: var(--mms-c-daily); }
 
 /* Background (modeSelectBackdrop.ts): a dark base, the glow in the centred mode's colour, the real starfield on top. */

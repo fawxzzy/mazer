@@ -99,7 +99,7 @@
 .gm-art { display: grid; gap: 3px; grid-template-columns: repeat(var(--gm-cols), 1fr); pointer-events: none; width: 100%; }
 .gm-tile { aspect-ratio: 1; border-radius: 26%; box-sizing: border-box; display: block; position: relative; }
 .gm-tile--wall { background: radial-gradient(circle, var(--gm-socket) 0 16%, transparent 19%); }
-.gm-tile--path, .gm-tile--start, .gm-tile--end, .gm-tile--trail, .gm-tile--gate, .gm-tile--hazard {
+.gm-tile--path, .gm-tile--start, .gm-tile--end, .gm-tile--trail {
   background: var(--gm-corridor);
   border: 1px solid var(--gm-corridor-edge);
   box-shadow: inset 0 1px 0 color-mix(in srgb, var(--mazer-token-color-text-primary) 12%, transparent);
@@ -107,8 +107,6 @@
 .gm-tile--trail { background: color-mix(in srgb, var(--gm-trail) 34%, var(--gm-corridor)); border-color: color-mix(in srgb, var(--gm-trail) 70%, var(--gm-corridor-edge)); box-shadow: 0 0 6px color-mix(in srgb, var(--gm-trail-glow) 55%, transparent); }
 .gm-tile--start::after { background: radial-gradient(circle, var(--gm-start-core) 0 22%, var(--gm-start) 24% 48%, transparent 52%); content: ""; inset: 0; position: absolute; }
 .gm-tile--end::after { background: var(--gm-goal); clip-path: polygon(50% 6%, 62% 38%, 96% 38%, 68% 58%, 80% 92%, 50% 70%, 20% 92%, 32% 58%, 4% 38%, 38% 38%); content: ""; inset: 6%; position: absolute; }
-.gm-tile--gate { box-shadow: inset 0 0 0 2px var(--gm-gate), 0 0 8px color-mix(in srgb, var(--gm-gate) 60%, transparent); }
-.gm-tile--hazard::after { background: var(--gm-gate); content: ""; inset: 28%; position: absolute; transform: rotate(45deg); }
 .gm-item.is-locked .gm-art { filter: saturate(.55); opacity: .8; }
 
 /* A. Peeking cards */
