@@ -27,6 +27,8 @@ import { mixColor } from './boardTileStyle';
 import { KEY_LOOK, resolveKeyGlowPulse, resolveKeyLook, resolveKeyPower, resolveKeySonar, type KeyLookSet } from './keyLook';
 import { isTwoRowKeyCounter, resolveCounterGemAlpha, resolveWrappedPill, type WrappedPillLayout } from './keyCounterLook';
 import { KeyFlyPainter } from './keyFlyPainter';
+import { KEY_END_SLOT, resolveKeyEndSlot, resolveKeySlotFill, type KeySlotRect } from './keyEndSlot';
+import { getLegacyHudStyle } from '../legacy-runtime/legacyHudStyle';
 import { KEY_QUEUED_LOOK, resolveBoardKeyRole } from './keyQueuedLook';
 import { drawLockedPadlock } from './lockedPadlock';
 import { MOTION_DURATION_MS } from './motionScale';
@@ -191,6 +193,10 @@ export class ShardSceneLayer {
   /** The key pick-up flights to the counter (keyFlyPainter.ts), above the pill and its count. */
   private readonly fly: KeyFlyPainter;
   private hudBottomPx: number | null = null;
+  /** The end star (board px), one tile's size and the board's draw alpha from the last drawBoard: where the key slot sits (keyEndSlot.ts). */
+  private slotStar: ShardPoint | null = null;
+  private slotTile = 0;
+  private slotAlpha = 0;
 
   constructor(scene: Phaser.Scene, options: ShardSceneLayerOptions) {
     this.boardGraphics = scene.add.graphics();
@@ -260,6 +266,7 @@ export class ShardSceneLayer {
     const g = this.boardGraphics;
     g.clear();
     this.lockGraphics.clear();
+    this.slotStar = null;
     if (source === null || !source.active || layout.alpha <= 0 || layout.tileSize <= 0) {
       g.setVisible(false);
       this.lockGraphics.setVisible(false);
@@ -314,6 +321,9 @@ export class ShardSceneLayer {
       }
     }
     const star = centre(goal.x, goal.y);
+    this.slotStar = star;
+    this.slotTile = tile;
+    this.slotAlpha = fade * (iconAlpha ? iconAlpha(goal.x, goal.y) : 1);
     const visual = resolveShardGoalVisual(this.unlockAtMs, nowMs, source.count, reducedMotion);
     // The locked end tile is a padlock over the dimmed star (lockedPadlock.ts): no ring, no turn, no inward ping. It sits OVER
     // the star, which is painted after boardGraphics, so it has its own layer (lockGraphics).
@@ -427,7 +437,11 @@ export class ShardSceneLayer {
     reducedMotion: boolean,
     visible: boolean,
     keepClear: readonly ShardPoint[] = [],
-    toScreen?: (point: ShardPoint) => ShardPoint
+    toScreen?: (point: ShardPoint) => ShardPoint,
+    /** Key slot only: the screen points the slot steps back from (the player, the keys still to take), never the end star itself. */
+    slotClear: readonly ShardPoint[] = [],
+    /** Key slot only: header furniture (Menu glyph, coin count) the slot's backing must not overlap. */
+    slotAvoid: readonly KeySlotRect[] = []
   ): void {
     const g = this.hudGraphics;
     g.clear();
@@ -436,6 +450,10 @@ export class ShardSceneLayer {
     const show = visible && source !== null && source.active && frame !== null;
     this.counterText.setVisible(false);
     if (!show || source === null || frame === null) return;
+    if (getLegacyHudStyle().keySlot === 'end') {
+      this.drawEndSlot(source, frame, nowMs, reducedMotion, toScreen, slotClear, slotAvoid);
+      return;
+    }
     const fade = resolveShardHudFade(this.unlockAtMs, nowMs, source.count, reducedMotion);
     if (fade <= 0) return;
     // Keys still in the air are not drawn as taken yet (the run's count is never touched, only the drawn slot waits).
@@ -478,6 +496,55 @@ export class ShardSceneLayer {
         out.y = gem.cy;
         out.halfHeight = pill.gemHalfHeight;
         out.halfWidth = pill.gemHalfWidth;
+        return true;
+      });
+    }
+  }
+
+  /**
+   * The key slot beside the end tile (keyEndSlot.ts; Zac's pick R16 = D): ONE key outline that fills as the keys are taken.
+   * Every key flies into it; it pulses while the last one lands, then the lock breaks and the slot goes with it. Needs
+   * `toScreen` (the star's place on screen); without it nothing is drawn. It steps back (alpha) while the player or a key
+   * still to take is under it, like the header pill did, and never goes under the header row (`frame` bounds it).
+   */
+  private drawEndSlot(
+    source: ShardLayerSource,
+    frame: ShardHudFrame,
+    nowMs: number,
+    reducedMotion: boolean,
+    toScreen: ((point: ShardPoint) => ShardPoint) | undefined,
+    slotClear: readonly ShardPoint[],
+    slotAvoid: readonly KeySlotRect[]
+  ): void {
+    const g = this.hudGraphics;
+    if (toScreen === undefined || this.slotStar === null || this.slotTile <= 0 || this.slotAlpha <= 0) return;
+    const visual = resolveShardGoalVisual(this.unlockAtMs, nowMs, source.count, reducedMotion);
+    if (visual.phase === 'burst' || visual.phase === 'open') return;
+    const a = toScreen(this.slotStar);
+    const b = toScreen({ x: this.slotStar.x + this.slotTile, y: this.slotStar.y });
+    const tilePx = Math.hypot(b.x - a.x, b.y - a.y);
+    const slot = resolveKeyEndSlot({ star: a, tile: tilePx, headerBottom: frame.top + frame.size, viewHeight: Number.POSITIVE_INFINITY, avoid: slotAvoid });
+    if (slot === null) return;
+    const tone = resolveShardTone(nowMs, reducedMotion);
+    const fly = this.fly.hasFlights ? this.fly : null;
+    const flying = fly !== null && fly.isActive(nowMs, reducedMotion);
+    const pending = flying ? fly.pendingCount(source.count, nowMs, reducedMotion) : 0;
+    let alpha = resolveShardHudAlpha({ left: slot.left, top: slot.top, width: slot.width, height: slot.height }, slotClear) * this.slotAlpha;
+    // While a key is flying in, the slot never steps back so far that the landing is lost.
+    if (flying) alpha = Math.max(alpha, fly.hudMinAlpha * this.slotAlpha);
+    g.setAlpha(alpha);
+    g.fillStyle(COLOR['bg.canvas'], KEY_END_SLOT.backingAlpha);
+    g.fillRoundedRect(slot.left, slot.top, slot.width, slot.height, Math.min(slot.width, slot.height) / 2);
+    const pulse = visual.phase === 'gather' && !reducedMotion ? 1 + (0.12 * Math.sin(nowMs / 60)) : 1;
+    const share = resolveKeySlotFill(source.collected, pending, source.count);
+    drawShardGemOutline(g, slot.cx, slot.cy, slot.halfHeight * pulse, slot.halfWidth * pulse, SHARD_HUD.missingStrokePx, tone, 1);
+    if (share > 0) drawShardGem(g, slot.cx, slot.cy, slot.halfHeight * share * pulse, slot.halfWidth * share * pulse, 1, HAIRLINE, tone);
+    if (flying) {
+      fly.draw(source.count, nowMs, reducedMotion, toScreen, tone, this.slotAlpha, (_index, out) => {
+        out.x = slot.cx;
+        out.y = slot.cy;
+        out.halfHeight = slot.halfHeight;
+        out.halfWidth = slot.halfWidth;
         return true;
       });
     }
