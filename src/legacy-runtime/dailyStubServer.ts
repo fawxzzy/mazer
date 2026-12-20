@@ -1,6 +1,6 @@
 /**
  * An in-memory fake of the daily maze server (MAZER-CHAL-001, lane DAILY-CLIENT 2026-12-20), DEV builds and tests only: it
- * answers the four RPCs and the submit Edge Function with the shapes of the server contract (commit 034140de, README
+ * answers the four RPCs and the submit Edge Function with the shapes of the server contract (commit 034140de, re-read at 7d4ccf4b, README
  * "Client contract") so the Enter / Try Again screens can be checked headless without a database. The real rules live in
  * the SQL proposal; this fake mirrors only what the client reads (cost, cap, request-id replay, best finished try, shared
  * rank on ties, coins once per day). Loaded only behind `?dailyServer=stub` in a dev build (dailyServerFlag.ts), so it is
@@ -187,9 +187,9 @@ export const createDailyStubServer = (options: DailyStubOptions = {}): DailyStub
     if (options.absent) return { data: null, status: 404 };
     if (drop()) return { data: null, status: null };
     const t = current();
-    if (!t || t.status !== 'started') return { data: { error: 'no-attempt', ok: false }, status: 409 };
-    if (body.tryNo !== undefined && body.tryNo !== t.tryNo) return { data: { error: 'stale-try', ok: false }, status: 409 };
-    if (body.moves.length === 0) return { data: { error: 'empty', ok: false, tryKept: true }, status: 422 };
+    if (!t || t.status !== 'started') return { data: { ok: false, reason: 'no-attempt' }, status: 409 };
+    if (body.tryNo !== undefined && body.tryNo !== t.tryNo) return { data: { ok: false, reason: 'stale-try' }, status: 409 };
+    if (body.moves.length === 0) return { data: { ok: false, reason: 'empty', tryKept: true }, status: 422 };
     const before = best();
     t.status = 'finished';
     t.serverMs = Math.max(1, Math.round(body.clientMs));

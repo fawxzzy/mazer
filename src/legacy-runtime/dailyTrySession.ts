@@ -3,7 +3,7 @@
  * It reads the day (state RPC, the capability probe), starts the free try (start RPC, "Enter"), buys a paid retry (retry
  * RPC, "Try Again -5"), sends a finish (submit Edge Function) and reads the board (leaderboard RPC).
  *
- * Rules (server contract of commit 034140de, README "Client contract"):
+ * Rules (server contract of commit 034140de, re-read at 7d4ccf4b, README "Client contract"):
  *  - The server decides every spend; nothing here predicts one. The balance is the server's `spendable`, never a local
  *    deduction; a retry answer carries the new one, a finish re-reads the state.
  *  - Each Try Again tap gets a fresh request id. The id is kept ONLY when the call got no answer (network), so the next tap

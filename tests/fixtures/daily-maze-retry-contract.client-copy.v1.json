@@ -1,6 +1,6 @@
-﻿{
+{
   "schema": "mazer.daily-maze-retry-contract.v1",
-  "note": "CLIENT COPY. Canonical file: tests/fixtures/daily-maze-retry-contract.v1.json (server lane, docs/ops/sql-proposals/mazer-daily-maze-20261218). Built against the README Client contract at commit 034140de, re-read at a77719b5 (branch claude/daily-v2-retry-20261220).",
+  "note": "CLIENT COPY. Canonical file: tests/fixtures/daily-maze-retry-contract.v1.json (server lane, docs/ops/sql-proposals/mazer-daily-maze-20261218). Built against the README Client contract at commit 034140de, re-read at a77719b5 and 7d4ccf4b (canonical file equal at 7d4ccf4b) (branch claude/daily-v2-retry-20261220).",
   "retryCostCoins": 5,
   "maxPaidRetries": 3,
   "maxTriesPerDay": 4,

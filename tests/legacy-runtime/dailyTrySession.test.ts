@@ -151,7 +151,7 @@ describe('daily try session (fake server)', () => {
     const { session, stub } = setup();
     await session.load();
     await session.enter();
-    const transport: DailyServerTransport = { ...stub, submit: async () => ({ data: { error: 'stale-try', ok: false }, status: 409 }) };
+    const transport: DailyServerTransport = { ...stub, submit: async () => ({ data: { ok: false, reason: 'stale-try' }, status: 409 }) };
     const s2 = createDailyTrySession({ now: () => T0, transport });
     await s2.load();
     await s2.submit(route(), 40_000);

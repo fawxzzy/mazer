@@ -1,7 +1,7 @@
 /**
  * Daily maze server client (MAZER-CHAL-001, lane DAILY-CLIENT 2026-12-20): the transport seam and the answer parsers for
  * the four RPCs and the submit Edge Function of the daily SQL proposal (docs/ops/sql-proposals/mazer-daily-maze-20261218,
- * README "Client contract"; NOT applied). Built against the contract draft of commit 034140de.
+ * README "Client contract"; NOT applied). Built against the contract draft of commit 034140de, re-read at 7d4ccf4b.
  *
  * Rules:
  *  - Never throws: a missing client, a thrown fetch or an RPC error come back as `{ data: null, error }`.
@@ -223,7 +223,7 @@ export type DailySubmitAnswer =
 
 export const parseDailySubmitAnswer = (result: DailySubmitResult): DailySubmitAnswer => {
   const o = asObj(result.data);
-  const reason = o !== null && typeof o.error === 'string' ? o.error : o !== null && typeof o.reason === 'string' ? o.reason : '';
+  const reason = o !== null && typeof o.reason === 'string' ? o.reason : o !== null && typeof o.error === 'string' ? o.error : '';
   if (result.status === 200 && o !== null && o.ok === true) {
     const tryNo = count(o.tryNo, 1);
     const status = o.status === 'finished' || o.status === 'rejected' ? o.status : null;
