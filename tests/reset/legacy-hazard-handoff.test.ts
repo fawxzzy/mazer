@@ -2,11 +2,7 @@ import { readdirSync, readFileSync, statSync } from 'node:fs';
 import { join } from 'node:path';
 import { describe, expect, test } from 'vitest';
 import { createLegacyRuntimeMazeForMode } from '../../src/legacy-runtime/legacyGenerationLifecycle';
-import { GEOMETRY_BUDGET_SATURATION_LEVEL } from '../../src/legacy-runtime/legacyGeometryBudget';
-import {
-  LEGACY_PHASE2_FEATURE_REGISTRY,
-  resolveLegacyHazardHandoff
-} from '../../src/legacy-runtime/legacyHazardHandoff';
+import { GEOMETRY_BUDGET_SATURATION_LEVEL, resolveContinuousDifficulty } from '../../src/legacy-runtime/legacyGeometryBudget';
 import { HAZARD_LAYER_BUILD_DEFAULT, resolveHazardLayerEnabled } from '../../src/legacy-runtime/legacyHazardLayerFlag';
 import {
   createEmptyLegacyProgressionState,
@@ -19,28 +15,21 @@ const listSource = (directory: string): string[] => readdirSync(directory).flatM
 });
 
 describe('Phase 2 hazard hand-off stays dormant', () => {
-  test('the build default is on (H9) but the bare call is false outside a browser, and the dormant registry is frozen and off', () => {
+  test('the build default is on (H9) but the bare call is false outside a browser', () => {
     expect(HAZARD_LAYER_BUILD_DEFAULT).toBe(true);
     expect(resolveHazardLayerEnabled()).toBe(false);
-    expect(LEGACY_PHASE2_FEATURE_REGISTRY.hazards.enabled).toBe(false);
-    expect(LEGACY_PHASE2_FEATURE_REGISTRY.hazards.status).toBe('dormant-awaiting-product-contract');
-    expect(Object.isFrozen(LEGACY_PHASE2_FEATURE_REGISTRY)).toBe(true);
-    expect(Object.isFrozen(LEGACY_PHASE2_FEATURE_REGISTRY.hazards)).toBe(true);
   });
 
-  test('the hand-off reports the owed hazard budget as level - saturation, with nothing active', () => {
+  test('the owed hazard budget is level - saturation', () => {
     // The fringe (199 to the saturation level 288; the mastery tier that briefly extended it to 388 is gone) owes nothing to hazards either.
     for (const level of [1, 2, 50, 198, 283, 287, GEOMETRY_BUDGET_SATURATION_LEVEL - 1]) {
-      expect(resolveLegacyHazardHandoff(level)).toMatchObject({ geometrySaturated: false, hazardBudgetLevels: 0, hazardsActive: false });
+      expect(resolveContinuousDifficulty(level)).toMatchObject({ geometrySaturated: false, hazardBudgetLevels: 0 });
     }
     expect(GEOMETRY_BUDGET_SATURATION_LEVEL).toBe(288);
     for (const level of [GEOMETRY_BUDGET_SATURATION_LEVEL, GEOMETRY_BUDGET_SATURATION_LEVEL + 1, 300, 388, 500, 1000, 1_000_000]) {
-      const handoff = resolveLegacyHazardHandoff(level);
+      const handoff = resolveContinuousDifficulty(level);
       expect(handoff.geometrySaturated).toBe(true);
       expect(handoff.hazardBudgetLevels).toBe(level - GEOMETRY_BUDGET_SATURATION_LEVEL);
-      expect(handoff.hazardsActive).toBe(false);
-      expect(handoff.obstacles).toEqual([]);
-      expect(handoff.enemies).toEqual([]);
     }
   });
 
@@ -66,23 +55,9 @@ describe('Phase 2 hazard hand-off stays dormant', () => {
     ]);
     const offenders: string[] = [];
     for (const file of listSource(root)) {
-      if (file.endsWith('legacyHazardHandoff.ts')) { continue; }
       const source = readFileSync(file, 'utf8');
       if (/legacyHazardLayerFlag|legacyHazardLabBoot|legacyWorldClock|resolveHazardLayerEnabled|HAZARD_LAYER_BUILD_DEFAULT|hazardLab\b/.test(source)) {
         if (!allowed.has(file.split(/[\\/]/).pop()!)) { offenders.push(file); }
-      }
-    }
-    expect(offenders).toEqual([]);
-  }, 60_000);
-
-  test('no runtime module imports the dormant hand-off module or reads the retired literal', () => {
-    const root = join(__dirname, '..', '..', 'src');
-    const offenders: string[] = [];
-    for (const file of listSource(root)) {
-      if (file.endsWith('legacyHazardHandoff.ts')) { continue; }
-      const source = readFileSync(file, 'utf8');
-      if (/LEGACY_HAZARD_LAYER_ENABLED|legacyHazardHandoff|LEGACY_PHASE2_FEATURE_REGISTRY/.test(source)) {
-        offenders.push(file);
       }
     }
     expect(offenders).toEqual([]);

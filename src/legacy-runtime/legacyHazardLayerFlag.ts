@@ -10,10 +10,7 @@
 // untouched: no geometry module reads this file (pinned by tests/reset/legacy-hazard-handoff.test.ts
 // and the golden hash corpus run with the flag on).
 //
-// The lab level jump `?lab=hazards&level=N` is a level preview: it is routed through the existing
-// Level Preview sandbox (legacyLevelPreview.ts), whose storage is in memory and whose identity is the
-// diagnostics fixture, so it can never submit progress, a receipt or a leaderboard row. `level`
-// alone does nothing, and neither does `level` with the lab switch off.
+// The old lab level jump (?lab=hazards&level=N) was removed 2026-12-20; use ?previewLevel=N (legacyLevelPreview.ts).
 //
 // Pure: no Phaser, no DOM globals. Every storage access is inside try/catch (private mode, blocked
 // storage, quota, a hostile stub): a failure just means "not remembered", never a throw at boot.
@@ -24,7 +21,6 @@ export const HAZARD_LAYER_BUILD_DEFAULT = true as const;
 export const HAZARD_LAB_QUERY_PARAM = 'lab';
 export const HAZARD_LAB_QUERY_ON = 'hazards';
 export const HAZARD_LAB_QUERY_OFF = 'off';
-export const HAZARD_LAB_LEVEL_PARAM = 'level';
 export const HAZARD_LAB_STORAGE_KEY = 'mazer.lab.hazards.v1';
 export const HAZARD_LAB_STORAGE_ON_VALUE = '1';
 export const HAZARD_LAB_CHIP_TEXT = 'LAB';
@@ -45,8 +41,6 @@ export interface HazardLayerState {
   readonly source: HazardLayerSource;
   /** True only while the layer is on because of the lab switch (the "LAB" chip). */
   readonly labChip: boolean;
-  /** `?lab=hazards&level=N` as a raw digit string, or null. Validation lives in legacyLevelPreview. */
-  readonly labLevelJumpRaw: string | null;
 }
 
 const toSearchParams = (search?: string | URLSearchParams | null): URLSearchParams => {
@@ -61,17 +55,6 @@ const toSearchParams = (search?: string | URLSearchParams | null): URLSearchPara
   } catch {
     return new URLSearchParams();
   }
-};
-
-/**
- * The raw `level` value when, and only when, the same URL carries `lab=hazards`. Returns null for
- * `level` alone or with any other lab value. The caller validates the digits and clamps.
- */
-export const readHazardLabLevelJumpRaw = (search?: string | URLSearchParams | null): string | null => {
-  const params = toSearchParams(search);
-  return params.get(HAZARD_LAB_QUERY_PARAM) === HAZARD_LAB_QUERY_ON
-    ? params.get(HAZARD_LAB_LEVEL_PARAM)
-    : null;
 };
 
 const readStoredLab = (storage: HazardLayerResolveOptions['storage']): boolean => {
@@ -121,8 +104,7 @@ export const resolveHazardLayerState = (options: HazardLayerResolveOptions = {})
   return {
     enabled: source !== 'off',
     source,
-    labChip: source === 'lab',
-    labLevelJumpRaw: readHazardLabLevelJumpRaw(params)
+    labChip: source === 'lab'
   };
 };
 
