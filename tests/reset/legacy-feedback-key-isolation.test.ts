@@ -191,6 +191,8 @@ describe('MAZER-FB-001 keys typed into the feedback note never reach the game', 
     const win = Object.assign(page.win, {
       clearInterval: vi.fn(),
       document: Object.assign(page.doc, { body: page.body, createElement: (name: string) => new FakeNode(name) }),
+      // Level 1 redo C is default (2026-12-20); pin the old text hint this test targets.
+      location: { search: '?level1=today' },
       localStorage: storage,
       matchMedia: () => ({ matches: false }),
       navigator: { maxTouchPoints: 0, userAgent: 'test' },

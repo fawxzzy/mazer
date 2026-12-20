@@ -167,7 +167,7 @@ export interface LegacyControlHintInstallDeps {
 
 export const installLegacyControlHint = (win: Window, game: LegacyControlHintHost, deps: LegacyControlHintInstallDeps = {}): (() => void) => {
   // Level 1 redo, option C (`?level1=bend` or the build default, legacyLevelOneShape.ts): the wordless guide replaces the
-  // text hint. Today's default (or `?level1=today`) = the hint below.
+  // text hint (the default since 2026-12-20). `?level1=today` = the old text hint below.
   if (isLegacyLevelOneWordless(resolveLegacyLevelOneVariant(win.location?.search))) return installLegacyLevelOneGuide(win, game);
   const storage = safeStorage(win);
   // No storage means we cannot honour "one time", so show nothing rather than nag every load.

@@ -45,9 +45,10 @@ import { resolveTextCardCellMapper } from '../../src/render/textCardPlacement.ts
 const BOARDS: ReadonlyArray<readonly [number, number]> = [[27, 45], [29, 29], [41, 25], [35, 35], [25, 41], [21, 37], [60, 60]];
 const key = (cell: { x: number; y: number }): string => `${cell.x},${cell.y}`;
 
-describe('build default and pick: players see no change until Zac flips the default', () => {
-  it('the build default is still today; the pick is C (the bend with the wordless guide)', () => {
-    expect(LEGACY_LEVEL_ONE_BUILD_DEFAULT).toBe('today');
+describe('build default and pick: the default is the pick since 2026-12-20 (Zac R4)', () => {
+  it('the build default is the pick, C (the bend with the wordless guide); ?level1=today is the way back', () => {
+    expect(LEGACY_LEVEL_ONE_BUILD_DEFAULT).toBe('bend');
+    expect(LEGACY_LEVEL_ONE_BUILD_DEFAULT).toBe(LEGACY_LEVEL_ONE_PICKED_VARIANT);
     expect(LEGACY_LEVEL_ONE_PICKED_VARIANT).toBe('bend');
     expect([...LEGACY_LEVEL_ONE_VARIANTS]).toEqual(['today', 'bend']);
   });
@@ -55,6 +56,7 @@ describe('build default and pick: players see no change until Zac flips the defa
   it('no flag follows the build default, whatever it is (the flip is one constant)', () => {
     expect(resolveLegacyLevelOneVariant('')).toBe(LEGACY_LEVEL_ONE_BUILD_DEFAULT);
     expect(resolveLegacyLevelOneVariant('', 'bend')).toBe('bend');
+    expect(resolveLegacyLevelOneVariant('', 'today')).toBe('today');
     expect(resolveLegacyLevelOneVariant('?level1=today', 'bend')).toBe('today');
     expect(resolveLegacyLevelOneVariant('?level1=bend', 'today')).toBe('bend');
     expect(applyLegacyLevelOneShape({ layout: 'corridor' as const }, '', 'bend')).toEqual({ layout: 'corridor', corridorShape: 'bend' });
@@ -63,17 +65,18 @@ describe('build default and pick: players see no change until Zac flips the defa
 
 describe('flag parsing: bend and today win, anything else is the build default', () => {
   it.each([
-    [undefined, 'today'], [null, 'today'], ['', 'today'], ['?', 'today'], ['?level1=', 'today'], ['?level1=nope', 'today'],
+    [undefined, 'bend'], [null, 'bend'], ['', 'bend'], ['?', 'bend'], ['?level1=', 'bend'], ['?level1=nope', 'bend'],
     ['?level1=BEND', 'bend'], ['level1=bend', 'bend'], ['?x=1&level1=bend', 'bend'], ['?level1= bend ', 'bend'],
-    ['?level1=today', 'today'], ['?level=bend', 'today'],
+    ['?level1=today', 'today'], ['?level1=TODAY', 'today'], ['?level=today', 'bend'],
     // The compare-only lab values of the options page were removed with the pick: they read as no flag.
-    ['?level1=guide', 'today'], ['?level1=fork', 'today']
+    ['?level1=guide', 'bend'], ['?level1=fork', 'bend']
   ] as const)('%s -> %s', (search, expected) => {
     expect(resolveLegacyLevelOneVariant(search)).toBe(expected);
   });
 
   it('reads a URLSearchParams; the removed values fall back to a flipped default too', () => {
     expect(resolveLegacyLevelOneVariant(new URLSearchParams('level1=bend'))).toBe('bend');
+    expect(resolveLegacyLevelOneVariant('?level1=guide', 'today')).toBe('today');
     expect(resolveLegacyLevelOneVariant('?level1=guide', 'bend')).toBe('bend');
     expect(resolveLegacyLevelOneVariant('?level1=fork', 'bend')).toBe('bend');
   });
@@ -103,9 +106,13 @@ describe('applyLegacyLevelOneShape touches only the corridor profile, only for b
   const other = { layout: undefined, journeyLegs: 3 };
 
   it('returns the same object when nothing changes', () => {
-    expect(applyLegacyLevelOneShape(corridor, '')).toBe(corridor);
+    expect(applyLegacyLevelOneShape(corridor, '', 'today')).toBe(corridor);
     expect(applyLegacyLevelOneShape(corridor, '?level1=today')).toBe(corridor);
-    expect(applyLegacyLevelOneShape(corridor, '?level1=wat')).toBe(corridor);
+    expect(applyLegacyLevelOneShape(corridor, '?level1=wat', 'today')).toBe(corridor);
+    // With the default now the bend, no flag (or an unknown one) reshapes the corridor.
+    expect(applyLegacyLevelOneShape(corridor, '')).toEqual({ layout: 'corridor', corridorShape: 'bend' });
+    expect(applyLegacyLevelOneShape(corridor, '?level1=wat')).toEqual({ layout: 'corridor', corridorShape: 'bend' });
+    expect(applyLegacyLevelOneShape(other, '')).toBe(other);
     expect(applyLegacyLevelOneShape(other, '?level1=bend')).toBe(other);
     expect(applyLegacyLevelOneShape(other, '', 'bend')).toBe(other);
     expect(applyLegacyLevelOneShape({}, '?level1=bend')).toEqual({});
@@ -232,7 +239,11 @@ describe('the runtime path keeps the shape (stub pass, retries, level 2+)', () =
         if (level === 1) expect(flagged).toMatchObject({ layout: 'corridor', corridorShape: 'bend' });
         else expect(flagged).toBe(base);
       }
-      expect(applyLegacyLevelOneShape(base, '')).toBe(base);
+      // Migration safety (default flipped 2026-12-20): with no flag, level 1 is the bend and every saved level 2+ is untouched,
+      // so a player with progress never meets the new corridor; the way back stays.
+      if (level === 1) expect(applyLegacyLevelOneShape(base, '')).toMatchObject({ layout: 'corridor', corridorShape: 'bend' });
+      else expect(applyLegacyLevelOneShape(base, '')).toBe(base);
+      expect(applyLegacyLevelOneShape(base, '?level1=today')).toBe(base);
     }
   });
 });
