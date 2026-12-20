@@ -1332,7 +1332,6 @@ describe('createDemoSpectatorPlan', () => {
     expect(plan.keyItem).toBeNull();
     expect(plan.pressurePlate).toBeNull();
     expect(plan.pressureDoor).toBeNull();
-    expect(plan.hazardTile).toBeNull();
     expect(plan.timedGate).toBeNull();
     expect(plan.patrolLane).toBeNull();
     expect(plan.riskWindows).toEqual([]);
@@ -1381,7 +1380,6 @@ describe('createDemoSpectatorPlan', () => {
       ['door', plan.pressureDoor!.fromTileIndex],
       ['door', plan.pressureDoor!.toTileIndex],
       ...plan.patrolLane!.tileIndices.map((tileIndex): [string, number] => ['patrol', tileIndex]),
-      ['hazard', plan.hazardTile!.tileIndex],
       ['gate', plan.timedGate!.fromTileIndex],
       ['gate', plan.timedGate!.toTileIndex]
     ];
@@ -1406,7 +1404,6 @@ describe('createDemoSpectatorPlan', () => {
     expect(plan.keyItem).not.toBeNull();
     expect(plan.pressurePlate).not.toBeNull();
     expect(plan.pressureDoor).not.toBeNull();
-    expect(plan.hazardTile).not.toBeNull();
     expect(plan.timedGate).not.toBeNull();
     expect(plan.patrolLane).not.toBeNull();
 
@@ -1415,7 +1412,6 @@ describe('createDemoSpectatorPlan', () => {
       plan.pressurePlate!.pathCursor,
       plan.pressureDoor!.pathCursor,
       plan.patrolLane!.pathCursor,
-      plan.hazardTile!.pathCursor,
       plan.timedGate!.pathCursor
     ];
     for (let i = 1; i < cursors.length; i += 1) {
@@ -1450,8 +1446,6 @@ describe('createDemoSpectatorPlan', () => {
     expect(plan.timedGate!.connectorId).toBe(`timed-gate:${Math.min(gateFrom, gateTo)}:${Math.max(gateFrom, gateTo)}`);
     expect(plan.timedGate!.landmarkId).toBe(`gate-post:${gateFrom}`);
 
-    expect(plan.hazardTile!.period).toBe(4);
-    expect(plan.hazardTile!.activeResidues).toEqual([1, 2]);
     expect(plan.timedGate!.period).toBe(5);
     expect(plan.timedGate!.activeResidues).toEqual([2, 3]);
   });
@@ -1469,11 +1463,11 @@ describe('createDemoSpectatorPlan', () => {
     }
   });
 
-  test('riskWindows contains exactly the four expected mechanics with their fixed weights and cues, indexed to the correct cursors', () => {
+  test('riskWindows contains exactly the three expected mechanics with their fixed weights and cues, indexed to the correct cursors', () => {
     const episode = buildDemoSpectatorEpisode(60);
     const plan = createDemoSpectatorPlan(episode, 'full');
 
-    expect(plan.riskWindows).toHaveLength(4);
+    expect(plan.riskWindows).toHaveLength(3);
     const byMechanic = new Map(plan.riskWindows.map((window) => [window.mechanicId, window]));
 
     expect(byMechanic.get('pressure-door')).toMatchObject({
@@ -1484,11 +1478,6 @@ describe('createDemoSpectatorPlan', () => {
     expect(byMechanic.get('patrol-lane')).toMatchObject({
       segmentIndex: plan.patrolLane!.pathCursor,
       weight: 1.22,
-      cue: 'anticipate'
-    });
-    expect(byMechanic.get('hazard-tile')).toMatchObject({
-      segmentIndex: plan.hazardTile!.pathCursor,
-      weight: 1.28,
       cue: 'anticipate'
     });
     expect(byMechanic.get('timed-gate')).toMatchObject({
