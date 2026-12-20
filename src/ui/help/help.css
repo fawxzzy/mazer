@@ -1,8 +1,9 @@
 /*
  * Help sheet (MAZER-ONB-001 family; redesign picks 1B-4B, 2026-12-07: topic tiles, message-first form with chips,
- * receipt, the line naming what is sent). Shared tokens and the kit primitives only (src/ui/dom/primitives.css); the panel and
- * the answers wear the neon edge text skin (numbers in src/ui/skin/neonTextSkin.ts: opaque void fill, accent rim, outer
- * glow, inner wash, Oxanium kicker and heading). The scrim is the rating popup's (.mazer-feedback-scrim, feedbackPopup.css)
+ * receipt, the line naming what is sent). Shared tokens and the kit primitives only (src/ui/dom/primitives.css). Since
+ * design batch A part 2 (Zac 2026-12-19) the card matches the shared leaderboard / Settings / Guide sheet: a hairline mint
+ * card with the centred sheet title, no neon glow and no kicker line (--mazer-neon-accent is now the brand mint, and the
+ * tiles and answers keep hairline edges only). The scrim is the rating popup's (.mazer-feedback-scrim, feedbackPopup.css)
  * so key isolation and the z-index are shared. Every font size is on the type scale (docs/ui/MAZER-TYPE-SCALE.md).
  */
 
@@ -21,17 +22,12 @@
 }
 
 .mazer-help {
-  --mazer-neon-accent: var(--mazer-token-color-semantic-info);
+  --mazer-neon-accent: var(--mazer-token-color-brand-mint);
   /* The kit field label sits in a notch cut from the panel fill. */
   --mazer-control-notch-background: var(--mazer-token-color-bg-canvas);
   background: var(--mazer-token-color-bg-canvas);
-  border: 0;
-  border-radius: 14px;
-  box-shadow:
-    0 0 0 1.5px var(--mazer-neon-accent),
-    0 0 22px color-mix(in srgb, var(--mazer-neon-accent) 30%, transparent),
-    inset 0 0 16px color-mix(in srgb, var(--mazer-neon-accent) 12%, transparent),
-    0 10px 24px color-mix(in srgb, var(--mazer-token-color-bg-canvas) 60%, transparent);
+  border: var(--mazer-token-stroke-hairline, 1px) solid color-mix(in srgb, var(--mazer-neon-accent) 32%, transparent);
+  border-radius: var(--mazer-token-radius-sheet, 16px);
   color: var(--mazer-token-color-text-primary);
   display: grid;
   font-family: var(--mazer-token-font-ui, "Space Grotesk", ui-sans-serif, system-ui, sans-serif);
@@ -52,10 +48,13 @@
 }
 
 .mazer-help__head {
-  align-items: start;
+  display: grid;
+  justify-items: center;
+}
+
+.mazer-help__foot {
   display: flex;
-  gap: var(--mazer-token-spacing-12, 12px);
-  justify-content: space-between;
+  justify-content: center;
 }
 
 .mazer-help__heading {
@@ -64,26 +63,68 @@
   min-width: 0;
 }
 
-.mazer-help__kicker {
-  color: color-mix(in srgb, var(--mazer-neon-accent) 70%, var(--mazer-token-color-text-muted));
-  font: 600 0.75rem/1.1 "Oxanium", var(--mazer-token-font-ui);
-  letter-spacing: 0.18em;
-  text-transform: uppercase;
-}
-
 /*
- * The title look is the shared .mazer-sheet-title (primitives.css). Here it also sits flush left under the kicker: the
- * shared look centres, which indents the title inside this header (it shares its row with Close, so its box is narrower
- * than the sheet). The title copy stays short enough for one line at 320 px wide (tests/ui/help-layout-source.test.ts).
+ * The title look is the shared .mazer-sheet-title (primitives.css): centred, brand mint, like Settings and the Guide. The
+ * title copy stays short enough for one line at 320 px wide (tests/ui/help-layout-source.test.ts).
  */
 .mazer-help__heading .mazer-help__title {
   margin: 0;
   min-width: 0;
-  text-align: left;
+  text-align: center;
 }
 
 .mazer-help__close {
   flex: none;
+}
+
+/*
+ * Shared sheet shell (main menu, design batch A part 2): the card hangs from the header row like Settings and the Guide
+ * (legacySheetShell.ts hands the frame in as --mazer-sheet-* variables, css px of the game's layout) and the back arrow
+ * sits where the header Menu button was. The scrim stays a full-screen dim; only the card and the arrow are placed.
+ */
+.mazer-help-scrim--shell {
+  /* Opaque, like the canvas sheets: the wordmark and the Mail envelope must not show beside the back arrow. */
+  background: var(--mazer-token-color-overlay-scrim);
+  align-items: flex-start;
+  justify-content: flex-start;
+  padding: 0;
+}
+
+.mazer-help-scrim--shell .mazer-help {
+  left: var(--mazer-sheet-left, 16px);
+  max-height: var(--mazer-sheet-max-height, 100%);
+  max-width: none;
+  position: absolute;
+  top: var(--mazer-sheet-top, 72px);
+  width: var(--mazer-sheet-width, calc(100% - 32px));
+}
+
+.mazer-help__sheet-back {
+  -webkit-tap-highlight-color: transparent;
+  appearance: none;
+  background: transparent;
+  border: 0;
+  cursor: pointer;
+  display: block;
+  height: var(--mazer-sheet-exit-size, 44px);
+  left: var(--mazer-sheet-exit-left, 0);
+  margin: 0;
+  padding: 0;
+  position: fixed;
+  top: var(--mazer-sheet-exit-top, 0);
+  width: var(--mazer-sheet-exit-size, 44px);
+  z-index: 1;
+}
+
+.mazer-help__sheet-back:focus-visible {
+  outline: 2px solid var(--mazer-token-color-text-primary);
+  outline-offset: 2px;
+}
+
+.mazer-help__sheet-back-art,
+.mazer-help__back-art {
+  display: block;
+  overflow: visible;
 }
 
 .mazer-help__answers,
@@ -116,7 +157,7 @@
   gap: var(--mazer-token-spacing-8, 8px);
 }
 
-/* 1B: four topic tiles, two by two. Each is a neon card button (well over the 44px tap minimum). */
+/* 1B: four topic tiles, two by two. Each is a hairline card button (well over the 44px tap minimum). */
 .mazer-help__topic-grid {
   display: grid;
   gap: var(--mazer-token-spacing-8, 8px);
@@ -129,10 +170,7 @@
   background: var(--mazer-token-color-bg-canvas);
   border: 0;
   border-radius: 12px;
-  box-shadow:
-    0 0 0 1.5px var(--mazer-neon-accent),
-    0 0 12px color-mix(in srgb, var(--mazer-neon-accent) 22%, transparent),
-    inset 0 0 14px color-mix(in srgb, var(--mazer-neon-accent) 12%, transparent);
+  box-shadow: 0 0 0 1px color-mix(in srgb, var(--mazer-neon-accent) 45%, transparent);
   color: var(--mazer-token-color-text-primary);
   cursor: pointer;
   display: grid;
@@ -193,9 +231,7 @@
 
 .mazer-help__chip[aria-pressed="true"] {
   background: color-mix(in srgb, var(--mazer-neon-accent) 22%, var(--mazer-token-color-bg-canvas));
-  box-shadow:
-    0 0 0 1.5px var(--mazer-neon-accent),
-    0 0 12px color-mix(in srgb, var(--mazer-neon-accent) 30%, transparent);
+  box-shadow: 0 0 0 1.5px var(--mazer-neon-accent);
   color: var(--mazer-token-color-text-primary);
 }
 
@@ -296,21 +332,16 @@
   gap: var(--mazer-token-spacing-8, 8px);
 }
 
-/* Each answer is a small neon card: the question is the Oxanium heading, the answer the body line. */
+/* Each answer is a small hairline card: the question is the Oxanium heading, the answer the body line. */
 .mazer-help__faq {
   background: var(--mazer-token-color-bg-canvas);
   border-radius: 12px;
-  box-shadow:
-    0 0 0 1px color-mix(in srgb, var(--mazer-neon-accent) 55%, transparent),
-    inset 0 0 12px color-mix(in srgb, var(--mazer-neon-accent) 10%, transparent);
+  box-shadow: 0 0 0 1px color-mix(in srgb, var(--mazer-neon-accent) 32%, transparent);
   padding: 0 var(--mazer-token-spacing-12, 12px);
 }
 
 .mazer-help__faq[open] {
-  box-shadow:
-    0 0 0 1.5px var(--mazer-neon-accent),
-    0 0 14px color-mix(in srgb, var(--mazer-neon-accent) 24%, transparent),
-    inset 0 0 16px color-mix(in srgb, var(--mazer-neon-accent) 12%, transparent);
+  box-shadow: 0 0 0 1.5px color-mix(in srgb, var(--mazer-neon-accent) 70%, transparent);
 }
 
 .mazer-help__question {
@@ -346,10 +377,6 @@
 
 .mazer-help__faq[open] > .mazer-help__question::after {
   transform: rotate(225deg) translateY(-2px);
-}
-
-.mazer-help__faq[open] > .mazer-help__question {
-  text-shadow: 0 0 10px color-mix(in srgb, var(--mazer-neon-accent) 75%, transparent);
 }
 
 /* MAZER-FB-003: focus moves to the receipt after a send. A tap shows no ring (plain :focus); a keyboard send gets the

@@ -148,7 +148,7 @@ describe('resolveLegacyMenuPathRenderFrame', () => {
     expect(menuSceneSource).not.toContain("'GUIDE',");
     expect(guideSource).toContain('buildLegacyGuideSheetModel(context,');
     // Guide option C (2026-11-23): the scene hands the model to the glossary painter, which plans the sheet.
-    expect(guideSource).toContain('paintGuideGlossarySheet(this, model)');
+    expect(guideSource).toContain('paintGuideGlossarySheet(this, model, ');
     expect(readFileSync(resolve(process.cwd(), 'src/legacy-runtime/legacyGuideGlossaryPainter.ts'), 'utf8')).toContain('buildLegacyGuideSheetPlan({');
     expect(guideSource).not.toContain('includeCompassRow');
     expect(guideSource).not.toContain("'begin at gold'");
@@ -2161,7 +2161,7 @@ describe('resolveLegacyMenuPathRenderFrame', () => {
     // Slice H6 adds the met hazard kinds (always [] while the hazard layer is off, so the rows are unchanged).
     expect(menuSceneSource.replace(/\r\n/g, '\n')).toContain('const model = buildLegacyGuideSheetModel(context, {\n      hasKeyboard: this.resolveLegacyGuideHasKeyboard(),');
     expect(menuSceneSource).toContain('hazardKinds: this.resolveHazardOnboarding()?.guideKinds() ?? []');
-    expect(menuSceneSource).toContain('paintGuideGlossarySheet(this, model)');
+    expect(menuSceneSource).toContain('paintGuideGlossarySheet(this, model, ');
     expect(readFileSync(resolve(process.cwd(), 'src/legacy-runtime/legacyGuideGlossaryPainter.ts'), 'utf8')).toContain('model.closeLabel,');
     expect(menuSceneSource).toContain('private closeLegacyGuideSheet(): void {');
     expect(menuSceneSource).not.toContain("drawLegendRow(legendRowIndex, 'start', 'Start'");

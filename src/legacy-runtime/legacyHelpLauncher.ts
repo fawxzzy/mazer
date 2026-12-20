@@ -10,7 +10,8 @@
  */
 import { normalizeHelpSendContext, readHelpDeviceContext, type HelpSendContext } from '../ui/help/helpContext';
 import { buildHelpPayload, type HelpDraft, type HelpSubmitResult } from '../ui/help/helpState';
-import type { HelpMountHandle, HelpMountOptions } from '../ui/help/helpMount';
+import type { HelpCloseReason, HelpMountHandle, HelpMountOptions } from '../ui/help/helpMount';
+import { resolveLegacySheetShellCssVars, resolveLegacySheetShellFrame, type LegacySheetShellRect } from './legacySheetShell';
 import { resolveLegacyFeedbackContext } from './legacyFeedbackLauncher';
 import { resolveHelpScreenEnabled } from './legacyHelpFlag';
 import { submitLegacyHelpRequest } from './legacyHelpSubmit';
@@ -29,6 +30,22 @@ export interface LegacyHelpOpenHooks {
   onAllTips?: () => void;
   /** The shard answer shows only while shards can appear (the hazard layer). */
   includeShards?: boolean;
+  /**
+   * The shared sheet shell (main menu only, design batch A part 2): the card hangs from the header Menu button's frame and
+   * a back arrow replaces Close. `onBack` runs after the sheet is gone when it closed by the back path (arrow, Escape,
+   * backdrop, Done), so the scene can reopen the Menu dropdown. Absent = the centred modal with Close.
+   */
+  shell?: LegacyHelpShellHooks;
+}
+
+export interface LegacyHelpShellHooks {
+  /** The header Menu button's frame, read again on resize (the scene's layout may have changed). */
+  readHeaderControl: () => LegacySheetShellRect;
+  readSafeArea: () => { bottom?: number; top?: number };
+  readViewport: () => { height: number; width: number };
+  /** The Beacon block colour (a 0xRRGGBB number; the theme's accent). */
+  accent: number;
+  onBack: () => void;
 }
 
 export interface LegacyHelpLauncherDeps {
@@ -65,11 +82,13 @@ export const createLegacyHelpLauncher = (deps: LegacyHelpLauncherDeps): LegacyHe
   let handle: HelpMountHandle | null = null;
   let enabled: boolean | null = null;
 
-  const finish = (): void => {
+  const finish = (reason: HelpCloseReason = 'close', onBack?: () => void): void => {
     if (!open) return;
     open = false;
     handle = null;
-    if (!destroyed) deps.onClosed();
+    if (destroyed) return;
+    deps.onClosed();
+    if (reason === 'back') onBack?.();
   };
 
   const isEnabled = (): boolean => {
@@ -126,7 +145,21 @@ export const createLegacyHelpLauncher = (deps: LegacyHelpLauncherDeps): LegacyHe
           allTipsLabel: hooks.allTipsLabel ?? null,
           includeShards: hooks.includeShards === true,
           onAllTips: hooks.onAllTips,
-          onClose: finish,
+          onClose: (reason) => finish(reason, hooks.shell?.onBack),
+          shell: hooks.shell === undefined ? undefined : {
+            accent: hooks.shell.accent,
+            resolveCssVars: () => {
+              const shell = hooks.shell;
+              if (!shell) return {};
+              const viewport = shell.readViewport();
+              return resolveLegacySheetShellCssVars(resolveLegacySheetShellFrame({
+                headerControl: shell.readHeaderControl(),
+                height: viewport.height,
+                safeArea: shell.readSafeArea(),
+                width: viewport.width
+              }));
+            }
+          },
           signedIn,
           submit: (draft: HelpDraft) => send(buildHelpPayload(draft, readContext())),
           theme: deps.isDarkTheme?.() === true ? 'dark' : 'default'

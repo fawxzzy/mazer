@@ -1156,16 +1156,17 @@ describe('capture label expectations stay tied to the Settings and Guide plan mo
     expect(sheetGuideRows).toEqual([]);
   });
 
-  test('OPTIONS_GUIDE_EXPECTED_LABELS are exactly the Guide title, row headings and footer', () => {
+  test('OPTIONS_GUIDE_EXPECTED_LABELS are exactly the Guide title and row headings (the shell back arrow replaces the Got it footer)', () => {
     const labels = readLabels('OPTIONS_GUIDE_EXPECTED_LABELS');
     const model = buildLegacyGuideSheetModel('menu');
     expect(labels).toEqual([
       LEGACY_GUIDE_TITLE,
-      ...LEGACY_GUIDE_ROWS.map((row) => row.heading),
-      LEGACY_GUIDE_CLOSE_LABEL
+      ...LEGACY_GUIDE_ROWS.map((row) => row.heading)
     ]);
+    // The pause Guide keeps its `Got it` footer; the main-menu capture leaves through the shell's Back and must not wait for it.
     expect(model.closeLabel).toBe(LEGACY_GUIDE_CLOSE_LABEL);
-    expect(source).toContain(`const OPTIONS_GUIDE_CLOSE_LABEL = '${LEGACY_GUIDE_CLOSE_LABEL}';`);
+    expect(labels).not.toContain(LEGACY_GUIDE_CLOSE_LABEL);
+    expect(source).not.toContain('OPTIONS_GUIDE_CLOSE_LABEL');
   });
 });
 

@@ -12748,7 +12748,13 @@ export class MenuScene extends Phaser.Scene {
   // The sheet shell's back arrow on a main-menu sheet: close it and reopen the Menu dropdown it came from.
   private backFromLegacyMenuSheet(): void {
     this.closeOverlay();
-    if (this.mode === 'menu' && this.overlay === 'none') {
+    this.reopenLegacyMenuDropdownAfterSheet();
+  }
+
+  // The sheet shell's back path (Settings, Guide, Help): once the sheet is gone and nothing else is open, the Menu dropdown
+  // it came from opens again.
+  private reopenLegacyMenuDropdownAfterSheet(): void {
+    if (this.mode === 'menu' && this.overlay === 'none' && !this.helpLauncher.isOpen()) {
       this.menuDropdown.open();
     }
   }
@@ -13333,7 +13339,9 @@ export class MenuScene extends Phaser.Scene {
       // Coins (MAZER-ECON-002): the Coin row follows the Guide.
       coins: this.coins !== null
     });
-    const card = paintGuideGlossarySheet(this, model);
+    // Design batch A part 2: the main-menu Guide hangs from the shared sheet shell (header back arrow, no Got it footer);
+    // the pause Guide keeps its footer (the in-game header belongs to the HUD).
+    const card = paintGuideGlossarySheet(this, model, context === 'menu' ? this.resolveLegacyLeaderboardHeaderControl() : undefined);
     this.overlayGuideBounds = createVisualRect(card.left, card.top, card.width, card.height);
   }
 
@@ -13384,6 +13392,8 @@ export class MenuScene extends Phaser.Scene {
     // the sheet's own Back to menu uses. In a game it returns to the paused dropdown (playMenuView is still 'menu').
     if (target === 'main-menu' && this.overlay === 'options') {
       this.handleBackAction();
+      // Design batch A part 2: the Guide's back arrow, like Settings', lands on the open Menu dropdown it came from.
+      this.reopenLegacyMenuDropdownAfterSheet();
     }
   }
 
@@ -15417,7 +15427,18 @@ export class MenuScene extends Phaser.Scene {
     const opened = this.helpLauncher.open({ gameMode: this.runGameModeId, level: this.progressionState.tracks.player.level }, {
       allTipsLabel: isLegacyFirstTimeGuideAllTipsAvailable(this) ? LEGACY_FIRST_TIME_GUIDE_LABELS.allTips : null,
       includeShards: (this.resolveHazardOnboarding()?.guideKinds() ?? []).includes('shard'),
-      onAllTips: () => this.openLegacyGuideWithAllTips()
+      onAllTips: () => this.openLegacyGuideWithAllTips(),
+      // Design batch A part 2: from the main menu Help hangs from the shared sheet shell (header back arrow, no Close) and
+      // its back path reopens the Menu dropdown; from the pause Menu it keeps the centred sheet and its Close.
+      shell: this.mode === 'menu'
+        ? {
+          accent: themeIconColor(MENU_DROPDOWN_ACCENT),
+          onBack: () => this.reopenLegacyMenuDropdownAfterSheet(),
+          readHeaderControl: () => this.resolveLegacyLeaderboardHeaderControl(),
+          readSafeArea: () => readMazerViewportGeometry().safeArea,
+          readViewport: () => ({ height: this.layout.height, width: this.layout.width })
+        }
+        : undefined
     });
     if (opened) {
       this.uiDirty = true;

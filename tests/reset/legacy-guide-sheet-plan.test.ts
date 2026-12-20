@@ -96,6 +96,29 @@ describe('guide sheet plan', () => {
     expect(narrow.card.height).toBe(narrow.panel.height);
   });
 
+test.each(LEGACY_GUIDE_PLAN_VIEWPORTS.map((v) => [`${v.width}x${v.height}`, v] as const))(
+    '%s main menu: the card hangs under the header back arrow (>= 44 exit), there is no Got it footer, the body fills the card',
+    (_label, viewport) => {
+      const header = { height: 40, left: viewport.width - 56, top: 12, width: 40 };
+      const plan = buildLegacyGuideSheetPlan({ ...viewport, headerControl: header, itemHeights: MEASURED_HEIGHTS });
+      expect(plan.hasFooter).toBe(false);
+      expect(plan.footer.height).toBe(0);
+      expect(plan.exit).not.toBeNull();
+      expect(plan.exit!.width).toBeGreaterThanOrEqual(LEGACY_UI_MIN_TOUCH_TARGET);
+      expect(plan.exit!.height).toBeGreaterThanOrEqual(LEGACY_UI_MIN_TOUCH_TARGET);
+      expect(plan.card.top).toBeGreaterThanOrEqual(header.top + header.height);
+      expect(plan.card.top + plan.card.height).toBeLessThanOrEqual(plan.panel.top + plan.panel.height);
+      expect(plan.bodyViewport.top + plan.bodyViewport.height).toBeLessThanOrEqual(plan.card.top + plan.card.height);
+    }
+  );
+
+  test('pause (no header control) keeps the Got it footer and has no exit arrow', () => {
+    const plan = buildLegacyGuideSheetPlan({ height: 844, itemHeights: MEASURED_HEIGHTS, width: 390 });
+    expect(plan.hasFooter).toBe(true);
+    expect(plan.exit).toBeNull();
+    expect(plan.footer.height).toBe(LEGACY_GUIDE_SHEET_SIZES.footerHeight);
+  });
+
   test('every guide row id has an item slot (rows first, optional keyboard line last)', () => {
     expect(MEASURED_HEIGHTS.length).toBe(LEGACY_GUIDE_ROWS.length + 1);
   });

@@ -567,7 +567,7 @@ describe('the scene paints exactly what the guide data declares', () => {
       expect(guide).not.toContain(`'${r.heading}'`);
     }
     // The scene hands the data model to the glossary painter, which reads each row's heading and text.
-    expect(guide).toContain('paintGuideGlossarySheet(this, model)');
+    expect(guide).toContain('paintGuideGlossarySheet(this, model, ');
     expect(painter).toContain('row.heading,');
     expect(painter).toContain('row.text,');
     expect(MENU_SCENE).not.toContain(buildLegacyGuideKeyboardLine());

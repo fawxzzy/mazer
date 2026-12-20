@@ -7,21 +7,23 @@
  * The scene owns text measurement (Phaser), so this plan takes the measured
  * height of every body item and returns where each one sits, whether the body
  * must scroll, and the fixed footer (`Got it`, 48 high, never scrolls away).
- * `Got it` is the Guide's only exit control: there is no Close pill, X or back
- * arrow, so the card gets the whole panel height and is centred in it.
+ * Pause (no header control): `Got it` is the Guide's only exit control, so the card gets the whole panel height and is
+ * centred in it. Main menu (design batch A part 2, Zac 2026-12-19): the card hangs from the shared sheet shell
+ * (legacySheetShell.ts) like Settings, the header Menu button's back arrow is the exit and the `Got it` footer is gone.
  *
  * Sizes are token terms: hit targets from touchTargetMinPx, gaps from the
  * spacing scale, copy at legacy.fontSizePx.body (14). Copy wraps; it never
  * shrinks below 14.
  */
 import { designTokens } from '../theme/tokens';
-import {
-  LEGACY_UI_COMPACT_BREAKPOINT,
-  resolveLegacyOverlayPanelLayout,
-  type LegacyOverlayPanelLayout
-} from './legacyUiStandards';
+import type { LegacyOverlayPanelLayout } from './legacyUiStandards';
 import { LEGACY_GUIDE_TITLE } from './legacyGuideContent';
 import { LEGACY_SETTINGS_SIZES, type LegacySettingsRect } from './legacySettingsSheetPlan';
+import {
+  placeLegacySheetShellCard,
+  resolveLegacySheetShellFrame,
+  type LegacySheetShellRect
+} from './legacySheetShell';
 
 const SPACING = designTokens.spacingPx;
 const FONT = designTokens.legacy.fontSizePx;
@@ -65,6 +67,8 @@ export interface LegacyGuideSheetPlanInput {
   height: number;
   safeArea?: { bottom?: number; top?: number };
   width: number;
+  /** The header Menu button's frame (the main-menu Guide): the card hangs under it, the back arrow is the exit, no `Got it` footer. */
+  headerControl?: LegacySheetShellRect;
 }
 
 export interface LegacyGuideSheetPlan {
@@ -75,8 +79,12 @@ export interface LegacyGuideSheetPlan {
   cardPadding: number;
   compact: boolean;
   contentHeight: number;
-  /** Fixed `Got it` button, inside the card below the body. */
+  /** Fixed `Got it` button, inside the card below the body (zero height, and not drawn, when `hasFooter` is false). */
   footer: LegacySettingsRect;
+  /** False on the shared sheet shell: the header back arrow is the exit there. */
+  hasFooter: boolean;
+  /** The shell's back control hit rect (>= 44 x 44) when the sheet hangs from the header, else null. */
+  exit: LegacySettingsRect | null;
   /** Item tops in body-content space: screen y = bodyViewport.top + itemTops[i] - scrollOffset. */
   itemTops: readonly number[];
   /** Width available to each item (the full inner width: the rail sits in the card padding). */
@@ -99,13 +107,17 @@ const rectOf = (left: number, top: number, width: number, height: number): Legac
 export const buildLegacyGuideSheetPlan = (input: LegacyGuideSheetPlanInput): LegacyGuideSheetPlan => {
   const g = LEGACY_GUIDE_SHEET_SIZES;
   const s = LEGACY_SETTINGS_SIZES;
-  const panel = resolveLegacyOverlayPanelLayout(input.width, input.height, input.safeArea ?? {});
-  const compact = panel.width < LEGACY_UI_COMPACT_BREAKPOINT;
-  const cardPadding = compact ? s.cardPaddingCompact : s.cardPaddingRegular;
-  const titleHeight = compact ? s.titleHeightCompact : s.titleHeightRegular;
+  const shell = resolveLegacySheetShellFrame({
+    headerControl: input.headerControl,
+    height: input.height,
+    safeArea: input.safeArea,
+    width: input.width
+  });
+  const { cardLeft, cardPadding, cardWidth, compact, innerWidth, panel, titleHeight } = shell;
   const titleGap = compact ? s.titleGapCompact : s.titleGapRegular;
-  const cardWidth = Math.min(compact ? 360 : 400, Math.max(1, panel.width - (compact ? 16 : 48)));
-  const innerWidth = Math.max(1, cardWidth - (cardPadding * 2));
+  const hasFooter = !shell.hangsFromHeader;
+  const footerGap = hasFooter ? g.footerGap : 0;
+  const footerHeight = hasFooter ? g.footerHeight : 0;
 
   let cursor = 0;
   const rawTops = input.itemHeights.map((height, index) => {
@@ -116,12 +128,10 @@ export const buildLegacyGuideSheetPlan = (input: LegacyGuideSheetPlanInput): Leg
   });
   const contentHeight = cursor;
 
-  const availableHeight = Math.max(1, panel.height);
-  const chrome = (cardPadding * 2) + titleHeight + titleGap + g.footerGap + g.footerHeight;
+  const availableHeight = shell.availableHeight;
+  const chrome = (cardPadding * 2) + titleHeight + titleGap + footerGap + footerHeight;
   const naturalCardHeight = chrome + contentHeight;
-  const cardHeight = Math.min(naturalCardHeight, availableHeight);
-  const cardTop = Math.round(panel.top + ((availableHeight - cardHeight) / 2));
-  const cardLeft = Math.round(panel.centerX - (cardWidth / 2));
+  const { height: cardHeight, top: cardTop } = placeLegacySheetShellCard(shell, naturalCardHeight);
   const bodyTop = cardTop + cardPadding + titleHeight + titleGap;
   const bodyHeight = Math.max(0, cardHeight - chrome);
   const scrollable = contentHeight > bodyHeight;
@@ -133,7 +143,9 @@ export const buildLegacyGuideSheetPlan = (input: LegacyGuideSheetPlanInput): Leg
     cardPadding,
     compact,
     contentHeight,
-    footer: rectOf(cardLeft + cardPadding, bodyTop + bodyHeight + g.footerGap, innerWidth, g.footerHeight),
+    exit: shell.exit,
+    footer: rectOf(cardLeft + cardPadding, bodyTop + bodyHeight + footerGap, innerWidth, footerHeight),
+    hasFooter,
     itemTops: rawTops,
     itemWidth: innerWidth,
     scrollRailViewport: rectOf(cardLeft + cardPadding, bodyTop, innerWidth + g.scrollRailOverhang, bodyHeight),
