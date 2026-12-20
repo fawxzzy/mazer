@@ -6,9 +6,9 @@
  * turns) and the text card is replaced by a wordless ghost light (chevrons) that runs from the player towards the twin
  * stars until the player has walked a few tiles on their own (legacyLevelOneGuide.ts). No words, no wrong turn to take.
  *
- *   build default   `LEGACY_LEVEL_ONE_BUILD_DEFAULT` ('today' until Zac flips it: players see no change).
- *   ?level1=bend    option C for this load, whatever the build default says.
- *   ?level1=today   today's straight line and text card for this load (the way back once the default is flipped).
+ *   build default   `LEGACY_LEVEL_ONE_BUILD_DEFAULT` ('bend' since 2026-12-20: Zac's pick R4, option C is what level 1 is with no flag).
+ *   ?level1=bend    option C for this load (the default now).
+ *   ?level1=today   the old straight line and text card for this load (the way back; never stored).
  *
  * The compare-only lab values of the options page were removed with the pick (repo rule, see coinSpinFlag.ts):
  * `guide` (straight line + light) and `fork` (bend + a dead-end nub) now read as "no flag", i.e. the build default.
@@ -28,10 +28,12 @@ export const LEGACY_LEVEL_ONE_VARIANTS: readonly LegacyLevelOneVariant[] = Objec
 export const LEGACY_LEVEL_ONE_PICKED_VARIANT: LegacyLevelOneVariant = 'bend';
 
 /**
- * The build default: what level 1 is with no flag. A literal type, so flipping it to the picked variant is a deliberate
- * one-line source change (with a Mail release message and a guide check), never a side effect.
+ * The build default: what level 1 is with no flag. Flipped to the picked variant on 2026-12-20 (Zac's pick R4, with a Mail
+ * release message). A literal type, so changing it stays a deliberate one-line source change, never a side effect.
+ * Only level 1 itself changes: a player past level 1 never meets the corridor again, and the guide shares the text hint's
+ * account-wide seen marker, so nobody who already saw the old hint gets the light.
  */
-export const LEGACY_LEVEL_ONE_BUILD_DEFAULT = 'today' as const;
+export const LEGACY_LEVEL_ONE_BUILD_DEFAULT = 'bend' as const;
 
 const toSearchParams = (search?: string | URLSearchParams | null): URLSearchParams => {
   if (search instanceof URLSearchParams) return search;

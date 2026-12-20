@@ -431,7 +431,7 @@ The Mail sheet (`src/ui/mail/`, opened by the Menu's Mail row and the envelope o
 | `src/ui/mail/mailCopy.ts` | `Cleared from this device.` | static | Mail sheet copy key `clearedAll` (MAZER-MSG-003) |
 | `src/ui/mail/mailCopy.ts` | `Mail could not load just now. Close it and open it again in a moment.` | static | Mail sheet copy key `loadFailed` (MAZER-MSG-003) |
 
-### 4h. Browser-tab tutorial card (`?lab=tutorial`, build default off, 2026-12-18)
+### 4h. Browser-tab tutorial card (build default ON since 2026-12-20; `?lab=off` turns it off, `?lab=tutorial` replays it)
 
 The card shown after the demo maze in a browser tab, right before the Install gate (`TUTORIAL_CARD_COPY` in `src/legacy-runtime/legacyBrowserTutorialLab.ts`). Static pre-game copy like the gate's own, not a status event.
 

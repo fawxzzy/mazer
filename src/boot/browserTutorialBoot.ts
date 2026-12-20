@@ -1,9 +1,9 @@
 /**
- * Boot wiring for the browser-tab tutorial (look B, lab, build default OFF; rules in
+ * Boot wiring for the browser-tab tutorial (look B, build default ON since 2026-12-20; rules in
  * src/legacy-runtime/legacyBrowserTutorialLab.ts and docs/ops/MAZER-INSTALL-GATE-ALWAYS-ON-2026-11-14.md "Tutorial lab").
  *
- * Lab off (every player today): `prepareBrowserTutorialBoot` answers `start: false` and changes nothing, so main.ts
- * runs the install gate first exactly as before. Lab on, in a browser tab, with nothing account-shaped on the URL:
+ * Lab off (`?lab=off`, an installed app, a returning player): `prepareBrowserTutorialBoot` answers `start: false` and changes nothing, so main.ts
+ * runs the install gate first exactly as before. On (the default), in a browser tab, with nothing account-shaped on the URL:
  * the address bar gets the Level Preview sandbox (`previewLevel` + `seed`) BEFORE anything reads it, so the account
  * bootstrap, auth client and every remote write stay off (legacyLevelPreview.ts); the gate is shown at the tutorial's
  * clear instead of at boot. The visitor's own URL goes back on the clear, before any Add to Home Screen can read it.
