@@ -42,6 +42,13 @@ export interface LevelShareResult {
   readonly route: readonly SharePoint[];
 }
 
+/** A row of `total` dots, the last `lit` of them lit (today's dot is the right-most), with a short label under it. */
+export interface ShareCardDots {
+  readonly lit: number;
+  readonly total: number;
+  readonly label: string;
+}
+
 export interface ShareCardModel {
   /** "Level 13". */
   readonly title: string;
@@ -54,6 +61,10 @@ export interface ShareCardModel {
   /** Gold ring when the run matched the best route; the energy green otherwise. */
   readonly gold: boolean;
   readonly stars: number | null;
+  /** Share of the ring that is filled, 0..1 (absent = a full ring, the level card). The daily Place ring fills by the share of the field beaten. */
+  readonly ringFill?: number;
+  /** A row of dots under the time (the daily 7-day streak row); absent or null = none. Replaces the stars slot. */
+  readonly dots?: ShareCardDots | null;
   /** The squeezed route, for the share text's emoji grid only (the picture does not draw it). */
   readonly cells: readonly (readonly ShareCell[])[];
   /** The text sent with (or, where pictures are dropped, instead of) the picture. Ends with the site address. */

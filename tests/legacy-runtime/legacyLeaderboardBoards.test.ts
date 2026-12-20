@@ -61,23 +61,24 @@ describe('boards lab switch (default OFF)', () => {
 });
 
 describe('boards', () => {
-  test('Level | Streak | Coins, the sheet opens on Level, wording as picked', () => {
-    expect(LEGACY_LEADERBOARD_BOARDS.map((b) => b.label)).toEqual(['Level', 'Streak', 'Coins']);
+  test('Level | Streak | Coins | Daily, the sheet opens on Level, wording as picked', () => {
+    expect(LEGACY_LEADERBOARD_BOARDS.map((b) => b.label)).toEqual(['Level', 'Streak', 'Coins', 'Daily']);
     expect(LEGACY_LEADERBOARD_FIRST_BOARD).toBe('level');
     expect(LEGACY_LEADERBOARD_BOARDS[0]!.id).toBe(LEGACY_LEADERBOARD_FIRST_BOARD);
     expect(LEGACY_LEADERBOARD_BOARDS.map((b) => b.caption)).toEqual([
-      'Highest level reached', 'Longest play streak (days)', 'Coins collected, all time'
+      'Highest level reached', 'Longest play streak (days)', 'Coins collected, all time', "Today's fastest times"
     ]);
-    expect(LEGACY_LEADERBOARD_BOARDS.map((b) => b.column)).toEqual(['LEVEL', 'DAYS', 'COINS']);
-    expect(LEGACY_LEADERBOARD_BOARDS.map((b) => b.rpc)).toEqual([null, 'mazer_leaderboard_streak_v1', 'mazer_leaderboard_coins_v1']);
+    expect(LEGACY_LEADERBOARD_BOARDS.map((b) => b.column)).toEqual(['LEVEL', 'DAYS', 'COINS', 'TIME']);
+    expect(LEGACY_LEADERBOARD_BOARDS.map((b) => b.rpc)).toEqual([null, 'mazer_leaderboard_streak_v1', 'mazer_leaderboard_coins_v1', 'mazer_daily_leaderboard_v1']);
   });
 
   test('spoken units', () => {
-    const [level, streak, coins] = LEGACY_LEADERBOARD_BOARDS;
+    const [level, streak, coins, daily] = LEGACY_LEADERBOARD_BOARDS;
     expect(level!.speak('12')).toBe('level 12');
     expect(streak!.speak('1')).toBe('1 day');
     expect(streak!.speak('7')).toBe('7 days');
     expect(coins!.speak('1,204')).toBe('1,204 coins');
+    expect(daily!.speak('0:21.437')).toBe('finished in 0:21.437');
   });
 
   test('an unknown board id falls back to the first board', () => {
@@ -90,8 +91,9 @@ describe('boards', () => {
     const model = buildLegacyLeaderboardBoardTabs('streak');
     expect(model.selectedId).toBe('streak');
     expect(model.tabs.filter((t) => t.selected).map((t) => t.id)).toEqual(['streak']);
-    expect(model.tabs.map((t) => t.accessibilityLabel)).toEqual(['Level board', 'Streak board, selected', 'Coins board']);
+    expect(model.tabs.map((t) => t.accessibilityLabel)).toEqual(['Level board', 'Streak board, selected', 'Coins board', 'Daily board']);
     expect(buildLegacyLeaderboardBoardTabs(null).selectedId).toBe('level');
+    expect(buildLegacyLeaderboardBoardTabs('daily').selectedId).toBe('daily');
   });
 });
 
@@ -133,10 +135,11 @@ describe('board answer parsing', () => {
       selfRank: { hasUsername: true, playerLevel: '398', rank: '2' }
     };
     expect(reValueLegacyLeaderboardFixture('level', level)).toBe(level);
-    for (const board of ['streak', 'coins'] as const) {
+    for (const board of ['streak', 'coins', 'daily'] as const) {
       const out = reValueLegacyLeaderboardFixture(board, level);
       const values = out.entries.map((e) => Number(e.playerLevel));
-      expect(values).toEqual([...values].sort((a, b) => b - a));
+      // Level, Streak and Coins fall down the board; Daily is a time, so it RISES (the fastest is first).
+      expect(values).toEqual([...values].sort((a, b) => (board === 'daily' ? a - b : b - a)));
       expect(new Set(values).size).toBe(values.length);
       expect(out.selfRank?.playerLevel).toBe(out.entries[1]!.playerLevel);
     }

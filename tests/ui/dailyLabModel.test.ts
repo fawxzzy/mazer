@@ -35,33 +35,33 @@ describe('daily lab sample runs', () => {
 describe('daily lab model', () => {
   const nowMs = Date.UTC(2026, 11, 18, 15, 0, 0);
 
-  it('7th: in the top 100, the par route, its own board row', () => {
+  it('7th: in the top 100, the par route', () => {
     const m = buildDailyLabModel({ nowMs, streak: 3, view: 'top' });
-    expect(m.view).toBe('results');
     expect(m.result).toMatchObject({ field: 1_310, place: 7, rank: 7 });
     expect(m.result!.moves).toBe(m.result!.routeMoves!.length);
     expect(m.result!.moves).toBe(m.result!.maze!.parMoves);
-    expect(m.board.find((row) => row.self)).toMatchObject({ name: 'You', place: 7 });
     expect(m.placeRing).toBe(true);
     expect(m.streak).toBe(3);
   });
 
-  it('412th: outside the top 100 (no place line number), a slower real route, a pinned own row', () => {
+  it('412th: outside the top 100 (no place line number), a slower real route', () => {
     const m = buildDailyLabModel({ nowMs, streak: 0, view: 'out' });
     expect(m.result).toMatchObject({ place: null, rank: 412 });
     expect(m.result!.ownPlaceLabel).toContain('412th');
     expect(m.result!.moves).toBe(m.result!.routeMoves!.length);
     expect(m.result!.moves).toBeGreaterThan(m.result!.maze!.parMoves);
-    expect(m.board.at(-1)).toMatchObject({ place: 412, self: true });
     // Regression: a finished day counts, so "no streak" on a results screen is a first day, never 0.
     expect(m.streak).toBe(1);
   });
 
-  it('start: no result yet; a streak of 0 stays 0 before playing', () => {
-    const m = buildDailyLabModel({ nowMs, streak: 3, view: 'start' });
-    expect(m.view).toBe('start');
-    expect(buildDailyLabModel({ nowMs, streak: 0, view: 'start' }).streak).toBe(0);
-    expect(m.board.some((row) => row.self)).toBe(false);
+  it('an unknown account streak stays unknown (no made-up number, no streak row)', () => {
+    expect(buildDailyLabModel({ nowMs, streak: null, view: 'top' }).streak).toBeNull();
+    expect(buildDailyLabModel({ nowMs, streak: 0, view: 'top' }).streak).toBe(1);
+  });
+
+  it('the screen model is results only: no board, no start view, no own-size switch', () => {
+    const m = buildDailyLabModel({ nowMs, streak: 3, view: 'top' }) as unknown as Record<string, unknown>;
+    for (const key of ['board', 'view', 'size', 'hasSwitch', 'resetsInMs']) expect(m[key]).toBeUndefined();
   });
 
   it('ordinal handles the teens', () => {

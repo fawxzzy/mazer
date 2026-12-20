@@ -98,13 +98,14 @@
   width: 1px;
 }
 
-.mms-chips { display: flex; gap: 8px; justify-content: center; min-height: 28px; }
+.mms-chips { display: flex; flex-wrap: wrap; gap: 8px; justify-content: center; min-height: 28px; }
 .mms-chip {
   border: 1px solid var(--mazer-token-color-line-normal);
   border-radius: var(--mazer-token-radius-round);
   color: var(--mazer-token-color-semantic-info);
   font-size: .875rem;
   padding: 4px 12px;
+  white-space: nowrap;
 }
 /* The Level chip is drawn by modeSelectFx.ts in the live chip-glyph look; the DOM chip keeps its box and its text. */
 .mazer-mode-select .mms-chip--fx { border-color: transparent; color: transparent; position: relative; }

@@ -1,5 +1,5 @@
 /**
- * Boards lab (?lab=boards, default off; Zac 2026-12-19): Level | Streak | Coins as underline tabs on the leaderboard
+ * Boards lab (?lab=boards, default off; Zac 2026-12-19): Level | Streak | Coins | Daily as underline tabs on the leaderboard
  * sheet. Covers the view (flag off = the live sheet unchanged), the plan geometry at 320 and 390 wide, the painter, and
  * the scene's "always open on the first tab" rule.
  */
@@ -30,7 +30,7 @@ const state = (patch: Partial<LegacyLeaderboardViewState> = {}): LegacyLeaderboa
 });
 
 const headerControlFor = (width: number): LegacyLeaderboardPlanRect => ({ height: 40, left: width - 56, top: 12, width: 40 });
-const BOARD_IDS: LegacyLeaderboardBoardId[] = ['level', 'streak', 'coins'];
+const BOARD_IDS: LegacyLeaderboardBoardId[] = ['level', 'streak', 'coins', 'daily'];
 const WIDTHS: Array<[number, number]> = [[320, 568], [390, 844]];
 const planFor = (board: LegacyLeaderboardBoardId | null, width: number, height: number, patch: Partial<LegacyLeaderboardViewState> = {}) => (
   buildLegacyLeaderboardOverlayPlan(buildLegacyLeaderboardViewModel(state(patch), { board }), width, height, {}, { headerControl: headerControlFor(width) })
@@ -50,7 +50,7 @@ describe('boards lab view', () => {
     const view = buildLegacyLeaderboardViewModel(state(), { board: LEGACY_LEADERBOARD_FIRST_BOARD });
     const live = buildLegacyLeaderboardViewModel(state());
     expect(view.boardTabs?.tabs.map((tab) => [tab.id, tab.label, tab.selected])).toEqual([
-      ['level', 'Level', true], ['streak', 'Streak', false], ['coins', 'Coins', false]
+      ['level', 'Level', true], ['streak', 'Streak', false], ['coins', 'Coins', false], ['daily', 'Daily', false]
     ]);
     expect(view.columns).toEqual(live.columns);
     expect(view.rows).toEqual(live.rows);
@@ -88,14 +88,14 @@ describe('boards lab plan geometry (320 and 390 wide)', () => {
     }
   });
 
-  test('three equal contiguous tabs span the strip, each a full touch target, labels fit on one line', () => {
+  test('four equal contiguous tabs span the strip, each a full touch target, labels fit on one line', () => {
     for (const [width, height] of WIDTHS) {
       for (const board of BOARD_IDS) {
         const header = planFor(board, width, height).modeHeader!;
         const tabs = header.boardTabs!;
         expect(tabs.map((tab) => tab.id)).toEqual(BOARD_IDS);
         expect(tabs[0]!.rect.left).toBe(header.rect.left);
-        expect(tabs[2]!.rect.left + tabs[2]!.rect.width).toBe(header.rect.left + header.rect.width);
+        expect(tabs[tabs.length - 1]!.rect.left + tabs[tabs.length - 1]!.rect.width).toBe(header.rect.left + header.rect.width);
         for (let i = 0; i < tabs.length; i += 1) {
           const tab = tabs[i]!;
           expect(tab.rect.height).toBeGreaterThanOrEqual(LEGACY_UI_MIN_TOUCH_TARGET);
@@ -148,7 +148,8 @@ describe('boards lab painter', () => {
     expect(tabs.map((t) => [t.name, t.text, t.color, t.bold])).toEqual([
       ['leaderboard-board-tab-level', 'Level', colors.caption, false],
       ['leaderboard-board-tab-streak', 'Streak', colors.eyebrow, true],
-      ['leaderboard-board-tab-coins', 'Coins', colors.caption, false]
+      ['leaderboard-board-tab-coins', 'Coins', colors.caption, false],
+      ['leaderboard-board-tab-daily', 'Daily', colors.caption, false]
     ]);
     expect(out.eyebrow.name).toBe('leaderboard-board-tab-streak');
     expect(texts.some((t) => t.name === 'leaderboard-mode-eyebrow')).toBe(false);

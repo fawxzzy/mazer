@@ -24,13 +24,13 @@ const memoryStorage = (): DailyLabStorage & { data: Map<string, string> } => {
 
 describe('daily lab switch', () => {
   it('is off with no query and nothing stored (the build default players get)', () => {
-    expect(resolveDailyLabState({ search: '', storage: memoryStorage() })).toEqual({ enabled: false, openView: null, streak: null });
+    expect(resolveDailyLabState({ search: '', storage: memoryStorage() })).toEqual({ enabled: false, openView: null });
     expect(resolveDailyLabState()).toMatchObject({ enabled: false });
   });
 
   it('turns on from ?lab=daily and remembers it, so the next plain load stays on', () => {
     const storage = memoryStorage();
-    expect(resolveDailyLabState({ search: '?lab=daily', storage })).toEqual({ enabled: true, openView: null, streak: null });
+    expect(resolveDailyLabState({ search: '?lab=daily', storage })).toEqual({ enabled: true, openView: null });
     expect(storage.data.get(DAILY_LAB_STORAGE_KEY)).toBe(DAILY_LAB_STORED_ON);
     expect(resolveDailyLabState({ search: '', storage })).toMatchObject({ enabled: true });
   });
@@ -58,10 +58,16 @@ describe('daily lab switch', () => {
     expect(storage.data.has(DAILY_LAB_STORAGE_KEY)).toBe(false);
   });
 
-  it('reads the per-load open view and streak only while the switch is on', () => {
-    expect(resolveDailyLabState({ search: '?dailyOpen=top&dailyStreak=5', storage: memoryStorage() })).toMatchObject({ enabled: false, openView: null, streak: null });
-    expect(resolveDailyLabState({ search: '?lab=daily&dailyOpen=out&dailyStreak=0', storage: memoryStorage() })).toMatchObject({ openView: 'out', streak: 0 });
-    expect(resolveDailyLabState({ search: '?lab=daily&dailyOpen=nope&dailyStreak=-1', storage: memoryStorage() })).toMatchObject({ openView: null, streak: null });
+  it('reads the per-load open view only while the switch is on (dailyOpen=start is the old name of top)', () => {
+    expect(resolveDailyLabState({ search: '?dailyOpen=top', storage: memoryStorage() })).toMatchObject({ enabled: false, openView: null });
+    expect(resolveDailyLabState({ search: '?lab=daily&dailyOpen=out', storage: memoryStorage() })).toMatchObject({ openView: 'out' });
+    expect(resolveDailyLabState({ search: '?lab=daily&dailyOpen=start', storage: memoryStorage() })).toMatchObject({ openView: 'top' });
+    expect(resolveDailyLabState({ search: '?lab=daily&dailyOpen=nope', storage: memoryStorage() })).toMatchObject({ openView: null });
+  });
+
+  it('has no second streak counter: a dailyStreak param is ignored, the account streak is the only one', () => {
+    const state = resolveDailyLabState({ search: '?lab=daily&dailyStreak=5', storage: memoryStorage() }) as unknown as Record<string, unknown>;
+    expect(state.streak).toBeUndefined();
   });
 
   it('ignores junk stored values and storage that throws', () => {
@@ -118,5 +124,17 @@ describe('mode selector items with the lab', () => {
     const on = applyDailyLabToModeSelectItems(items, { enabled: true });
     expect(on.find((item) => item.id === DAILY_LAB_MODE_ID)!.playable).toBe(true);
     expect(on.filter((item) => item.id !== DAILY_LAB_MODE_ID)).toEqual(items.filter((item) => item.id !== DAILY_LAB_MODE_ID));
+  });
+
+  it('the Daily card shows size, the account streak and the countdown (D3: one tap plays)', () => {
+    const items = buildLegacyModeSelectItems({ level: 3 });
+    const nowMs = Date.UTC(2026, 11, 20, 18, 30, 0);
+    const card = (streak: number | null) => applyDailyLabToModeSelectItems(items, { enabled: true }, { nowMs, streak })
+      .find((item) => item.id === DAILY_LAB_MODE_ID)!;
+    expect(card(4).stats.map((s) => s.label)).toEqual(['Size', 'Streak', 'New maze in']);
+    expect(card(4).stats.find((s) => s.label === 'Streak')!.value).toBe('4 days');
+    expect(card(4).stats.find((s) => s.label === 'New maze in')!.value).toBe('5h 30m');
+    // No streak known: no Streak line at all (never a made-up number).
+    expect(card(null).stats.map((s) => s.label)).toEqual(['Size', 'New maze in']);
   });
 });

@@ -16,6 +16,7 @@
  */
 import type { LegacyAccountSyncGateInput } from '../legacy-runtime/legacyAccountSync';
 import { resolveLegacyStreakAccountSync } from '../legacy-runtime/legacyAccountSync';
+import { registerAccountStreakDay } from '../legacy-runtime/legacyAccountStreakDay';
 import {
   STREAK_CLAIM_COINS,
   resolveStreakBadgeSlot,
@@ -70,6 +71,8 @@ export class StreakBadgePresenter {
   private accountStatus: string | null = null;
   private accountUserId: string | null = null;
   private accountPreview = false;
+  /** Hands the badge's own number to the Daily screens (one streak, no second counter). */
+  private readonly unregisterStreakDay: () => void;
 
   constructor(private readonly lab: Pick<StreakLabState, 'day' | 'claimReady'> & { readonly mode?: StreakLabState['mode'] }, options: StreakBadgePresenterOptions = {}) {
     this.loadBadge = options.loadBadge ?? (() => import('../ui/streak/streakBadge'));
@@ -78,6 +81,7 @@ export class StreakBadgePresenter {
     // Old callers passed only the sample; no mode = sample, so a missing mode can never reach the server.
     this.live = lab.mode === 'live';
     this.sampleClaimReady = this.live ? false : lab.claimReady;
+    this.unregisterStreakDay = registerAccountStreakDay(() => this.view()?.day ?? null);
   }
 
   /**
@@ -204,6 +208,7 @@ export class StreakBadgePresenter {
 
   destroy(): void {
     this.destroyed = true;
+    this.unregisterStreakDay();
     this.badge?.destroy();
     this.badge = null;
   }
