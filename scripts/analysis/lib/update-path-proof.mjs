@@ -12,7 +12,7 @@
  * host answers for a file that no longer exists.
  */
 // Same set as the app's idle prefetch list, src/boot/lazyChunks.ts (pinned by tests/analysis/update-path-proof.test.mjs).
-export const LAZY_CHUNK_BASENAMES = Object.freeze(['helpMount', 'feedbackMount', 'modeSelectMount', 'inFlowNotice', 'mailMount', 'bundledUpdateCatalog', 'colourBlindPrompt', 'shareCardSheet']);
+export const LAZY_CHUNK_BASENAMES = Object.freeze(['helpMount', 'feedbackMount', 'modeSelectMount', 'inFlowNotice', 'mailMount', 'bundledUpdateCatalog', 'colourBlindPrompt', 'shareCardSheet', 'levelStarsLine']);
 
 /** `assets/helpMount-AbC_12.js` -> { base: 'helpMount', hash: 'AbC_12' }; anything else -> null. */
 /**

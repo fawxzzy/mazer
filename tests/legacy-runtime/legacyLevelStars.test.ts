@@ -101,15 +101,25 @@ describe('balanced rule (pick 1 C)', () => {
   });
 });
 
-describe('preview switch: ?stars=on, off by default', () => {
-  test('off by default and only the query turns it on', () => {
-    expect(LEVEL_STARS_BUILD_DEFAULT).toBe(false);
-    expect(resolveLevelStarsEnabled('')).toBe(false);
-    expect(resolveLevelStarsEnabled(null)).toBe(false);
-    expect(resolveLevelStarsEnabled('?runtimeDiagnostics=1')).toBe(false);
+describe('switch: on for everyone, ?stars=off turns it off (default flipped 2026-12-19)', () => {
+  test('on by default: no query, an unrelated query or an unreadable value keeps stars on', () => {
+    expect(LEVEL_STARS_BUILD_DEFAULT).toBe(true);
+    expect(resolveLevelStarsEnabled('')).toBe(true);
+    expect(resolveLevelStarsEnabled(null)).toBe(true);
+    expect(resolveLevelStarsEnabled(undefined)).toBe(true);
+    expect(resolveLevelStarsEnabled('?runtimeDiagnostics=1')).toBe(true);
+    expect(resolveLevelStarsEnabled('?stars=maybe')).toBe(true);
     for (const on of ['?stars=on', '?stars=1', '?stars=TRUE', '?a=b&stars=on']) expect(resolveLevelStarsEnabled(on), on).toBe(true);
-    for (const off of ['?stars=off', '?stars=0', '?stars=false']) expect(resolveLevelStarsEnabled(off, true), off).toBe(false);
-    expect(resolveLevelStarsEnabled('?stars=maybe')).toBe(false);
+  });
+
+  test('?stars=off (also 0 / false) turns it off for that load', () => {
+    for (const off of ['?stars=off', '?stars=0', '?stars=false', '?stars=OFF', '?a=b&stars=off']) expect(resolveLevelStarsEnabled(off), off).toBe(false);
+  });
+
+  test('a build whose default is off still honours ?stars=on and keeps ?stars=off off', () => {
+    expect(resolveLevelStarsEnabled('', false)).toBe(false);
+    expect(resolveLevelStarsEnabled('?stars=on', false)).toBe(true);
+    expect(resolveLevelStarsEnabled('?stars=off', true)).toBe(false);
   });
 });
 
