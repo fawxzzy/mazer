@@ -91,7 +91,6 @@ export const HELP_REPLY_COPY: Readonly<Record<HelpReplyChannel, {
 
 export const HELP_COPY = Object.freeze({
   title: 'Help',
-  kicker: 'Mazer',
   close: 'Close',
   topicsLede: 'What do you need?',
   quickFixes: 'Quick fixes',

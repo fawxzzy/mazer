@@ -74,22 +74,20 @@ export const createHelpPopup = (options: HelpPopupOptions = {}, doc: Document = 
   root.setAttribute('aria-modal', 'true');
   root.setAttribute('aria-labelledby', `${prefix}-title`);
 
-  // Head: kicker + title (the neon skin's two-line heading) and a quiet Close.
+  // Head: the centred sheet title, like Settings and the Guide (the old kicker line is gone). Close sits at the foot of the
+  // sheet off the shell (a paused run); on the shell the header back arrow is the exit.
   const head = el(doc, 'header', 'mazer-help__head');
   const heading = el(doc, 'div', 'mazer-help__heading');
-  const kicker = el(doc, 'span', 'mazer-help__kicker', HELP_COPY.kicker);
   const title = el(doc, 'h2', 'mazer-help__title mazer-sheet-title');
   title.id = `${prefix}-title`;
-  heading.append(kicker, title);
+  heading.append(title);
   const close = createMazerButton({
     label: HELP_COPY.close,
     tone: 'quiet',
     className: 'mazer-help__close',
     onPress: () => options.onClose?.()
   }, doc);
-  // On the shell the back arrow (helpMount.ts) is the exit: no Close button here.
-  if (options.shell === true) head.append(heading);
-  else head.append(heading, close);
+  head.append(heading);
 
   // Help home (1B): four topic tiles first; each opens the form tagged with its topic.
   const answers = el(doc, 'div', 'mazer-help__answers');
@@ -233,6 +231,12 @@ export const createHelpPopup = (options: HelpPopupOptions = {}, doc: Document = 
   form.append(fields, receipt, noticeSlot, contactFallback, actions);
 
   root.append(head, answers, form);
+  // On the shell the back arrow (helpMount.ts) is the exit: no Close button. Otherwise Close ends the sheet, below the content.
+  if (options.shell !== true) {
+    const foot = el(doc, 'footer', 'mazer-help__foot');
+    foot.append(close);
+    root.append(foot);
+  }
 
   function openForm(category: HelpCategory): void {
     dispatch({ type: 'open-form', category });

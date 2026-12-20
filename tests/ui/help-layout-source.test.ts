@@ -31,11 +31,17 @@ describe('Help form layout (chips and title)', () => {
     expect(ruleBody('.mazer-help__chips')).toMatch(/flex-wrap:\s*wrap;/);
   });
 
-  it('the title sits flush left under the kicker instead of centred in the narrow header box', () => {
-    expect(ruleBody('.mazer-help__heading .mazer-help__title')).toMatch(/text-align:\s*left;/);
+  it('the title is centred like Settings and the Guide, and the card is a hairline mint sheet with no neon glow', () => {
+    expect(ruleBody('.mazer-help__heading .mazer-help__title')).toMatch(/text-align:\s*center;/);
+    expect(css).not.toMatch(/\.mazer-help__kicker/);
+    const card = ruleBody('.mazer-help');
+    expect(card).toMatch(/--mazer-neon-accent:\s*var\(--mazer-token-color-brand-mint\);/);
+    expect(card).toMatch(/border:\s*var\(--mazer-token-stroke-hairline, 1px\) solid/);
+    expect(card).not.toMatch(/box-shadow/);
+    expect(card).not.toMatch(/semantic-info/);
   });
 
-  it('both titles stay short enough for one line next to Close at 320 px (28 px type, about 160 px of room)', () => {
+  it('both titles stay short enough for one centred line at 320 px (28 px type)', () => {
     // "Contact support" measured 225 px wide at 28 px and wrapped at 375 px and below; "Contact us" measures about 150 px.
     expect(HELP_COPY.formTitle.length).toBeLessThanOrEqual(11);
     expect(HELP_COPY.title.length).toBeLessThanOrEqual(11);

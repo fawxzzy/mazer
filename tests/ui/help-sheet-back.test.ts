@@ -1,3 +1,5 @@
+import { readFileSync } from 'node:fs';
+import { resolve } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { createHelpSheetBackSvg, resolveHelpSheetBackSpec } from '../../src/ui/help/helpSheetBack';
 import { MENU_TOGGLE_PLATE_PX } from '../../src/render/menuToggleArt';
@@ -60,5 +62,16 @@ describe('help sheet back arrow', () => {
     expect(svg.attrs.class).toBe('mazer-help__back-art');
     expect(svg.children.filter((n) => n.tag === 'line')).toHaveLength(spec.arrow.segments.length);
     expect(svg.children.some((n) => n.tag === 'rect' && n.attrs.fill === spec.plate.color)).toBe(true);
+  });
+});
+
+describe('help sheet header after the restyle (Zac 2026-12-19: matches the shared sheet)', () => {
+  const popup = readFileSync(resolve(process.cwd(), 'src/ui/help/helpPopup.ts'), 'utf8');
+
+  it('the header holds only the centred title; Close sits in a foot, and only off the shell', () => {
+    expect(popup).toContain('head.append(heading);');
+    expect(popup).not.toContain('head.append(heading, close)');
+    expect(popup).not.toContain('mazer-help__kicker');
+    expect(popup).toMatch(/if \(options\.shell !== true\) \{[\s\S]*?foot\.append\(close\);[\s\S]*?root\.append\(foot\);/);
   });
 });
