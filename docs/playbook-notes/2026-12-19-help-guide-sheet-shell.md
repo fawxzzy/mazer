@@ -6,10 +6,10 @@ Rule: a sheet's back path reopens the Menu dropdown it came from through ONE met
 
 Failure Mode: the capture script and two source pins named the old `Got it` exit and the old painter call, so they went red once the footer was removed. Pins now name the header-control argument and `plan.hasFooter`.
 
-Decision: (1) Pause Guide and Pause Help keep `Got it` and Close (no header control there). (2) Help keeps its neon cyan card and left-aligned kicker and title (content and identity kept); restyling it to the shell's hairline green card is a separate look choice for Zac. (3) Inside the Help form the in-sheet Back returns to the Help list, the header arrow leaves Help. (4) Escape, backdrop tap, Done and the arrow all count as back in shell mode; All tips opens the Guide, whose Back lands on the dropdown. (5) No in-app Guide copy changed (the Guide rows do not mention `Got it`).
+Decision: (1) Pause Guide and Pause Help keep `Got it` and Close (no header control there). (2) Zac chose that Help matches the shared sheet style: hairline mint card, centred title, no kicker, no neon glow (help.css); in pause context Close sits in a footer below the content. (3) Inside the Help form the in-sheet Back returns to the Help list, the header arrow leaves Help. (4) Escape, backdrop tap, Done and the arrow all count as back in shell mode; All tips opens the Guide, whose Back lands on the dropdown. (5) No in-app Guide copy changed (the Guide rows do not mention `Got it`).
 
 Evidence: unit and source-contract tests; Chromium and WebKit captures at 390x844 plain and standalone (safe area 47/34) of Settings, Guide, Help and Leaderboard, plus 320x568 and 1280x720 Help and Guide, landscape Help, Help form, Escape, backdrop, All tips; every PNG read. Nothing was checked on a real phone. Playwright WebKit on Windows draws the Oxanium variable font at one weight, so WebKit text looks thinner than on a phone.
 
-Follow-up: Help restyle choice; Leaderboard still shows an X until the leaderboard-back-arrow lane merges; Mail, rating, mode select and Account sheets are not on the shell (sweep table in the PR).
+Follow-up: Mail, rating, mode select and Account sheets are not on the shell (sweep table in the PR).
 
 Status: source change, live behind no flag; real-phone check pending.
