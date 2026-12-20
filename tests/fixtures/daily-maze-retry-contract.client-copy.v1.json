@@ -1,0 +1,17 @@
+﻿{
+  "schema": "mazer.daily-maze-retry-contract.v1",
+  "note": "CLIENT COPY. Canonical file: tests/fixtures/daily-maze-retry-contract.v1.json (server lane, docs/ops/sql-proposals/mazer-daily-maze-20261218). Built against the README Client contract at commit 034140de, re-read at a77719b5 (branch claude/daily-v2-retry-20261220).",
+  "retryCostCoins": 5,
+  "maxPaidRetries": 3,
+  "maxTriesPerDay": 4,
+  "mazeVersion": 2,
+  "refusals": ["wrong-day", "maze-version", "no-first-try", "retry-cap", "not-enough-coins"],
+  "rpcs": {
+    "start": "mazer_daily_start_v1",
+    "retry": "mazer_daily_retry_v1",
+    "state": "mazer_daily_state_v1",
+    "leaderboard": "mazer_daily_leaderboard_v1"
+  },
+  "submitFunction": "mazer-daily-submit",
+  "ui": { "enter": "Enter", "tryAgain": "Try Again", "costTag": "-5" }
+}

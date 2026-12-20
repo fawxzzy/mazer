@@ -94,6 +94,12 @@ export const ordinal = (n: number): string => {
   return `${n}${['th', 'st', 'nd', 'rd'][n % 10] ?? 'th'}`;
 };
 
+/** The screen's date lines for a day key (YYYY-MM-DD): `20 Dec 2026` and the weekday. */
+export const dailyDateLabels = (dateKey: string): { readonly dateLabel: string; readonly weekdayLabel: string } => {
+  const [year, month, day] = dateKey.split('-').map(Number) as [number, number, number];
+  return { dateLabel: `${day} ${MONTHS[month - 1]} ${year}`, weekdayLabel: WEEKDAYS[dailyWeekday(dateKey)] as string };
+};
+
 export interface DailyLabModelInput {
   readonly nowMs: number;
   readonly view: DailyLabView;
