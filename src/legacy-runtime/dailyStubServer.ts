@@ -103,7 +103,8 @@ export const createDailyStubServer = (options: DailyStubOptions = {}): DailyStub
   };
   const rankOf = (ms: number): number => 1 + OTHERS.filter(([, other]) => other < ms).length;
 
-  const absent: DailyRpcResult = { data: null, error: { code: 'PGRST202', message: 'Could not find the function' } };
+  const rpcError = (code: string | undefined, text: string): NonNullable<DailyRpcResult['error']> => ({ code, message: text });
+  const absent: DailyRpcResult = { data: null, error: rpcError('PGRST202', 'Could not find the function') };
   const drop = (): boolean => {
     if (drops <= 0) return false;
     drops -= 1;
@@ -112,9 +113,9 @@ export const createDailyStubServer = (options: DailyStubOptions = {}): DailyStub
 
   const rpc: DailyServerTransport['rpc'] = async (name, args) => {
     if (options.absent) return absent;
-    if (drop()) return { data: null, error: { message: 'request-failed' } };
+    if (drop()) return { data: null, error: rpcError(undefined, 'request-failed') };
     if (name !== 'mazer_daily_leaderboard_v1' && args.p_expected_user_id !== DAILY_STUB_USER_ID) {
-      return { data: null, error: { code: '28000', message: 'account mismatch' } };
+      return { data: null, error: rpcError('28000', 'account mismatch') };
     }
     if ((name === 'mazer_daily_start_v1' || name === 'mazer_daily_retry_v1') && args.p_day !== day) {
       return { data: { ok: false, reason: 'wrong-day', retriesLeft: retriesLeft(), retryCost: DAILY_RETRY_COST_COINS, serverNow: iso(now()), spendable, today: day }, error: null };
@@ -125,7 +126,7 @@ export const createDailyStubServer = (options: DailyStubOptions = {}): DailyStub
     }
     if (name === 'mazer_daily_retry_v1') {
       const id = args.p_request_id;
-      if (typeof id !== 'string') return { data: null, error: { code: '22023', message: 'request id' } };
+      if (typeof id !== 'string') return { data: null, error: rpcError('22023', 'request id') };
       retryIds.push(id);
       const replay = bought.get(id);
       if (replay !== undefined) {

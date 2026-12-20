@@ -157,7 +157,7 @@ export const createDailyTryScreen = (o: DailyTryScreenOptions): HTMLElement => {
       card.append(fine(`${DAILY_TRY_COPY.thisTry}: ${dailyRunLine(last.serverMs, last.moves)}`), banner('info', DAILY_TRY_COPY.bestKept, 'best-kept'));
     } else if (!last && s.tryStatus === 'rejected') card.append(banner('info', DAILY_TRY_COPY.tryEnded, 'try-ended'));
     const self = s.board?.self ?? null;
-    if (s.board && self && self.rank !== null) card.append(el('p', 'mazer-daily__result-place mazer-daily__rank', dailyRankLine(self.rank, s.board.finishers, s.board.settled)));
+    if (s.board && self && self.rank !== null) card.append(el('p', 'mazer-daily__result-place mazer-daily__place', dailyRankLine(self.rank, s.board.finishers, s.board.settled)));
     else if (s.board && s.best) card.append(fine(DAILY_TRY_COPY.rankHidden));
     const earned = last ? last.coinsFinish + last.coinsStreak : 0;
     if (earned > 0) card.append(banner('success', dailyCoinsEarnedLine(earned), 'coins'));
