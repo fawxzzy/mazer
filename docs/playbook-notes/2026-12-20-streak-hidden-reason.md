@@ -1,0 +1,7 @@
+# Streak badge: say why it is hidden, and pin the whole pipeline
+
+- WHAT changed: `StreakBadgePresenter.hiddenReason()` (also in `describe()`): `no-account`, `no-answer`, `stopped:<reason>` or null. New tests: hiddenReason cases, and a whole-pipeline test with the REAL streak sync (0 / 0 answer shows grey day 0, a finished level calls the play RPC with `p_expected_user_id`, the badge becomes day 1 with the claim).
+- WHY it changed: owner report 2026-12-20 "streak counter not visible, 0 streak records". Root cause was the render gate `bestStreak <= 0 -> hidden` (fixed on main by #898, not deployed at the time of the report: live was a2509a57). Server, RPC grants, read path and write path were probed live with the QA account and work. A fresh account has no row until it finishes a level, so the old gate hid the badge from exactly the accounts that had no record. Nothing could answer "why no badge" without reading code.
+- Rule: a UI element fed by a server value hides only on "no answer" or "stopped", never on a valid empty (0) answer; and every hidden state has a named reason a diagnostic can read.
+- Evidence: tests/render/streakBadgePresenter.test.ts (21 pass); same-class sweep found no other presenter hiding on a zero server value (coin run HUD hides at balance 0 before the first coin level by design).
+- Status: source only; nothing checked on a real phone. No SQL or server change.
