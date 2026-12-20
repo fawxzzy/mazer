@@ -29,6 +29,7 @@ import {
   type LegacyPreferenceStateStorage
 } from './legacyPreferenceSync';
 import { isLegacyRemoteAccountProviderEligible, isLegacyRemoteProgressionEnabled } from './legacyRemoteProgression';
+import { getLegacyStreakAccountSync, listLegacyStreakAccountSyncs, type LegacyStreakAccountSync } from './legacyStreakSync';
 import type { LegacyAuthSessionSnapshot } from './legacyAuth';
 import type { TutorialStorage } from '../tutorial/tutorialAckStore';
 
@@ -83,6 +84,7 @@ const listenForOnline = (): void => {
     for (const sync of listLegacyMailAccountSyncs()) sync.schedule();
     for (const sync of listLegacyPreferenceAccountSyncs()) sync.schedule();
     for (const sync of listLegacyLevelStarsAccountSyncs()) sync.schedule();
+    for (const sync of listLegacyStreakAccountSyncs()) void sync.refresh();
   });
 };
 
@@ -139,6 +141,17 @@ export const resolveLegacyLevelStarsAccountSync = (
   if (userId === null || !input.store || input.scope !== `user:${userId}`) return null;
   listenForOnline();
   return getLegacyLevelStarsAccountSync(userId, input.store, transportFactory);
+};
+
+/**
+ * The play streak sync (2026-12-19) for an eligible signed-in player, else null (guests, preview, sync off: no network and
+ * no badge; a guest has no server streak and the device never keeps one).
+ */
+export const resolveLegacyStreakAccountSync = (input: LegacyAccountSyncGateInput): LegacyStreakAccountSync | null => {
+  const userId = resolveLegacyAccountSyncUserId(input);
+  if (userId === null) return null;
+  listenForOnline();
+  return getLegacyStreakAccountSync(userId, transportFactory);
 };
 
 /** The settings sync (dark mode, anchor, last mode, rating prompt, notice flag) for an eligible signed-in player, else null. */

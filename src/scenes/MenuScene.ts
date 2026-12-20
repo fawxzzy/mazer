@@ -2064,7 +2064,8 @@ export class MenuScene extends Phaser.Scene {
   private levelStars: LevelStarsPresenter | null = null;
   // Share result card (picks 1C + 2D 2026-12-19, always on): the last clear, the pause row and the every-10th chip.
   private shareResult: ShareResultPresenter | null = null;
-  // Play streak badge (lab, default off): built only when `?lab=streak` is on; sample data, never paid or stored.
+  // Play streak badge (default on, legacyStreakLab.ts): the signed-in account's server streak; sample data only on
+  // `?lab=streak&streakDay=N` demo links; `?lab=off` = none. The claim pays no spendable coins.
   private streakBadge: StreakBadgePresenter | null = null;
   private hazardGateImage: Phaser.GameObjects.Image | null = null;
   private hazardGateTextureKey: string | null = null;
@@ -8295,7 +8296,8 @@ export class MenuScene extends Phaser.Scene {
         titleY: this.layout.titleY,
         width: this.layout.width
       },
-      visible: this.mode === 'menu' && this.overlay === 'none' && !this.authGateLocked
+      visible: this.mode === 'menu' && this.overlay === 'none' && !this.authGateLocked,
+      account: { snapshot: this.authSnapshot, preview: this.levelPreviewStorage !== null }
     });
   }
 
@@ -8516,6 +8518,8 @@ export class MenuScene extends Phaser.Scene {
         this.noteHazardMomentsLevelCleared();
         const starsResult = this.levelStars?.complete(this.prefersLegacyReducedMotion()) ?? null;
         this.shareResult?.complete({ timeMs: this.resolveLegacyPlayElapsedMs(), stars: starsResult });
+        // Play streak: one "played today" per finished level (signed-in accounts only; preview never reaches the server).
+        this.streakBadge?.notePlayCompleted({ snapshot: this.authSnapshot, preview: this.levelPreviewStorage !== null });
       }
       this.recordMazeCycleCompletion('play');
       this.armLegacyPlayerTransferEnergy(this.time.now);

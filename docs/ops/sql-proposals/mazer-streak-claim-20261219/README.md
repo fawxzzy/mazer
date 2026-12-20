@@ -1,8 +1,12 @@
 # Play streak + daily coin claim, account sync (streak lab) - SQL proposal
 
-Status: **PROPOSED, NOT APPLIED.** Draft of 2026-12-19. Nothing here has run against production. An apply needs Zac's box on
-the sha256 of `apply.sql` (see `SHA256SUMS.txt`), a fresh live preimage, and an independent review, per
-`docs/ops/MAZER-SQL-CHANGE-PROCESS.md`. Leaderboards are NOT part of this change: nothing here is readable across accounts.
+Status: **APPLIED to production on 2026-12-19 at 21:14 ET (2026-12-20 02:14Z).** `apply.sql` sha256
+`b315e9a5815aad59c386ecdf7097889b93aafc91f3c2bb3293aa2d02f5459cae` (unchanged; see `SHA256SUMS.txt`). Post-apply readback
+matched: the 4 function-body md5s agree and the new table is empty. Rollback: `rollback.sql`, then
+`readback-after-rollback.sql`. The client that calls these functions is the streak wiring (build default on, branch
+`claude/streak-wiring-20261219`); no signed-in production call has been verified yet, and the client still shows no badge
+when a function is missing. Leaderboards are NOT part of this change: nothing here is readable across accounts. The sections
+below are the original proposal text and are kept as written.
 
 ## Why
 

@@ -21,13 +21,24 @@ export const LEGACY_SEEN_SYNC_RPC = 'mazer_seen_sync_v1';
 export const LEGACY_MAIL_STATE_SYNC_RPC = 'mazer_mail_state_sync_v1';
 /** Star ratings sync (pick 4 B, 2026-12-18): proposed in docs/ops/sql-proposals/mazer-level-stars-20261218, not applied until Zac's box. */
 export const LEGACY_LEVEL_STARS_SYNC_RPC = 'mazer_level_stars_sync_v1';
+/**
+ * Play streak + daily claim (2026-12-19): proposed in docs/ops/sql-proposals/mazer-streak-claim-20261219, not applied until
+ * Zac's box. All three take only `p_expected_user_id` and answer the same state object (legacyStreakSync.ts). The claim
+ * records coins on the streak row only: it is NOT part of the spendable coin balance (that README, decision 3).
+ */
+export const LEGACY_STREAK_STATE_RPC = 'mazer_streak_state_v1';
+export const LEGACY_STREAK_PLAY_RPC = 'mazer_streak_play_v1';
+export const LEGACY_STREAK_CLAIM_RPC = 'mazer_streak_claim_v1';
 
 export type LegacyAccountSyncRpcName =
   | typeof LEGACY_COIN_SYNC_RPC
   | typeof LEGACY_COIN_STATE_RPC
   | typeof LEGACY_SEEN_SYNC_RPC
   | typeof LEGACY_MAIL_STATE_SYNC_RPC
-  | typeof LEGACY_LEVEL_STARS_SYNC_RPC;
+  | typeof LEGACY_LEVEL_STARS_SYNC_RPC
+  | typeof LEGACY_STREAK_STATE_RPC
+  | typeof LEGACY_STREAK_PLAY_RPC
+  | typeof LEGACY_STREAK_CLAIM_RPC;
 
 export interface LegacyAccountSyncRpcError {
   readonly code?: string;

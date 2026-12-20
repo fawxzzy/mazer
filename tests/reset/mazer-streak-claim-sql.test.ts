@@ -3,14 +3,14 @@ import { readFileSync, readdirSync, statSync } from 'node:fs';
 import { relative, resolve, sep } from 'node:path';
 import { describe, expect, test } from 'vitest';
 
-// The streak + daily-claim SQL proposal (docs/ops/sql-proposals/mazer-streak-claim-20261219) is NOT applied. These
-// source pins keep it a new-objects-only, account-bound, client-locked proposal whose reviewed bytes match the hash list.
+// The streak + daily-claim SQL (docs/ops/sql-proposals/mazer-streak-claim-20261219) was applied to production on
+// 2026-12-19 (apply.sql sha256 b315e9a5, unchanged). These source pins keep it a new-objects-only, account-bound, client-locked proposal whose reviewed bytes match the hash list.
 const dir = resolve(__dirname, '../../docs/ops/sql-proposals/mazer-streak-claim-20261219');
 const read = (name: string) => readFileSync(resolve(dir, name), 'utf8').replace(/\r\n/g, '\n');
 const apply = read('apply.sql');
 const code = apply.split('\n').filter((line) => !line.trimStart().startsWith('--')).join('\n');
 
-describe('streak claim SQL proposal (not applied)', () => {
+describe('streak claim SQL (applied 2026-12-19)', () => {
   test('new objects only: nothing existing is replaced, altered or dropped', () => {
     expect(code).not.toMatch(/create or replace/i);
     expect(code).not.toMatch(/\bdrop\s+(table|function)\b/i);

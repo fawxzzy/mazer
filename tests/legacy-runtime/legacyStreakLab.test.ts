@@ -1,5 +1,6 @@
 import { describe, expect, test } from 'vitest';
 import {
+  STREAK_BUILD_DEFAULT,
   STREAK_LAB_DEFAULT_DAY,
   STREAK_LAB_MAX_DAY,
   STREAK_LAB_STORAGE_KEY,
@@ -19,41 +20,65 @@ const memory = (initial: Record<string, string> = {}): StreakLabStorage & { valu
   };
 };
 
-describe('streak lab switch (default OFF)', () => {
-  test('nothing asks for it: off, and nothing is written', () => {
-    const storage = memory();
-    expect(resolveStreakLabState({ search: '', storage })).toEqual({ claimReady: false, day: STREAK_LAB_DEFAULT_DAY, enabled: false });
-    expect(storage.values.size).toBe(0);
-    expect(resolveStreakLabStateFromWindow().enabled).toBe(false);
+describe('streak mode (build default ON = live server data, Zac 2026-12-19)', () => {
+  test('the shipped build default is on', () => {
+    expect(STREAK_BUILD_DEFAULT).toBe(true);
   });
 
-  test('?lab=streak turns it on and remembers only the switch; ?lab=off clears it', () => {
+  test('nothing asks for anything: live (never sample), and nothing is written', () => {
     const storage = memory();
-    expect(resolveStreakLabState({ search: '?lab=streak', storage }).enabled).toBe(true);
+    expect(resolveStreakLabState({ search: '', storage })).toEqual({ claimReady: false, day: STREAK_LAB_DEFAULT_DAY, enabled: true, mode: 'live' });
+    expect(storage.values.size).toBe(0);
+    expect(resolveStreakLabStateFromWindow().mode).toBe('live');
+  });
+
+  test('a build with the default off stays off unless the switch says on (then live, not sample)', () => {
+    const storage = memory();
+    expect(resolveStreakLabState({ buildDefault: false, search: '', storage }).mode).toBe('off');
+    expect(resolveStreakLabState({ buildDefault: false, search: '?lab=streak', storage }).mode).toBe('live');
+    expect(resolveStreakLabState({ buildDefault: false, search: '', storage }).mode).toBe('live');
+  });
+
+  test('?lab=streak alone remembers only the switch and is live; ?lab=off clears it and turns the badge off for this load', () => {
+    const storage = memory();
+    expect(resolveStreakLabState({ search: '?lab=streak', storage }).mode).toBe('live');
     expect([...storage.values.keys()]).toEqual([STREAK_LAB_STORAGE_KEY]);
     expect(readStreakLabStored(storage)).toBe(true);
-    expect(resolveStreakLabState({ search: '', storage }).enabled).toBe(true);
-    expect(resolveStreakLabState({ search: '?lab=off', storage }).enabled).toBe(false);
+    const off = resolveStreakLabState({ search: '?lab=off', storage });
+    expect(off).toMatchObject({ enabled: false, mode: 'off' });
     expect(storage.values.size).toBe(0);
+    expect(resolveStreakLabState({ search: '', storage }).mode).toBe('live');
+  });
+
+  test('sample data needs ?lab=streak in the URL plus a sample param; a stored switch alone never shows a fake streak', () => {
+    const storage = memory({ [STREAK_LAB_STORAGE_KEY]: 'on' });
+    expect(resolveStreakLabState({ search: '', storage }).mode).toBe('live');
+    expect(resolveStreakLabState({ search: '?streakDay=30', storage }).mode).toBe('live');
+    expect(resolveStreakLabState({ search: '?lab=streak&streakDay=30', storage })).toEqual({ claimReady: true, day: 30, enabled: true, mode: 'sample' });
+    expect(resolveStreakLabState({ search: '?lab=streak&streakClaim=off', storage })).toEqual({ claimReady: false, day: STREAK_LAB_DEFAULT_DAY, enabled: true, mode: 'sample' });
   });
 
   test('other labs ride along as repeated lab params', () => {
-    expect(resolveStreakLabState({ search: '?lab=daily&lab=streak', storage: memory() }).enabled).toBe(true);
+    expect(resolveStreakLabState({ search: '?lab=daily&lab=streak&streakDay=3', storage: memory() }).mode).toBe('sample');
   });
 
   test('the sample day and claim are per load only and never stored', () => {
     const storage = memory();
     const state = resolveStreakLabState({ search: '?lab=streak&streakDay=30&streakClaim=off', storage });
-    expect(state).toEqual({ claimReady: false, day: 30, enabled: true });
+    expect(state).toEqual({ claimReady: false, day: 30, enabled: true, mode: 'sample' });
     expect([...storage.values.values()]).toEqual(['on']);
     expect(resolveStreakLabState({ search: '?lab=streak&streakDay=100', storage }).claimReady).toBe(true);
   });
 
   test('a broken streak (day 0) has nothing to claim; junk days fall back to the default; the day is capped', () => {
-    expect(resolveStreakLabState({ search: '?lab=streak&streakDay=0', storage: memory() })).toEqual({ claimReady: false, day: 0, enabled: true });
+    expect(resolveStreakLabState({ search: '?lab=streak&streakDay=0', storage: memory() })).toEqual({ claimReady: false, day: 0, enabled: true, mode: 'sample' });
     expect(resolveStreakLabState({ search: '?lab=streak&streakDay=abc', storage: memory() }).day).toBe(STREAK_LAB_DEFAULT_DAY);
     expect(resolveStreakLabState({ search: '?lab=streak&streakDay=-3', storage: memory() }).day).toBe(STREAK_LAB_DEFAULT_DAY);
     expect(resolveStreakLabState({ search: '?lab=streak&streakDay=999', storage: memory() }).day).toBe(STREAK_LAB_MAX_DAY);
+  });
+
+  test('live mode never carries a sample claim', () => {
+    expect(resolveStreakLabState({ search: '', storage: memory() }).claimReady).toBe(false);
   });
 
   test('throwing storage never breaks the load; the query still counts', () => {
@@ -62,7 +87,8 @@ describe('streak lab switch (default OFF)', () => {
       removeItem: () => { throw new Error('denied'); },
       setItem: () => { throw new Error('denied'); }
     };
-    expect(resolveStreakLabState({ search: '?lab=streak', storage: broken }).enabled).toBe(true);
-    expect(resolveStreakLabState({ search: '', storage: broken }).enabled).toBe(false);
+    expect(resolveStreakLabState({ search: '?lab=streak&streakDay=4', storage: broken }).mode).toBe('sample');
+    expect(resolveStreakLabState({ search: '', storage: broken }).mode).toBe('live');
+    expect(resolveStreakLabState({ buildDefault: false, search: '', storage: broken }).mode).toBe('off');
   });
 });
