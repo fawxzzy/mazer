@@ -26,7 +26,7 @@ const PINNED = {
   'apply.sql': 'b315e9a5815aad59c386ecdf7097889b93aafc91f3c2bb3293aa2d02f5459cae',
   'rollback.sql': '12090c0e8190c0695cab154885b12a5bad1cb7dc0f831a5272ede187e14c36c3',
   'preimage-absence.sql': '14acda32e6dc4269e4fc876d8e3ffea79d861e9458a559dcb175718282e3b9a7',
-  'postimage-readback.sql': 'aa50d095a47b04c547570c7d32321458a6dfecd07cf9b6b9c29c7f118b43562f',
+  'postimage-readback.sql': 'ee77a00f2419c74179f435c0198c005ba169a70ce3852686857d5735c7b1b8b8',
   'readback-after-rollback.sql': '561323e165e6f0f59ed9032152a74fa3f3312892b4554b94a8fe0b4afcca96eb',
 };
 const md5 = (s) => createHash('md5').update(s).digest('hex');
@@ -116,7 +116,7 @@ try {
   check('apply.sql runs clean', ap.status === 0, ap.err.split('\n')[0]);
   const postSql = readFileSync(file('postimage-readback.sql'), 'utf8').split('\n').filter((l) => !l.startsWith('--')).join('\n');
   const post1 = scalar(A, postSql);
-  say('postimage-readback rows (function|body_md5|secdef|config|owner|auth_exec|anon_exec|svc_exec|rls|policies|client_table_privs|svc_select|rows):');
+  say('postimage-readback rows (function|body_md5|secdef|config|owner|auth_exec|anon_exec|svc_exec|rls|policies|client_acl_entries|service_role_privs|rows|columns|foreign_key|authenticated_schema_usage):');
   say(post1);
   say(`postimage-readback output md5=${md5(post1 + '\n')}`);
   const rows1 = post1.split('\n').map((l) => l.split('|'));
@@ -124,7 +124,8 @@ try {
   for (const r of rows1) check(`postimage md5 of ${r[0]} equals the reviewed body md5`, r[1] === EXPECTED_BODY_MD5[r[0]], r[1]);
   check('postimage: security definer on all, owner postgres, anon/service_role cannot execute, helper not executable by authenticated',
     rows1.every((r) => r[2] === 't' && r[4] === 'postgres' && r[6] === 'f' && r[7] === 'f') && rows1.filter((r) => r[5] === 't').length === 3 && rows1[0][5] === 'f');
-  check('postimage: RLS on, 0 policies, no client table privilege, service_role select true, 0 rows', rows1.every((r) => r[8] === 't' && r[9] === '0' && r[10] === 'f' && r[11] === 't' && r[12] === '0'));
+  check('postimage: RLS on, 0 policies, no client ACL entry, service_role privs {SELECT}, 0 rows', rows1.every((r) => r[8] === 't' && r[9] === '0' && r[10] === '0' && r[11] === '{SELECT}' && r[12] === '0'));
+  check('postimage shape: columns, cascade FK to auth.users, authenticated schema USAGE', rows1.every((r) => r[13] === 'user_id:uuid:notnull,current_streak:integer:notnull,best_streak:integer:notnull,last_play_day:date:notnull,last_claim_day:date:null,claimed_coins_total:integer:notnull,created_at:timestamp with time zone:notnull,updated_at:timestamp with time zone:notnull' && r[14] === 'FOREIGN KEY (user_id) REFERENCES auth.users(id) ON DELETE CASCADE' && r[15] === 't'), rows1[0].slice(13).join(' | '));
   check('postimage config: helper {search_path=""}, client functions also lock_timeout=3s', rows1[0][3] === '{"search_path=\\"\\""}' && rows1.slice(1).every((r) => r[3] === '{"search_path=\\"\\"",lock_timeout=3s}'), rows1.map((r) => r[3]).join(' '));
 
   const ck = psql(A, 'postgres', { file: file('scratch-test/pg17/check.sql') });
