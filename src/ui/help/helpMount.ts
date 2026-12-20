@@ -43,7 +43,7 @@ export interface HelpMountOptions {
   /** "All tips": the sheet closes first, then the scene opens the Guide with every tip. */
   onAllTips?: () => void;
   includeShards?: boolean;
-  includeBoards?: boolean;
+  boards?: readonly string[];
   allTipsLabel?: string | null;
   /** From the scene's real session state. */
   signedIn?: boolean;
@@ -117,7 +117,7 @@ export const mountHelpPopup = (options: HelpMountOptions): HelpMountHandle => {
   const popup = createHelpPopup({
     allTipsLabel: options.allTipsLabel ?? null,
     clipboard: doc.defaultView?.navigator?.clipboard ?? null,
-    includeBoards: options.includeBoards === true,
+    boards: options.boards ?? [],
     includeShards: options.includeShards === true,
     signedIn: options.signedIn === true,
     shell: shell !== undefined,

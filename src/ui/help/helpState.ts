@@ -139,7 +139,7 @@ export interface HelpFaqRow {
  * Change the policy and these two lines together (tests/ui/help-state.test.ts pins them).
  *
  * `streak-board` and `coins-board` (leaderboards live, 2026-12-20) show only while the board's server function answered
- * the capability probe (resolveHelpFaqRows includeBoards). Their answers are the SAME sentences as the note under the tab
+ * the capability probe (resolveHelpFaqRows boards). Their answers are the SAME sentences as the note under the tab
  * (legacyLeaderboardBoards.ts), pinned across both surfaces and the SQL proposal README in
  * tests/legacy-runtime/legacyLeaderboardBoardsWording.test.ts.
  */
@@ -181,14 +181,19 @@ export const HELP_FAQ_ROWS: readonly HelpFaqRow[] = Object.freeze([
   })
 ]);
 
-export const resolveHelpFaqRows = (options: { includeShards?: boolean; includeBoards?: boolean } = {}): readonly HelpFaqRow[] => (
-  options.includeShards === true && options.includeBoards === true
+/** The boards whose Help answer exists: each row is gated on its OWN board answering the probe, never on a board count. */
+export const resolveHelpFaqRows = (options: { includeShards?: boolean; boards?: readonly string[] } = {}): readonly HelpFaqRow[] => {
+  const boards = options.boards ?? [];
+  const hasStreak = boards.includes('streak');
+  const hasCoins = boards.includes('coins');
+  return options.includeShards === true && hasStreak && hasCoins
     ? HELP_FAQ_ROWS
     : HELP_FAQ_ROWS.filter((row) => (
       (row.id !== 'shards' || options.includeShards === true)
-      && ((row.id !== 'streak-board' && row.id !== 'coins-board') || options.includeBoards === true)
-    ))
-);
+      && (row.id !== 'streak-board' || hasStreak)
+      && (row.id !== 'coins-board' || hasCoins)
+    ));
+};
 
 /** "N minutes" from a wait in seconds: ceil to whole minutes, shown in hours when over 90 minutes. */
 export const formatHelpRetryWait = (retryAfterSeconds: number): string => {
@@ -396,14 +401,14 @@ export interface HelpViewModel {
 
 export const resolveHelpViewModel = (
   draft: HelpDraft,
-  options: { includeShards?: boolean; includeBoards?: boolean; allTipsLabel?: string | null; replyChannel?: HelpReplyChannel } = {}
+  options: { includeShards?: boolean; boards?: readonly string[]; allTipsLabel?: string | null; replyChannel?: HelpReplyChannel } = {}
 ): HelpViewModel => {
   const sent = draft.phase === 'sent';
   const reply = HELP_REPLY_COPY[options.replyChannel ?? HELP_REPLY_CHANNEL_LIVE];
   return {
     view: draft.view,
     title: draft.view === 'form' ? HELP_COPY.formTitle : HELP_COPY.title,
-    faqRows: resolveHelpFaqRows({ includeBoards: options.includeBoards, includeShards: options.includeShards }),
+    faqRows: resolveHelpFaqRows({ boards: options.boards, includeShards: options.includeShards }),
     allTips: typeof options.allTipsLabel === 'string' && options.allTipsLabel.length > 0
       ? { label: options.allTipsLabel, lede: HELP_COPY.allTipsLede }
       : null,

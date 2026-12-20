@@ -15489,7 +15489,7 @@ export class MenuScene extends Phaser.Scene {
     }
     const opened = this.helpLauncher.open({ gameMode: this.runGameModeId, level: this.progressionState.tracks.player.level }, {
       allTipsLabel: isLegacyFirstTimeGuideAllTipsAvailable(this) ? LEGACY_FIRST_TIME_GUIDE_LABELS.allTips : null,
-      includeBoards: this.leaderboardBoardsLab && getLegacyLeaderboardAvailableBoards().length > 1,
+      boards: this.leaderboardBoardsLab ? getLegacyLeaderboardAvailableBoards() : [],
       includeShards: (this.resolveHazardOnboarding()?.guideKinds() ?? []).includes('shard'),
       onAllTips: () => this.openLegacyGuideWithAllTips(),
       // Design batch A part 2: from the main menu Help hangs from the shared sheet shell (header back arrow, no Close) and

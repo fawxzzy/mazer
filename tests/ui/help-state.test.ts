@@ -374,9 +374,23 @@ describe('help view model', () => {
   it('the shard answer shows only while shards can appear', () => {
     expect(resolveHelpFaqRows().map((row) => row.id)).toEqual(['progress', 'sound', 'name', 'age']);
     expect(resolveHelpFaqRows({ includeShards: true }).map((row) => row.id)).toEqual(['progress', 'shards', 'sound', 'name', 'age']);
-    expect(resolveHelpFaqRows({ includeBoards: true }).map((row) => row.id)).toEqual(['progress', 'sound', 'name', 'streak-board', 'coins-board', 'age']);
-    expect(resolveHelpFaqRows({ includeBoards: true, includeShards: true })).toBe(HELP_FAQ_ROWS);
-    expect(resolveHelpViewModel(createHelpDraft(), { includeBoards: true, includeShards: true }).faqRows).toBe(HELP_FAQ_ROWS);
+    expect(resolveHelpFaqRows({ boards: ['level', 'streak', 'coins'] }).map((row) => row.id)).toEqual(['progress', 'sound', 'name', 'streak-board', 'coins-board', 'age']);
+    expect(resolveHelpFaqRows({ boards: ['streak', 'coins'], includeShards: true })).toBe(HELP_FAQ_ROWS);
+    expect(resolveHelpViewModel(createHelpDraft(), { boards: ['streak', 'coins'], includeShards: true }).faqRows).toBe(HELP_FAQ_ROWS);
+  });
+
+  it('each board answer is gated on its OWN board, never on how many boards answered', () => {
+    const ids = (boards: readonly string[]) => resolveHelpFaqRows({ boards }).map((row) => row.id);
+    const none = ['progress', 'sound', 'name', 'age'];
+    // Level + Daily answered (count 2) but neither Streak nor Coins: no board rows (the review HOLD case).
+    expect(ids(['level', 'daily'])).toEqual(none);
+    expect(ids(['level'])).toEqual(none);
+    expect(ids([])).toEqual(none);
+    expect(ids(['level', 'streak'])).toEqual(['progress', 'sound', 'name', 'streak-board', 'age']);
+    expect(ids(['level', 'daily', 'streak'])).toEqual(['progress', 'sound', 'name', 'streak-board', 'age']);
+    expect(ids(['level', 'coins'])).toEqual(['progress', 'sound', 'name', 'coins-board', 'age']);
+    expect(ids(['level', 'daily', 'streak', 'coins'])).toEqual(['progress', 'sound', 'name', 'streak-board', 'coins-board', 'age']);
+    expect(resolveHelpViewModel(createHelpDraft(), { boards: ['level', 'daily'] }).faqRows.map((row) => row.id)).toEqual(none);
   });
 
   it('"All tips" (moved from the Guide foot) shows only when the scene passes its label', () => {
