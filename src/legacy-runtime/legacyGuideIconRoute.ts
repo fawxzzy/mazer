@@ -43,13 +43,15 @@ export interface LegacyGuideIconHost {
  * The Guide coin's radius (px): the same size as the still coin the registry draws in a Guide icon, so the spinning sprite that
  * replaces it (coinPlayPresenter.addGuideSpin) sits exactly where the still coin would.
  */
-export const resolveLegacyGuideCoinIconRadius = (): number => (
-  resolveCoinIconGeometry(0, 0, resolveMechanicIconCell(LEGACY_GUIDE_SHEET_SIZES.badgeSize / 2)).radius
+export const resolveLegacyGuideCoinIconRadius = (badgeRadius: number = LEGACY_GUIDE_SHEET_SIZES.badgeSize / 2): number => (
+  resolveCoinIconGeometry(0, 0, resolveMechanicIconCell(badgeRadius)).radius
 );
 
 export interface LegacyGuideRowIconOptions {
   /** The coin face is a spinning sprite placed on top (the Guide's Coin row): draw only the tile under it, no still coin. */
   readonly coinFaceOverlaid?: boolean;
+  /** Badge radius to paint a board-thing icon at (default: the list badge, badgeSize / 2). The Guide detail preview paints it larger. */
+  readonly badgeRadius?: number;
 }
 
 /** Draws one Guide icon: registry art for board things, the scene's guide draw for the rest. */
@@ -68,7 +70,7 @@ export const drawLegacyGuideRowIcon = (
     return;
   }
   const id: MechanicIconId = mapped === 'coin' && options.coinFaceOverlaid === true ? 'tile' : mapped;
-  drawMechanicIcon(graphics, id, centerX, centerY, LEGACY_GUIDE_SHEET_SIZES.badgeSize / 2, {
+  drawMechanicIcon(graphics, id, centerX, centerY, options.badgeRadius ?? (LEGACY_GUIDE_SHEET_SIZES.badgeSize / 2), {
     accent,
     badge: icon.badge,
     env: {

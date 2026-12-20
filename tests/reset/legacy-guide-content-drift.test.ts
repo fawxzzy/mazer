@@ -570,6 +570,7 @@ describe('the scene paints exactly what the guide data declares', () => {
     expect(guide).toContain('paintGuideGlossarySheet(this, model, ');
     expect(painter).toContain('row.heading,');
     expect(painter).toContain('row.text,');
+    expect(painter).toContain('host.addLegacySheetWrappedText(row.text,');
     expect(MENU_SCENE).not.toContain(buildLegacyGuideKeyboardLine());
   });
 
@@ -671,12 +672,16 @@ describe('guide glossary copy (Guide option C, 2026-11-23)', () => {
     expect(play.length).toBeLessThanOrEqual(90);
   });
 
-  test(`the glossary grid is four tiles across: ${LEGACY_GUIDE_ROWS.length} rows fill ${Math.ceil(LEGACY_GUIDE_ROWS.length / 4)} lines, all ${LEGACY_GUIDE_ROWS.length + LEGACY_GUIDE_HAZARD_ROWS.length} (hazards on) fill ${Math.ceil((LEGACY_GUIDE_ROWS.length + LEGACY_GUIDE_HAZARD_ROWS.length) / 4)}`, async () => {
+  test('the Guide is a list of topics: one row per topic opens a detail view, the heading is the row heading, the detail copy is the row text', async () => {
     const painter = await import('../../src/legacy-runtime/legacyGuideGlossaryPainter');
-    expect(painter.GUIDE_GLOSSARY_COLUMNS).toBe(4);
-    const line = painter.GUIDE_GLOSSARY_TILE_HEIGHT + painter.GUIDE_GLOSSARY_TILE_GAP;
-    expect(painter.resolveGuideGlossaryGridHeight(LEGACY_GUIDE_ROWS.length) + painter.GUIDE_GLOSSARY_TILE_GAP).toBe(Math.ceil(LEGACY_GUIDE_ROWS.length / 4) * line);
-    expect(painter.resolveGuideGlossaryGridHeight(LEGACY_GUIDE_ROWS.length + LEGACY_GUIDE_HAZARD_ROWS.length) + painter.GUIDE_GLOSSARY_TILE_GAP).toBe(Math.ceil((LEGACY_GUIDE_ROWS.length + LEGACY_GUIDE_HAZARD_ROWS.length) / 4) * line);
+    const nav = await import('../../src/legacy-runtime/legacyGuideNavigation');
+    expect(nav.LEGACY_GUIDE_LIST_ROW.height).toBeGreaterThanOrEqual(44);
+    const ids = [...LEGACY_GUIDE_ROWS, ...LEGACY_GUIDE_HAZARD_ROWS].map((r) => r.id);
+    expect(nav.resolveLegacyGuideView(ids, null)).toEqual({ kind: 'list' });
+    for (const id of ids) expect(nav.resolveLegacyGuideView(ids, id)).toEqual({ kind: 'detail', rowId: id });
+    expect(nav.resolveLegacyGuideView(ids, 'gone')).toEqual({ kind: 'list' });
+    expect(typeof painter.stepGuideGlossaryBack).toBe('function');
+    expect(typeof painter.resetGuideGlossarySelection).toBe('function');
   });
 });
 

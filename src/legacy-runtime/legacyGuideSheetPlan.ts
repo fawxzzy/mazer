@@ -69,6 +69,8 @@ export interface LegacyGuideSheetPlanInput {
   width: number;
   /** The header Menu button's frame (the main-menu Guide): the card hangs under it, the back arrow is the exit, no `Got it` footer. */
   headerControl?: LegacySheetShellRect;
+  /** The title text: the list shows "How to play", a detail view shows its topic's heading. Default: the Guide title. */
+  titleText?: string;
 }
 
 export interface LegacyGuideSheetPlan {
@@ -94,7 +96,7 @@ export interface LegacyGuideSheetPlan {
   maxScrollOffset: number;
   panel: LegacyOverlayPanelLayout;
   scrollable: boolean;
-  title: { centerX: number; centerY: number; fontSize: number; text: typeof LEGACY_GUIDE_TITLE };
+  title: { centerX: number; centerY: number; fontSize: number; text: string };
 }
 
 const rectOf = (left: number, top: number, width: number, height: number): LegacySettingsRect => ({
@@ -156,7 +158,7 @@ export const buildLegacyGuideSheetPlan = (input: LegacyGuideSheetPlanInput): Leg
       centerX: panel.centerX,
       centerY: cardTop + cardPadding + Math.round(titleHeight / 2),
       fontSize: compact ? s.titleFontSizeCompact : s.titleFontSizeRegular,
-      text: LEGACY_GUIDE_TITLE
+      text: input.titleText ?? LEGACY_GUIDE_TITLE
     }
   };
 };
