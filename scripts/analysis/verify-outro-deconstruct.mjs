@@ -147,7 +147,7 @@ const runViewport = async (browser, baseUrl, viewport, evidenceDir) => {
   page.on('pageerror', (error) => pageErrors.push(String(error)));
   page.on('console', (message) => { if (message.type() === 'error') { pageErrors.push(message.text()); } });
 
-  const url = `${baseUrl}/?runtimeDiagnostics=1&authFixture=authenticated`;
+  const url = `${baseUrl}/?runtimeDiagnostics=1&authFixture=authenticated&level1=today&lab=off`;
   await page.goto(url, { waitUntil: 'load', timeout: 60_000 });
   await page.evaluate(() => { try { localStorage.clear(); } catch { /* ignore */ } });
   await page.goto(url, { waitUntil: 'load', timeout: 60_000 });
