@@ -55,6 +55,8 @@ describe('streak badge slot: the empty top-left header slot, level with the gear
 describe('streak copy', () => {
   test('screen reader labels', () => {
     expect(buildStreakLabel(0)).toBe('Play streak broken');
+    expect(buildStreakLabel(0, true)).toBe('No play streak yet. Finish a level to start one');
+    expect(buildStreakLabel(3, true)).toBe('Play streak 3 days');
     expect(buildStreakLabel(1)).toBe('Play streak 1 day');
     expect(buildStreakLabel(7)).toBe('Play streak 7 days');
     expect(buildStreakLabel(Number.NaN)).toBe('Play streak broken');

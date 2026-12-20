@@ -5,8 +5,8 @@
  *
  * Two sources, never mixed:
  *  - `live` (the build default): the signed-in account's REAL server state (legacyStreakSync.ts). No answer yet, a guest,
- *    Level Preview, a stopped sync (the functions are missing, an account mismatch) or an account that has never
- *    finished a level = no badge. A finished level records today's play (notePlayCompleted). The claim tap calls the
+ *    Level Preview or a stopped sync (the functions are missing, an account mismatch) = no badge. An account that has
+ *    never finished a level shows the grey day-0 badge ("0", pick R20 A, owner bug 2026-12-20). A finished level records today's play (notePlayCompleted). The claim tap calls the
  *    server and shows its answer. Pay out on tap (Zac 2026-12-19): a `claimed` / `already_claimed` answer pulls the
  *    account coin balance right away (legacyStreakCoinPayout.ts). The server adds the claimed coins to that balance once
  *    the payout SQL is applied; the client never adds them itself (no double count).
@@ -47,6 +47,8 @@ export interface StreakBadgePresenterOptions {
 
 interface StreakBadgeView {
   readonly day: number;
+  /** The server says this account has never finished a level (best streak 0): day 0, grey. */
+  readonly neverStarted: boolean;
   readonly claimReady: boolean;
   readonly claimCoins: number;
 }
@@ -160,12 +162,14 @@ export class StreakBadgePresenter {
   }
 
   private view(): StreakBadgeView | null {
-    if (!this.live) return { claimCoins: STREAK_CLAIM_COINS, claimReady: this.sampleClaimReady, day: this.lab.day };
+    if (!this.live) return { claimCoins: STREAK_CLAIM_COINS, claimReady: this.sampleClaimReady, day: this.lab.day, neverStarted: false };
     const sync = this.sync;
     const state = sync?.stoppedBy === null ? sync.state : null;
-    // No server answer, or an account that has never finished a level: nothing to show (never a made-up streak).
-    if (!sync || !state || state.bestStreak <= 0) return null;
-    return { claimCoins: state.claimCoins, claimReady: state.claimable && !sync.claiming, day: state.currentStreak };
+    // Only "no server answer yet" (or a stopped sync) hides the badge: never a made-up streak. An answer of 0 / 0 is a real
+    // answer and shows the grey day-0 badge (owner bug 2026-12-20: the old best-streak > 0 gate hid it from every account
+    // that had not yet finished a level, so a player could not tell the streak existed).
+    if (!sync || !state) return null;
+    return { claimCoins: state.claimCoins, claimReady: state.claimable && !sync.claiming, day: state.currentStreak, neverStarted: state.bestStreak === 0 };
   }
 
   private props(header: StreakBadgeHeaderInput, view: StreakBadgeView): StreakBadgeProps {
@@ -173,6 +177,7 @@ export class StreakBadgePresenter {
       claimCoins: view.claimCoins,
       claimReady: view.claimReady,
       day: view.day,
+      neverStarted: view.neverStarted,
       onClaim: () => this.claim(),
       slot: resolveStreakBadgeSlot(header)
     };

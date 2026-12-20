@@ -20,8 +20,10 @@ export interface StreakBadgeSlot {
 }
 
 export interface StreakBadgeProps {
-  /** Streak day count (0 = broken). */
+  /** Streak day count (0 = broken, or never started: see `neverStarted`). */
   readonly day: number;
+  /** Day 0 of an account that has never finished a level (R20 A, the grey "0" badge). Only changes the screen reader label. */
+  readonly neverStarted?: boolean;
   /** A daily coin is waiting: the claim coin shows. */
   readonly claimReady: boolean;
   readonly claimCoins: number;
@@ -78,7 +80,7 @@ export const mountStreakBadge = (initial: StreakBadgeProps, ownerDocument: Docum
     const tier = tierOfStreak(day);
     root.className = `${STREAK_BADGE_CLASS} mzs-t${tier}${fit === 'full' ? '' : ` is-fit-${fit}`}`;
     root.setAttribute('style', `left:${Math.round(props.slot.left)}px;top:${Math.round(props.slot.top)}px;height:${Math.round(props.slot.height)}px;${visible ? '' : 'visibility:hidden;'}${buildStreakColourVars(tier)}`);
-    root.setAttribute('aria-label', buildStreakLabel(day));
+    root.setAttribute('aria-label', buildStreakLabel(day, props.neverStarted === true));
     const body = ownerDocument.createElement('div');
     body.innerHTML = buildStreakBadgeMarkup({ claimCoins: props.claimCoins, claimReady: props.claimReady, day, uid });
     root.replaceChildren(...Array.from(body.childNodes), live);

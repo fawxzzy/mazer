@@ -259,14 +259,57 @@ describe('StreakBadgePresenter (live, server state only)', () => {
     }
   });
 
-  test('an account that never finished a level shows nothing (never a made-up streak)', async () => {
+  test('an account that never finished a level shows the grey day-0 badge (R20 A; owner bug 2026-12-20)', async () => {
     const f = fakeBadge();
     const { sync } = liveSync([{ data: state({ bestStreak: 0, claimable: false, currentStreak: 0, lastPlayDay: null, playedToday: false }), error: null }]);
     const presenter = new StreakBadgePresenter(LIVE, { loadBadge: f.loadBadge, resolveSync: () => sync });
     presenter.frame({ account: signedIn, header: HEADER, visible: true });
     await flush();
     presenter.frame({ account: signedIn, header: HEADER, visible: true });
-    expect(f.loadBadge).not.toHaveBeenCalled();
+    await flush();
+    expect(f.loadBadge).toHaveBeenCalled();
+    expect(f.mounted[0]).toMatchObject({ claimReady: false, day: 0, neverStarted: true });
+  });
+
+  test('regression for the pattern: an empty-but-valid server answer (0 / 0) is shown; only no answer or a stopped sync hides', async () => {
+    // Before the answer arrives: nothing (never a made-up streak).
+    const early = fakeBadge();
+    const pending = liveSync([{ data: state({ bestStreak: 0, claimable: false, currentStreak: 0, lastPlayDay: null, playedToday: false }), error: null }]);
+    const first = new StreakBadgePresenter(LIVE, { loadBadge: early.loadBadge, resolveSync: () => pending.sync });
+    first.frame({ account: signedIn, header: HEADER, visible: true });
+    expect(early.loadBadge).not.toHaveBeenCalled();
+    expect(first.describe().shown).toBe(false);
+
+    // A stopped sync (missing function) stays hidden, with or without a best streak.
+    const stopped = fakeBadge();
+    const gone = liveSync([]);
+    const second = new StreakBadgePresenter(LIVE, { loadBadge: stopped.loadBadge, resolveSync: () => gone.sync });
+    for (let i = 0; i < 3; i += 1) {
+      second.frame({ account: signedIn, header: HEADER, visible: true });
+      await flush();
+    }
+    expect(stopped.loadBadge).not.toHaveBeenCalled();
+
+    // A server error that is retried (not a real answer) shows nothing.
+    const errored = fakeBadge();
+    const bad = liveSync([{ data: null, error: { code: '500', message: 'Failed to fetch' } }]);
+    const third = new StreakBadgePresenter(LIVE, { loadBadge: errored.loadBadge, resolveSync: () => bad.sync });
+    third.frame({ account: signedIn, header: HEADER, visible: true });
+    await flush();
+    third.frame({ account: signedIn, header: HEADER, visible: true });
+    await flush();
+    expect(errored.loadBadge).not.toHaveBeenCalled();
+  });
+
+  test('a broken streak (best above 0, current 0) is day 0 but not "never started"', async () => {
+    const f = fakeBadge();
+    const { sync } = liveSync([{ data: state({ bestStreak: 5, claimable: false, currentStreak: 0, lastPlayDay: '2026-12-10', playedToday: false }), error: null }]);
+    const presenter = new StreakBadgePresenter(LIVE, { loadBadge: f.loadBadge, resolveSync: () => sync });
+    presenter.frame({ account: signedIn, header: HEADER, visible: true });
+    await flush();
+    presenter.frame({ account: signedIn, header: HEADER, visible: true });
+    await flush();
+    expect(f.mounted[0]).toMatchObject({ day: 0, neverStarted: false });
   });
 
   test('a finished level records the play; sample mode never calls anything', async () => {
