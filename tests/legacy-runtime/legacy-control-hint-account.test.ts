@@ -341,7 +341,7 @@ describe('the presenter reads the account record', () => {
     const listeners = new Map<string, (event: unknown) => void>();
     let tick: () => void = () => undefined;
     const win = {
-      location: { search: '' },
+      location: { search: '?level1=today' }, // text hint under test; Level 1 redo C (default) swaps it for the wordless guide
       localStorage: {
         getItem: (key: string) => stored.get(key) ?? null,
         setItem: (key: string, value: string) => { stored.set(key, value); },
