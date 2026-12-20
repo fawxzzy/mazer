@@ -1,6 +1,6 @@
 /**
- * Level 1 redo presenter, option C (Zac's pick 2026-12-18): with `?level1=bend` (or a build default flipped to it) the
- * wordless guide replaces the text hint; without the flag nothing changes (the build default is still today). Account rule: the "seen" mark is the account control-hint record (both input classes) and the
+ * Level 1 redo presenter, option C (Zac's pick 2026-12-18): the wordless guide replaces the
+ * text hint by default (build default flipped to the pick on 2026-12-20, Zac R4); `?level1=today` brings the text hint back. Account rule: the "seen" mark is the account control-hint record (both input classes) and the
  * guide never writes a device key; with no record it is an in-memory mark for the page only.
  */
 import { afterEach, describe, expect, it, vi } from 'vitest';
@@ -126,13 +126,21 @@ describe('the wordless guide replaces the text hint only behind the flag', () =>
     expect(page.layer()).toBeUndefined();
   });
 
-  it('no flag, an unknown one, or a removed lab value: the text hint path, no guide layer', () => {
-    for (const search of ['', '?level1=nope', '?level1=today', '?level1=guide', '?level1=fork']) {
+  it('no flag, an unknown one, or a removed lab value: the guide (the build default is the pick)', () => {
+    for (const search of ['', '?level1=nope', '?level1=guide', '?level1=fork']) {
       const page = makePage(search);
       page.settle();
-      expect(page.layer()).toBeUndefined();
+      expect(page.layer()).toBeDefined();
+      expect(page.hint()).toBeUndefined();
       page.dispose();
     }
+  });
+
+  it('?level1=today: the old text hint path, no guide layer', () => {
+    const page = makePage('?level1=today');
+    page.settle();
+    expect(page.layer()).toBeUndefined();
+    page.dispose();
   });
 
   it('turns each chevron towards the next tile (horizontal route: all point right)', () => {
@@ -218,6 +226,37 @@ describe('seen = the account record, never a device key', () => {
     page.tick();
     page.tick();
     expect(page.layer()?.children.length ?? 0).toBe(0);
+  });
+});
+
+describe('migration safety with the default on (no flag in the URL)', () => {
+  it('a player who already saw the old hint (account marker set) gets no guide on level 1', () => {
+    const { seen } = setRecord();
+    seen.add('touch');
+    const page = makePage('');
+    page.settle();
+    expect(page.layer()).toBeUndefined();
+    expect(page.hint()).toBeUndefined();
+    expect(page.writes).toEqual([]);
+  });
+
+  it('a player past level 1 (saved progress) gets no guide on any later level', () => {
+    setRecord();
+    for (const level of ['2', '3', '17', '600']) {
+      const page = makePage('');
+      page.scene.progressionState.tracks.player.level = level;
+      page.settle();
+      expect(page.layer()).toBeUndefined();
+      page.dispose();
+    }
+  });
+
+  it('a brand-new player (no marker, level 1) gets the guide and nothing is written to the device', () => {
+    setRecord();
+    const page = makePage('');
+    page.settle();
+    expect(page.layer()).toBeDefined();
+    expect(page.writes).toEqual([]);
   });
 });
 

@@ -1,4 +1,6 @@
-// Browser-tab tutorial, look B "Guided + card" (Zac's pick 2026-12-18), LAB ONLY. Build default OFF: players see no change.
+// Browser-tab tutorial, look B "Guided + card" (Zac's pick 2026-12-18). Build default ON since 2026-12-20 (his pick R3):
+// a first-time browser-tab visitor plays it. The installed app and a device that already holds saved progress never see
+// it; `?lab=off` turns it off (remembered), `?lab=tutorial` turns it on and replays it.
 //
 // What it does when on: a browser-tab visitor (not the installed app) plays ONE tutorial maze before the Install screen.
 // A ghost finger shows the swipe; on the star a card says "Star reached / That is Mazer." with three reasons and ONE
@@ -7,9 +9,11 @@
 // still never holds a Mazer session and nothing is written to the account or the device. The level never advances: the
 // scene holds the player on the star (legacyBrowserTutorialHold.ts) and the gate takes over.
 //
-// Ways in (all lab, none player-visible):
-//  - URL: `?lab=tutorial` turns the lab on, remembers it in localStorage (`mazer.lab.tutorial.v1`) and replays the
-//    tutorial on this load; `?lab=off` clears it (same switch word as the other labs).
+// Switches:
+//  - Default: ON, unless this device holds saved progress (TUTORIAL_SAVED_PROGRESS_KEY: a returning player).
+//  - URL: `?lab=tutorial` turns it on, remembers '1' in localStorage (`mazer.lab.tutorial.v1`) and replays the
+//    tutorial on this load; `?lab=off` remembers '0' (off; same switch word as the other labs). A stored value beats
+//    the default either way.
 //  - Phone, no URL typing: tap the app icon on the Install screen TUTORIAL_LAB_UNLOCK_TAPS times within
 //    TUTORIAL_LAB_UNLOCK_WINDOW_MS. That turns the lab on and reloads into the tutorial.
 //  - Once per tab: after the clear, `mazer.tutorial.tab-done.v1` in sessionStorage sends a reload straight to the gate.
@@ -23,6 +27,15 @@ export const TUTORIAL_LAB_QUERY_PARAM = 'lab';
 export const TUTORIAL_LAB_QUERY_ON = 'tutorial';
 export const TUTORIAL_LAB_QUERY_OFF = 'off';
 export const TUTORIAL_LAB_STORAGE_KEY = 'mazer.lab.tutorial.v1';
+/** The build default: ON (Zac's pick R3, 2026-12-20). `?lab=off` still turns it off for this browser. */
+export const TUTORIAL_BUILD_DEFAULT_ON = true;
+/**
+ * The key an existing player's device holds (legacyProgression.ts LEGACY_PROGRESSION_STORAGE_KEY). A browser tab never
+ * writes it (the tutorial runs in the in-memory sandbox), so finding it means a returning player (for example an
+ * installed copy that shares this browser's storage): the default never shows them the tutorial. A literal so this
+ * module stays pure; a test pins it to the real key.
+ */
+export const TUTORIAL_SAVED_PROGRESS_KEY = 'mazer.progression.v1';
 export const TUTORIAL_TAB_DONE_KEY = 'mazer.tutorial.tab-done.v1';
 export const TUTORIAL_LAB_UNLOCK_TAPS = 7;
 export const TUTORIAL_LAB_UNLOCK_WINDOW_MS = 4_000;
@@ -95,13 +108,18 @@ export interface TutorialLabResolveOptions {
   readonly session?: TutorialStorage | null;
 }
 
-/** Off unless the URL or the stored switch says on. `?lab=tutorial` also clears this tab's done mark (replay). */
+/**
+ * On unless the URL or the stored switch says off. With nothing stored the build default applies, and saved progress on
+ * this device turns that default off. `?lab=tutorial` also clears this tab's done mark (replay).
+ */
 export const resolveTutorialLabState = (options: TutorialLabResolveOptions = {}): TutorialLabState => {
   const params = toParams(options.search);
   const labs = params.getAll(TUTORIAL_LAB_QUERY_PARAM);
-  let enabled = safeGet(options.storage, TUTORIAL_LAB_STORAGE_KEY) === '1';
+  const stored = safeGet(options.storage, TUTORIAL_LAB_STORAGE_KEY);
+  const returningPlayer = safeGet(options.storage, TUTORIAL_SAVED_PROGRESS_KEY) !== null;
+  let enabled = stored === '1' || (stored !== '0' && TUTORIAL_BUILD_DEFAULT_ON && !returningPlayer);
   if (labs.includes(TUTORIAL_LAB_QUERY_OFF)) {
-    safeSet(options.storage, TUTORIAL_LAB_STORAGE_KEY, null);
+    safeSet(options.storage, TUTORIAL_LAB_STORAGE_KEY, '0');
     enabled = false;
   } else if (labs.includes(TUTORIAL_LAB_QUERY_ON)) {
     safeSet(options.storage, TUTORIAL_LAB_STORAGE_KEY, '1');

@@ -139,7 +139,8 @@ describe('legacy control hint (MAZER-FLOW-001)', () => {
       const listeners = new Map<string, (event: unknown) => void>();
       let tick: () => void = () => undefined;
       const win = {
-        location: { search },
+        // Level 1 redo C is the default (2026-12-20) and replaces this text hint with the wordless guide; pin the old text hint.
+        location: { search: `${search}${search ? '&' : '?'}level1=today` },
         localStorage,
         document: {
           body: { append: (node: { id: string; remove: () => void }) => { body.push(node); } },
@@ -229,7 +230,7 @@ describe('legacy control hint (MAZER-FLOW-001)', () => {
       let tick: () => void = () => undefined;
       let now = 0;
       const win = {
-        location: { search: '?lab=firsttime' },
+        location: { search: '?lab=firsttime&level1=today' },
         localStorage: { getItem: (k: string) => stored.get(k) ?? null, setItem: (k: string, v: string) => { stored.set(k, v); }, removeItem: (k: string) => { stored.delete(k); } },
         document: { body: { append: () => undefined }, createElement: () => ({ style: {}, setAttribute: () => undefined, append: () => undefined }) },
         navigator: { maxTouchPoints: 0, userAgent: 'test' },

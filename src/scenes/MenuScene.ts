@@ -8506,7 +8506,7 @@ export class MenuScene extends Phaser.Scene {
 
     // A locked end star (H8 shards not all taken) is a plain tile: standing on it does not finish the level.
     if (nextStep.reachedGoal && this.shards?.goalLocked !== true) {
-      // Browser-tab tutorial lab (default off): the star hands over to Install; no cycle record, no next maze.
+      // Browser-tab tutorial (default on): the star hands over to Install; no cycle record, no next maze.
       if (holdBrowserTutorialAtGoal()) {
         this.boardDynamicDirty = true;
         this.playLegacySoundEffect('goal');
@@ -12694,7 +12694,7 @@ export class MenuScene extends Phaser.Scene {
       context,
       height: this.layout.height,
       safeArea: readMazerViewportGeometry().safeArea,
-      levelPreview: context === 'pause' && this.levelPreviewLevel !== null
+      levelPreview: context === 'pause' && this.levelPreviewLevel !== null && !isBrowserTutorialActive()
         ? {
           checkpoints: LEGACY_LEVEL_PREVIEW_CHECKPOINTS,
           level: Number(this.progressionState.tracks.player.level),

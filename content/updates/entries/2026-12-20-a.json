@@ -1,11 +1,11 @@
 {
   "id": "2026-12-20-a",
   "releasedOn": "2026-12-20",
-  "headline": "The Guide is easier to browse",
+  "headline": "A friendlier first maze",
   "lines": [
-    "How to play is now a list of topics. Tap one to open it.",
-    "Each topic shows the real icon, big and glowing, with a short note.",
-    "Use the back arrow to return to the list."
+    "New players now learn by playing: Level 1 has a bend and a light that shows the way.",
+    "Visitors in a browser tab get one short practice maze before the Install screen.",
+    "Your saved progress is unchanged."
   ],
   "notable": false
 }

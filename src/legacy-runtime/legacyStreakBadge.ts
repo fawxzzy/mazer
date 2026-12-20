@@ -104,10 +104,10 @@ export const resolveStreakBadgeSlot = (input: StreakBadgeHeaderInput): StreakBad
   };
 };
 
-/** Screen reader label of the symbol. */
-export const buildStreakLabel = (day: number): string => {
+/** Screen reader label of the symbol. `neverStarted`: the account has not finished a level yet (day 0, not a broken streak). */
+export const buildStreakLabel = (day: number, neverStarted = false): string => {
   const d = Math.max(0, Math.trunc(Number.isFinite(day) ? day : 0));
-  if (d <= 0) return 'Play streak broken';
+  if (d <= 0) return neverStarted ? 'No play streak yet. Finish a level to start one' : 'Play streak broken';
   return `Play streak ${d} ${d === 1 ? 'day' : 'days'}`;
 };
 
