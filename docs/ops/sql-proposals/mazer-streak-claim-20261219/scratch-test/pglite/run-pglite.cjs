@@ -6,7 +6,7 @@
 // rollback.sql -> a clean re-apply -> md5 of the stored body vs the file body.
 // KNOWN DIFFERENCE from a PG17 run: pglite's session user is a SUPERUSER, so `postgres` is not the least-privileged runner
 // the live one is; `set role authenticated|anon` still bites, the ACL assertions read the catalog. A PG17 scratch-pg.mjs
-// pair run (non-superuser runner, locks) has NOT been done for this proposal yet.
+// pair run (non-superuser runner, locks) HAS been done: see ../pg17/run-pg17-pair.txt and ../pg17/run-pg17-extra.txt.
 const { createRequire } = require('node:module');
 const { readFileSync } = require('node:fs');
 const { resolve, join } = require('node:path');

@@ -45,7 +45,7 @@ changes. The read shows `currentStreak` 0 when a full day was missed (no write).
 | `apply.sql` | The change (one transaction, preflight refuses if anything exists, postcondition aborts on unexpected access) |
 | `rollback.sql` | Drops the four functions; drops the table only when empty, else keeps it and raises `MAZER_STREAK_ROLLBACK_KEPT_TABLE` |
 | `preimage-absence.sql` | Read-only, right before the apply (expected values in its header) |
-| `postimage-readback.sql` | Read-only, after the apply; four `body_md5` values must equal the md5s below, plus a one-row shape check (columns, cascade FK, schema USAGE) |
+| `postimage-readback.sql` | Read-only, after the apply, ONE wrapper-safe statement (no danger word in any literal; table ACL read with `aclexplode`): four rows, each with `body_md5` (must equal the md5s below), privileges, columns, cascade FK and schema USAGE. Checked in CI by `tests/core/db-scratch/proposal-readbacks-wrapper-safe.test.mjs` |
 | `readback-after-rollback.sql` | Read-only, after a rollback |
 | `scratch-test/pg17/*.sql` | Stubs, seed and `check.sql` (10 checks), psql-compatible |
 | `scratch-test/pglite/run-pglite.cjs` + `run-pglite.txt` | In-memory run and its transcript |
@@ -82,5 +82,5 @@ once they are wired to a balance or to the boards Coins total.
 
 1. Fresh live preimage pack plus `preimage-absence.sql` (all expected values in its header).
 2. Run `apply.sql` through the wrapper in a low-traffic window after a waiting-locks read.
-3. `postimage-readback.sql`; compare the four md5 values with this README. Any difference: stop and report.
+3. `postimage-readback.sql` (one statement, four rows, passes the wrapper's read-only screen); compare the four `body_md5` values with this README and the other columns with the header expectation. Any difference: stop and report.
 4. Keep `rollback.sql` and `readback-after-rollback.sql` ready. Rollback never deletes player rows.

@@ -1,0 +1,5 @@
+- WHAT changed: `mazer-streak-claim-20261219/postimage-readback.sql` is now ONE wrapper-safe statement (four rows; privileges via `aclexplode`; columns, cascade FK and schema USAGE as columns). New CI test `tests/core/db-scratch/proposal-readbacks-wrapper-safe.test.mjs` runs `sql-screen.mjs` over every proposal preimage/postimage/readback file. PG17 extra run redone against the new file hash.
+- WHY it changed: independent review HOLD: the old file spelled insert/update/delete/truncate inside string literals (the read-only wrapper refuses it) and was two statements (the wrapper returns only the last statement's rows).
+- Rule: every proposal read-only file must pass `screenReadOnly` and be exactly one statement; a new file may not join the KNOWN_UNSAFE list.
+- Evidence: PG17.9 scratch run `scratch-test/pg17/run-pg17-extra.txt` ALL PASS; the new test; apply.sql and rollback.sql hashes unchanged (b315e9a5 / 12090c0e).
+- Status: docs and test only; no database access; first scan also listed three older files as unsafe (follow-up, in KNOWN_UNSAFE).
