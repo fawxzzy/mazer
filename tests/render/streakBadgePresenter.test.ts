@@ -2,7 +2,9 @@ import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { describe, expect, test, vi } from 'vitest';
 import { setLegacyAccountSyncTransportFactoryForTests } from '../../src/legacy-runtime/legacyAccountSync';
+import { findLegacyCoinAccountSync, getLegacyCoinAccountSync, resetLegacyCoinAccountSyncsForTests } from '../../src/legacy-runtime/legacyCoinSync';
 import {
+  LEGACY_COIN_STATE_RPC,
   LEGACY_STREAK_CLAIM_RPC,
   LEGACY_STREAK_PLAY_RPC,
   LEGACY_STREAK_STATE_RPC,
@@ -121,7 +123,7 @@ describe('StreakBadgePresenter (live, server state only)', () => {
     expect(f.mounted[0]).toMatchObject({ claimCoins: 3, claimReady: true, day: 6 });
   });
 
-  test('claim tap calls the server once and shows its answer (claimed, no coin)', async () => {
+  test('claim tap calls the server once and shows its answer (claimed, the badge coin goes)', async () => {
     const f = fakeBadge();
     const { names, sync } = liveSync([
       { data: state(), error: null },
@@ -140,6 +142,76 @@ describe('StreakBadgePresenter (live, server state only)', () => {
     presenter.frame({ account: signedIn, header: HEADER, visible: true });
     expect(names).toEqual([LEGACY_STREAK_STATE_RPC, LEGACY_STREAK_CLAIM_RPC]);
     expect(presenter.describe()).toMatchObject({ claimReady: false, claims: 1, day: 6, lastClaim: 'claimed', mode: 'live' });
+  });
+
+  test('pay out on tap: every claim answer goes to pullCoins once, for the account that tapped', async () => {
+    const f = fakeBadge();
+    const { sync } = liveSync([
+      { data: state(), error: null },
+      { data: { ...state(), claimable: false, claimedCoinsTotal: 3, lastClaimDay: '2026-12-19', status: 'claimed' }, error: null }
+    ]);
+    const pullCoins = vi.fn(async () => true);
+    const presenter = new StreakBadgePresenter(LIVE, { loadBadge: f.loadBadge, pullCoins, resolveSync: () => sync });
+    presenter.frame({ account: signedIn, header: HEADER, visible: true });
+    await flush();
+    presenter.frame({ account: signedIn, header: HEADER, visible: true });
+    await flush();
+    expect(pullCoins).not.toHaveBeenCalled();
+    f.mounted[0]!.onClaim?.();
+    f.mounted[0]!.onClaim?.();
+    await flush();
+    expect(pullCoins).toHaveBeenCalledTimes(1);
+    expect(pullCoins).toHaveBeenCalledWith(USER, 'claimed');
+  });
+
+  test('pay out on tap, real wiring: claimed pulls the page coin sync once; a failed claim pulls nothing', async () => {
+    const coinCalls: string[] = [];
+    const coinTransport: LegacyAccountSyncTransport = {
+      rpc: async (name) => { coinCalls.push(name); return { data: { balance: 13, levels: {} }, error: null }; }
+    };
+    getLegacyCoinAccountSync(USER, null, () => coinTransport);
+    try {
+      const claimed = liveSync([
+        { data: state(), error: null },
+        { data: { ...state(), claimable: false, claimedCoinsTotal: 3, lastClaimDay: '2026-12-19', status: 'claimed' }, error: null }
+      ]);
+      const f = fakeBadge();
+      const presenter = new StreakBadgePresenter(LIVE, { loadBadge: f.loadBadge, resolveSync: () => claimed.sync });
+      presenter.frame({ account: signedIn, header: HEADER, visible: true });
+      await flush();
+      presenter.frame({ account: signedIn, header: HEADER, visible: true });
+      await flush();
+      f.mounted[0]!.onClaim?.();
+      await flush();
+      expect(coinCalls).toEqual([LEGACY_COIN_STATE_RPC]);
+      expect(findLegacyCoinAccountSync(USER)?.record().server?.balance).toBe(13);
+
+      coinCalls.length = 0;
+      const failed = liveSync([{ data: state(), error: null }, { data: null, error: { code: '500', message: 'Failed to fetch' } }]);
+      const g = fakeBadge();
+      const second = new StreakBadgePresenter(LIVE, { loadBadge: g.loadBadge, resolveSync: () => failed.sync });
+      second.frame({ account: signedIn, header: HEADER, visible: true });
+      await flush();
+      second.frame({ account: signedIn, header: HEADER, visible: true });
+      await flush();
+      g.mounted[0]!.onClaim?.();
+      await flush();
+      expect(second.describe().lastClaim).toBe('failed');
+      expect(coinCalls).toEqual([]);
+    } finally {
+      resetLegacyCoinAccountSyncsForTests();
+    }
+  });
+
+  test('sample mode never pulls coins', async () => {
+    const f = fakeBadge();
+    const pullCoins = vi.fn(async () => true);
+    const presenter = new StreakBadgePresenter({ claimReady: true, day: 7, mode: 'sample' }, { loadBadge: f.loadBadge, pullCoins });
+    presenter.frame({ header: HEADER, visible: true });
+    await flush();
+    f.mounted[0]!.onClaim?.();
+    await flush();
+    expect(pullCoins).not.toHaveBeenCalled();
   });
 
   test('already claimed today: the badge shows the day with no coin', async () => {

@@ -15,8 +15,9 @@
  *  - One call at a time, in order, so an older answer can never land after a newer one. Within one server day an answer
  *    never lowers the streak, the best streak or the claimed total, and never turns a play or a claim back.
  *  - The claim is a tap: it is never retried on its own, and never sent while the state says nothing is claimable.
- *  - The claim pays NO spendable coins: the server records them on the streak row only (README decision 3). Nothing here
- *    touches the coin store.
+ *  - Pay out on tap (Zac 2026-12-19, replaces README decision 3): the server adds the claimed coins to the spendable
+ *    balance (mazer_coin_state_v1 / sync_v1 `balance` includes claimed_coins_total once the payout SQL is applied). Nothing
+ *    here touches the coin store; the badge presenter asks legacyStreakCoinPayout.ts to pull the balance after a claim.
  */
 import {
   LEGACY_STREAK_CLAIM_RPC,

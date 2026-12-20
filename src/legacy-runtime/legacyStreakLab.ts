@@ -17,7 +17,9 @@
 // fake streak. `?lab=off` clears the switch. Other labs ride the same URL as repeated `lab` params. Sample params are
 // per-load only (never stored).
 //
-// The claim pays NO spendable coins in any mode: the server records them on the streak row only (README decision 3).
+// Coins: a sample claim pays nothing. A live claim is paid by the server into the spendable balance once the payout SQL is
+// applied (Zac 2026-12-19 "Pay out on tap", replaces README decision 3); the client only pulls the balance after the claim
+// (legacyStreakCoinPayout.ts) and never adds the coins itself.
 //
 // Pure: no Phaser, no DOM globals. Every storage access is inside try/catch.
 

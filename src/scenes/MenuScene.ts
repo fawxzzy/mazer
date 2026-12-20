@@ -2065,7 +2065,7 @@ export class MenuScene extends Phaser.Scene {
   // Share result card (picks 1C + 2D 2026-12-19, always on): the last clear, the pause row and the every-10th chip.
   private shareResult: ShareResultPresenter | null = null;
   // Play streak badge (default on, legacyStreakLab.ts): the signed-in account's server streak; sample data only on
-  // `?lab=streak&streakDay=N` demo links; `?lab=off` = none. The claim pays no spendable coins.
+  // `?lab=streak&streakDay=N` demo links; `?lab=off` = none. A live claim pulls the coin balance (server pays, no local +N).
   private streakBadge: StreakBadgePresenter | null = null;
   private hazardGateImage: Phaser.GameObjects.Image | null = null;
   private hazardGateTextureKey: string | null = null;

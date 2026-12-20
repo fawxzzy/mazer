@@ -467,6 +467,9 @@ export const getLegacyCoinAccountSync = (
   return sync;
 };
 
+/** The account's coin sync when one already runs on this page, else null. Never creates one (no storage, no transport). */
+export const findLegacyCoinAccountSync = (userId: string): LegacyCoinAccountSync | null => coinSyncs.get(userId) ?? null;
+
 /** Every live coin sync (the `online` listener nudges them all). */
 export const listLegacyCoinAccountSyncs = (): LegacyCoinAccountSync[] => [...coinSyncs.values()];
 
