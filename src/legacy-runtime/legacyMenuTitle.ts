@@ -354,7 +354,7 @@ export const resolveLegacyMenuPathTitleDiamondVertices = (
 // to repurpose as a generic lookup table).
 const LEGACY_GLYPH_LETTER_PATTERNS: Readonly<Record<string, readonly string[]>> = {
   A: ['01110', '10001', '10001', '11111', '10001', '10001', '10001'],
-  // B, C, D, H: added for the mode selector's chip-glyph title (CHOOSE A MAZE), mode names (ENDLESS, HAZARDS, DAILY)
+  // B, C, D, H: added for the mode selector's chip-glyph title (CHOOSE A MAZE), mode names (ENDLESS, DAILY; HAZARDS was removed 2026-12-19)
   // and BACK (selector polish, owner picks 2026-12-08).
   B: ['11110', '10001', '10001', '11110', '10001', '10001', '11110'],
   C: ['01110', '10001', '10000', '10000', '10000', '10001', '01110'],

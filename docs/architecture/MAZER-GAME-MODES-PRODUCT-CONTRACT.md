@@ -4,6 +4,8 @@ Status: product contract plus a shell. It names the game today "Endless", adds a
 
 Amended 2026-11-23 (design) and 2026-11-24 (build, MAZER-MODE-002): sections 8 to 13 add the mode-select sheet that opens after Play, what is per-mode versus global, the lossless move of today's single-mode saves into Endless, the plug-in procedure for the next mode, the locked slot style, and a data-model sketch. As of 2026-11-24 the sheet IS built (Stack layout, Endless plus one plain locked "More soon" slot) and the owner picks are recorded in section 13; the per-mode storage and database parts (sections 10 and 12) are still design only and nothing in them is applied. Sections 1 to 7 are unchanged except where marked "(amended)".
 
+Amended 2026-12-19 (owner pick R6): the Hazards and Sprint placeholder entries are REMOVED from the selector, the registry notes and the options page; the later text that names them (sections 5, 8, 11, 13 and 14) is history unless restated here. The rail is now Endless (playable) then Daily (locked, "Coming soon"). Neither removed name was ever a registered mode id, so no stored score, setting, coin or record refers to them; a stray `hazards` or `sprint` value resolves to Endless. There are no reserved slots left (`LEGACY_RESERVED_GAME_MODE_SLOTS` is gone). The hazard layer inside Endless (shards, `?lab=hazards`) is a different thing and is untouched.
+
 Amended 2026-11-25 (look D): the canvas sheet is replaced by the owner-picked side-scrolling selector, look **D Depth and parallax** from the options page `game-mode-options.html` (PR #711). It is a DOM layer over the dimmed menu canvas that lists Endless (playable) then Hazards, Sprint and Daily, each locked with "Coming soon". Sections 8, 9, 11, 13 and 14 are updated; where they conflict with the 2026-11-24 text, the 2026-11-25 text wins.
 
 Amended 2026-12-01 (menu follows the last-played mode): Zac: "the main menu [should be] reflective of the current or last selected game mode loading up at the player's current level on app boot then progressing from there. When we add other game modes the main menu will reflect this based on last played." Section 15 records what is built. Sections 2, 10 and 13 Q3 are marked "(amended 2026-12-01)".
@@ -15,7 +17,7 @@ Owner decisions recorded (Zac, 2026-11-18/19, lane plan `MAZER-LANES-2026-11-18`
 A **game mode** is a named way to play with its own rules, its own progression ladder and its own leaderboard tab. A mode is real only when it is in the registry (`src/legacy-runtime/legacyGameModes.ts`, `LEGACY_GAME_MODES`). The registry is the only list of modes: tabs, score-to-mode mapping and the fallback read it, nothing duplicates it.
 
 - **Registered** = playable and shown as a tab. Today: `endless`.
-- **Reserved slot** = a documented place for a future mode, in `LEGACY_RESERVED_GAME_MODE_SLOTS`. Not playable, no tab, not accepted as a mode id, no route, no flag, no code. Today: `hazards`.
+- **Reserved slot** = (removed 2026-12-19: there is no `LEGACY_RESERVED_GAME_MODE_SLOTS` any more; `hazards` was the only one).
 - A mode is not the launch mode (`?mode=play` / `menu` in `legacyLaunchMode.ts` only says whether the app opens on the menu or straight into play). It is also not the hazard lab (`?lab=hazards`, which stays as it is).
 - Adding a mode is a deliberate source change with its own card: registry entry, its rules, its ladder, its tab, its tests, its Guide copy.
 
@@ -40,9 +42,9 @@ Endless is today's game, unchanged:
 
 One tab per registered mode, in registry order, shown under the `Back to Menu` row whenever a board (or its loading, empty or failure state) is the body. The signed-out and username-gate bodies replace the whole board and carry no tabs. Today there is one display-only `Endless` chip, selected. It is not a switch; interactive tabs (44 px hit areas, a selected-mode state, one request per mode) arrive with the second mode. The Guide does not describe the leaderboard's contents, so its copy is unchanged.
 
-## 5. The future hazards slot
+## 5. The future hazards slot (REMOVED 2026-12-19, history)
 
-Obstacles and enemies become their own mode (working name `hazards`), with their own ladder and leaderboard tab, and never run inside Endless. Reserved here only. This supersedes, for the build order, the assumption in `MAZER-HAZARD-PRODUCT-CONTRACT.md` that hazards enter the one ladder at fixed levels; the signed hazard contract is not edited here, and its vocabulary, fairness and schedule work stand as the design for that future mode. Reconciling the two documents is the first task of the card that builds the mode.
+Obstacles and enemies were to become their own mode (working name `hazards`; dropped by the owner on 2026-12-19), with their own ladder and leaderboard tab, and never run inside Endless. Reserved here only. This supersedes, for the build order, the assumption in `MAZER-HAZARD-PRODUCT-CONTRACT.md` that hazards enter the one ladder at fixed levels; the signed hazard contract is not edited here, and its vocabulary, fairness and schedule work stand as the design for that future mode. Reconciling the two documents is the first task of the card that builds the mode.
 
 ## 6. Out of scope here (amended)
 
@@ -50,12 +52,12 @@ Any second mode, any database apply, any change to ranking or rank letters, the 
 
 ## 7. Evidence (headless; nothing checked on a real phone)
 
-`tests/reset/legacy-game-modes.test.ts` (registry, reserved slot unreachable, tab shell in each body, layout, no mode field in requests), the existing leaderboard view/plan/fixture tests, and a phone-emulated screenshot of the Leaderboard sheet.
+`tests/reset/legacy-game-modes.test.ts` (registry, removed Hazards/Sprint ids fall back to Endless, tab shell in each body, layout, no mode field in requests), the existing leaderboard view/plan/fixture tests, and a phone-emulated screenshot of the Leaderboard sheet.
 
 ## 8. Mode-select flow (built 2026-11-24, MAZER-MODE-002; look D 2026-11-25)
 
 - Order: sign-in gate, main menu, **Play** (the START button and the tap-to-play prompt both go through one hook, `requestLegacyPlayStart` in `MenuScene.ts`), then the **mode-select sheet**, then the chosen mode's run. Back to Menu is always present and closes the sheet with no state change.
-- The selector lists the registry modes in registry order, then the locked entries Hazards, Sprint and Daily (section 11). Endless is the first and only playable entry today, and the selector opens centred on it (the current mode). The sheet is shown even while Endless is the only mode (owner decision, section 13 Q1); there is no auto-start of the last mode (Q3).
+- The selector lists the registry modes in registry order, then the locked entry Daily (section 11; Hazards and Sprint removed 2026-12-19). Endless is the first and only playable entry today, and the selector opens centred on it (the current mode). The sheet is shown even while Endless is the only mode (owner decision, section 13 Q1); there is no auto-start of the last mode (Q3).
 - Each entry shows the mode name, one plain tagline and that mode's own stats (Endless: Level, read from the existing progression, never written by the sheet).
 - Choosing Endless closes the sheet and starts the run through the existing `START_RUN` path, so progression, checkpoint, outbox and leaderboard behave exactly as before.
 - Choosing: tap or click the centred playable card, or press its **Enter Endless** button. Tapping a peeking neighbour centres it. Touch swipe and mouse drag scroll the rail with snap; a vertical mouse wheel steps one mode. On a locked entry the card reads "Coming soon" and the Play button reads "Coming soon", disabled; nothing starts.
@@ -100,7 +102,7 @@ Rule: if a value changes how a score is earned or ranked it is per mode; if it c
 
 ## 11. Locked and coming-soon slots (amended 2026-11-24; 2026-11-25 look D)
 
-- Since 2026-11-25 the locked entries are **Hazards**, **Sprint** and **Daily**, in that order after the playable modes, each with a tagline, a picture, the line "Coming soon" on the card and no stats. Hazards is named because the owner picked look D with it on the rail. It is still only the reserved slot in `legacyGameModes.ts`: it is not registered, has no leaderboard tab and cannot start. (The hazard layer itself is on by default since H9, with shards as its only live kind; see section 2.) Sprint and Daily are placeholder names with no code behind them. The 2026-11-24 "More soon" slot is gone.
+- Since 2026-12-19 the only locked entry is **Daily** (it was **Hazards**, **Sprint** and **Daily** from 2026-11-25; the first two are removed). The rest of this bullet is history, in that order after the playable modes, each with a tagline, a picture, the line "Coming soon" on the card and no stats. Hazards is named because the owner picked look D with it on the rail. It is still only the reserved slot in `legacyGameModes.ts`: it is not registered, has no leaderboard tab and cannot start. (The hazard layer itself is on by default since H9, with shards as its only live kind; see section 2.) Sprint and Daily are placeholder names with no code behind them. The 2026-11-24 "More soon" slot is gone.
 - A locked entry has no Play action: tapping it while centred does nothing, Enter does nothing, and the Play button reads "Coming soon", disabled. It never starts anything, shows a leaderboard tab or writes data.
 - Copy makes no promise of a date or of what a mode will contain.
 - A slot becomes a playable entry only when its card adds the mode to the registry (plug-in procedure below), which also needs a tagline in `LEGACY_MODE_SELECT_TAGLINES` (a test pins this).
@@ -130,7 +132,7 @@ Re-run evidence for phase 1 on 2026-11-23, current main `56043a17`: the pinned `
 
 ### Plug-in procedure for the next mode
 
-One card per mode, in this order: (1) move its id from the reserved list into `LEGACY_GAME_MODES` with name, tagline and Guide copy; (2) its rules and ladder module; (3) its storage keys through `resolveModeStorageKey`; (4) its server table and functions (own SQL change process, owner box); (5) its leaderboard tab becomes interactive; (6) its mode-select entry turns from a locked slot into a playable one; (7) tests for each step and a phone-emulated capture. The hazards mode additionally needs the reconciliation named in section 5.
+One card per mode, in this order: (1) add its id to `LEGACY_GAME_MODES` with name, tagline and Guide copy; (2) its rules and ladder module; (3) its storage keys through `resolveModeStorageKey`; (4) its server table and functions (own SQL change process, owner box); (5) its leaderboard tab becomes interactive; (6) its mode-select entry turns from a locked slot into a playable one; (7) tests for each step and a phone-emulated capture.
 
 ## 13. Decisions recorded (owner delegated the picks, 2026-11-24: "get it all done, make ur best choices")
 
@@ -139,7 +141,7 @@ One card per mode, in this order: (1) move its id from the reserved list into `L
 - Q3. Auto-start the last chosen mode? **No.** Play always opens the sheet; the "last mode" convenience in section 10 stays unbuilt. (amended 2026-12-01) Still no auto-start and the sheet still opens centred on Endless; the stored last mode now only picks which ladder the menu demo shows (section 15).
 - Q4. Named locked slot? **No.** A plain "More soon" slot only; Hazards is not named anywhere in the UI. (Superseded 2026-11-25 by Q6.)
 - Q5. Achievements? **Per mode, with one account-wide total.** Design only; no table, column or UI is added by this change.
-- Q6 (Zac, 2026-11-25). Selector look? **D Depth and parallax** from `game-mode-options.html`, built into the real menu. Endless is playable as today; Hazards, Sprint and Daily are shown locked with "Coming soon". This replaces Q2 (Stack/Tiles) and Q4 (unnamed slot).
+- Q6 (Zac, 2026-11-25). Selector look? **D Depth and parallax** from `game-mode-options.html`, built into the real menu. Endless is playable as today; Hazards, Sprint and Daily were shown locked (Hazards and Sprint removed 2026-12-19) with "Coming soon". This replaces Q2 (Stack/Tiles) and Q4 (unnamed slot).
 - Still open (not asked of the owner yet): when the second mode's card starts, the per-mode storage shape (section 10) and the leaderboard `mode` column apply (MODE-001 SQL proposal) are decided and applied in that card, not here.
 
 ## 14. Evidence for sections 8 to 13 (headless emulation; nothing checked on a real phone)

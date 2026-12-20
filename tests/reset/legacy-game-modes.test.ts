@@ -1,10 +1,10 @@
 import { readFileSync } from 'node:fs';
 import { beforeEach, describe, expect, test, vi } from 'vitest';
 import { getLegacyAuthClient } from '../../src/legacy-runtime/legacyAuth';
+import * as legacyGameModesModule from '../../src/legacy-runtime/legacyGameModes';
 import {
   LEGACY_DEFAULT_GAME_MODE_ID,
   LEGACY_GAME_MODES,
-  LEGACY_RESERVED_GAME_MODE_SLOTS,
   isLegacyGameModeId,
   resolveLegacyGameMode,
   resolveLegacyScoreMode
@@ -56,16 +56,17 @@ describe('game mode registry', () => {
     expect(Object.isFrozen(LEGACY_GAME_MODES)).toBe(true);
   });
 
-  test('the hazards slot is documented and reserved but not reachable', () => {
-    expect(LEGACY_RESERVED_GAME_MODE_SLOTS.map((slot) => [slot.slot, slot.status])).toEqual([['hazards', 'reserved']]);
-    for (const slot of LEGACY_RESERVED_GAME_MODE_SLOTS) {
-      expect(isLegacyGameModeId(slot.slot)).toBe(false);
-      expect(resolveLegacyGameMode(slot.slot).id).toBe('endless');
-      expect(LEGACY_GAME_MODES.some((mode) => mode.id === slot.slot)).toBe(false);
+  test('Hazards and Sprint are gone (owner 2026-12-19): no reserved slot, and a stray stored id falls back to Endless', () => {
+    expect((legacyGameModesModule as Record<string, unknown>).LEGACY_RESERVED_GAME_MODE_SLOTS).toBeUndefined();
+    for (const removed of ['hazards', 'sprint', 'Hazards', ' SPRINT ']) {
+      expect(isLegacyGameModeId(removed)).toBe(false);
+      expect(resolveLegacyGameMode(removed).id).toBe('endless');
+      expect(resolveLegacyScoreMode(removed)).toBe('endless');
+      expect(LEGACY_GAME_MODES.some((mode) => mode.id === removed)).toBe(false);
+      const tabs = buildLegacyLeaderboardModeTabs(removed);
+      expect(tabs.tabs.map((tab) => tab.id)).toEqual(['endless']);
+      expect(tabs.selectedId).toBe('endless');
     }
-    const tabs = buildLegacyLeaderboardModeTabs('hazards');
-    expect(tabs.tabs.map((tab) => tab.id)).toEqual(['endless']);
-    expect(tabs.selectedId).toBe('endless');
   });
 
   test('unknown, missing and legacy values resolve to Endless', () => {

@@ -1,7 +1,7 @@
 import '../dom/primitives.css';
 import './modeSelect.css';
 import './modeSelectEmblem.css';
-import { HAZARD_GATE_MAGENTA, palette } from '../../render/palette';
+import { palette } from '../../render/palette';
 import { DARK_THEME_TOKENS } from '../../theme/themes';
 import { applyFeedbackTheme, feedbackDarkTokenMap } from '../feedback/feedbackTheme';
 import { createModeSelectBackdrop } from './modeSelectBackdrop';
@@ -49,7 +49,6 @@ export const resolveModeSelectPaletteVars = (theme: 'default' | 'dark'): Readonl
     '--mms-accent-deep': dark ? DARK_THEME_TOKENS.accentDeep : hex(palette.hud.accent),
     '--mms-corridor': dark ? DARK_THEME_TOKENS.corridor : hex(palette.board.floor),
     '--mms-corridor-edge': dark ? DARK_THEME_TOKENS.corridorEdge : hex(palette.board.innerStroke),
-    '--mms-gate': hex(HAZARD_GATE_MAGENTA),
     '--mms-socket': dark ? DARK_THEME_TOKENS.socket : hex(palette.board.panelStroke),
     '--mms-start': hex(palette.board.start),
     '--mms-start-core': hex(palette.board.startCore),

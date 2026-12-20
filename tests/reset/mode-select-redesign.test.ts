@@ -242,8 +242,8 @@ class FakeMutationObserver {
 // ---- emblems and lock ---------------------------------------------------------------------------------------------------
 
 describe('mode-select emblems (round 1, option C "Chip tile icon")', () => {
-  it('has an emblem for exactly the four modes, each built from decorative boxes only', () => {
-    expect([...MODE_SELECT_EMBLEM_IDS]).toEqual(['endless', 'hazards', 'sprint', 'daily']);
+  it('has an emblem for exactly the two modes, each built from decorative boxes only', () => {
+    expect([...MODE_SELECT_EMBLEM_IDS]).toEqual(['endless', 'daily']);
     const doc = new FakeDocument();
     for (const id of MODE_SELECT_EMBLEM_IDS) {
       const emblem = createModeSelectEmblem(asDocument(doc), id) as unknown as FakeElement;
@@ -261,9 +261,12 @@ describe('mode-select emblems (round 1, option C "Chip tile icon")', () => {
     const emblemCss = readFileSync('src/ui/modeSelect/modeSelectEmblem.css', 'utf8');
     expect(emblemCss).not.toContain('.e-star');
     expect(emblemCss).not.toContain('--mms-goal');
-    // the sparkle stays for Hazards
-    const hazards = createModeSelectEmblem(asDocument(new FakeDocument()), 'hazards') as unknown as FakeElement;
-    expect(hazards.children.filter((child) => child.className.startsWith('e-spark'))).toHaveLength(2);
+    // Hazards and Sprint were removed (owner 2026-12-19): no emblem, no sparkle or chevron boxes, no CSS left for them
+    for (const gone of ['hazards', 'sprint']) {
+      expect(MODE_SELECT_EMBLEM_IDS).not.toContain(gone);
+      expect((createModeSelectEmblem(asDocument(new FakeDocument()), gone) as unknown as FakeElement).children).toHaveLength(0);
+    }
+    for (const token of ['e-spark', 'e-diamond', 'e-gate', 'e-chev', 'e-streak', 'mms-emblem--hazards']) expect(emblemCss).not.toContain(token);
   });
 
   it('an unknown mode id still gets its (empty) tile so a new mode never renders frameless', () => {
@@ -295,7 +298,7 @@ describe('chip-glyph words the selector draws', () => {
       ...buildLegacyModeSelectItems({ level: 1 }).map((item) => item.label),
       'BACK'
     ];
-    expect(words).toEqual(['Choose a maze', 'Endless', 'Hazards', 'Sprint', 'Daily', 'BACK']);
+    expect(words).toEqual(['Choose a maze', 'Endless', 'Daily', 'BACK']);
     for (const word of words) expect(isLegacyGlyphWordRenderable(word), word).toBe(true);
     expect(LEGACY_MODE_SELECT_BACK_LABEL).toBe('Back to menu');
   });
@@ -562,7 +565,7 @@ describe('mode-select chip-glyph labels (title B, names B, Back D)', () => {
     const title = doc.createElement('p');
     title.className = 'mms-kicker mazer-sheet-title';
     title.text = options.titleText ?? LEGACY_MODE_SELECT_TITLE;
-    const items = ['Endless', 'Hazards'].map((label, index) => {
+    const items = ['Endless', 'Daily'].map((label, index) => {
       const item = doc.createElement('button');
       item.className = index === 0 ? 'mms-item' : 'mms-item is-locked';
       const name = doc.createElement('span');
@@ -597,7 +600,7 @@ describe('mode-select chip-glyph labels (title B, names B, Back D)', () => {
     }
     // the DOM text is untouched (the canvas is appended beside it), so the words stay the accessible names
     expect(title.text).toBe('Choose a maze');
-    expect(items.map((entry) => entry.name.text)).toEqual(['Endless', 'Hazards']);
+    expect(items.map((entry) => entry.name.text)).toEqual(['Endless', 'Daily']);
     expect(back.text).toBe('Back to menu');
   });
 
