@@ -4,10 +4,10 @@
  * an update on this device only.
  */
 export const MAIL_COPY = Object.freeze({
-  kicker: 'Mail',
   rowLabel: 'Mail',
   close: 'Close',
   back: 'Back',
+  backToMenu: 'Back to menu',
   inboxTitle: 'Your mail',
   listUpdates: 'Updates',
   listHelp: 'Help',

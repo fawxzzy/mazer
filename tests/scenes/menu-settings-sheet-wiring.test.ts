@@ -82,6 +82,15 @@ describe('MenuScene wiring: one shared Settings sheet', () => {
     expect(help).toContain('onBack: () => this.reopenLegacyMenuDropdownAfterSheet()');
     expect(help).toContain('readHeaderControl: () => this.resolveLegacyLeaderboardHeaderControl()');
   });
+
+  // Mail (Zac 2026-12-20, "match the other dropdown menus"): the same frame and the same back path as Help, main menu only.
+  test('main-menu Mail hangs from the header back arrow and reopens the Menu dropdown; the scene only hands in hooks', () => {
+    expect(scene).toContain("getShell: () => (this.mode === 'menu' ? this.resolveLegacyMailSheetShell() : undefined)");
+    const shell = method('private resolveLegacyMailSheetShell(): LegacyDomSheetShellHooks');
+    expect(shell).toContain('onBack: () => this.reopenLegacyMenuDropdownAfterSheet()');
+    expect(shell).toContain('readHeaderControl: () => this.resolveLegacyLeaderboardHeaderControl()');
+    expect(shell).toContain('accent: themeIconColor(MENU_DROPDOWN_ACCENT)');
+  });
 });
 
 describe('MenuScene wiring: Reset progress', () => {
