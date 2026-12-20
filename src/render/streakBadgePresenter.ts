@@ -59,7 +59,10 @@ export class StreakBadgePresenter {
   private claims = 0;
   private lastClaim: StreakClaimOutcome | null = null;
   private sync: LegacyStreakAccountSync | null = null;
-  private accountKey: string | null = null;
+  private accountSeen = false;
+  private accountStatus: string | null = null;
+  private accountUserId: string | null = null;
+  private accountPreview = false;
 
   constructor(private readonly lab: Pick<StreakLabState, 'day' | 'claimReady'> & { readonly mode?: StreakLabState['mode'] }, options: StreakBadgePresenterOptions = {}) {
     this.loadBadge = options.loadBadge ?? (() => import('../ui/streak/streakBadge'));
@@ -126,10 +129,15 @@ export class StreakBadgePresenter {
 
   /** Live: follow the session. A new account (or none) swaps the sync; the first sight of one reads its state. */
   private useAccount(account: StreakBadgeAccountInput): LegacyStreakAccountSync | null {
-    const snapshot = account.snapshot;
-    const key = `${snapshot?.status ?? 'none'}|${snapshot?.userId ?? ''}|${account.preview ? 1 : 0}`;
-    if (key === this.accountKey) return this.sync;
-    this.accountKey = key;
+    const status = account.snapshot?.status ?? null;
+    const userId = account.snapshot?.userId ?? null;
+    const preview = account.preview === true;
+    // Per frame: compare fields, allocate nothing while the session is unchanged.
+    if (this.accountSeen && status === this.accountStatus && userId === this.accountUserId && preview === this.accountPreview) return this.sync;
+    this.accountSeen = true;
+    this.accountStatus = status;
+    this.accountUserId = userId;
+    this.accountPreview = preview;
     this.sync = this.resolveSync(account);
     void this.sync?.refresh();
     return this.sync;
