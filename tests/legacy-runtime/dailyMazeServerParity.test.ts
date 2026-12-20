@@ -1,75 +1,36 @@
-import { execFileSync } from 'node:child_process';
-import { createHash } from 'node:crypto';
-import { readFileSync } from 'node:fs';
+import { readdirSync, readFileSync, statSync } from 'node:fs';
+import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 
 import * as client from '../../src/legacy-runtime/dailyMazeCore';
-import * as server from '../../docs/ops/sql-proposals/mazer-daily-maze-20261218/edge-function/mazer-daily-submit/dailyMazeCore';
 
-// MAZER-CHAL-001 PR 2: the Edge Function replays moves with a COPY of the client core. Any drift means a player's
-// honest finish could be rejected (or a wrong one accepted), so the copy, the RPC contract and the shared limits are
-// pinned here against the SQL proposal.
-const PROPOSAL = 'docs/ops/sql-proposals/mazer-daily-maze-20261218';
+// MAZER-CHAL-001 daily server lane (2026-12-20). The Edge Function `mazer-daily-submit` imports the client's own maze
+// core, so the rules can no longer drift by copy. What CAN still drift, and is pinned here against the SQL proposal r4:
+// the shared limits and the version, the RPC contract, the account source, the import graph (no second copy of the
+// rules), and the Q1 account gate.
+const PROPOSAL = 'docs/ops/sql-proposals/mazer-daily-maze-20261220';
+const FN_DIR = 'supabase/functions/mazer-daily-submit';
 const read = (path: string): string => readFileSync(path, 'utf8').replace(/\r\n/g, '\n');
 const apply = read(`${PROPOSAL}/apply.sql`);
-const FN_DIR = `${PROPOSAL}/edge-function/mazer-daily-submit`;
 const entry = read(`${FN_DIR}/index.ts`);
 const submit = read(`${FN_DIR}/submit.ts`);
-// The deployed function = the entry (real clients) + the request flow it hands every request to.
-const fn = `${entry}\n${submit}`;
-const importsOf = (source: string): string[] => [...source.matchAll(/from '([^']+)'/g)].map((m) => m[1]).sort();
+const verify = read(`${FN_DIR}/verify.ts`);
+// The deployed function = the entry (real clients) + the request flow + the pure verdict.
+const fn = `${entry}\n${submit}\n${verify}`;
+const importsOf = (source: string): string[] => [...source.matchAll(/from '([^']+)'/g)].map((m) => m[1] as string).sort();
 const constant = (name: string): number => {
-  const match = new RegExp(`${name} constant (?:integer|interval) := (\\d+)`).exec(apply);
+  const match = new RegExp(`${name} constant (?:integer|interval) := (?:interval )?'?(\\d+)`).exec(apply);
   if (!match) throw new Error(`apply.sql has no constant ${name}`);
   return Number(match[1]);
 };
-
-// Pending sync (rules v2, 2026-12-19): the client core moved to DAILY_MAZE_VERSION 2 (keys and Switch wraps every
-// day), but the SQL proposal folder belongs to the SQL lane, which copies the new core and bumps apply.sql c_version
-// in its own PR. While the function folder still holds EXACTLY the v1 copy pinned below (sha256 of its text with LF
-// line endings), the strict byte/blob/version checks are skipped and the pending state is pinned instead; any change
-// to that copy turns strict mode back on by itself, so a half-done sync cannot pass.
-const SERVER_CORE_V1_SHA256 = '692443e0ce6203129399985e01dc7a04fa551550273b402b7cf1e205f042d9c0';
-const serverCoreSha = createHash('sha256').update(read(`${FN_DIR}/dailyMazeCore.ts`)).digest('hex');
-const pendingSync = serverCoreSha === SERVER_CORE_V1_SHA256 && client.DAILY_MAZE_VERSION === 2;
-
-describe.runIf(pendingSync)('daily maze: server copy pending sync to rules v2 (SQL lane follow-up)', () => {
-  it('the server copy, its version and apply.sql all still say v1, consistently', () => {
-    expect(server.DAILY_MAZE_VERSION).toBe(1);
-    expect(constant('c_version')).toBe(1);
-    expect(client.DAILY_MAZE_VERSION).toBe(2);
-  });
-
-  it('the shared scoring limits did not move, so the sync is a copy plus the version bump', () => {
-    expect(server.DAILY_MIN_MS_PER_MOVE).toBe(client.DAILY_MIN_MS_PER_MOVE);
-    expect(server.DAILY_MAX_MOVES_PER_TILE).toBe(client.DAILY_MAX_MOVES_PER_TILE);
-    expect([...server.DAILY_SIZE_BY_WEEKDAY]).toEqual([...client.DAILY_SIZE_BY_WEEKDAY]);
-    expect(constant('c_min_ms_per_move')).toBe(client.DAILY_MIN_MS_PER_MOVE);
-    expect(constant('c_max_moves')).toBe(client.dailyMaxMoves(Math.max(...client.DAILY_SIZE_BY_WEEKDAY)));
-  });
+const walk = (dir: string): string[] => readdirSync(dir).flatMap((name) => {
+  const path = join(dir, name);
+  return statSync(path).isDirectory() ? walk(path) : [path];
 });
 
-describe.skipIf(pendingSync)('daily maze: server copy parity', () => {
-  it('the Edge Function core is a byte copy of the client core (line endings aside)', () => {
-    expect(read(`${PROPOSAL}/edge-function/mazer-daily-submit/dailyMazeCore.ts`)).toBe(read('src/legacy-runtime/dailyMazeCore.ts'));
-  });
-
-  it('both copies build and replay the same mazes', () => {
-    const salts = ['', '0123456789abcdef'];
-    for (const day of ['2026-12-14', '2026-12-17', '2026-12-20']) {
-      for (const salt of salts) {
-        const a = client.buildDailyMaze(day, salt);
-        const b = server.buildDailyMaze(day, salt);
-        expect(server.dailyMazeFingerprint(b)).toBe(client.dailyMazeFingerprint(a));
-        expect(server.replayDailyMoves(b, 'UUUU')).toEqual(client.replayDailyMoves(a, 'UUUU'));
-      }
-    }
-  });
-});
-
-describe('daily maze: SQL proposal and Edge Function contract', () => {
-  it('the SQL limits match the core', () => {
-    expect(constant('c_version')).toBe(pendingSync ? server.DAILY_MAZE_VERSION : client.DAILY_MAZE_VERSION);
+describe('daily maze: SQL proposal r4 and Edge Function contract', () => {
+  it('the SQL limits and version match the client core', () => {
+    expect(constant('c_version')).toBe(client.DAILY_MAZE_VERSION);
     expect(constant('c_min_ms_per_move')).toBe(client.DAILY_MIN_MS_PER_MOVE);
     const largest = Math.max(...client.DAILY_SIZE_BY_WEEKDAY);
     expect(constant('c_max_moves')).toBe(client.dailyMaxMoves(largest));
@@ -109,18 +70,59 @@ describe('daily maze: SQL proposal and Edge Function contract', () => {
     }
   });
 
-  it('the function takes the account from the verified token and imports nothing but the core and supabase-js', () => {
+  it('every argument the function sends matches a parameter of the SQL function it calls', () => {
+    const sent = [...fn.matchAll(/\b(p_[a-z_]+):/g)].map((m) => m[1] as string);
+    expect(sent.length).toBeGreaterThan(0);
+    const record = /create function mazer\.mazer_daily_record_v1\(([^)]*)\)/.exec(apply)?.[1] ?? '';
+    const context = /create function mazer\.mazer_daily_replay_context_v1\(([^)]*)\)/.exec(apply)?.[1] ?? '';
+    const known = new Set([...record.matchAll(/\b(p_[a-z_]+)\b/g), ...context.matchAll(/\b(p_[a-z_]+)\b/g)].map((m) => m[1]));
+    for (const name of new Set(sent)) expect(known, `unknown RPC argument ${name}`).toContain(name);
+  });
+
+  it('the function takes the account from the verified token, never from the body', () => {
     expect(entry).toContain('auth.getUser()');
     expect(submit).toMatch(/p_user_id: userId/);
     expect(fn).not.toMatch(/body\.(userId|user_id)/);
+  });
+});
+
+describe('daily maze: ONE copy of the rules (no fork)', () => {
+  it('imports: the entry wires supabase-js, the flow and the verdict import only the client core', () => {
     expect(importsOf(entry)).toEqual(['./submit.ts', 'jsr:@supabase/supabase-js@2']);
-    // submit.ts stays runnable under vitest and node --experimental-strip-types: no Deno global, no supabase-js.
-    expect(importsOf(submit)).toEqual(['./dailyMazeCore.ts']);
+    expect(importsOf(submit)).toEqual(['../../../src/legacy-runtime/dailyMazeCore.ts', './verify.ts']);
+    expect(importsOf(verify)).toEqual(['../../../src/legacy-runtime/dailyMazeCore.ts']);
+    // submit.ts and verify.ts stay runnable under vitest and node --experimental-strip-types: no Deno global.
     expect(submit).not.toMatch(/\bDeno\./);
+    expect(verify).not.toMatch(/\bDeno\./);
   });
 
-  it.skipIf(pendingSync)('the core is the same git blob in the client and in the function folder', () => {
-    const blob = (path: string): string => execFileSync('git', ['hash-object', path], { encoding: 'utf8' }).trim();
-    expect(blob(`${FN_DIR}/dailyMazeCore.ts`)).toBe(blob('src/legacy-runtime/dailyMazeCore.ts'));
+  it('no second copy of the maze generator exists under supabase/ or the new proposal folder', () => {
+    const files = [...walk('supabase'), ...walk(PROPOSAL)];
+    expect(files.filter((f) => /dailyMazeCore/i.test(f))).toEqual([]);
+    const generatorMarkers = /export const (buildDailyMaze|replayDailyMoves|solveDailyMaze)\b/;
+    for (const file of files.filter((f) => /\.(ts|mjs|js)$/.test(f))) {
+      expect(generatorMarkers.test(read(file)), `${file} redefines the generator`).toBe(false);
+    }
+  });
+
+  it('the function folder holds exactly the entry, the flow, the verdict and the README', () => {
+    expect(readdirSync(FN_DIR).sort()).toEqual(['README.md', 'index.ts', 'submit.ts', 'verify.ts']);
+  });
+});
+
+describe('daily maze: owner pick Q1, the rank account gate (SQL r4)', () => {
+  it('rank eligibility needs a username, not hidden, a confirmed address and an account of at least 7 days', () => {
+    expect(apply).toContain(`c_min_account_age constant interval := interval '7 days'`);
+    expect(apply).toContain('u.email_confirmed_at is not null');
+    expect(apply).toContain('u.created_at <= v_now - c_min_account_age');
+    expect(apply).toMatch(/p\.username is not null and not p\.leaderboard_hidden/);
+    expect(apply).toContain('MAZER_DAILY_PREIMAGE_MISSING_AUTH_USERS_COLUMNS');
+  });
+
+  it('the gate is applied only when the finish is stored, so a late confirmation does not reshuffle a board', () => {
+    const record = apply.slice(apply.indexOf('create function mazer.mazer_daily_record_v1'));
+    expect(record).toContain('c_min_account_age');
+    const start = apply.slice(apply.indexOf('create function mazer.mazer_daily_start_v1'), apply.indexOf('create function mazer.mazer_daily_record_v1'));
+    expect(start).not.toContain('c_min_account_age');
   });
 });
