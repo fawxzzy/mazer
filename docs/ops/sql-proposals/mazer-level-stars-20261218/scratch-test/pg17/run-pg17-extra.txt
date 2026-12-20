@@ -1,0 +1,50 @@
+### tested_file=docs/ops/sql-proposals/mazer-level-stars-20261218/apply.sql sha256=f31847f9f14c617ecc4dfb7d1b8a5d0fecd5d6c09b70fc7dad54c3d285fc1c2c
+### tested_file=docs/ops/sql-proposals/mazer-level-stars-20261218/rollback.sql sha256=273f9633dd8353e031850caf451f20352e8d9b1946b775cc43c12cfa65042549
+### tested_file=docs/ops/sql-proposals/mazer-level-stars-20261218/postimage-readback.sql sha256=a067b32c112390b5ad86f96f0bb284171ef691b474a388468035d8f57204bc31
+### tested_file=docs/ops/sql-proposals/mazer-level-stars-20261218/postimage-readback-wrapper-safe.sql sha256=207f910ead64a2867de1b8a679eb132f69dc873c6483e792032bf9b06591c0d7
+### tested_file=docs/ops/sql-proposals/mazer-level-stars-20261218/readback-after-rollback.sql sha256=f33169708620b1330de983d88ccb38f922883d44f40e5e7a176b96ee21c8eed2
+### tested_file=docs/ops/sql-proposals/mazer-level-stars-20261218/scratch-test/pg17/pg17-extra.mjs sha256=1c0eb715a0f9c82d774fda0c7dd230eb22df664dceb1b54608e574140952259d
+# PG17 lifecycle + rollback-keeps-rows run for mazer-level-stars-20261218
+# server: PostgreSQL 17.9 on x86_64-windows, compiled by msvc-19.44.35225, 64-bit
+# port 55471 (127.0.0.1 only, throwaway cluster, no env/credential/Supabase involvement)
+PASS  frozen file apply.sql sha256 equals the pinned hash - f31847f9f14c
+PASS  frozen file rollback.sql sha256 equals the pinned hash - 273f9633dd83
+PASS  runner role is a non-superuser - postgres,super=false,bypassrls=true
+postgres member of supabase_auth_admin: f
+
+## A. lifecycle as the non-superuser runner
+PASS  seed.sql
+preimage-absence row: t|t|t|f|f|f|t|0
+PASS  apply.sql runs clean
+postimage-readback (original):
+1|ebfa3e5cef615d644f5ac417e55467e0|t|{"search_path=\"\"",lock_timeout=3s}|postgres|t|f|f|t|0|f|t|0
+postimage-readback-wrapper-safe:
+1|ebfa3e5cef615d644f5ac417e55467e0|t|{"search_path=\"\"",lock_timeout=3s}|postgres|t|f|f|t|0|0|{SELECT}|user_id:uuid:notnull,level:integer:notnull,stars:smallint:notnull,best_moves:integer:notnull,par:integer:notnull,created_at:timestamp with time zone:notnull,updated_at:timestamp with time zone:notnull|PRIMARY KEY (user_id, level)|FOREIGN KEY (user_id) REFERENCES auth.users(id) ON DELETE CASCADE|mazer_level_stars_best_moves_check CHECK (((best_moves >= 1) AND (best_moves <= 1000000))) ; mazer_level_stars_level_check CHECK (((level >= 1) AND (level <= 100000))) ; mazer_level_stars_par_check CHECK (((par >= 1) AND (par <= 1000000))) ; mazer_level_stars_stars_check CHECK (((stars >= 1) AND (stars <= 3)))|0
+PASS  original read-back: function_count 1, body md5 = reviewed md5 - ebfa3e5cef615d644f5ac417e55467e0
+PASS  twin gives the same facts as the original (function, md5, secdef, config, owner, execute grants, rls, policies, rows)
+PASS  twin: client_acl_entries 0 and service_role_privs {SELECT} (= original client_table_privs f, service_role_select t)
+PASS  twin: secdef t, config search_path + lock_timeout, authenticated yes / anon no / service_role no, rls t, 0 policies, 0 rows
+PASS  twin: 7 columns in order with types and not null - user_id:uuid:notnull,level:integer:notnull,stars:smallint:notnull,best_moves:integer:notnull,par:integer:notnull,created_at:timestamp with time zone:notnull,updated_at:timestamp with time zone:notnull
+PASS  twin: primary key (user_id, level) - PRIMARY KEY (user_id, level)
+PASS  twin: foreign key to auth.users(id) on delete cascade - FOREIGN KEY (user_id) REFERENCES auth.users(id) ON DELETE CASCADE
+PASS  twin: 4 check constraints - mazer_level_stars_best_moves_check CHECK (((best_moves >= 1) AND (best_moves <= 1000000))) ; mazer_level_stars_level_check CHECK (((level >= 1) AND (level <= 100000))) ; mazer_level_stars_par_check CHECK (((par >= 1) AND (par <= 1000000))) ; mazer_level_stars_stars_check CHECK (((stars >= 1) AND (stars <= 3)))
+PASS  runner owns the function - postgres
+
+## B. a few rows, then rollback keeps the table
+PASS  two rows written through the function as authenticated
+rows before rollback (count|md5 of all rows incl. timestamps): 2|1e40f957840041ac1a24baa00882b7f6
+PASS  rollback.sql runs clean with rows present - psql:C:/ATLAS/tmp/worktrees/level-stars-sql-hold-20261219/docs/ops/sql-proposals/mazer-level-stars-20261218/rollback.sql:37: NOTICE:  00000: MAZER_STARS_ROLLBACK_KEPT_TABLE rows=2
+PASS  rollback raised MAZER_STARS_ROLLBACK_KEPT_TABLE rows=2
+rows after rollback: 2|1e40f957840041ac1a24baa00882b7f6
+PASS  every row is byte-identical after the rollback
+PASS  readback-after-rollback = t|2|0 (table kept, 0 functions) - t|2|0
+PASS  kept table still has no client privilege and RLS on - 0|true
+PASS  function is gone after rollback (42883) - ERROR:  42883: function mazer.mazer_level_stars_sync_v1(unknown, jsonb) does not exist
+PASS  rollback is idempotent when run again (still keeps the rows)
+PASS  apply over the KEPT table is refused by the preflight (TABLE_EXISTS); rows untouched - psql:C:/ATLAS/tmp/worktrees/level-stars-sql-hold-20261219/docs/ops/sql-proposals/mazer-level-stars-20261218/apply.sql:62: ERROR:  P0001: MAZER_STARS_PREIMAGE_TABLE_EXISTS
+NOTE (owner decision, documented in README): after a rollback that kept the table, a re-apply needs the kept table dealt with first (preflight refuses by design).
+PASS  after the owner empties the table: rollback drops it
+PASS  clean re-apply runs
+PASS  body md5 after re-apply equals the reviewed md5
+
+ALL PASS

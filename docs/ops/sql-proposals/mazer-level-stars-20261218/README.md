@@ -31,7 +31,20 @@ Contract:
 - Answer: `{ "levels": [{level, stars, bestMoves, par}, ...] (level order), "total": <sum of stars> }`.
 
 Limits stated plainly: `par` is planned by the client and cannot be checked by the server, so a modified client can store
-a better-looking result for its own account (no other account is reachable). The answer lists every level of the account;
+a better-looking result for its own account (no other account is reachable).
+
+**Not in v1, stated plainly:** there is no server-side rate limit and no per-account row cap. The client throttles itself (one call per
+20 s, `LEVEL_STARS_SYNC_MIN_INTERVAL_MS`), but a modified client can call as often as the platform allows. The table is bounded only by
+`level` 1..100000 per account, i.e. at most 100000 small rows per account; the answer lists them all (see the size note below). `par` is
+set by the client; the server checks only that `stars` matches the Balanced rule for the `(bestMoves, par)` it is given.
+The client sends only records that already match that rule (`levelStarsAheadOf` in `legacyLevelStarsSync.ts`): one mismatching stored
+record used to make the whole call fail with 22023, so it is now skipped locally and never sent.
+
+**Rollback with rows keeps the table.** `rollback.sql` drops the function always, but the table only when it is empty. With player rows
+present it raises the notice `MAZER_STARS_ROLLBACK_KEPT_TABLE rows=N` and keeps the table and every row (data kept on purpose). The
+catalog afterwards is therefore NOT equal to the preimage (the table remains, RLS on, no client privilege, no function), and a
+re-apply is refused by the `MAZER_STARS_PREIMAGE_TABLE_EXISTS` preflight until the owner deals with the kept table (empty it, or
+rename it) - by design, never an automatic delete. After a rollback of an EMPTY table the catalog equals the preimage (pair run below). The answer lists every level of the account;
 at ~45 bytes per level that is ~45 KB at 1000 levels, fine for v1, a paged v2 if it ever matters. A rule change needs a v2
 function (v1 refuses a mismatching `stars`).
 
@@ -42,9 +55,12 @@ function (v1 refuses a mismatching `stars`).
 | `apply.sql` | The change (one transaction, preflight refuses if anything exists, postcondition aborts on unexpected access) |
 | `rollback.sql` | Drops the function; drops the table only when empty, else keeps it and raises `MAZER_STARS_ROLLBACK_KEPT_TABLE` |
 | `preimage-absence.sql` | Read-only, right before the apply (expected values in its header) |
-| `postimage-readback.sql` | Read-only, after the apply; `body_md5` must equal the md5 below |
+| `postimage-readback.sql` | Read-only, after the apply; `body_md5` must equal the md5 below. The read-only wrapper/screen REFUSES this file (its privilege-list literals contain write words); keep it for the record |
+| `postimage-readback-wrapper-safe.sql` | Same facts via `aclexplode(relacl)`, plus columns, primary key, foreign key and check constraints; screens clean (`sql-screen.mjs`: no danger word, one statement). Use this one live |
 | `readback-after-rollback.sql` | Read-only, after a rollback |
 | `scratch-test/pg17/*.sql` | Stubs, seed and `check.sql` (9 checks), psql-compatible |
+| `scratch-test/pg17/pg17-extra.mjs` + `run-pg17-extra.txt` | PG17 lifecycle, read-back twin comparison, rollback-keeps-rows driver and its transcript (127.0.0.1 only, refuses live ports) |
+| `scratch-test/pg17/run-pg17-pair.txt` | Transcript of `scripts/db-scratch/scratch-pg.mjs pair` |
 | `scratch-test/pglite/run-pglite.cjs` + `run-pglite.txt` | In-memory run and its transcript |
 | `scratch-test/make-sums.mjs` | Writes / `--check`s `SHA256SUMS.txt` and prints the function-body md5 |
 
@@ -53,12 +69,22 @@ function (v1 refuses a mismatching `stars`).
 - pglite run 2026-12-18 (`scratch-test/pglite/run-pglite.txt`): apply, 9/9 checks, second apply refused by preflight,
   rollback of an empty table drops everything, rollback with a row keeps the table (read-back true, 1, 0), clean re-apply,
   postimage read-back as expected, stored body md5 = file body md5 `ebfa3e5cef615d644f5ac417e55467e0`.
-- NOT done yet: the PG17 `scratch-pg.mjs pair` run (non-superuser runner, real clone, lock measurements), the live
-  preimage pack, the independent review. pglite's runner is a superuser, so it is a second engine, not the authoritative one.
+- PG17.9 run 2026-12-19, throwaway local cluster on 127.0.0.1:55471 (scratch-pg.mjs; the runner `postgres` is NOT a superuser and not a
+  member of `supabase_auth_admin`; `auth.users` is a stub). Both transcripts start with `### tested_file=... sha256=...` headers for the exact
+  `apply.sql` / `rollback.sql` bytes (hashes above).
+  - `scratch-test/pg17/run-pg17-pair.txt` (`scratch-pg.mjs pair --reapply`): apply clean, catalog changed, `check.sql` passes (9 checks), second
+    apply refused by its own preflight, rollback clean, **catalog after rollback equals the catalog before the apply** (empty table).
+  - `scratch-test/pg17/run-pg17-extra.txt` (27 PASS): runner is a non-superuser; both read-backs agree (function, body md5
+    `ebfa3e5cef615d644f5ac417e55467e0`, grants, RLS, 0 policies, 0 rows); the twin also shows 7 columns, primary key `(user_id, level)`, FK to
+    `auth.users(id)` on delete cascade, 4 check constraints; rollback **with 2 rows present** keeps the table and every row byte-identical
+    (`readback-after-rollback` = `t|2|0`, no client privilege, RLS on), is idempotent, and a re-apply over the kept table is refused by
+    `MAZER_STARS_PREIMAGE_TABLE_EXISTS`; after the owner empties it the rollback drops it and a clean re-apply reproduces the md5.
+- pglite is a superuser runner, so it stays a second engine; PG17 is the authoritative scratch result.
+- Still to do at apply time (coordinator): the live preimage pack and the independent re-review.
 
 ## Apply order (coordinator, after Zac's box)
 
 1. Generic preimage pack (`scripts/db-scratch/run-preimage-pack.ps1 -IncludeVolatile`) + `preimage-absence.sql`: every value as expected.
-2. `node scratch-test/make-sums.mjs --check` on the exact commit; the box names the `apply.sql` sha256.
-3. Apply in a low-traffic window; then `postimage-readback.sql` (md5 match).
+2. `node scratch-test/make-sums.mjs --check` on the exact commit (a vitest pin, `tests/reset/mazer-level-stars-sql.test.ts`, compares the list to the folder); the box names the `apply.sql` sha256.
+3. Apply in a low-traffic window; then `postimage-readback-wrapper-safe.sql` (md5 match).
 4. Rollback if needed: `rollback.sql`, then `readback-after-rollback.sql`.
