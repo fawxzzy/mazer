@@ -25,3 +25,14 @@ from pg_catalog.pg_proc p
 where p.pronamespace = 'mazer'::regnamespace
   and p.proname in ('mazer_streak_state_build_v1', 'mazer_streak_state_v1', 'mazer_streak_play_v1', 'mazer_streak_claim_v1')
 order by case p.proname when 'mazer_streak_state_build_v1' then 1 when 'mazer_streak_state_v1' then 2 when 'mazer_streak_play_v1' then 3 else 4 end;
+
+-- Second read-only statement (one row): table shape, cascade FK to auth.users, authenticated USAGE on schema mazer.
+-- Expected: columns = the table's column list in ordinal order (compare with apply.sql), fk_cascade true,
+-- authenticated_schema_usage true (the client functions are unreachable without it).
+select
+  (select string_agg(a.attname, ',' order by a.attnum) from pg_catalog.pg_attribute a
+    where a.attrelid = 'mazer.mazer_streak_states'::regclass and a.attnum > 0 and not a.attisdropped) as columns,
+  exists (select 1 from pg_catalog.pg_constraint k
+    where k.conrelid = 'mazer.mazer_streak_states'::regclass and k.contype = 'f'
+      and k.confrelid = 'auth.users'::regclass and k.confdeltype = 'c') as fk_cascade,
+  has_schema_privilege('authenticated', 'mazer', 'usage') as authenticated_schema_usage;

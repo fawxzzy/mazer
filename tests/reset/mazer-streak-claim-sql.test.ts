@@ -1,6 +1,6 @@
 import { createHash } from 'node:crypto';
-import { readFileSync } from 'node:fs';
-import { resolve } from 'node:path';
+import { readFileSync, readdirSync, statSync } from 'node:fs';
+import { relative, resolve, sep } from 'node:path';
 import { describe, expect, test } from 'vitest';
 
 // The streak + daily-claim SQL proposal (docs/ops/sql-proposals/mazer-streak-claim-20261219) is NOT applied. These
@@ -55,14 +55,17 @@ describe('streak claim SQL proposal (not applied)', () => {
     expect(code).not.toMatch(/user_id\s*<>|user_id\s*!=|user_id\s+in\b/i);
   });
 
-  test('SHA256SUMS.txt lists the reviewed bytes of every file in the folder', () => {
+  test('SHA256SUMS.txt lists the reviewed bytes of every file in the folder (real listing, not a fixed list)', () => {
+    const walk = (d: string): string[] => readdirSync(d).flatMap((n) => (statSync(resolve(d, n)).isDirectory() ? walk(resolve(d, n)) : [resolve(d, n)]));
+    const files = walk(dir).map((p) => relative(dir, p).split(sep).join('/')).filter((f) => f !== 'SHA256SUMS.txt').sort();
     const lines = read('SHA256SUMS.txt').trim().split('\n');
-    const applyLine = lines.find((line) => line.endsWith('  apply.sql'));
-    expect(applyLine?.split('  ')[0]).toBe(createHash('sha256').update(apply, 'utf8').digest('hex'));
-    for (const name of ['rollback.sql', 'preimage-absence.sql', 'postimage-readback.sql', 'readback-after-rollback.sql', 'README.md']) {
+    const listed = lines.map((line) => line.split('  ')[1]).sort();
+    expect(listed, 'a file in the folder is missing from (or extra in) SHA256SUMS.txt').toEqual(files);
+    for (const name of files) {
       const line = lines.find((entry) => entry.endsWith(`  ${name}`));
       expect(line?.split('  ')[0], name).toBe(createHash('sha256').update(read(name), 'utf8').digest('hex'));
     }
+    expect(lines.find((line) => line.endsWith('  apply.sql'))?.split('  ')[0]).toBe(createHash('sha256').update(apply, 'utf8').digest('hex'));
   });
 
   test('rollback never deletes player rows', () => {
