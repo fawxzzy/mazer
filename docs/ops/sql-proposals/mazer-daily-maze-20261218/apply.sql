@@ -33,9 +33,11 @@
 -- Clock and windows (UTC): a try may only START on its own day; it must FINISH within 3 hours of its start (later =
 -- rejected 'late'); a day's ranking is final 3 h 10 min after it ends, and only then are rank coins settled. A time
 -- faster than 40 ms per move is rejected 'time-implausible' (same floor as dailyMazeCore isPlausibleDailyTime; one
--- constant, c_min_ms_per_move in mazer_daily_record_v1; the value is OPEN, Zac's pick, see the README).
+-- constant, c_min_ms_per_move in mazer_daily_record_v1; DECIDED 2026-12-19, Zac: keep 40 ms and flag near-floor
+-- finishes for a support review). A verified finish faster than 60 ms per move (c_review_ms_per_move) is stored with
+-- review_flag 'near-floor': it still ranks and pays, nothing changes for the player, only support reads the flag.
 --
--- Coins (PROPOSED DEFAULTS, Zac's pick, OPEN): every verified finish 10; streak bonus 2 per consecutive extra day, max
+-- Coins (DECIDED 2026-12-19, Zac: the proposed defaults): every verified finish 10; streak bonus 2 per consecutive extra day, max
 -- 10 (day 1 +0, day 2 +2 ... day 6 and later +10); final rank bonus by band, 1st 50, 2nd-3rd 30, 4th-10th 20,
 -- 11th-100th 10. Each value is ONE named constant (c_coins_* in mazer_daily_record_v1, c_rank_band_* in
 -- mazer_daily_state_v1). They live in these rows (coins_finish, coins_streak, coins_rank), NOT in the live coin ledger
@@ -47,10 +49,13 @@
 -- leaderboard_hidden when mazer_daily_record_v1 stored the finish; column rank_eligible) and is not hidden now. A
 -- username added after the finish does not rank that try, so the unsettled order cannot shift by a late username;
 -- a rename changes only the shown name. Hiding an account later (an owner action) removes it from the not yet frozen
--- part of a day. Order: server_ms, moves, finished_at, user_id. Once a closed day is settled, ranks are FROZEN in
+-- part of a day. Score = server_ms (whole ms, the stored value). TIES (DECIDED 2026-12-19, Zac): equal server_ms share
+-- one rank, competition style (1, 2, 2, 4); moves, finished_at, user_id only order the rows INSIDE a tie for display
+-- and never split a rank. Once a closed day is settled, ranks are FROZEN in
 -- rank_final: a frozen rank never moves again and is what the board shows (a hidden-now account keeps its frozen rank
--- and coins but leaves the public list, so a gap can show); the not yet frozen rest ranks live after the highest frozen
--- rank. The settle freezes at most c_settle_max_rows rows per mazer_daily_state_v1 call, in rank order, under a
+-- and coins but leaves the public list, so a gap can show); the not yet frozen rest ranks live after the frozen part:
+-- a row tied with the last frozen tie group takes that group's rank, any other row takes (frozen rows) + its rank
+-- among the not yet frozen rows, so a tie split by a batch boundary keeps one rank. The settle freezes at most c_settle_max_rows rows per mazer_daily_state_v1 call, in rank order, under a
 -- per-day advisory lock, and the next call continues (see mazer_daily_state_v1 and the README, "Concurrency and cost").
 --
 -- Access: clients (anon, authenticated) get NO table privilege; RLS is enabled with NO policy. All paths are the
@@ -143,7 +148,11 @@ create table mazer.mazer_daily_attempts (
   rank_final integer,
   rank_settled boolean not null default false,
   rank_eligible boolean not null default false,
+  review_flag text collate "C",
   constraint mazer_daily_attempts_pkey primary key (user_id, day),
+  constraint mazer_daily_attempts_review_flag_check check (
+    review_flag is null or (status = 'finished' and review_flag in ('near-floor'))
+  ),
   constraint mazer_daily_attempts_status_check check (status in ('started', 'finished', 'rejected')),
   constraint mazer_daily_attempts_version_check check (maze_version between 1 and 1000),
   constraint mazer_daily_attempts_finished_check check (
@@ -187,6 +196,8 @@ comment on column mazer.mazer_daily_attempts.rank_settled is
   'True once the day''s final ranks were frozen (rank_final, coins_rank); set for every finisher of the day at once.';
 comment on column mazer.mazer_daily_attempts.rank_eligible is
   'True when the account had a username and was not leaderboard_hidden at the moment the finish was stored. Only these finishes rank.';
+comment on column mazer.mazer_daily_attempts.review_flag is
+  'Support review only, never shown to clients and never changes a rank or a coin: near-floor = a verified finish faster than 60 ms per move (the reject floor is 40).';
 
 create table mazer.mazer_daily_bad_words (
   word text collate "C" not null,
@@ -246,8 +257,12 @@ $$;
 --     settle never moves a frozen rank, and the shown rank always matches the paid coins_rank. shown = false when the
 --     account is hidden now (or its profile row is gone): it keeps rank and coins but leaves the public list.
 --   live rows: not settled yet, finished, eligible when the finish was stored (username, not hidden) and not hidden
---     now, ranked after the highest frozen rank of the day. A username added after the finish never joins the ranking,
+--     now, ranked after the frozen part of the day. A username added after the finish never joins the ranking,
 --     so it cannot push others down. Before any settle there are no frozen rows and this is the plain live order.
+-- Ties (competition ranking, 1, 2, 2, 4): equal server_ms is ONE rank. A live row whose server_ms equals the score of
+-- the highest frozen rank (a tie group the batch cap split) takes that frozen rank; any other live row takes
+-- (number of frozen ranked rows) + rank() among the live rows, which is exactly its competition rank when the frozen
+-- rows are the best ones of the day. moves, finished_at and user_id only order rows inside one rank (display).
 create function mazer.mazer_daily_ranked_v1(p_day date)
 returns table (user_id uuid, username text, server_ms integer, moves integer, finished_at timestamptz, rank_value integer,
   frozen boolean, shown boolean)
@@ -265,12 +280,23 @@ as $$
     and a.rank_final is not null
   union all
   select a.user_id, p.username, a.server_ms, a.moves, a.finished_at,
-         ((select coalesce(pg_catalog.max(f.rank_final), 0) from mazer.mazer_daily_attempts f
-           where f.day = p_day and f.rank_settled and f.rank_final is not null)
-          + pg_catalog.row_number() over (order by a.server_ms, a.moves, a.finished_at, a.user_id))::integer,
+         (case when a.server_ms = b.last_ms then b.last_rank
+               else b.frozen_n + pg_catalog.rank() over (order by a.server_ms) end)::integer,
          false, true
   from mazer.mazer_daily_attempts a
   join mazer.mazer_profiles p on p.user_id = a.user_id
+  cross join (
+    select (select pg_catalog.count(*) from mazer.mazer_daily_attempts f
+            where f.day = p_day and f.rank_settled and f.rank_final is not null)::integer as frozen_n,
+           l.rank_final as last_rank, l.server_ms as last_ms
+    from (select 1) one
+    left join lateral (
+      select f.rank_final, f.server_ms from mazer.mazer_daily_attempts f
+      where f.day = p_day and f.rank_settled and f.rank_final is not null
+      order by f.rank_final desc
+      limit 1
+    ) l on true
+  ) b
   where a.day = p_day
     and a.status = 'finished'
     and not a.rank_settled
@@ -417,6 +443,9 @@ as $$
 declare
   c_window constant interval := interval '3 hours';
   c_min_ms_per_move constant integer := 40;
+  -- Support review flag (DECIDED 2026-12-19, README option 3): a verified finish under this many ms per move still
+  -- ranks and pays; it is stored with review_flag 'near-floor' for a human look. Never shown to a client.
+  c_review_ms_per_move constant integer := 60;
   c_max_moves constant integer := 5000;
   c_coins_finish constant integer := 10;
   c_coins_streak_step constant integer := 2;
@@ -492,7 +521,8 @@ begin
         moves = v_moves, move_list = p_move_list, maze_fingerprint = p_maze_fingerprint, switch_lit = p_switch_lit,
         streak = v_streak, coins_finish = c_coins_finish,
         coins_streak = least(c_coins_streak_max, c_coins_streak_step * (v_streak - 1)),
-        rank_eligible = coalesce(v_eligible, false)
+        rank_eligible = coalesce(v_eligible, false),
+        review_flag = case when v_server_ms < v_moves * c_review_ms_per_move then 'near-floor' end
       where a.user_id = p_user_id and a.day = p_day;
       -- Out-of-order finishes: yesterday's try may finish after midnight, AFTER today's try was already recorded
       -- with streak 1. Re-count every directly following finished day so the order of the two finishes never matters.
@@ -549,9 +579,15 @@ begin
            'serverMs', r.server_ms,
            'moves', r.moves,
            'isSelf', r.user_id = v_user_id
-         ) order by r.rank_value) filter (where r.shown and r.rank_value <= c_top), '[]'::jsonb)
+         -- Tied rows share rank_value; inside a tie the display order is fewer moves, earlier finish, then user_id.
+         -- Ranks 1..100 only, and at most 100 rows: a tie that straddles rank 100 is cut at 100 rows (bounded answer).
+         ) order by r.pos) filter (where r.shown and r.rank_value <= c_top and r.pos <= c_top), '[]'::jsonb)
     into v_count, v_top
-  from mazer.mazer_daily_ranked_v1(p_day) r;
+  from (
+    select x.*, pg_catalog.row_number() over (partition by x.shown
+             order by x.rank_value, x.moves, x.finished_at, x.user_id) as pos
+    from mazer.mazer_daily_ranked_v1(p_day) x
+  ) r;
 
   if v_user_id is not null then
     select a.* into v_row from mazer.mazer_daily_attempts a where a.user_id = v_user_id and a.day = p_day;
@@ -600,9 +636,10 @@ declare
   c_settle_max_ms constant integer := 1500;
   c_settle_lag constant interval := interval '3 hours 10 minutes';
   c_window constant interval := interval '3 hours';
-  -- Rank coins by band (PROPOSED DEFAULTS, OPEN, Zac's pick): rank <= c_rank_band_upto[i] pays c_rank_band_coins[i]
-  -- (first band that fits; past the last band 0). Default 1st 50, 2nd-3rd 30, 4th-10th 20, 11th-100th 10.
-  -- The alternative "1st / 2nd / 3rd / 4th" reading is upto {1,2,3,4} with the same coins.
+  -- Rank coins by band (DECIDED 2026-12-19, Zac: the proposed defaults): rank <= c_rank_band_upto[i] pays
+  -- c_rank_band_coins[i] (first band that fits; past the last band 0): 1st 50, 2nd-3rd 30, 4th-10th 20, 11th-100th 10.
+  -- The band is read from the (shared) rank, so every player of a tie gets the same coins: two tied 1st both get 50,
+  -- the next is 3rd (30); a tie at 100th pays every player of it.
   c_rank_band_upto constant integer[] := array[1, 3, 10, 100];
   c_rank_band_coins constant integer[] := array[50, 30, 20, 10];
   -- Advisory lock space for the per-day settle ('MZDY'); the second key is the day number since 2000-01-01.
@@ -659,7 +696,9 @@ begin
       for v_ranked in
         select r.user_id, r.rank_value from mazer.mazer_daily_ranked_v1(v_day) r
         where not r.frozen
-        order by r.rank_value
+        -- Tied rows share rank_value; a tie group the cap splits is finished by the next batch at the SAME rank
+        -- (mazer_daily_ranked_v1 gives the rest of the group the last frozen rank), and pays the same band.
+        order by r.rank_value, r.moves, r.finished_at, r.user_id
         limit v_budget
       loop
         v_coins := 0;

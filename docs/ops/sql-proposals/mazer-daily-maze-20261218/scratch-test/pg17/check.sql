@@ -129,12 +129,24 @@ begin
 end $$;
 
 -- Implausible time, a replay rejection, no username, hidden account, bad-word name, unknown attempt.
-insert into auth.users (id) values (pg_temp.uid('07')), (pg_temp.uid('08'));
+insert into auth.users (id) values (pg_temp.uid('07')), (pg_temp.uid('08')), (pg_temp.uid('09'));
 insert into mazer.mazer_profiles (user_id, username) values (pg_temp.uid('07'), 'Golf'), (pg_temp.uid('08'), 'Hotel');
 insert into mazer.mazer_daily_bad_words (word) values ('badword');
 do $$
 declare r jsonb;
 begin
+  -- Near-floor review flag (decision a, option 3): 20 moves in about 1 s = about 50 ms/move, over the 40 ms reject floor
+  -- and under the 60 ms review line. 09 has no profile row, so it never ranks and the boards below are untouched.
+  perform pg_temp.start('09');
+  perform pg_temp.backdate('09', interval '1 second');
+  r := pg_temp.record('09', repeat('R', 20));
+  perform pg_temp.want(r ->> 'status' = 'finished'
+    and (select review_flag from mazer.mazer_daily_attempts where user_id = pg_temp.uid('09')
+         and day = mazer.mazer_daily_today_v1()) = 'near-floor'
+    and position('near-floor' in r::text) = 0 and position('review' in lower(r::text)) = 0,
+    'near-floor finish: accepted, flagged near-floor for support, flag never in the answer');
+  perform pg_temp.want((select review_flag is null from mazer.mazer_daily_attempts where user_id = pg_temp.uid('a1')
+    and day = mazer.mazer_daily_today_v1()), 'a normal-speed finish carries no review flag');
   perform pg_temp.start('07');
   perform pg_temp.backdate('07', interval '1 second');
   r := pg_temp.record('07', repeat('R', 26));
@@ -292,6 +304,56 @@ begin
     and jsonb_array_length(lb -> 'top') = 100, 'unhide: P1 back at its frozen rank 2');
   perform pg_temp.want(not (mazer.mazer_daily_leaderboard_v1(mazer.mazer_daily_today_v1()) ->> 'settled')::boolean,
     'today is not settled');
+end $$;
+
+-- 6t. Ties (Zac 2026-12-19): equal server_ms share one rank (1, 1, 3, 3, 5, 5, 5, 8), moves order rows inside a tie,
+-- the band pays every player of a tie the same, and a tie group split by a settle batch keeps ONE rank. Day today - 60
+-- (closed, untouched by the other sections). T2 / T1 tie at 1000 ms, T4 / T3 at 2000, T5 / T6 / T7 at 3000, T8 4000.
+insert into auth.users (id) select ('00000000-0000-0000-0003-' || lpad(g::text, 12, '0'))::uuid from generate_series(1, 8) g;
+insert into mazer.mazer_profiles (user_id, username)
+  select ('00000000-0000-0000-0003-' || lpad(g::text, 12, '0'))::uuid, 'T' || g from generate_series(1, 8) g;
+insert into mazer.mazer_daily_attempts (user_id, day, maze_version, status, started_at, finished_at, server_ms, moves,
+  move_list, switch_lit, streak, coins_finish, rank_eligible)
+select ('00000000-0000-0000-0003-' || lpad(g::text, 12, '0'))::uuid, mazer.mazer_daily_today_v1() - 60, 1, 'finished',
+  now() - interval '60 days', now() - interval '60 days' + interval '1 minute',
+  (array[1000, 1000, 2000, 2000, 3000, 3000, 3000, 4000])[g], (array[10, 9, 10, 8, 10, 10, 10, 10])[g],
+  repeat('R', (array[10, 9, 10, 8, 10, 10, 10, 10])[g]), false, 1, 10, true
+from generate_series(1, 8) g;
+do $$
+declare d date := mazer.mazer_daily_today_v1() - 60; lb jsonb; self_lb jsonb;
+  t uuid[] := array(select ('00000000-0000-0000-0003-' || lpad(g::text, 12, '0'))::uuid from generate_series(1, 8) g);
+  names text; ranks text;
+begin
+  perform set_config('request.jwt.claim.sub', '', true);
+  lb := mazer.mazer_daily_leaderboard_v1(d);
+  select string_agg(e ->> 'name', ',' order by o), string_agg(e ->> 'rank', ',' order by o) into names, ranks
+  from jsonb_array_elements(lb -> 'top') with ordinality x(e, o);
+  perform pg_temp.want(ranks = '1,1,3,3,5,5,5,8' and names = 'T2,T1,T4,T3,T5,T6,T7,T8',
+    'live ties: equal server_ms share a rank (1,1,3,3,5,5,5,8); fewer moves first inside a tie (' || ranks || ' / ' || names || ')');
+  -- A settle batch that stopped INSIDE the 2000 ms tie: T2, T1 frozen at 1, T4 frozen at 3, T3 not frozen yet.
+  update mazer.mazer_daily_attempts set rank_final = 1, coins_rank = 50, rank_settled = true
+  where day = d and user_id in (t[1], t[2]);
+  update mazer.mazer_daily_attempts set rank_final = 3, coins_rank = 30, rank_settled = true
+  where day = d and user_id = t[4];
+  lb := mazer.mazer_daily_leaderboard_v1(d);
+  select string_agg(e ->> 'rank', ',' order by o) into ranks from jsonb_array_elements(lb -> 'top') with ordinality x(e, o);
+  perform pg_temp.want(ranks = '1,1,3,3,5,5,5,8' and not (lb ->> 'settled')::boolean,
+    'tie split by a batch boundary: the unfrozen half of the tie shows the frozen rank 3, the rest keep 5 and 8 (' || ranks || ')');
+  -- The next call (any finisher of the day) finishes the day at the same shared ranks and pays the same band.
+  perform set_config('request.jwt.claim.sub', t[8]::text, true);
+  perform mazer.mazer_daily_state_v1(t[8]);
+  perform pg_temp.want((select string_agg(rank_final || ':' || coins_rank, ',' order by user_id) from mazer.mazer_daily_attempts
+      where day = d) = '1:50,1:50,3:30,3:30,5:20,5:20,5:20,8:20',
+    'settle across the split: T3 frozen at 3 with 30 coins like T4; ties pay one band; next after a 3-way tie at 5 is 8');
+  perform set_config('request.jwt.claim.sub', '', true);
+  lb := mazer.mazer_daily_leaderboard_v1(d);
+  select string_agg(e ->> 'name', ',' order by o), string_agg(e ->> 'rank', ',' order by o) into names, ranks
+  from jsonb_array_elements(lb -> 'top') with ordinality x(e, o);
+  perform pg_temp.want(ranks = '1,1,3,3,5,5,5,8' and names = 'T2,T1,T4,T3,T5,T6,T7,T8' and (lb ->> 'settled')::boolean,
+    'settled day: frozen shared ranks read as stored, same display order');
+  perform set_config('request.jwt.claim.sub', t[3]::text, true);
+  self_lb := mazer.mazer_daily_leaderboard_v1(d);
+  perform pg_temp.want((self_lb -> 'self' ->> 'rank')::int = 3, 'self row shows the shared rank');
 end $$;
 
 -- 6b. Streak edge cases: the +10 cap, out-of-order finishes, a rejected today, yesterday still running ----------------

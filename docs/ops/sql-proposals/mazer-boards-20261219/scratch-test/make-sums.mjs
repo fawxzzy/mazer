@@ -18,7 +18,7 @@ const files = walk(dir).map((p) => relative(dir, p).split('\\').join('/')).filte
 const lines = files.map((f) => `${createHash('sha256').update(lf(readFileSync(join(dir, f)))).digest('hex')}  ${f}`);
 
 const apply = lf(readFileSync(join(dir, 'apply.sql'))).toString('utf8');
-const names = ['mazer_leaderboard_coins_v1', 'mazer_leaderboard_streak_v1'];
+const names = ['mazer_leaderboard_coins_v1', 'mazer_leaderboard_streak_v1', 'mazer_leaderboard_level_v1'];
 let n = 0;
 for (let at = apply.indexOf('as $$'); at !== -1; at = apply.indexOf('as $$', at + 5)) {
   const body = apply.slice(at + 5, apply.indexOf('$$;', at + 5));

@@ -221,6 +221,15 @@ const MUTANTS = [
   ['frozen ranks recomputed live among not-hidden rows', /a\.rank_final, true,/,
     () => '(pg_catalog.row_number() over (partition by coalesce(p.leaderboard_hidden, true) order by a.server_ms, a.moves, a.finished_at, a.user_id))::integer, true,'],
   ['hidden-now frozen rows kept on the public list', /filter \(where r\.shown and /, () => 'filter (where '],
+  // round 3 (Zac 2026-12-19): ties share a rank on the score alone, also across a settle batch boundary
+  ['ties split by row_number (no shared rank)', /pg_catalog\.rank\(\) over \(order by a\.server_ms\)/,
+    () => 'pg_catalog.row_number() over (order by a.server_ms, a.moves, a.finished_at, a.user_id)'],
+  ['moves made part of the ranked score', /pg_catalog\.rank\(\) over \(order by a\.server_ms\)/,
+    () => 'pg_catalog.rank() over (order by a.server_ms, a.moves)'],
+  ['tie with the last frozen group not kept across a batch boundary', /case when a\.server_ms = b\.last_ms then b\.last_rank/,
+    () => 'case when false then b.last_rank'],
+  ['near-floor review flag never written', /review_flag = case when v_server_ms < v_moves \* c_review_ms_per_move then 'near-floor' end/,
+    () => 'review_flag = null'],
 ];
 section('mutants', [F.apply, F.seed, F.check, ...BUILD, F.runner], ({ log, step }) => {
   const applySql = lf(readFileSync(join(ROOT, F.apply))).toString('utf8');
@@ -441,6 +450,38 @@ async function concurrency({ log, step }) {
     step('both record calls succeed and return the same stored outcome', a.status === 0 && b.status === 0 && ja.status === 'finished' && jb.status === 'finished' && ja.serverMs === jb.serverMs && ja.coinsFinish === jb.coinsFinish);
     const rows = q(db, RUNNER, `select count(*) from mazer.mazer_daily_attempts where user_id='${U('f6')}' and day = mazer.mazer_daily_today_v1()`).out;
     step('one attempt row only', rows === '1', rows);
+
+    // T. Ties across the batch cap (round 3, Zac 2026-12-19): 4500 finishers in 3-way ties (rows 3k-2..3k share
+    // server_ms, competition rank 3k-2). Row 2000 is the middle of the tie group 1999..2001, so the first batch of 2000
+    // freezes two of its three rows; the third must still get rank 1999 from the next batch.
+    log('## T. 4500 finishers in 3-way ties; the 2000-row batch cap splits the tie group at ranks 1999-2001');
+    const DT = 'mazer.mazer_daily_today_v1() - 9';
+    must(sqlIn(db, SUPER, `
+      insert into auth.users (id) select ${GEN('0009', 'g')} from generate_series(1, 4500) g;
+      insert into mazer.mazer_profiles (user_id, username, leaderboard_hidden)
+        select ${GEN('0009', 'g')}, 'p0009_' || g, false from generate_series(1, 4500) g;
+      insert into mazer.mazer_daily_attempts (user_id, day, maze_version, status, started_at, finished_at, server_ms, moves,
+        move_list, switch_lit, streak, coins_finish, rank_eligible)
+        select ${GEN('0009', 'g')}, ${DT}, 1, 'finished', now() - interval '9 days',
+          now() - interval '9 days' + make_interval(secs => g), (30 + (g + 2) / 3) * 1000, 10,
+          'UUUUURRRRR', false, 1, 10, true from generate_series(1, 4500) g;`), 'seed tie day');
+    const firstT = q(db, RUNNER, `select user_id from mazer.mazer_daily_attempts where day = ${DT} order by user_id limit 1`).out;
+    must(sqlIn(db, RUNNER, `set statement_timeout = '8s';\n${stateSql(firstT)}`), 'tie day first batch');
+    const afterOne = q(db, RUNNER, `select (select count(*) from mazer.mazer_daily_attempts where day = ${DT} and rank_settled)
+      ||'|'||(select count(*) from mazer.mazer_daily_attempts where day = ${DT} and server_ms = (30 + 667) * 1000 and rank_settled)
+      ||'|'||(select min(rank_value) from mazer.mazer_daily_ranked_v1(${DT}) where not frozen)`).out;
+    log(`after the first batch: frozen | frozen rows of the split tie group | best live rank = ${afterOne}`);
+    step('first batch stops inside the tie: 2000 frozen, 2 of 3 rows of the group frozen, the third still ranks 1999', afterOne === '2000|2|1999', afterOne);
+    const tieCalls = drain(db, DT);
+    log(`drain: ${tieCalls.length} more calls, ${tieCalls.map((c) => c.ms.toFixed(0)).join(', ')} ms`);
+    const tieCheck = q(db, RUNNER, `select count(*) filter (where z.rank_final is distinct from z.r)||'|'||count(distinct z.rank_final)||'|'||
+        count(*) filter (where z.rank_final = 1999)||'|'||count(*) filter (where z.coins_rank > 0)||'|'||count(*) filter (where not z.rank_settled)
+      from (select a.rank_final, a.coins_rank, a.rank_settled, rank() over (order by a.server_ms) as r
+            from mazer.mazer_daily_attempts a where a.day = ${DT} and a.status = 'finished') z`).out;
+    log(`ranks wrong | distinct ranks | rows at rank 1999 | paid rows | unsettled = ${tieCheck}`);
+    // 1500 tie groups; ranks 1..100 = 34 groups (rank 100 = group 34) = 102 paid rows (a tie at 100 pays all three).
+    step('every row frozen at its competition rank; the split group shares 1999; 1500 ranks; 102 paid (tie at 100 pays all 3)',
+      tieCheck === '0|1500|3|102|0' && tieCalls.every((c) => c.status === 0), tieCheck);
 
     log('## concurrent first starts of a NEW day by 8 players: one salt, everyone gets it');
     must(q(db, SUPER, 'delete from mazer.mazer_daily_attempts where day = mazer.mazer_daily_today_v1(); delete from mazer.mazer_daily_salts'), 'clear today');
