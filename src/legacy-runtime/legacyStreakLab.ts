@@ -1,19 +1,28 @@
-// Play streak badge + streak coin claim (lab only, build default OFF: players see no change).
+// Play streak badge + daily claim: which of three modes this load runs in (Zac 2026-12-19: streaks ON once the S2 proposal
+// docs/ops/sql-proposals/mazer-streak-claim-20261219 is applied).
 //
 // Zac's picks 2026-12-18: the streak symbol is C "Star spark" (a four-point star that grows with the day count) and the
 // streak coins are B "tap to claim" with no border around the coin and "+N" (src/ui/streak, legacyStreakBadge.ts).
 //
-// Why a lab: no login streak or claim exists in the game yet (the only streak is the daily-maze lab's). The real streak
-// and the claim are account data, so they need a server table and three client functions; those are a SQL PROPOSAL (not applied,
-// docs/ops/sql-proposals/mazer-streak-claim-20261219). Until it is applied and wired, the badge shows SAMPLE data and
-// the claim only changes what is on screen: it never pays a coin, and nothing about the streak is kept on the device.
+// Modes:
+//  - `live`   (STREAK_BUILD_DEFAULT = true): the badge shows the signed-in account's REAL server streak
+//             (legacyStreakSync.ts). Guests, Level Preview, `?accountSync=off`, or a server without the three functions
+//             (the SQL not applied yet, or rolled back) = no badge at all. Never sample data.
+//  - `sample` (demos only): `?lab=streak` plus a per-load sample param, `streakDay=N` (0 = a broken streak, 1..999)
+//             and/or `streakClaim=off` (the coin already claimed). The claim then only flips the screen: no call, no coin.
+//  - `off`:   `?lab=off` (this load), or a build with STREAK_BUILD_DEFAULT = false and no lab switch.
 //
-// Ways in (all lab, none player-visible):
-//  - URL: `?lab=streak` turns the lab on and remembers the SWITCH in localStorage (`mazer.lab.streak.v1`), `?lab=off`
-//    clears it. Other labs ride the same URL as repeated `lab` params. Per-load only (never stored): `streakDay=N`
-//    (0 = a broken streak, 1..999) sets the sample day, `streakClaim=off` starts with the coin already claimed.
+// `?lab=streak` alone still remembers the SWITCH in localStorage (`mazer.lab.streak.v1`); the switch now means "on" (live,
+// even in a build whose default is off), never sample data, so a device that once opened a demo link never keeps showing a
+// fake streak. `?lab=off` clears the switch. Other labs ride the same URL as repeated `lab` params. Sample params are
+// per-load only (never stored).
+//
+// The claim pays NO spendable coins in any mode: the server records them on the streak row only (README decision 3).
 //
 // Pure: no Phaser, no DOM globals. Every storage access is inside try/catch.
+
+/** Build switch: true = every signed-in player sees their real server streak (no badge until the server answers). */
+export const STREAK_BUILD_DEFAULT = true;
 
 export const STREAK_LAB_QUERY_PARAM = 'lab';
 export const STREAK_LAB_QUERY_ON = 'streak';
@@ -28,11 +37,15 @@ export const STREAK_LAB_MAX_DAY = 999;
 
 export type StreakLabStorage = Pick<Storage, 'getItem' | 'setItem' | 'removeItem'>;
 
+export type StreakMode = 'off' | 'live' | 'sample';
+
 export interface StreakLabState {
+  /** The badge is built at all (mode is not `off`). */
   readonly enabled: boolean;
-  /** Per-load sample streak day (0 = broken). */
+  readonly mode: StreakMode;
+  /** Per-load sample streak day (0 = broken). Used in `sample` mode only. */
   readonly day: number;
-  /** Per-load sample: a daily coin is waiting to be claimed. */
+  /** Per-load sample: a daily coin is waiting to be claimed. `sample` mode only (false otherwise). */
   readonly claimReady: boolean;
 }
 
@@ -68,26 +81,39 @@ export const writeStreakLabStored = (storage: StreakLabStorage | null | undefine
 export interface StreakLabResolveOptions {
   readonly search?: string | URLSearchParams | null;
   readonly storage?: StreakLabStorage | null;
+  readonly buildDefault?: boolean;
 }
 
-/** Full resolution; remembers the switch when the URL asks. Off unless the URL or the stored switch says on. */
+/** Full resolution; remembers the switch when the URL asks. Sample data only with `?lab=streak` AND a sample param. */
 export const resolveStreakLabState = (options: StreakLabResolveOptions = {}): StreakLabState => {
   const params = toParams(options.search);
   const labs = params.getAll(STREAK_LAB_QUERY_PARAM);
-  let enabled = readStreakLabStored(options.storage);
+  let switchOn = readStreakLabStored(options.storage);
+  let forcedOff = false;
+  let urlOn = false;
   if (labs.includes(STREAK_LAB_QUERY_OFF)) {
     writeStreakLabStored(options.storage, false);
-    enabled = false;
+    switchOn = false;
+    forcedOff = true;
   } else if (labs.includes(STREAK_LAB_QUERY_ON)) {
     writeStreakLabStored(options.storage, true);
-    enabled = true;
+    switchOn = true;
+    urlOn = true;
   }
   const dayRaw = params.get(STREAK_LAB_DAY_PARAM);
+  const claimRaw = params.get(STREAK_LAB_CLAIM_PARAM);
   const dayNum = dayRaw !== null && /^\d{1,3}$/.test(dayRaw) ? Number(dayRaw) : null;
   const day = dayNum === null ? STREAK_LAB_DEFAULT_DAY : Math.min(STREAK_LAB_MAX_DAY, dayNum);
-  const claimReady = params.get(STREAK_LAB_CLAIM_PARAM) !== 'off';
+  // Sample data needs the lab in THIS url plus a sample param: a stored switch alone never shows a fake streak.
+  const sample = urlOn && (dayRaw !== null || claimRaw !== null);
+  const mode: StreakMode = forcedOff
+    ? 'off'
+    : sample
+      ? 'sample'
+      : (switchOn || (options.buildDefault ?? STREAK_BUILD_DEFAULT)) ? 'live' : 'off';
   // A broken streak has nothing to claim.
-  return { claimReady: enabled && day > 0 && claimReady, day, enabled };
+  const claimReady = mode === 'sample' && day > 0 && claimRaw !== 'off';
+  return { claimReady, day, enabled: mode !== 'off', mode };
 };
 
 /** Reads the real window (guarded); off in node. */
