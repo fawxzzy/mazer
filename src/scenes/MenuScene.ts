@@ -192,7 +192,7 @@ import { drawGuideHelpGlyph } from '../render/guideHelpGlyph';
 import { UPDATE_READY_ACCENT, paintUpdateReadyRefreshGlyph } from '../render/updateReadyArt';
 import { MAIL_ACCENT, paintMailEnvelopeGlyph } from '../render/mailArt'; // MAIL HOOK
 import { drawGuideSoundGlyph } from '../render/guideSoundGlyph';
-import { paintGuideGlossarySheet, resetGuideGlossarySelection } from '../legacy-runtime/legacyGuideGlossaryPainter';
+import { paintGuideGlossarySheet, resetGuideGlossarySelection, stepGuideGlossaryBack } from '../legacy-runtime/legacyGuideGlossaryPainter';
 import {
   armLegacyFirstTimeGuideAllTips,
   isLegacyFirstTimeGuideAllTipsAvailable,
@@ -13377,6 +13377,19 @@ export class MenuScene extends Phaser.Scene {
     }
   }
 
+  /**
+   * The Guide's one back step (header arrow, `Back`/`Got it` footer, Escape, scrim): a detail view returns to the topic list, and
+   * back from the list closes the sheet (design batch A part 2).
+   */
+  private backFromLegacyGuideSheet(): void {
+    if (stepGuideGlossaryBack() === 'to-list') {
+      this.resetLegacyOverlayScrollState();
+      this.uiDirty = true;
+      return;
+    }
+    this.closeLegacyGuideSheet();
+  }
+
   private closeLegacyGuideSheet(): void {
     if (!this.settingsGuideOpen) {
       return;
@@ -15833,6 +15846,7 @@ export class MenuScene extends Phaser.Scene {
     const previousOverlay = this.overlay;
     this.orientationFlipOriginLandscape = null;
     this.settingsGuideOpen = false;
+    resetGuideGlossarySelection();
     this.accountDeletePhase = null;
     this.guideOpenedFromMenu = false;
     this.overlayGuideBounds = null;
@@ -15897,6 +15911,7 @@ export class MenuScene extends Phaser.Scene {
     }
     this.orientationFlipOriginLandscape = null;
     this.settingsGuideOpen = false;
+    resetGuideGlossarySelection();
     this.accountDeletePhase = null;
     this.guideOpenedFromMenu = false;
     this.overlayGuideBounds = null;
@@ -16849,7 +16864,7 @@ export class MenuScene extends Phaser.Scene {
     }
     // The Guide sits on top of its Settings sheet: back returns to Settings first.
     if (this.settingsGuideOpen && (this.overlay === 'options' || this.overlay === 'pause')) {
-      this.closeLegacyGuideSheet();
+      this.backFromLegacyGuideSheet();
       return;
     }
     // In a paused run, back (Esc, scrim, browser back) resumes from the dropdown AND from the Settings sheet, like the
