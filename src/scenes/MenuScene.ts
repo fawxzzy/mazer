@@ -419,6 +419,7 @@ import {
 import { createLegacyFeedbackLauncher } from '../legacy-runtime/legacyFeedbackLauncher';
 import { createLegacyHelpLauncher } from '../legacy-runtime/legacyHelpLauncher';
 import { createMenuMailHook } from '../legacy-runtime/legacyMailHook'; // MAIL HOOK
+import type { LegacyDomSheetShellHooks } from '../legacy-runtime/legacyDomSheetShell'; // MAIL HOOK
 import {
   mazerUpdateReady,
   resolveMenuUpdateReadyShown,
@@ -2131,6 +2132,8 @@ export class MenuScene extends Phaser.Scene {
     getScope: () => (this.authSnapshot.status === 'authenticated' ? this.authSnapshot.userId : null),
     getSyncGate: () => ({ preview: this.levelPreviewLevel !== null, snapshot: this.authSnapshot }), // MAZER-DATA-013 account sync
     isDarkTheme: () => this.darkModeEnabled,
+    // Shared sheet shell (Zac 2026-12-20): Mail hangs from the header Menu button like Help and its back arrow reopens the Menu dropdown.
+    getShell: () => (this.mode === 'menu' ? this.resolveLegacyMailSheetShell() : undefined),
     onChanged: () => {
       this.uiDirty = true;
       // onChanged also fires while Mail stays closed (unread flips, async catalog refresh): only a real close counts.
@@ -12753,6 +12756,17 @@ export class MenuScene extends Phaser.Scene {
   private backFromLegacyMenuSheet(): void {
     this.closeOverlay();
     this.reopenLegacyMenuDropdownAfterSheet();
+  }
+
+  // Mail's shared sheet shell hooks (same frame and back path as Help's, openLegacyHelp).
+  private resolveLegacyMailSheetShell(): LegacyDomSheetShellHooks {
+    return {
+      accent: themeIconColor(MENU_DROPDOWN_ACCENT),
+      onBack: () => this.reopenLegacyMenuDropdownAfterSheet(),
+      readHeaderControl: () => this.resolveLegacyLeaderboardHeaderControl(),
+      readSafeArea: () => readMazerViewportGeometry().safeArea,
+      readViewport: () => ({ height: this.layout.height, width: this.layout.width })
+    };
   }
 
   // The sheet shell's back path (Settings, Guide, Help): once the sheet is gone and nothing else is open, the Menu dropdown

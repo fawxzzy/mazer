@@ -4,6 +4,7 @@ import { buildLegacyMenuRows, resolveLegacyMenuRowIds } from '../../src/legacy-r
 import { resetMailClearedMemory, addMailCleared } from '../../src/ui/mail/mailClearedStorage';
 import { readMailSeen, resetMailSeenMemory, writeMailSeen } from '../../src/ui/mail/mailSeenStorage';
 import type { MailUpdateEntry } from '../../src/ui/mail/mailTypes';
+import type { MailMountOptions } from '../../src/ui/mail/mailMount';
 
 const upd = (id: string, notable = false): MailUpdateEntry => ({ id, releasedOn: id.slice(0, 10), headline: 'h', lines: ['l'], ...(notable ? { notable: true } : {}) });
 const flush = async (): Promise<void> => { for (let i = 0; i < 6; i += 1) await Promise.resolve(); };
@@ -62,7 +63,7 @@ describe('menu mail hook', () => {
   it('opens the sheet through the lazy mount and recomputes when it closes', async () => {
     const close = vi.fn();
     let onClose: () => void = () => undefined;
-    const loadMount = vi.fn(async () => ({ mountMailSheet: (o: { onClose: () => void }) => { onClose = o.onClose; return { close, isClosed: () => false, scrim: {} as HTMLElement, sheet: {} as never }; } }));
+    const loadMount = vi.fn(async () => ({ mountMailSheet: (o: MailMountOptions) => { onClose = () => o.onClose('close'); return { close, isClosed: () => false, scrim: {} as HTMLElement, sheet: {} as never }; } }));
     const hook = createMenuMailHook({ getScope: () => null, loadCatalog: async () => [], loadMount, onChanged: vi.fn() });
     expect(hook.open()).toBe(true);
     expect(hook.open()).toBe(false);
@@ -70,6 +71,74 @@ describe('menu mail hook', () => {
     expect(hook.isOpen()).toBe(true);
     onClose();
     expect(hook.isOpen()).toBe(false);
+    hook.destroy();
+  });
+});
+
+describe('menu mail hook: the shared sheet shell (Zac 2026-12-20)', () => {
+  const shellHooks = (onBack: () => void) => ({
+    accent: 0x62d9d0,
+    onBack,
+    readHeaderControl: () => ({ height: 40, left: 334, top: 12, width: 40 }),
+    readSafeArea: () => ({ bottom: 0, top: 0 }),
+    readViewport: () => ({ height: 844, width: 390 })
+  });
+  const setup = (getShell?: () => ReturnType<typeof shellHooks> | undefined) => {
+    const mounted: MailMountOptions[] = [];
+    const order: string[] = [];
+    const loadMount = async () => ({ mountMailSheet: (o: MailMountOptions) => { mounted.push(o); return { close: vi.fn(), isClosed: () => false, scrim: {} as HTMLElement, sheet: {} as never }; } });
+    const hook = createMenuMailHook({ getScope: () => null, getShell, loadCatalog: async () => [], loadMount, onChanged: () => { order.push('changed'); } });
+    return { hook, mounted, order };
+  };
+
+  it('hands the mount the shell (accent and the frame as CSS variables) and runs onBack once, after onChanged, on a back close', async () => {
+    const order: string[] = [];
+    const onBack = vi.fn(() => { order.push('back'); });
+    const { hook, mounted, order: changes } = setup(() => shellHooks(onBack));
+    hook.open();
+    await flush();
+    const options = mounted[0]!;
+    expect(options.shell?.accent).toBe(0x62d9d0);
+    const vars = options.shell!.resolveCssVars();
+    expect(Object.keys(vars)).toEqual(expect.arrayContaining(['--mazer-sheet-left', '--mazer-sheet-top', '--mazer-sheet-width', '--mazer-sheet-exit-size']));
+    changes.length = 0;
+    options.onClose('back');
+    expect(onBack).toHaveBeenCalledTimes(1);
+    expect(changes).toContain('changed');
+    expect(hook.isOpen()).toBe(false);
+    options.onClose('back');
+    expect(onBack).toHaveBeenCalledTimes(1);
+    hook.destroy();
+  });
+
+  it('a plain close, a scene shutdown and a missing shell never run onBack (the centred modal stays as it was)', async () => {
+    const onBack = vi.fn();
+    const plain = setup(() => shellHooks(onBack));
+    plain.hook.open();
+    await flush();
+    plain.mounted[0]!.onClose('close');
+    expect(onBack).not.toHaveBeenCalled();
+
+    const shutdown = setup(() => shellHooks(onBack));
+    shutdown.hook.open();
+    await flush();
+    shutdown.hook.destroy();
+    shutdown.mounted[0]!.onClose('back');
+    expect(onBack).not.toHaveBeenCalled();
+
+    const bare = setup();
+    bare.hook.open();
+    await flush();
+    expect(bare.mounted[0]!.shell).toBeUndefined();
+    bare.mounted[0]!.onClose('back');
+    expect(bare.hook.isOpen()).toBe(false);
+  });
+
+  it('a throwing shell reader falls back to the centred modal', async () => {
+    const { hook, mounted } = setup(() => { throw new Error('layout not ready'); });
+    hook.open();
+    await flush();
+    expect(mounted[0]!.shell).toBeUndefined();
     hook.destroy();
   });
 });

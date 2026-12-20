@@ -11,7 +11,7 @@
 import { normalizeHelpSendContext, readHelpDeviceContext, type HelpSendContext } from '../ui/help/helpContext';
 import { buildHelpPayload, type HelpDraft, type HelpSubmitResult } from '../ui/help/helpState';
 import type { HelpCloseReason, HelpMountHandle, HelpMountOptions } from '../ui/help/helpMount';
-import { resolveLegacySheetShellCssVars, resolveLegacySheetShellFrame, type LegacySheetShellRect } from './legacySheetShell';
+import { resolveLegacyDomSheetShellMount, type LegacyDomSheetShellHooks } from './legacyDomSheetShell';
 import { resolveLegacyFeedbackContext } from './legacyFeedbackLauncher';
 import { resolveHelpScreenEnabled } from './legacyHelpFlag';
 import { submitLegacyHelpRequest } from './legacyHelpSubmit';
@@ -38,15 +38,8 @@ export interface LegacyHelpOpenHooks {
   shell?: LegacyHelpShellHooks;
 }
 
-export interface LegacyHelpShellHooks {
-  /** The header Menu button's frame, read again on resize (the scene's layout may have changed). */
-  readHeaderControl: () => LegacySheetShellRect;
-  readSafeArea: () => { bottom?: number; top?: number };
-  readViewport: () => { height: number; width: number };
-  /** The Beacon block colour (a 0xRRGGBB number; the theme's accent). */
-  accent: number;
-  onBack: () => void;
-}
+/** The same shell hooks Mail takes (legacyDomSheetShell.ts): both DOM sheets hang in the one frame. */
+export type LegacyHelpShellHooks = LegacyDomSheetShellHooks;
 
 export interface LegacyHelpLauncherDeps {
   /** Called after the sheet is gone (the scene marks its UI dirty so what it hid comes back). */
@@ -146,20 +139,7 @@ export const createLegacyHelpLauncher = (deps: LegacyHelpLauncherDeps): LegacyHe
           includeShards: hooks.includeShards === true,
           onAllTips: hooks.onAllTips,
           onClose: (reason) => finish(reason, hooks.shell?.onBack),
-          shell: hooks.shell === undefined ? undefined : {
-            accent: hooks.shell.accent,
-            resolveCssVars: () => {
-              const shell = hooks.shell;
-              if (!shell) return {};
-              const viewport = shell.readViewport();
-              return resolveLegacySheetShellCssVars(resolveLegacySheetShellFrame({
-                headerControl: shell.readHeaderControl(),
-                height: viewport.height,
-                safeArea: shell.readSafeArea(),
-                width: viewport.width
-              }));
-            }
-          },
+          shell: hooks.shell === undefined ? undefined : resolveLegacyDomSheetShellMount(hooks.shell),
           signedIn,
           submit: (draft: HelpDraft) => send(buildHelpPayload(draft, readContext())),
           theme: deps.isDarkTheme?.() === true ? 'dark' : 'default'

@@ -1,7 +1,9 @@
 /*
  * Mail sheet (MAZER-MSG-003). Same recipe as Help: shared tokens and the kit primitives only (src/ui/dom/primitives.css),
- * the neon edge text skin for the panel and the cards (opaque void fill, accent rim, outer glow, inner wash, Oxanium
- * kicker and heading), the rating popup's scrim (.mazer-feedback-scrim). Font sizes are on the type scale. Never red: a
+ * the rating popup's scrim (.mazer-feedback-scrim). Since 2026-12-20 (Zac: "match the other dropdown menus") the card is
+ * the shared leaderboard / Settings / Guide / Help sheet: a hairline mint card with the centred sheet title, no neon glow
+ * and no kicker line (--mazer-neon-accent is the brand mint; the cards keep hairline edges only), hung from the header
+ * row with a back arrow on the main menu (the --shell rules below). Font sizes are on the type scale. Never red: a
  * problem is the kit's calm in-flow banner. Reduced motion removes every transition.
  */
 .mazer-mail,
@@ -19,25 +21,73 @@
 }
 
 .mazer-mail {
-  --mazer-neon-accent: var(--mazer-token-color-semantic-info);
+  --mazer-neon-accent: var(--mazer-token-color-brand-mint);
   --mazer-control-notch-background: var(--mazer-token-color-bg-canvas);
   background: var(--mazer-token-color-bg-canvas);
-  border: 0;
-  border-radius: 14px;
-  box-shadow:
-    0 0 0 1.5px var(--mazer-neon-accent),
-    0 0 22px color-mix(in srgb, var(--mazer-neon-accent) 30%, transparent),
-    inset 0 0 16px color-mix(in srgb, var(--mazer-neon-accent) 12%, transparent),
-    0 10px 24px color-mix(in srgb, var(--mazer-token-color-bg-canvas) 60%, transparent);
+  border: var(--mazer-token-stroke-hairline, 1px) solid color-mix(in srgb, var(--mazer-neon-accent) 32%, transparent);
+  border-radius: var(--mazer-token-radius-sheet, 16px);
   color: var(--mazer-token-color-text-primary);
   display: flex;
   flex-direction: column;
   font-family: var(--mazer-token-font-ui, "Space Grotesk", ui-sans-serif, system-ui, sans-serif);
-  gap: var(--mazer-token-spacing-12, 12px);
+  gap: var(--mazer-token-spacing-16, 16px);
   max-height: 100%;
   max-width: 380px;
-  padding: var(--mazer-token-spacing-16, 16px);
+  padding: var(--mazer-token-spacing-20, 20px);
   width: 100%;
+}
+
+/*
+ * Shared sheet shell (main menu): the card hangs from the header row like Settings, the Guide and Help (legacySheetShell.ts
+ * hands the frame in as --mazer-sheet-* variables, css px of the game's layout) and the back arrow sits where the header
+ * Menu button was. The scrim stays a full-screen dim; only the card and the arrow are placed.
+ */
+.mazer-mail-scrim--shell {
+  /* Opaque, like the canvas sheets: the wordmark and the Mail envelope must not show beside the back arrow. */
+  background: var(--mazer-token-color-overlay-scrim);
+  align-items: flex-start;
+  justify-content: flex-start;
+  padding: 0;
+}
+
+.mazer-mail-scrim--shell .mazer-mail {
+  left: var(--mazer-sheet-left, 16px);
+  max-height: var(--mazer-sheet-max-height, 100%);
+  max-width: none;
+  position: absolute;
+  top: var(--mazer-sheet-top, 72px);
+  width: var(--mazer-sheet-width, calc(100% - 32px));
+}
+
+.mazer-mail-scrim--shell .mazer-mail:has(.mazer-mail__tabs) {
+  height: min(var(--mazer-sheet-max-height, 100%), 520px);
+}
+
+.mazer-mail__sheet-back {
+  -webkit-tap-highlight-color: transparent;
+  appearance: none;
+  background: transparent;
+  border: 0;
+  cursor: pointer;
+  display: block;
+  height: var(--mazer-sheet-exit-size, 44px);
+  left: var(--mazer-sheet-exit-left, 0);
+  margin: 0;
+  padding: 0;
+  position: fixed;
+  top: var(--mazer-sheet-exit-top, 0);
+  width: var(--mazer-sheet-exit-size, 44px);
+  z-index: 1;
+}
+
+.mazer-mail__sheet-back:focus-visible {
+  outline: 2px solid var(--mazer-token-color-text-primary);
+  outline-offset: 2px;
+}
+
+.mazer-mail__sheet-back svg {
+  display: block;
+  overflow: visible;
 }
 
 /* With the Updates / Help tabs drawn, both lists share one sheet height so the head does not jump between them. */
@@ -50,11 +100,10 @@
   min-width: 0;
 }
 
+/* The title look is the shared .mazer-sheet-title (primitives.css): centred, brand mint, like Settings and the Guide. */
 .mazer-mail__head {
-  align-items: start;
-  display: flex;
-  gap: var(--mazer-token-spacing-12, 12px);
-  justify-content: space-between;
+  display: grid;
+  justify-items: center;
 }
 
 .mazer-mail__heading {
@@ -63,16 +112,16 @@
   min-width: 0;
 }
 
-.mazer-mail__kicker {
-  color: color-mix(in srgb, var(--mazer-neon-accent) 70%, var(--mazer-token-color-text-muted));
-  font: 600 0.75rem/1.1 "Oxanium", var(--mazer-token-font-ui);
-  letter-spacing: 0.18em;
-  text-transform: uppercase;
-}
-
 .mazer-mail__title {
   margin: 0;
   min-width: 0;
+  text-align: center;
+}
+
+/* Close sits in a foot, and only off the shell (the header back arrow is the exit on the main menu). */
+.mazer-mail__foot {
+  display: flex;
+  justify-content: center;
 }
 
 .mazer-mail__close {
@@ -146,15 +195,13 @@
   margin: 0;
 }
 
-/* ---- inbox cards: the two-line neon card + dotted ring round an unread dot. */
+/* ---- inbox cards: the two-line hairline card + dotted ring round an unread dot. */
 .mazer-mail__item {
   appearance: none;
   background: var(--mazer-token-color-bg-canvas);
   border: 0;
   border-radius: 12px;
-  box-shadow:
-    0 0 0 1px color-mix(in srgb, var(--mazer-neon-accent) 55%, transparent),
-    inset 0 0 12px color-mix(in srgb, var(--mazer-neon-accent) 10%, transparent);
+  box-shadow: 0 0 0 1px color-mix(in srgb, var(--mazer-neon-accent) 32%, transparent);
   color: inherit;
   cursor: pointer;
   display: grid;
@@ -169,10 +216,7 @@
 }
 
 .mazer-mail__item[data-unread="true"] {
-  box-shadow:
-    0 0 0 1.5px var(--mazer-neon-accent),
-    0 0 14px color-mix(in srgb, var(--mazer-neon-accent) 24%, transparent),
-    inset 0 0 16px color-mix(in srgb, var(--mazer-neon-accent) 12%, transparent);
+  box-shadow: 0 0 0 1.5px color-mix(in srgb, var(--mazer-neon-accent) 70%, transparent);
 }
 
 .mazer-mail__item:focus-visible {
@@ -244,10 +288,6 @@
   overflow-wrap: anywhere;
 }
 
-.mazer-mail__item[data-unread="true"] .mazer-mail__item-heading {
-  text-shadow: 0 0 10px color-mix(in srgb, var(--mazer-neon-accent) 65%, transparent);
-}
-
 .mazer-mail__item[data-unread="false"] .mazer-mail__item-heading {
   color: var(--mazer-token-color-text-muted);
 }
@@ -262,14 +302,11 @@
   overflow: hidden;
 }
 
-/* ---- the themed "What's new" card */
+/* ---- the "What's new" card (a hairline card, like the Help answers) */
 .mazer-mail__news {
   background: var(--mazer-token-color-bg-canvas);
   border-radius: 12px;
-  box-shadow:
-    0 0 0 1.5px var(--mazer-neon-accent),
-    0 0 14px color-mix(in srgb, var(--mazer-neon-accent) 24%, transparent),
-    inset 0 0 16px color-mix(in srgb, var(--mazer-neon-accent) 12%, transparent);
+  box-shadow: 0 0 0 1.5px color-mix(in srgb, var(--mazer-neon-accent) 70%, transparent);
   display: grid;
   gap: var(--mazer-token-spacing-8, 8px);
   padding: var(--mazer-token-spacing-16, 16px);
@@ -279,7 +316,6 @@
   font: 700 1.25rem/1.1 "Oxanium", var(--mazer-token-font-ui);
   letter-spacing: 0.04em;
   margin: 0;
-  text-shadow: 0 0 10px color-mix(in srgb, var(--mazer-neon-accent) 65%, transparent);
 }
 
 .mazer-mail__news-lines {
