@@ -63,7 +63,7 @@
 .mazer-daily__cost { align-items: center; display: inline-flex; font-variant-numeric: tabular-nums; gap: 4px; }
 .mazer-daily .mzs-coin { flex: none; height: 18px; width: 18px; }
 .mazer-daily__try:disabled .mzs-coin { opacity: 0.6; }
-.mazer-daily__time-left { font-size: 32px; font-variant-numeric: tabular-nums; }
+.mazer-daily__time-left { font-size: 28px; font-variant-numeric: tabular-nums; }
 .mazer-daily__try-no, .mazer-daily__place { color: var(--mazer-token-color-text-primary); }
 .mazer-daily__help { background: var(--mazer-token-color-bg-panel); border: 1px solid var(--mazer-token-color-line-subtle); border-radius: 12px; padding: 10px 14px; }
 .mazer-daily__help-title { cursor: pointer; font-weight: 600; min-height: 32px; }
