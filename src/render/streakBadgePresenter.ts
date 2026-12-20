@@ -7,8 +7,9 @@
  *  - `live` (the build default): the signed-in account's REAL server state (legacyStreakSync.ts). No answer yet, a guest,
  *    Level Preview, a stopped sync (the functions are missing, an account mismatch) or an account that has never
  *    finished a level = no badge. A finished level records today's play (notePlayCompleted). The claim tap calls the
- *    server and shows its answer; it pays NO spendable coins (the server keeps them on the streak row only, SQL README
- *    decision 3).
+ *    server and shows its answer. Pay out on tap (Zac 2026-12-19): a `claimed` / `already_claimed` answer pulls the
+ *    account coin balance right away (legacyStreakCoinPayout.ts). The server adds the claimed coins to that balance once
+ *    the payout SQL is applied; the client never adds them itself (no double count).
  *  - `sample` (demo links `?lab=streak&streakDay=N`): the URL's sample state. Tapping the coin only flips what is on
  *    screen: no call, nothing paid, nothing kept on the device.
  * Every failure (a chunk that will not load, a server that does not answer) leaves the menu with no badge and no error.
@@ -20,6 +21,7 @@ import {
   resolveStreakBadgeSlot,
   type StreakBadgeHeaderInput
 } from '../legacy-runtime/legacyStreakBadge';
+import { pullCoinsAfterStreakClaim } from '../legacy-runtime/legacyStreakCoinPayout';
 import type { StreakLabState } from '../legacy-runtime/legacyStreakLab';
 import type { LegacyStreakAccountSync, StreakClaimOutcome } from '../legacy-runtime/legacyStreakSync';
 import type { StreakBadgeHandle, StreakBadgeProps } from '../ui/streak/streakBadge';
@@ -39,6 +41,8 @@ export interface StreakBadgePresenterOptions {
   readonly loadBadge?: () => Promise<{ mountStreakBadge: (props: StreakBadgeProps) => StreakBadgeHandle }>;
   /** Live mode: the account's sync, or null (guest, preview, sync off). Default: the shared account-sync gate. */
   readonly resolveSync?: (account: StreakBadgeAccountInput) => LegacyStreakAccountSync | null;
+  /** Live mode: a claim answered for `userId`. Default: pull the account coin balance when it may have changed. */
+  readonly pullCoins?: (userId: string, outcome: StreakClaimOutcome) => Promise<unknown>;
 }
 
 interface StreakBadgeView {
@@ -50,6 +54,7 @@ interface StreakBadgeView {
 export class StreakBadgePresenter {
   private readonly loadBadge: NonNullable<StreakBadgePresenterOptions['loadBadge']>;
   private readonly resolveSync: NonNullable<StreakBadgePresenterOptions['resolveSync']>;
+  private readonly pullCoins: NonNullable<StreakBadgePresenterOptions['pullCoins']>;
   private readonly live: boolean;
   private sampleClaimReady: boolean;
   private badge: StreakBadgeHandle | null = null;
@@ -67,12 +72,17 @@ export class StreakBadgePresenter {
   constructor(private readonly lab: Pick<StreakLabState, 'day' | 'claimReady'> & { readonly mode?: StreakLabState['mode'] }, options: StreakBadgePresenterOptions = {}) {
     this.loadBadge = options.loadBadge ?? (() => import('../ui/streak/streakBadge'));
     this.resolveSync = options.resolveSync ?? resolveLegacyStreakAccountSync;
+    this.pullCoins = options.pullCoins ?? pullCoinsAfterStreakClaim;
     // Old callers passed only the sample; no mode = sample, so a missing mode can never reach the server.
     this.live = lab.mode === 'live';
     this.sampleClaimReady = this.live ? false : lab.claimReady;
   }
 
-  /** The coin was tapped. Sample: only the screen flips. Live: one claim call; the server's answer decides. */
+  /**
+   * The coin was tapped. Sample: only the screen flips (nothing paid, no call). Live: one claim call; the server's answer
+   * decides, and every answer goes to `pullCoins` (which pulls the balance only for `claimed` / `already_claimed`). The
+   * pull runs even if the menu closed meanwhile: the coins were paid on the server either way.
+   */
   claim(): void {
     if (!this.live) {
       if (!this.sampleClaimReady) return;
@@ -83,7 +93,13 @@ export class StreakBadgePresenter {
     const sync = this.sync;
     if (!sync || sync.claiming || !sync.state?.claimable) return;
     this.claims += 1;
-    void sync.claim().then((outcome) => { this.lastClaim = outcome; });
+    const userId = sync.userId;
+    void sync.claim().then((outcome) => {
+      this.lastClaim = outcome;
+      return this.pullCoins(userId, outcome);
+    }).catch(() => {
+      // Quiet: the balance catches up on the next maze install or sync.
+    });
   }
 
   /** A level was finished (once per finish). Live only: records today's play for the signed-in account. */

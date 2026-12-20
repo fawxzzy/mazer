@@ -24,7 +24,8 @@ export const LEGACY_LEVEL_STARS_SYNC_RPC = 'mazer_level_stars_sync_v1';
 /**
  * Play streak + daily claim (2026-12-19): proposed in docs/ops/sql-proposals/mazer-streak-claim-20261219, not applied until
  * Zac's box. All three take only `p_expected_user_id` and answer the same state object (legacyStreakSync.ts). The claim
- * records coins on the streak row only: it is NOT part of the spendable coin balance (that README, decision 3).
+ * records coins on the streak row; Pay out on tap (Zac 2026-12-19, replaces that README's decision 3) makes the coin
+ * functions' `balance` include them once the payout SQL is applied (legacyStreakCoinPayout.ts pulls it after a claim).
  */
 export const LEGACY_STREAK_STATE_RPC = 'mazer_streak_state_v1';
 export const LEGACY_STREAK_PLAY_RPC = 'mazer_streak_play_v1';
