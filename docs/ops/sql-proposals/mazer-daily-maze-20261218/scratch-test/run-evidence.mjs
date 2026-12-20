@@ -133,11 +133,11 @@ section('extra', [F.apply, F.rollback, F.seed, ...BUILD, F.runner], ({ fd, log, 
   try {
     must(fileIn(db, RUNNER, F.seed), 'seed'); must(fileIn(db, RUNNER, F.apply), 'apply');
     log('## extra: rollback keeps a table that holds player rows');
-    psqlLog(fd, db, RUNNER, ['-c', "select set_config('request.jwt.claim.sub','00000000-0000-0000-0000-0000000000a1',false), (mazer.mazer_daily_start_v1('00000000-0000-0000-0000-0000000000a1', mazer.mazer_daily_today_v1(), 1))->>'status' as status"]);
+    psqlLog(fd, db, RUNNER, ['-c', "select set_config('request.jwt.claim.sub','00000000-0000-0000-0000-0000000000a1',false), (mazer.mazer_daily_start_v1('00000000-0000-0000-0000-0000000000a1', mazer.mazer_daily_today_v1(), 2))->>'status' as status"]);
     step('rollback with rows kept runs clean', psqlLog(fd, db, RUNNER, ['-f', F.rollback]) === 0);
-    const left = q(db, RUNNER, "select coalesce(to_regclass('mazer.mazer_daily_attempts')::text,'-')||'|'||coalesce(to_regclass('mazer.mazer_daily_salts')::text,'-')||'|'||coalesce(to_regclass('mazer.mazer_daily_bad_words')::text,'-')||'|'||(select count(*) from pg_proc p join pg_namespace s on s.oid=p.pronamespace where s.nspname='mazer' and p.proname like 'mazer_daily%')").out;
+    const left = q(db, RUNNER, "select coalesce(to_regclass('mazer.mazer_daily_attempts')::text,'-')||'|'||coalesce(to_regclass('mazer.mazer_daily_salts')::text,'-')||'|'||coalesce(to_regclass('mazer.mazer_daily_bad_words')::text,'-')||'|'||coalesce(to_regclass('mazer.mazer_daily_tries')::text,'-')||'|'||coalesce(to_regclass('mazer.mazer_coin_spends')::text,'-')||'|'||(select count(*) from pg_proc p join pg_namespace s on s.oid=p.pronamespace where s.nspname='mazer' and p.proname like 'mazer_daily%')").out;
     log(`kept: ${left}`);
-    step('player-row tables kept, empty bad-word table dropped, 0 daily functions left', left === 'mazer.mazer_daily_attempts|mazer.mazer_daily_salts|-|0', left);
+    step('player-row tables kept (empty spends kept by the tries FK), empty bad-word table dropped, 0 daily functions left', left === 'mazer.mazer_daily_attempts|mazer.mazer_daily_salts|-|mazer.mazer_daily_tries|mazer.mazer_coin_spends|0', left);
     log('## rollback again (idempotent)');
     step('second rollback runs clean', psqlLog(fd, db, RUNNER, ['-f', F.rollback]) === 0);
     log('## re-apply with kept rows must refuse (no silent merge into old rows)');
@@ -212,8 +212,8 @@ section('aborts', [F.apply, F.seed, ...BUILD, F.runner], ({ log, step }) => {
       select 'policy ' || polname from pg_policy where polrelid in ('mazer.mazer_daily_salts'::regclass, 'mazer.mazer_daily_attempts'::regclass, 'mazer.mazer_daily_bad_words'::regclass)
       union all
       select r || ' ' || f from unnest(array['anon','authenticated']) r,
-        unnest(array['mazer.mazer_daily_record_v1(uuid,date,text,text,integer,boolean,text,text)','mazer.mazer_daily_replay_context_v1(uuid,date)',
-          'mazer.mazer_daily_ranked_v1(date)','mazer.mazer_daily_outcome_v1(uuid,date)','mazer.mazer_daily_public_name_v1(uuid,text)']) f
+        unnest(array['mazer.mazer_daily_record_v1(uuid,date,integer,text,text,integer,boolean,text,text)','mazer.mazer_daily_replay_context_v1(uuid,date)',
+          'mazer.mazer_daily_ranked_v1(date)','mazer.mazer_daily_outcome_v1(uuid,date,integer)','mazer.mazer_daily_public_name_v1(uuid,text)']) f
       where has_function_privilege(r, f, 'execute')) s`).out;
     step('no client table privilege and no server-only function execute after the widened apply', leak === '', leak || 'none');
   } finally { drop(db); }
@@ -222,6 +222,9 @@ section('aborts', [F.apply, F.seed, ...BUILD, F.runner], ({ log, step }) => {
 // ------------------------------------------------------------------------------------------------- 5. mutants (check must catch)
 const MUTANTS = [
   ['rank band coins changed (50 -> 40)', /c_rank_band_coins constant integer\[\] := array\[50,/, (m) => m.replace('[50,', '[40,')],
+  ['paid retry: spendable-coins check removed', /when v_spendable < c_retry_cost_coins then 'not-enough-coins'/, () => "when false then 'not-enough-coins'"],
+  ['paid retry: per-day cap removed', /when v_day\.current_try >= 1 \+ c_max_paid_retries then 'retry-cap'/, () => "when false then 'retry-cap'"],
+  ['best try comparison reversed (a slower try replaces the best)', /\(v_server_ms < v_row\.server_ms or/, () => '(v_server_ms > v_row.server_ms or'],
   ['rank_eligible condition removed from ranked_v1', /and a\.rank_eligible/, () => 'and true'],
   ['streak fix-up loop removed', /v_next := p_day \+ 1;\s*loop[\s\S]*?end loop;/, () => '-- streak fix-up removed by mutant'],
   ['streak cap removed', /least\(c_coins_streak_max, /g, () => 'greatest(0, '],
@@ -289,10 +292,10 @@ function seedDay(db, prefix, n, ago) {
     insert into mazer.mazer_profiles (user_id, username, leaderboard_hidden)
       select ${GEN(prefix, 'g')}, 'p${prefix}_' || g, false from generate_series(1, ${n}) g;
     insert into mazer.mazer_daily_attempts (user_id, day, maze_version, status, started_at, finished_at, server_ms, moves,
-      move_list, switch_lit, streak, coins_finish, rank_eligible)
+      move_list, switch_lit, streak, coins_finish, rank_eligible, best_try)
       select ${GEN(prefix, 'g')}, mazer.mazer_daily_today_v1() - ${ago}, 1, 'finished',
         now() - make_interval(days => ${ago}), now() - make_interval(days => ${ago}) + make_interval(secs => 30 + g), (30 + g) * 1000, 10,
-        'UUUUURRRRR', false, 1, 10, true from generate_series(1, ${n}) g;`), `seed day -${ago}`);
+        'UUUUURRRRR', false, 1, 10, true, 1 from generate_series(1, ${n}) g;`), `seed day -${ago}`);
 }
 const stateSql = (t) => `select set_config('request.jwt.claim.sub','${t}',false) is not null;
       select (mazer.mazer_daily_state_v1('${t}'))->>'coinsTotal';`;
@@ -318,13 +321,16 @@ const rankSummary = (db, day) => q(db, RUNNER, `select count(*) filter (where ra
 async function streakRace(db, t, yesterdayFirst) {
   must(sqlIn(db, SUPER, `
     insert into mazer.mazer_daily_attempts (user_id, day, maze_version, status, started_at, finished_at, server_ms, moves,
-      move_list, switch_lit, streak, coins_finish, coins_streak, rank_settled)
+      move_list, switch_lit, streak, coins_finish, coins_streak, rank_settled, best_try)
       values ('${U(t)}', mazer.mazer_daily_today_v1() - 2, 1, 'finished', now() - interval '2 days',
-        now() - interval '2 days' + interval '1 minute', 60000, 4, 'RRRR', false, 3, 10, 4, true);
+        now() - interval '2 days' + interval '1 minute', 60000, 4, 'RRRR', false, 3, 10, 4, true, 1);
     insert into mazer.mazer_daily_attempts (user_id, day, maze_version, started_at) values
+      ('${U(t)}', mazer.mazer_daily_today_v1() - 1, 2, now() - interval '20 minutes'),
+      ('${U(t)}', mazer.mazer_daily_today_v1(), 2, now() - interval '1 minute');
+    insert into mazer.mazer_daily_tries (user_id, day, try_no, started_at) values
       ('${U(t)}', mazer.mazer_daily_today_v1() - 1, 1, now() - interval '20 minutes'),
       ('${U(t)}', mazer.mazer_daily_today_v1(), 1, now() - interval '1 minute');`), `race rows ${t}`);
-  const rec = (ago) => `select (mazer.mazer_daily_record_v1('${U(t)}', mazer.mazer_daily_today_v1() - ${ago}, '0123456789abcdef', 'RRRR', 1000, false, 'verified', null))->>'streak';`;
+  const rec = (ago) => `select (mazer.mazer_daily_record_v1('${U(t)}', mazer.mazer_daily_today_v1() - ${ago}, 1, '0123456789abcdef', 'RRRR', 1000, false, 'verified', null))->>'streak';`;
   const [first, second] = yesterdayFirst ? [1, 0] : [0, 1];
   const marker = `pg_sleep(1.0${yesterdayFirst ? 1 : 2})`;
   const a = session(db, `begin; ${rec(first)} select ${marker}; commit;`);
@@ -346,11 +352,11 @@ async function concurrency({ log, step }) {
     const BATCH = 2000;
     seedDay(db, '0001', N, 2);
     must(sqlIn(db, SUPER, `insert into mazer.mazer_daily_attempts (user_id, day, maze_version, status, started_at, finished_at, server_ms, moves,
-        move_list, switch_lit, streak, coins_finish, rank_eligible)
+        move_list, switch_lit, streak, coins_finish, rank_eligible, best_try)
         values ('${U('a1')}', mazer.mazer_daily_today_v1() - 2, 1, 'finished', now() - interval '2 days',
-          now() - interval '2 days' + interval '20 seconds', 20000, 10, 'UUUUURRRRR', false, 1, 10, true),
+          now() - interval '2 days' + interval '20 seconds', 20000, 10, 'UUUUURRRRR', false, 1, 10, true, 1),
                ('${U('b2')}', mazer.mazer_daily_today_v1() - 2, 1, 'finished', now() - interval '2 days',
-          now() - interval '2 days' + interval '25 seconds', 25000, 10, 'UUUUURRRRR', false, 1, 10, true);`), 'seed A and B');
+          now() - interval '2 days' + interval '25 seconds', 25000, 10, 'UUUUURRRRR', false, 1, 10, true, 1);`), 'seed A and B');
     const D2 = 'mazer.mazer_daily_today_v1() - 2';
     log(`## closed day (today-2) with ${N + 2} committed finishers, statistics NOT refreshed (a new day is unknown to the planner)`);
     log(`## A. two sessions call mazer_daily_state_v1 at once: S1 freezes the first batch (${BATCH} rows), then holds its transaction 0.71 s; S2 starts while S1 sleeps`);
@@ -378,9 +384,9 @@ async function concurrency({ log, step }) {
 
     log('## B. the advisory lock holder outlives lock_timeout (1 s in mazer_daily_state_v1): the waiter skips the day instead of failing');
     must(sqlIn(db, SUPER, `insert into mazer.mazer_daily_attempts (user_id, day, maze_version, status, started_at, finished_at, server_ms, moves,
-        move_list, switch_lit, streak, coins_finish, rank_eligible) values
-        ('${U('a1')}', mazer.mazer_daily_today_v1() - 3, 1, 'finished', now() - interval '3 days', now() - interval '3 days' + interval '20 seconds', 20000, 10, 'UUUUURRRRR', false, 1, 10, true),
-        ('${U('b2')}', mazer.mazer_daily_today_v1() - 3, 1, 'finished', now() - interval '3 days', now() - interval '3 days' + interval '25 seconds', 25000, 10, 'UUUUURRRRR', false, 1, 10, true);`), 'day today-3');
+        move_list, switch_lit, streak, coins_finish, rank_eligible, best_try) values
+        ('${U('a1')}', mazer.mazer_daily_today_v1() - 3, 1, 'finished', now() - interval '3 days', now() - interval '3 days' + interval '20 seconds', 20000, 10, 'UUUUURRRRR', false, 1, 10, true, 1),
+        ('${U('b2')}', mazer.mazer_daily_today_v1() - 3, 1, 'finished', now() - interval '3 days', now() - interval '3 days' + interval '25 seconds', 25000, 10, 'UUUUURRRRR', false, 1, 10, true, 1);`), 'day today-3');
     const h1 = session(db, `begin; ${stateSql(U('a1'))} select pg_sleep(4.01); commit;`);
     const seenB = await waitActive(db, 'pg_sleep(4.01)');
     const h2 = session(db, `begin; ${stateSql(U('b2'))} commit;`);
@@ -392,9 +398,9 @@ async function concurrency({ log, step }) {
 
     log('## B2. a ROW lock held past lock_timeout during the settle (a record retry holding a row): the day is skipped, not the call failed');
     must(sqlIn(db, SUPER, `insert into mazer.mazer_daily_attempts (user_id, day, maze_version, status, started_at, finished_at, server_ms, moves,
-        move_list, switch_lit, streak, coins_finish, rank_eligible) values
-        ('${U('a1')}', mazer.mazer_daily_today_v1() - 5, 1, 'finished', now() - interval '5 days', now() - interval '5 days' + interval '20 seconds', 20000, 10, 'UUUUURRRRR', false, 1, 10, true),
-        ('${U('b2')}', mazer.mazer_daily_today_v1() - 5, 1, 'finished', now() - interval '5 days', now() - interval '5 days' + interval '25 seconds', 25000, 10, 'UUUUURRRRR', false, 1, 10, true);`), 'day today-5');
+        move_list, switch_lit, streak, coins_finish, rank_eligible, best_try) values
+        ('${U('a1')}', mazer.mazer_daily_today_v1() - 5, 1, 'finished', now() - interval '5 days', now() - interval '5 days' + interval '20 seconds', 20000, 10, 'UUUUURRRRR', false, 1, 10, true, 1),
+        ('${U('b2')}', mazer.mazer_daily_today_v1() - 5, 1, 'finished', now() - interval '5 days', now() - interval '5 days' + interval '25 seconds', 25000, 10, 'UUUUURRRRR', false, 1, 10, true, 1);`), 'day today-5');
     const holder = session(db, `begin; select 1 from mazer.mazer_daily_attempts where user_id = '${U('b2')}' and day = mazer.mazer_daily_today_v1() - 5 for update; select pg_sleep(3.01); commit;`);
     const seenB2 = await waitActive(db, 'pg_sleep(3.01)');
     const w = await session(db, `begin; ${stateSql(U('a1'))} commit;`);
@@ -449,9 +455,10 @@ async function concurrency({ log, step }) {
     } finally { drop(mdb); }
 
     log('## two record_v1 calls for the same finished try at once (Edge retry race)');
-    must(sqlIn(db, RUNNER, `select set_config('request.jwt.claim.sub','${U('f6')}',false); select mazer.mazer_daily_start_v1('${U('f6')}', mazer.mazer_daily_today_v1(), 1);
-      update mazer.mazer_daily_attempts set started_at = now() - interval '2 minutes' where user_id='${U('f6')}' and day = mazer.mazer_daily_today_v1();`), 'start f6');
-    const rec = `select mazer.mazer_daily_record_v1('${U('f6')}', mazer.mazer_daily_today_v1(), '0123456789abcdef', 'UUUUURRRRRDDDDD', 90000, false, 'verified', null);`;
+    must(sqlIn(db, RUNNER, `select set_config('request.jwt.claim.sub','${U('f6')}',false); select mazer.mazer_daily_start_v1('${U('f6')}', mazer.mazer_daily_today_v1(), 2);
+      update mazer.mazer_daily_attempts set started_at = now() - interval '2 minutes' where user_id='${U('f6')}' and day = mazer.mazer_daily_today_v1();
+      update mazer.mazer_daily_tries set started_at = now() - interval '2 minutes' where user_id='${U('f6')}' and day = mazer.mazer_daily_today_v1();`), 'start f6');
+    const rec = `select mazer.mazer_daily_record_v1('${U('f6')}', mazer.mazer_daily_today_v1(), 1, '0123456789abcdef', 'UUUUURRRRRDDDDD', 90000, false, 'verified', null);`;
     const [a, b] = await Promise.all([session(db, rec), session(db, rec)]);
     log(`R1 status=${a.status} ${a.out} ${a.err}`); log(`R2 status=${b.status} ${b.out} ${b.err}`);
     const ja = JSON.parse(a.out || '{}'); const jb = JSON.parse(b.out || '{}');
@@ -469,10 +476,10 @@ async function concurrency({ log, step }) {
       insert into mazer.mazer_profiles (user_id, username, leaderboard_hidden)
         select ${GEN('0009', 'g')}, 'p0009_' || g, false from generate_series(1, 4500) g;
       insert into mazer.mazer_daily_attempts (user_id, day, maze_version, status, started_at, finished_at, server_ms, moves,
-        move_list, switch_lit, streak, coins_finish, rank_eligible)
+        move_list, switch_lit, streak, coins_finish, rank_eligible, best_try)
         select ${GEN('0009', 'g')}, ${DT}, 1, 'finished', now() - interval '9 days',
           now() - interval '9 days' + make_interval(secs => g), (30 + (g + 2) / 3) * 1000, 10,
-          'UUUUURRRRR', false, 1, 10, true from generate_series(1, 4500) g;`), 'seed tie day');
+          'UUUUURRRRR', false, 1, 10, true, 1 from generate_series(1, 4500) g;`), 'seed tie day');
     const firstT = q(db, RUNNER, `select user_id from mazer.mazer_daily_attempts where day = ${DT} order by user_id limit 1`).out;
     must(sqlIn(db, RUNNER, `set statement_timeout = '8s';\n${stateSql(firstT)}`), 'tie day first batch');
     const afterOne = q(db, RUNNER, `select (select count(*) from mazer.mazer_daily_attempts where day = ${DT} and rank_settled)
@@ -495,7 +502,7 @@ async function concurrency({ log, step }) {
     must(q(db, SUPER, 'delete from mazer.mazer_daily_attempts where day = mazer.mazer_daily_today_v1(); delete from mazer.mazer_daily_salts'), 'clear today');
     const tails = ['a1', 'b2', 'c3', 'e5', 'f6', 'a1', 'b2', 'c3'];
     const starts = await Promise.all(tails.map((t) => session(db, `select set_config('request.jwt.claim.sub','${U(t)}',false) is not null;
-      select (mazer.mazer_daily_start_v1('${U(t)}', mazer.mazer_daily_today_v1(), 1))->>'salt';`)));
+      select (mazer.mazer_daily_start_v1('${U(t)}', mazer.mazer_daily_today_v1(), 2))->>'salt';`)));
     const salts = new Set(starts.map((s) => s.out.split('\n').pop()));
     log(`statuses ${starts.map((s) => s.status).join(',')}; distinct salts returned: ${[...salts].join(',')}; errors: ${starts.map((s) => s.err).filter(Boolean).join(' / ') || 'none'}`);
     const saltRows = q(db, RUNNER, 'select count(*) from mazer.mazer_daily_salts').out;

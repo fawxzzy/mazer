@@ -5,7 +5,7 @@
 // Scratch only: 127.0.0.1, trust auth, a cloned throwaway database. The only stand-in is getUserId (JWT verification is
 // Supabase's own verify_jwt + auth.getUser, not part of this flow): 'Bearer <uuid>' means that account.
 import { spawnSync } from 'node:child_process';
-import { buildDailyMaze, dailyMazeFingerprint, type DailyMaze } from '../edge-function/mazer-daily-submit/dailyMazeCore.ts';
+import { buildDailyMaze, dailyMazeFingerprint, solveDailyMaze, type DailyMaze } from '../edge-function/mazer-daily-submit/dailyMazeCore.ts';
 import { MAX_BODY_BYTES, handleDailySubmit, type DailySubmitDeps } from '../edge-function/mazer-daily-submit/submit.ts';
 
 const arg = (name: string): string => {
@@ -35,7 +35,7 @@ const deps: DailySubmitDeps = {
   rpc: async (name, args) => {
     rpcCalls.push(name);
     const named = Object.entries(args).map(([k, v]) => {
-      const cast = k === 'p_user_id' ? '::uuid' : k === 'p_day' ? '::date' : k === 'p_client_ms' ? '::integer' : k === 'p_switch_lit' ? '::boolean' : '::text';
+      const cast = k === 'p_user_id' ? '::uuid' : k === 'p_day' ? '::date' : k === 'p_client_ms' || k === 'p_try_no' ? '::integer' : k === 'p_switch_lit' ? '::boolean' : '::text';
       return `${k} => ${lit(v)}${cast}`;
     }).join(', ');
     try {
@@ -50,27 +50,11 @@ const deps: DailySubmitDeps = {
 const U = (t: string): string => `00000000-0000-0000-0000-0000000000${t}`;
 const today = sql('postgres', 'select mazer.mazer_daily_today_v1();');
 const start = (t: string): Record<string, unknown> => JSON.parse(sql('authenticated',
-  `select set_config('request.jwt.claim.sub', ${lit(U(t))}, false) is not null; select mazer.mazer_daily_start_v1(${lit(U(t))}::uuid, ${lit(today)}::date, 1)::text;`));
-const backdate = (t: string, by: string): void => { sql('postgres', `update mazer.mazer_daily_attempts set started_at = now() - interval ${lit(by)} where user_id = ${lit(U(t))} and day = ${lit(today)};`); };
+  `select set_config('request.jwt.claim.sub', ${lit(U(t))}, false) is not null; select mazer.mazer_daily_start_v1(${lit(U(t))}::uuid, ${lit(today)}::date, 2)::text;`));
+const backdate = (t: string, by: string): void => { sql('postgres', `update mazer.mazer_daily_attempts set started_at = now() - interval ${lit(by)} where user_id = ${lit(U(t))} and day = ${lit(today)}; update mazer.mazer_daily_tries set started_at = now() - interval ${lit(by)} where user_id = ${lit(U(t))} and day = ${lit(today)};`); };
 const row = (t: string): string => sql('postgres', `select coalesce(status,'-')||'|'||coalesce(reject_reason,'-')||'|'||coalesce(server_ms::text,'-')||'|'||coalesce(moves::text,'-')||'|'||rank_eligible from mazer.mazer_daily_attempts where user_id = ${lit(U(t))} and day = ${lit(today)};`);
 
 const STEPS: [string, number, number][] = [['U', 0, -1], ['D', 0, 1], ['L', -1, 0], ['R', 1, 0]];
-const route = (maze: DailyMaze): string => {
-  const key = (x: number, y: number): number => (y * maze.size) + x;
-  const prev = new Map<number, [number, string]>([[key(maze.start.x, maze.start.y), [-1, '']]]);
-  const queue: [number, number][] = [[maze.start.x, maze.start.y]];
-  for (let h = 0; h < queue.length; h += 1) {
-    const [x, y] = queue[h] as [number, number];
-    for (const [c, dx, dy] of STEPS) {
-      const nx = x + dx; const ny = y + dy;
-      if (maze.grid[ny]?.[nx] !== true || prev.has(key(nx, ny))) continue;
-      prev.set(key(nx, ny), [key(x, y), c]); queue.push([nx, ny]);
-    }
-  }
-  const out: string[] = [];
-  for (let at = key(maze.goal.x, maze.goal.y); at !== key(maze.start.x, maze.start.y);) { const [b, c] = prev.get(at) as [number, string]; out.push(c); at = b; }
-  return out.reverse().join('');
-};
 const wallStep = (maze: DailyMaze): string => (STEPS.find(([, dx, dy]) => maze.grid[maze.start.y + dy]?.[maze.start.x + dx] !== true) as [string, number, number])[0];
 
 const post = (t: string | null, body: unknown, headers: Record<string, string> = {}): Request => new Request('https://fn.example.invalid/', {
@@ -93,9 +77,9 @@ console.log(`today ${today}`);
 const salt = String(start('a1').salt);
 const maze = buildDailyMaze(today, salt);
 const fp = dailyMazeFingerprint(maze);
-const moves = route(maze);
-console.log(`maze ${maze.size}x${maze.size} switch=${maze.switchTile !== null} plain route ${moves.length} moves (plainRouteMoves ${maze.plainRouteMoves})`);
-want(moves.length === maze.plainRouteMoves, 'driver route is the plain shortest route');
+const moves = solveDailyMaze(maze) ?? '';
+console.log(`maze ${maze.size}x${maze.size} switches=${maze.switches.length} keys=${maze.keys.length} solver route ${moves.length} moves (parMoves ${maze.parMoves})`);
+want(moves.length > 0 && moves.length === maze.parMoves, 'driver route is the solver shortest route (par)');
 
 // 1. A verified finish, timed by the database clock (started 60 s ago), then a retry answered from the stored outcome.
 backdate('a1', '60 seconds');

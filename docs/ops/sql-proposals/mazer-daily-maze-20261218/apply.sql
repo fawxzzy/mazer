@@ -550,7 +550,7 @@ begin
     'startedAt', v_try.started_at,
     'deadline', v_try.started_at + c_window,
     'triesUsed', v_row.current_try,
-    'retriesLeft', pg_catalog.greatest(0, 1 + c_max_paid_retries - v_row.current_try),
+    'retriesLeft', greatest(0, 1 + c_max_paid_retries - v_row.current_try),
     'retryCost', c_retry_cost_coins,
     'serverNow', pg_catalog.now()
   );
@@ -624,7 +624,7 @@ begin
         'ok', false,
         'reason', v_reason,
         'retryCost', c_retry_cost_coins,
-        'retriesLeft', case when v_has_day then pg_catalog.greatest(0, 1 + c_max_paid_retries - v_day.current_try)
+        'retriesLeft', case when v_has_day then greatest(0, 1 + c_max_paid_retries - v_day.current_try)
                             else c_max_paid_retries end,
         'spendable', v_spendable,
         'today', v_today::text,
@@ -679,7 +679,7 @@ begin
     'startedAt', v_try.started_at,
     'deadline', v_try.started_at + c_window,
     'triesUsed', v_day.current_try,
-    'retriesLeft', pg_catalog.greatest(0, 1 + c_max_paid_retries - v_day.current_try),
+    'retriesLeft', greatest(0, 1 + c_max_paid_retries - v_day.current_try),
     'retryCost', c_retry_cost_coins,
     'spent', case when v_replayed then v_spend.amount else c_retry_cost_coins end,
     'spendable', mazer.mazer_coin_spendable_v1(v_user_id),
@@ -1111,7 +1111,7 @@ begin
     'todayTryStatus', coalesce(v_try.status, 'none'),
     'triesUsed', coalesce(v_row.current_try, 0),
     'retriesLeft', case when v_row.current_try is null then c_max_paid_retries
-                        else pg_catalog.greatest(0, 1 + c_max_paid_retries - v_row.current_try) end,
+                        else greatest(0, 1 + c_max_paid_retries - v_row.current_try) end,
     'retryCost', c_retry_cost_coins,
     'streak', coalesce(v_streak, 0),
     'coinsTotal', v_total,

@@ -564,7 +564,11 @@ begin
   r := pg_temp.record('20', null, 'rejected', 'blocked');
   perform pg_temp.want(r ->> 'status' = 'rejected' and r ->> 'dayStatus' = 'finished' and (r ->> 'bestTryNo')::int = 2,
     'rejected try 4 never touches the finished day');
-  r := pg_temp.retry('20');
+  begin
+    r := pg_temp.retry('20');
+  exception when others then
+    raise exception 'CHECK_FAILED a 5th try must be refused with retry-cap, not raise: %', sqlerrm;
+  end;
   perform pg_temp.want(r ->> 'reason' = 'retry-cap' and (r ->> 'retriesLeft')::int = 0 and (r ->> 'spendable')::int = 5,
     'a 5th try is refused at the cap even with coins');
   perform pg_temp.want((select count(*) || ':' || sum(amount) from mazer.mazer_coin_spends where user_id = pg_temp.uid('20'))

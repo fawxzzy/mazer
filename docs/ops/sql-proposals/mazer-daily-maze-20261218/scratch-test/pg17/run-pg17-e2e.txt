@@ -1,19 +1,22 @@
-### tested_file=docs/ops/sql-proposals/mazer-daily-maze-20261218/apply.sql sha256=a6636878422e9a5bda565071eecee31092de3fe56da400ac25ba042acd99b7d2 (LF-normalised)
+### tested_file=docs/ops/sql-proposals/mazer-daily-maze-20261218/apply.sql sha256=cb28df2740ae2ba109d7c8d2865f05b17a7d8171ed944b2dc3489282372ceb72 (LF-normalised)
 ### tested_file=docs/ops/sql-proposals/mazer-daily-maze-20261218/scratch-test/pg17/seed.sql sha256=f27689e0eff8700d2b4c1ec4173bc98d5ecdd5a3d8d03278111df39ffecf9048 (LF-normalised)
-### tested_file=docs/ops/sql-proposals/mazer-daily-maze-20261218/edge-function/mazer-daily-submit/submit.ts sha256=5476d7a3d94aa0a2bde9539f8bdf26d880aceb3759a5f9f8c4ac56869d3e06fe (LF-normalised)
-### tested_file=docs/ops/sql-proposals/mazer-daily-maze-20261218/edge-function/mazer-daily-submit/dailyMazeCore.ts sha256=692443e0ce6203129399985e01dc7a04fa551550273b402b7cf1e205f042d9c0 (LF-normalised)
-### tested_file=docs/ops/sql-proposals/mazer-daily-maze-20261218/scratch-test/e2e-submit.ts sha256=949500bf2061067219e93eeab8598bb798bf7be9ca277b89cb591304ba0a65a6 (LF-normalised)
-### tested_file=docs/ops/sql-proposals/mazer-daily-maze-20261218/scratch-test/pg17/app-stub.sql sha256=8f850853b08f55baaa99e6bfc05c13d0d7d39910a2c8f8dcd9401e3bc38f11f8 (LF-normalised)
+### tested_file=docs/ops/sql-proposals/mazer-daily-maze-20261218/edge-function/mazer-daily-submit/submit.ts sha256=68b615eae18cad732f3e48004bdce4a244d10508db24c751a09848c409990970 (LF-normalised)
+### tested_file=docs/ops/sql-proposals/mazer-daily-maze-20261218/edge-function/mazer-daily-submit/dailyMazeCore.ts sha256=e373052ab1390c8da7ea47f9671e1775a76083157004ad422a7e70c0daa2b82a (LF-normalised)
+### tested_file=docs/ops/sql-proposals/mazer-daily-maze-20261218/scratch-test/e2e-submit.ts sha256=28668719ab38989d4e23aafabe716d7c86cad8899dae6796a295febf38bb2917 (LF-normalised)
 ### tested_file=docs/ops/sql-proposals/mazer-daily-maze-20261218/scratch-test/pg17/stub-super.sql sha256=6b38ab8bc77778b425f6dc7bc5f9568bef781b0d1173599d779f731dcbea8aa1 (LF-normalised)
-### tested_file=docs/ops/sql-proposals/mazer-daily-maze-20261218/scratch-test/run-evidence.mjs sha256=ee81566961f987e06938c34047d66456829346c876dd731b76951d108c19ea53 (LF-normalised)
-today 2026-12-19
-maze 23x23 switch=true plain route 136 moves (plainRouteMoves 136)
-PASS  driver route is the plain shortest route
+### tested_file=docs/ops/sql-proposals/mazer-daily-maze-20261218/scratch-test/pg17/app-stub.sql sha256=770e01a21767949040e7b17851a5061bc3f16951460b5343d68bb825f357ac64 (LF-normalised)
+### tested_file=docs/ops/sql-proposals/mazer-coin-seen-sync-20261211/apply.sql sha256=c44a6c537cc179cea0d3b3c607645829074102b92f2989cd3e19ac2385253542 (LF-normalised)
+### tested_file=docs/ops/sql-proposals/mazer-streak-claim-20261219/apply.sql sha256=b315e9a5815aad59c386ecdf7097889b93aafc91f3c2bb3293aa2d02f5459cae (LF-normalised)
+### tested_file=docs/ops/sql-proposals/mazer-streak-payout-20261219/apply.sql sha256=6a36645d55c14eec47b461f12cf83ef74cd07d052d4229e1bf4b52d40e3acbf8 (LF-normalised)
+### tested_file=docs/ops/sql-proposals/mazer-daily-maze-20261218/scratch-test/run-evidence.mjs sha256=88a84bd6784768c06de1b8d75aed0f49d6519bf7bcfbf613cb04d763e8d0fbe6 (LF-normalised)
+today 2026-12-20
+maze 25x25 switches=3 keys=3 solver route 241 moves (parMoves 241)
+PASS  driver route is the solver shortest route (par)
   fn log: {"fn":"mazer-daily-submit","verdict":"verified","rejectReason":null}
-## A submits the plain route: HTTP 200 {"ok":true,"moves":136,"status":"finished","streak":1,"serverMs":60164,"switchLit":false,"coinsFinish":10,"coinsStreak":0,"rankEligible":true,"rejectReason":null} rpc=[mazer_daily_replay_context_v1,mazer_daily_record_v1]
-PASS  A finished; serverMs from the DB clock (~60 s, client said 12 s); rank eligible - finished|-|60164|136|true
+## A submits the plain route: HTTP 200 {"ok":true,"moves":241,"tryNo":1,"status":"finished","streak":1,"improved":true,"serverMs":60236,"bestMoves":241,"bestTryNo":1,"dayStatus":"finished","switchLit":true,"coinsFinish":10,"coinsStreak":0,"bestServerMs":60236,"rankEligible":true,"rejectReason":null} rpc=[mazer_daily_replay_context_v1,mazer_daily_record_v1]
+PASS  A finished; serverMs from the DB clock (~60 s, client said 12 s); rank eligible - finished|-|60236|241|true
   fn log: {"fn":"mazer-daily-submit","verdict":"stored","status":"finished"}
-## A retries the same body: HTTP 200 {"ok":true,"moves":136,"status":"finished","streak":1,"serverMs":60164,"switchLit":false,"coinsFinish":10,"coinsStreak":0,"rankEligible":true,"rejectReason":null} rpc=[mazer_daily_replay_context_v1]
+## A retries the same body: HTTP 200 {"ok":true,"moves":241,"tryNo":1,"status":"finished","streak":1,"improved":true,"serverMs":60236,"bestMoves":241,"bestTryNo":1,"dayStatus":"finished","switchLit":true,"coinsFinish":10,"coinsStreak":0,"bestServerMs":60236,"rankEligible":true,"rejectReason":null} rpc=[mazer_daily_replay_context_v1]
 PASS  retry returns the stored outcome with ONE rpc (no rebuild, no second record)
   fn log: {"fn":"mazer-daily-submit","verdict":"client-fault","rejectReason":"fingerprint"}
 ## B wrong fingerprint: HTTP 422 {"ok":false,"reason":"fingerprint","tryKept":true} rpc=[mazer_daily_replay_context_v1]
@@ -22,21 +25,21 @@ PASS  fingerprint mismatch: 422 tryKept, row still started - started|-|-|-|false
 ## B empty moves: HTTP 422 {"ok":false,"reason":"empty","tryKept":true} rpc=[mazer_daily_replay_context_v1]
 PASS  empty moves: 422, row still started
   fn log: {"fn":"mazer-daily-submit","verdict":"rejected","rejectReason":"blocked"}
-## B walks into a wall: HTTP 200 {"ok":true,"moves":null,"status":"rejected","streak":0,"serverMs":60474,"switchLit":null,"coinsFinish":0,"coinsStreak":0,"rankEligible":false,"rejectReason":"blocked"} rpc=[mazer_daily_replay_context_v1,mazer_daily_record_v1]
-PASS  wall bump: recorded rejected/blocked - rejected|blocked|60474|-|false
+## B walks into a wall: HTTP 200 {"ok":true,"moves":null,"tryNo":1,"status":"rejected","streak":0,"improved":false,"serverMs":60739,"bestMoves":null,"bestTryNo":null,"dayStatus":"rejected","switchLit":null,"coinsFinish":0,"coinsStreak":0,"bestServerMs":null,"rankEligible":false,"rejectReason":"blocked"} rpc=[mazer_daily_replay_context_v1,mazer_daily_record_v1]
+PASS  wall bump: recorded rejected/blocked - rejected|blocked|60739|-|false
   fn log: {"fn":"mazer-daily-submit","verdict":"verified","rejectReason":null}
-## C (no username) submits: HTTP 200 {"ok":true,"moves":136,"status":"finished","streak":1,"serverMs":90259,"switchLit":false,"coinsFinish":10,"coinsStreak":0,"rankEligible":false,"rejectReason":null} rpc=[mazer_daily_replay_context_v1,mazer_daily_record_v1]
-PASS  no username: finished, rank_eligible false - finished|-|90259|136|false
+## C (no username) submits: HTTP 200 {"ok":true,"moves":241,"tryNo":1,"status":"finished","streak":1,"improved":true,"serverMs":90185,"bestMoves":241,"bestTryNo":1,"dayStatus":"finished","switchLit":true,"coinsFinish":10,"coinsStreak":0,"bestServerMs":90185,"rankEligible":false,"rejectReason":null} rpc=[mazer_daily_replay_context_v1,mazer_daily_record_v1]
+PASS  no username: finished, rank_eligible false - finished|-|90185|241|false
   fn log: {"fn":"mazer-daily-submit","verdict":"verified","rejectReason":null}
-## F submits 0.1 s after the start: HTTP 200 {"ok":true,"moves":null,"status":"rejected","streak":0,"serverMs":358,"switchLit":null,"coinsFinish":0,"coinsStreak":0,"rankEligible":false,"rejectReason":"time-implausible"} rpc=[mazer_daily_replay_context_v1,mazer_daily_record_v1]
-PASS  under 136 x 40 ms: rejected time-implausible - rejected|time-implausible|358|-|false
+## F submits 0.1 s after the start: HTTP 200 {"ok":true,"moves":null,"tryNo":1,"status":"rejected","streak":0,"improved":false,"serverMs":468,"bestMoves":null,"bestTryNo":null,"dayStatus":"rejected","switchLit":null,"coinsFinish":0,"coinsStreak":0,"bestServerMs":null,"rankEligible":false,"rejectReason":"time-implausible"} rpc=[mazer_daily_replay_context_v1,mazer_daily_record_v1]
+PASS  under 241 x 40 ms: rejected time-implausible - rejected|time-implausible|468|-|false
 ## oversized body: HTTP 413 {"ok":false,"reason":"too-large"} rpc=[]
 PASS  body over 16 KB: 413, no rpc
 ## no token: HTTP 401 {"ok":false,"reason":"auth"} rpc=[]
 PASS  no token: 401, no rpc
 ## E never started: HTTP 409 {"ok":false,"reason":"no-attempt"} rpc=[mazer_daily_replay_context_v1]
 PASS  no attempt: 409, nothing recorded - no row
-PASS  anon leaderboard: Alpha only - [{"name":"Alpha","rank":1,"moves":136,"isSelf":null,"serverMs":60164}]
+PASS  anon leaderboard: Alpha only - [{"name":"Alpha","rank":1,"moves":241,"isSelf":null,"serverMs":60236}]
 e2e PASSED
 PASS  e2e driver exits 0 - exit 0
 SECTION e2e: PASS

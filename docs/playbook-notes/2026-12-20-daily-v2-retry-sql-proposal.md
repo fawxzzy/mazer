@@ -1,0 +1,5 @@
+- WHAT changed: `mazer-daily-maze-20261218` proposal now covers daily maze v2 (keys + Switch wraps) and the paid retry (`mazer_daily_retry_v1`, `mazer_daily_tries`, `mazer_coin_spends`, `mazer_coin_spendable_v1`); the 9-argument `mazer_daily_record_v1` takes `p_try_no`. The boards scratch runner now builds on the coin-seen PROPOSAL apply.sql plus the streak-payout (S10) proposal, and its stubs use the S10 progression shape.
+- WHY it changed: Zac delegated the retry design (flat 5 coins, 3 paid retries a day, best try ranks and pays once). The supabase/migrations coin-seen file fails S10's md5 preflight, so every scratch chain uses the proposal apply.sql, as S10's own harness does.
+- Rule: `greatest()` / `least()` are SQL expressions, never `pg_catalog.greatest(...)`; a proposal's scratch run must build on exactly the proposals the live chain applies first.
+- Evidence: PG17.9 scratch run, 7 sections PASS (`run-evidence.mjs`), boards runner 2 sections PASS; reviewer not run.
+- Status: SQL PROPOSAL ONLY, never applied to any database; apply needs the owner box naming the sha256 of apply.sql.

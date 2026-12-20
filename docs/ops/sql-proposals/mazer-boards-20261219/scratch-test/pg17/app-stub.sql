@@ -24,8 +24,11 @@ alter table mazer.mazer_profiles enable row level security;
 
 create table mazer.mazer_progression_states (
   user_id uuid primary key references auth.users (id) on delete cascade,
-  player_level integer not null default 1,
+  player_level bigint not null default 1 check (player_level >= 1),
+  -- S10 (streak-payout) shape: completed cycles always equal level - 1, so a stand-in derives it.
+  player_completed_cycles bigint generated always as (player_level - 1) stored,
   level_reached_at timestamptz,
-  mode text not null default 'endless'
+  mode text not null default 'endless',
+  revision bigint not null default 0
 );
 revoke all on table mazer.mazer_progression_states from public, anon, authenticated, service_role;

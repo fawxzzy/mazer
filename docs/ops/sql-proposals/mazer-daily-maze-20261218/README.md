@@ -115,14 +115,12 @@ share a rank; fewer moves only list first inside a tie); the server replays the 
 
 ## Hashes (sha256 of the committed bytes)
 
-- apply.sql `a6636878422e9a5bda565071eecee31092de3fe56da400ac25ba042acd99b7d2` (round 3, 2026-12-19)
-- rollback.sql `464b9021ccb0c651a41aeda4f0f91d2b961d2142a4b6253496cbd9a33653b87d` (UNCHANGED since PR #872: review
-  rounds 2 and 3 changed function bodies, added two partial indexes and (round 3) the `review_flag` column with its
-  check constraint, all on `mazer_daily_attempts`; they go with that table when it is dropped, or stay with it when
-  rollback keeps a non-empty table, the intended keep-rows path; the functions are dropped by name as before.
-  `run-pg17-pair.txt` and `run-pg17-extra.txt` re-ran it against the new apply)
+- apply.sql `cb28df2740ae2ba109d7c8d2865f05b17a7d8171ed944b2dc3489282372ceb72` (v2 maze + paid retry, 2026-12-20; ran as the real apply in the 7-section scratch run)
+- rollback.sql `b69a65546da0539140e78da7c8a83c61537949ce13eeeadb76ded55d3e0f569e` (v2 + paid retry: also handles `mazer_daily_tries` and `mazer_coin_spends`; `run-pg17-pair.txt` and `run-pg17-extra.txt` ran it)
 
 SUPERSEDED (never approve or apply these):
+- apply.sql `a6636878422e9a5bda565071eecee31092de3fe56da400ac25ba042acd99b7d2` (round 3, maze v1, before the paid retry).
+- rollback.sql `464b9021ccb0c651a41aeda4f0f91d2b961d2142a4b6253496cbd9a33653b87d` (maze v1, before the paid retry).
 - apply.sql `97ef9192e15c254663cdbd75c3ff18970184c2fb2556e5a27ad85653fea01543` (PR #875, review round 2, before Zac's
   2026-12-19 decisions: ties split by moves, no review flag).
 - apply.sql `b62be2170057584b06d660d454accf39061dec928e054b88c3b2767c17158d58` (PR #872, before review round 2).
@@ -135,27 +133,32 @@ Verify from the repo root: `node docs/ops/sql-proposals/mazer-daily-maze-2026121
 
 ## Evidence
 
-All seven logs came from ONE run of `run-evidence.mjs` on a fresh PostgreSQL 17.9 scratch cluster (2026-12-19,
+All seven logs came from ONE run of `run-evidence.mjs` on a fresh PostgreSQL 17.9 scratch cluster (2026-12-20,
 `scripts/db-scratch/scratch-pg.mjs`, runner `postgres` NOT a superuser, `bypassrls` on as on Supabase, cluster destroyed
 after). Rerun: `node docs/ops/sql-proposals/mazer-daily-maze-20261218/scratch-test/run-evidence.mjs --dir <new dir under
 C:\ATLAS\tmp> --port <free port>`. Every log ends with a `SECTION <name>: PASS|FAIL` line.
 
 | Log | sha256 headers | Result |
 |---|---|---|
-| `run-pg17-pair.txt` | HASH (7 files) | 7 PASS: apply clean, catalog changed, check passes, re-apply refused by its guard, rollback clean, catalog after rollback equals before |
-| `run-pg17-check.txt` | HASH (6 files) | 65 CHECK_PASS: near-floor finish accepted and flagged (never in the answer), live ties share a rank (1,1,3,3,5,5,5,8; fewer moves first inside a tie), a tie split by a batch boundary keeps one rank and one band, privileges, start / second start / shared salt, wrong day / version / account write nothing, server clock ranked over the client time, streak coins and fix-ups, idempotent record, late, implausible time, leaderboard order / population / masked name / no raw name or id, `rank_eligible`, hidden later, 121 finishers cap at 100, settle pays the bands and freezes every finisher once, today never settled, settle idempotent, a hide AFTER the settle keeps the frozen ranks (the hidden row leaves the list, the next shows its frozen rank 3, `finishers` 121, `settled` true, the self view keeps rank 2), `authenticated` denied on tables and service RPCs |
-| `run-pg17-extra.txt` | HASH (6 files) | 4 PASS: rollback with rows keeps the attempts and salts tables, drops the empty bad-word table and all 9 functions; a second rollback is idempotent |
-| `run-pg17-aborts.txt` | HASH (5 files) | 14 PASS: 4 preflight refusals, 4 postcondition mutants abort before commit, widened default privileges leak nothing |
-| `run-pg17-mutants.txt` | HASH (6 files) | 10 PASS: `check.sql` catches a changed rank band, a removed `rank_eligible` condition, a removed streak fix-up, a removed streak cap, frozen ranks recomputed live among not-hidden rows, hidden-now frozen rows kept on the public list, ties split by `row_number()`, moves made part of the ranked score, the batch-boundary tie rule removed, and the near-floor flag never written |
-| `run-pg17-concurrency.txt` | HASH (5 files) | 24 PASS: batched settle (A), advisory-lock skip (B), row-lock skip (B2), 26000 finishers + hide between batches + timeout probe (C), streak race both orders + mutant (D), record retry race, 4500 finishers in 3-way ties split by the batch cap (T), 8 starts; see Concurrency and cost |
-| `run-pg17-e2e.txt` | HASH (8 files) | 13 PASS: verified finish timed by the DB clock, retry answered with 1 RPC, fingerprint 422 kept, empty 422, wall bump rejected, no-username unranked, time-implausible, 413, 401, 409, anon board shows only the ranked player |
+| `run-pg17-pair.txt` | HASH (10 files) | 7 PASS: apply clean on the S10 + coin-seen + streak-claim prerequisites, catalog changed, check passes, re-apply refused by its guard, rollback clean, catalog after rollback equals before |
+| `run-pg17-check.txt` | HASH (9 files) | 97 CHECK_PASS: everything the v1 check covered (start, shared salt, wrong day / version refused, server clock, streak, ranks, ties, settle, hide, privileges) PLUS the paid retry: try rows and `triesUsed` / `retriesLeft` / `retryCost`, no-first-try refusal, spend + replay + `REQUEST_REUSED`, null id, anon refused, a better try 2 ranks and pays coins once, a slower try keeps the best, not-enough-coins writes nothing, retry cap at 4 tries, 3 spends = 15 coins and spendable math, an abandoned try 2 and a late record answered from the stored outcome, rejected retries keep the streak until all are used |
+| `run-pg17-extra.txt` | HASH (9 files) | 4 PASS: rollback with rows keeps attempts, salts, tries and (FK-referenced) spends, drops the empty bad-word table and all daily functions; a second rollback is idempotent; re-apply refuses |
+| `run-pg17-aborts.txt` | HASH (8 files) | 14 PASS: 4 preflight refusals, 4 postcondition mutants abort before commit, widened default privileges leak nothing (new signatures) |
+| `run-pg17-mutants.txt` | HASH (9 files) | 13 PASS: v1's 10 mutants plus 3 retry mutants (spendable check removed, per-day cap removed, best-try comparison reversed) are all caught by `check.sql` |
+| `run-pg17-concurrency.txt` | HASH (8 files) | 24 PASS: unchanged cases re-seeded for v2 rows (best_try, try rows, 9-arg record); see Concurrency and cost. NOT RUN: a double-retry race on one balance (the spend lock path is covered by `check.sql` sequentially only) |
+| `run-pg17-e2e.txt` | HASH (11 files) | 13 PASS: the same 13 cases driven with the v2 maze (keys + Switch wraps, solver route) and maze version 2 |
 | `SHA256SUMS.txt` | no hash (it is the hash list) | `make-sums.mjs --check` OK |
 | `README.md` | no log header (written last; hashed only in `SHA256SUMS.txt`) | - |
 
-Every `### tested_file=` header (43 in all) equals the sha256 of the committed file it names.
+Every `### tested_file=` header (64 in all) equals the sha256 of the committed file it names.
 Client tests: `tests/legacy-runtime/dailyMazeServerParity.test.ts` (core byte copy, SQL constants equal the core's,
 reject reasons fit the column check, the function calls only the 2 service RPCs, the account comes from the token) and
 `tests/legacy-runtime/dailyMazeSubmit.test.ts` (the submit flow with a fake RPC client).
+
+NOT RUN (2026-12-20): the abort case "S10 not applied" (`MAZER_DAILY_PREIMAGE_COIN_BALANCE_NOT_S10`), a double-retry race
+with one balance, and a client-side (`src/`) change for the retry UI (DAILY-CLIENT lane). The streak-payout (S10) proposal
+is a prerequisite of this apply; the scratch chain builds it from the proposal `apply.sql` files, not from
+`supabase/migrations/20261212155959`, which fails S10's md5 preflight.
 
 Replay limitation: no real player move lists exist yet (the daily mode is not live), so the replay and e2e cases use
 routes the test builds from the day's maze, not recorded human play.
