@@ -57,7 +57,7 @@ describe('StreakBadgePresenter (lab, sample data)', () => {
     f.mounted[0]!.onClaim?.();
     presenter.frame({ header: HEADER, visible: true });
     expect(f.updates.at(-1)?.claimReady).toBe(false);
-    expect(presenter.describe()).toEqual({ claimReady: false, claims: 1, day: 7, lastClaim: null, mode: 'sample', shown: true });
+    expect(presenter.describe()).toEqual({ claimReady: false, claims: 1, day: 7, hiddenReason: null, lastClaim: null, mode: 'sample', shown: true });
   });
 
   test('hides when the menu title is not showing, shows again after; a destroyed presenter is inert', async () => {
@@ -342,6 +342,56 @@ describe('StreakBadgePresenter (live, server state only)', () => {
     sample.frame({ account: signedIn, header: HEADER, visible: true });
     sample.claim();
     expect(resolveSync).not.toHaveBeenCalled();
+  });
+
+  test('hiddenReason answers "why no badge": no account, no answer yet, stopped sync; an answer (even 0 / 0) has none', async () => {
+    const f = fakeBadge();
+    const zero = state({ bestStreak: 0, claimable: false, currentStreak: 0, lastPlayDay: null, playedToday: false });
+    const { sync } = liveSync([{ data: zero, error: null }]);
+    const presenter = new StreakBadgePresenter(LIVE, { loadBadge: f.loadBadge, resolveSync: (a) => (a.snapshot?.status === 'authenticated' ? sync : null) });
+    presenter.frame({ account: guest, header: HEADER, visible: true });
+    expect(presenter.describe().hiddenReason).toBe('no-account');
+    presenter.frame({ account: signedIn, header: HEADER, visible: true });
+    expect(presenter.describe().hiddenReason).toBe('no-answer');
+    await flush();
+    expect(presenter.describe()).toMatchObject({ day: 0, hiddenReason: null });
+
+    const gone = liveSync([]);
+    const stopped = new StreakBadgePresenter(LIVE, { loadBadge: f.loadBadge, resolveSync: () => gone.sync });
+    stopped.frame({ account: signedIn, header: HEADER, visible: true });
+    await flush();
+    expect(stopped.describe().hiddenReason).toBe('stopped:unavailable');
+
+    expect(new StreakBadgePresenter({ claimReady: true, day: 7, mode: 'sample' }, { loadBadge: f.loadBadge }).describe().hiddenReason).toBeNull();
+  });
+
+  test('whole pipeline, real sync: a fresh account (0 / 0) sees the day-0 badge, finishing a level records the play and lights day 1 with the claim', async () => {
+    const f = fakeBadge();
+    const calls: Array<{ name: string; args: unknown }> = [];
+    const zero = state({ bestStreak: 0, claimable: false, currentStreak: 0, lastPlayDay: null, playedToday: false });
+    const played = state({ bestStreak: 1, claimable: true, currentStreak: 1, lastPlayDay: '2026-12-20', playedToday: true, today: '2026-12-20' });
+    const transport: LegacyAccountSyncTransport = {
+      rpc: async (name, args) => {
+        calls.push({ name, args });
+        return { data: name === LEGACY_STREAK_PLAY_RPC ? played : zero, error: null };
+      }
+    };
+    const sync = createLegacyStreakAccountSync({ scheduler, transport, userId: USER });
+    const presenter = new StreakBadgePresenter(LIVE, { loadBadge: f.loadBadge, resolveSync: () => sync });
+    presenter.frame({ account: signedIn, header: HEADER, visible: true });
+    await flush();
+    presenter.frame({ account: signedIn, header: HEADER, visible: true });
+    await flush();
+    // The read wrote nothing and the badge is already on screen as the grey day 0.
+    expect(calls.map((c) => c.name)).toEqual([LEGACY_STREAK_STATE_RPC]);
+    expect(f.mounted[0]).toMatchObject({ claimReady: false, day: 0, neverStarted: true });
+
+    presenter.notePlayCompleted(signedIn);
+    await flush();
+    presenter.frame({ account: signedIn, header: HEADER, visible: true });
+    expect(calls.map((c) => c.name)).toEqual([LEGACY_STREAK_STATE_RPC, LEGACY_STREAK_PLAY_RPC]);
+    expect(calls[1]!.args).toEqual({ p_expected_user_id: USER });
+    expect(f.updates.at(-1)).toMatchObject({ claimReady: true, day: 1, neverStarted: false });
   });
 
   test('signing out drops the badge', async () => {
