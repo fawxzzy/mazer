@@ -18,6 +18,7 @@
  * Shapes:
  *   top3      you are rank 2 of the loaded top 50
  *   rank57    you are rank 57, outside the loaded top 50 (pinned You row only)
+ *   longnames like top3, but rows 1, 3, 4 and 5 carry 15-character names (the username cap) to check the ellipsis
  *   unranked  a named player with no rank yet (MAZER-ACCT-022): a loaded board, pinned You row with dashes
  *   empty     nobody has a public rank yet (also the default for the fixture)
  *   loading   the page request never resolves
@@ -29,6 +30,7 @@ import type { LegacyLeaderboardEntry, LegacyLeaderboardSelfRank } from './legacy
 
 export const LEGACY_LEADERBOARD_FIXTURE_SHAPES = [
   'top3',
+  'longnames',
   'rank57',
   'unranked',
   'empty',
@@ -100,6 +102,11 @@ const buildFixtureEntries = (ownRank: number | null): LegacyLeaderboardEntry[] =
   })
 );
 
+/** The username cap is 15 characters; these are the widest real shapes (W is the widest glyph). */
+export const LEGACY_LEADERBOARD_FIXTURE_LONG_NAMES: readonly string[] = [
+  'moonlitwanderer', 'WWWWWWWWWWWWWWW', 'xX_mazerunner_X', 'the-long-player'
+];
+
 export interface LegacyLeaderboardFixtureData {
   readonly entries: readonly LegacyLeaderboardEntry[];
   readonly selfRank: LegacyLeaderboardSelfRank | null;
@@ -114,6 +121,14 @@ export const buildLegacyLeaderboardFixtureData = (
         entries: buildFixtureEntries(2),
         selfRank: { hasUsername: true, playerLevel: fixtureLevelForRank(2), rank: '2' }
       };
+    case 'longnames': {
+      const base = buildFixtureEntries(2);
+      const longByIndex = new Map<number, string>([[0, LEGACY_LEADERBOARD_FIXTURE_LONG_NAMES[0]!], [2, LEGACY_LEADERBOARD_FIXTURE_LONG_NAMES[1]!], [3, LEGACY_LEADERBOARD_FIXTURE_LONG_NAMES[2]!], [4, LEGACY_LEADERBOARD_FIXTURE_LONG_NAMES[3]!]]);
+      return {
+        entries: base.map((entry, index) => (longByIndex.has(index) ? { ...entry, username: longByIndex.get(index)! } : entry)),
+        selfRank: { hasUsername: true, playerLevel: fixtureLevelForRank(2), rank: '2' }
+      };
+    }
     case 'rank57':
       return {
         entries: buildFixtureEntries(null),

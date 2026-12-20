@@ -35,6 +35,10 @@ import { setLegacyAccountSyncTransportFactoryForTests, resolveLegacyPreferenceAc
 import type { LegacyAccountSyncRpcResult, LegacyAccountSyncTransport } from '../../src/legacy-runtime/legacyAccountSyncTransport';
 
 const USER = '00000000-0000-4000-8000-0000000000c3';
+// Account based, never device based (2026-12-18): the browser copies are per-account caches.
+const DARK = `mazer.dark-mode.v1:user:${USER}`;
+const ANCHOR = `mazer.floating-anchor.v1:user:${USER}`;
+const SHARD = `mazer.shard.unlock-notice.seen.v1:user:${USER}`;
 const AT = '2026-12-17T10:00:00.000Z';
 const marker = (id: string, revision: number): SeenServerMarker => ({ id, revision, firstSeenAt: AT });
 
@@ -185,7 +189,7 @@ describe('merge rule (decidePreferenceValue)', () => {
 describe('controller (offline-first, quiet)', () => {
   test('a second device adopts what the first one saved, and a later change travels back', async () => {
     const server = fakeServer();
-    const first = device({ 'mazer.dark-mode.v1': 'on', 'mazer.floating-anchor.v1': 'off', 'mazer.shard.unlock-notice.seen.v1': '1' });
+    const first = device({ [DARK]: 'on', [ANCHOR]: 'off', [SHARD]: '1' });
     await syncFor(first, server).sync();
     expect([...server.markers.keys()].sort()).toEqual(['pref.anchor.g0.off', 'pref.dark.g0.on', 'pref.shard']);
 
@@ -194,17 +198,17 @@ describe('controller (offline-first, quiet)', () => {
     const secondSync = syncFor(second, server);
     secondSync.subscribe((names) => changed.push(...names));
     await secondSync.sync();
-    expect(readDarkModePreference(second.storage)).toBe(true);
-    expect(readLegacyFloatingAnchorPreference(second.storage)).toBe(false);
-    expect(second.storage.getItem('mazer.shard.unlock-notice.seen.v1')).toBe('1');
+    expect(readDarkModePreference(second.storage, USER)).toBe(true);
+    expect(readLegacyFloatingAnchorPreference(second.storage, USER)).toBe(false);
+    expect(second.storage.getItem(SHARD)).toBe('1');
     expect(changed.sort()).toEqual(['anchor', 'dark', 'shard']);
 
     // The second device switches dark mode off; the first adopts it at its next sync.
-    second.storage.setItem('mazer.dark-mode.v1', 'off');
+    second.storage.setItem(DARK, 'off');
     await secondSync.sync();
     expect(server.markers.get('pref.dark.g0.off')).toBe(2);
     await syncFor(first, server).sync();
-    expect(readDarkModePreference(first.storage)).toBe(false);
+    expect(readDarkModePreference(first.storage, USER)).toBe(false);
   });
 
   test('colour-blind mode and its one-time question follow the account (cb value pref, cbask flag)', async () => {
@@ -245,6 +249,21 @@ describe('controller (offline-first, quiet)', () => {
     expect(sync.accountRead).toBe(true);
   });
 
+  test('an empty per-account cache never pushes the default over the account value, even with a kept base', async () => {
+    // The base says this device agreed on "on" earlier, but the cache is empty (new per-account key, or a retired
+    // device-wide key): that is first contact, so the account value lands and nothing is pushed.
+    for (const name of ['dark', 'anchor', 'cb'] as const) {
+      const value = name === 'anchor' ? 'off' : 'on';
+      const server = fakeServer({ [`pref.${name}.g0.${value}`]: 3 });
+      const d = device({
+        [resolvePreferenceSyncStateKey(`user:${USER}`)]: JSON.stringify({ v: 1, base: { [name]: { generation: 0, revision: 3, value } } })
+      });
+      await syncFor(d, server).sync();
+      expect([...server.markers.keys()], name).toEqual([`pref.${name}.g0.${value}`]);
+      expect(d.device.readValue(name), name).toBe(value);
+    }
+  });
+
   test('accountRead stays false while the account cannot be read', async () => {
     const sync = syncFor(device(), fakeServer({}, { message: 'network down' }));
     await sync.sync();
@@ -253,28 +272,28 @@ describe('controller (offline-first, quiet)', () => {
 
   test('first sign-in: nothing is lost either way (account value kept, device-only value pushed)', async () => {
     const server = fakeServer({ 'pref.dark.g0.on': 1 });
-    const d = device({ 'mazer.floating-anchor.v1': 'off' });
+    const d = device({ [ANCHOR]: 'off' });
     await syncFor(d, server).sync();
-    expect(readDarkModePreference(d.storage)).toBe(true);
+    expect(readDarkModePreference(d.storage, USER)).toBe(true);
     expect(server.markers.get('pref.anchor.g0.off')).toBe(1);
   });
 
   test('two devices that changed from the same version converge on the default', async () => {
     const server = fakeServer();
-    const a = device({ 'mazer.dark-mode.v1': 'on' });
+    const a = device({ [DARK]: 'on' });
     const b = device();
     const syncA = syncFor(a, server);
     const syncB = syncFor(b, server);
     await syncA.sync();
     await syncB.sync();
-    expect(readDarkModePreference(b.storage)).toBe(true);
-    a.storage.setItem('mazer.dark-mode.v1', 'off');
-    b.storage.setItem('mazer.dark-mode.v1', 'on');
+    expect(readDarkModePreference(b.storage, USER)).toBe(true);
+    a.storage.setItem(DARK, 'off');
+    b.storage.setItem(DARK, 'on');
     // b "changed" to what it already was recorded as, so only a's change is real: a pushes off at r2, b adopts it.
     await syncA.sync();
     await syncB.sync();
-    expect(readDarkModePreference(b.storage)).toBe(false);
-    expect(readDarkModePreference(a.storage)).toBe(false);
+    expect(readDarkModePreference(b.storage, USER)).toBe(false);
+    expect(readDarkModePreference(a.storage, USER)).toBe(false);
   });
 
   test('rating prompt state: a saved rating and the dismissed level follow the account and only grow', async () => {
@@ -310,7 +329,7 @@ describe('controller (offline-first, quiet)', () => {
         const value = d.device.readValue(name);
         if (name === 'dark' && !flipped) {
           flipped = true;
-          d.storage.setItem('mazer.dark-mode.v1', 'on');
+          d.storage.setItem(DARK, 'on');
         }
         return value;
       }
@@ -318,11 +337,11 @@ describe('controller (offline-first, quiet)', () => {
     const sync = createLegacyPreferenceAccountSync({ userId: USER, storage: d.storage, device: racing, transport: server.transport, scheduler: scheduler() });
     await sync.sync();
     // The device value moved between the read and the write: the pulled value is not written over it.
-    expect(readDarkModePreference(d.storage)).toBe(true);
+    expect(readDarkModePreference(d.storage, USER)).toBe(true);
   });
 
   test('errors back off or stop and never touch a local value', async () => {
-    const d = device({ 'mazer.dark-mode.v1': 'on' });
+    const d = device({ [DARK]: 'on' });
     const sched = scheduler();
     const retry = createLegacyPreferenceAccountSync({ userId: USER, storage: d.storage, device: d.device, transport: fakeServer({}, { code: '57014', message: 'timeout' }).transport, scheduler: sched, random: () => 0.5 });
     await retry.sync();
@@ -333,21 +352,21 @@ describe('controller (offline-first, quiet)', () => {
       await s.sync();
       expect(s.stoppedBy).toBe(stop);
     }
-    expect(readDarkModePreference(d.storage)).toBe(true);
+    expect(readDarkModePreference(d.storage, USER)).toBe(true);
     expect(d.storage.map.has(resolvePreferenceSyncStateKey(`user:${USER}`))).toBe(false);
   });
 
   test('a push the server refuses (cap) is not confirmed and this device keeps its value', async () => {
     const server = fakeServer({ other: 1 }, null, 1);
-    const d = device({ 'mazer.dark-mode.v1': 'on' });
+    const d = device({ [DARK]: 'on' });
     await syncFor(d, server).sync();
-    expect(readDarkModePreference(d.storage)).toBe(true);
+    expect(readDarkModePreference(d.storage, USER)).toBe(true);
     expect(parsePreferenceSyncBases(d.storage.getItem(resolvePreferenceSyncStateKey(`user:${USER}`))).dark).toBeUndefined();
   });
 
   test('an unchanged setting costs one call and a repeat sync pushes nothing', async () => {
     const server = fakeServer();
-    const d = device({ 'mazer.dark-mode.v1': 'on' });
+    const d = device({ [DARK]: 'on' });
     const sync = syncFor(d, server);
     await sync.sync();
     const calls = server.calls.length;

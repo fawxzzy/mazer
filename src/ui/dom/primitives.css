@@ -661,20 +661,19 @@
   }
 }
 
-@media (prefers-reduced-motion: reduce) {
-  .mazer-button,
-  .mazer-icon-button,
-  .mazer-field,
-  .mazer-slider__input,
-  .mazer-switch__track::after,
-  .mazer-segmented-control__text,
-  .mazer-status-banner,
-  .mazer-confirm-dialog {
-    scroll-behavior: auto;
-    transition: none;
-  }
+/* Reduced motion: the one effective value on the root (device + Settings > Reduce Motion; src/render/reducedMotionDom.ts). */
+:root[data-mazer-motion='reduced'] .mazer-button,
+:root[data-mazer-motion='reduced'] .mazer-icon-button,
+:root[data-mazer-motion='reduced'] .mazer-field,
+:root[data-mazer-motion='reduced'] .mazer-slider__input,
+:root[data-mazer-motion='reduced'] .mazer-switch__track::after,
+:root[data-mazer-motion='reduced'] .mazer-segmented-control__text,
+:root[data-mazer-motion='reduced'] .mazer-status-banner,
+:root[data-mazer-motion='reduced'] .mazer-confirm-dialog {
+  scroll-behavior: auto;
+  transition: none;
+}
 
-  .mazer-status-banner--live::before {
-    animation: none;
-  }
+:root[data-mazer-motion='reduced'] .mazer-status-banner--live::before {
+  animation: none;
 }

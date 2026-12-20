@@ -153,7 +153,7 @@ describe('Reduce Motion setting', () => {
 
   test('the scene folds the setting into the one reduced-motion gate and never reads the media query elsewhere', () => {
     const source = readFileSync(resolve(process.cwd(), 'src/scenes/MenuScene.ts'), 'utf8');
-    expect(source).toContain('resolveReducedMotion(this.legacyReducedMotionEnabled, this.settings.toggleReducedMotion)');
+    expect(source).toMatch(/resolveReducedMotion\(\s*this\.legacyReducedMotionEnabled,\s*this\.settings\.toggleReducedMotion,\s*this\.settings\.reducedMotionOff\s*\)/);
     expect(source.match(/matchMedia\('\(prefers-reduced-motion/g)?.length).toBe(1);
     expect(source).not.toMatch(/Math\.sin\(\(time \/ LEGACY_MENU_BLINK_PULSE_MS\)/);
   });

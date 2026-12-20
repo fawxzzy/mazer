@@ -2,6 +2,12 @@ import {
   copyLegacySettings,
   type LegacySettings
 } from './legacyDefaults';
+import {
+  reducedMotionChoiceToSettings,
+  resolveNextReducedMotionChoice,
+  resolveReducedMotion,
+  resolveReducedMotionChoice
+} from '../render/reducedMotion';
 
 export type LegacyOverlayToggleFieldId =
   | 'hapticsEnabled'
@@ -41,9 +47,15 @@ export const resolveLegacyOverlayToggleStateText = (
   }
 };
 
+/**
+ * `systemPrefersReduced` is the device's prefers-reduced-motion value. It only matters for Reduce Motion, whose switch
+ * shows the EFFECTIVE state (System follows the device; On / Off override it). Default false = a device with no
+ * preference, where the switch is exactly the old System / On toggle.
+ */
 export const resolveLegacyOverlayToggleSwitchIsOn = (
   fieldId: LegacyOverlayToggleFieldId,
-  settings: LegacySettings
+  settings: LegacySettings,
+  systemPrefersReduced = false
 ): boolean => {
   switch (fieldId) {
     case 'hapticsEnabled':
@@ -51,7 +63,7 @@ export const resolveLegacyOverlayToggleSwitchIsOn = (
     case 'soundEnabled':
       return settings.soundEnabled;
     case 'toggleReducedMotion':
-      return settings.toggleReducedMotion;
+      return resolveReducedMotion(systemPrefersReduced, settings.toggleReducedMotion, settings.reducedMotionOff);
     case 'controlMode':
       return settings.controlMode === 'stick';
     default:
@@ -59,21 +71,31 @@ export const resolveLegacyOverlayToggleSwitchIsOn = (
   }
 };
 
+/** Reduce Motion's state word follows the CHOICE (System / On / Off), not the switch position. */
+const resolveReducedMotionStateText = (settings: LegacySettings): LegacyOverlayToggleStateText => {
+  const choice = resolveReducedMotionChoice(settings.toggleReducedMotion, settings.reducedMotionOff);
+  return choice === 'on' ? 'On' : choice === 'off' ? 'Off' : 'System';
+};
+
 export const resolveLegacyOverlayToggleDisplayState = (
   fieldId: LegacyOverlayToggleFieldId,
-  settings: LegacySettings
+  settings: LegacySettings,
+  systemPrefersReduced = false
 ): LegacyOverlayToggleDisplayState => {
-  const switchIsOn = resolveLegacyOverlayToggleSwitchIsOn(fieldId, settings);
+  const switchIsOn = resolveLegacyOverlayToggleSwitchIsOn(fieldId, settings, systemPrefersReduced);
 
   return {
     switchIsOn,
-    stateText: resolveLegacyOverlayToggleStateText(fieldId, switchIsOn)
+    stateText: fieldId === 'toggleReducedMotion'
+      ? resolveReducedMotionStateText(settings)
+      : resolveLegacyOverlayToggleStateText(fieldId, switchIsOn)
   };
 };
 
 export const applyLegacyOverlayToggleField = (
   settings: LegacySettings,
-  fieldId: LegacyOverlayToggleFieldId
+  fieldId: LegacyOverlayToggleFieldId,
+  systemPrefersReduced = false
 ): LegacyOverlayToggleFieldApplyResult => {
   const nextSettings = copyLegacySettings(settings);
 
@@ -103,8 +125,12 @@ export const applyLegacyOverlayToggleField = (
       };
     }
     case 'toggleReducedMotion': {
-      nextSettings.toggleReducedMotion = !nextSettings.toggleReducedMotion;
-      const reducedMotionDisplayState = resolveLegacyOverlayToggleDisplayState(fieldId, nextSettings);
+      // One tap flips the effective state; back to System when that matches the device (resolveNextReducedMotionChoice).
+      Object.assign(nextSettings, reducedMotionChoiceToSettings(resolveNextReducedMotionChoice(
+        systemPrefersReduced,
+        resolveReducedMotionChoice(nextSettings.toggleReducedMotion, nextSettings.reducedMotionOff)
+      )));
+      const reducedMotionDisplayState = resolveLegacyOverlayToggleDisplayState(fieldId, nextSettings, systemPrefersReduced);
       return {
         settings: nextSettings,
         affectsBackdrop: true,

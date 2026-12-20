@@ -20,6 +20,7 @@ import { KEYLINE_BAND_PALETTES, KEYLINE_REFERENCE_BAND, resolveKeylineTilePalett
 import { DEFAULT_BOARD_TILE_STYLE, boardMaterial, clampBoardDevicePixelRatio, planBoardDockSlices, resolveBoardSwatchColors, resolveBoardTileStyle, type BoardTileStyleId } from './boardTileStyle';
 import { drawChipCell, resolveChipGridGeometry } from './chipTileGraphics';
 import { cyberArcadeMaterial } from './cyberArcadeMaterial';
+import { setDomCanvasCssSize, type DomCanvasCssStyle } from './domCanvasCssSize';
 import { HAZARD_GATE_COLOR, drawHazardGatesToCanvasContext } from './hazardGateLayer';
 import { CanvasIconGraphics, createIconLineContext, type IconCanvasTarget, type IconGraphics } from './iconGraphics';
 import { PhaserGraphicsTileContext } from './phaserTileContext';
@@ -468,7 +469,7 @@ export const drawMechanicIcon = (
 export interface MechanicIconCanvasLike {
   width: number;
   height: number;
-  style: { width: string; height: string };
+  style: DomCanvasCssStyle;
   getContext(kind: '2d'): (IconCanvasTarget & { setTransform(a: number, b: number, c: number, d: number, e: number, f: number): void; clearRect(x: number, y: number, w: number, h: number): void }) | null;
 }
 
@@ -488,8 +489,9 @@ export const paintMechanicIconCanvas = (
   const size = Math.max(8, Math.round(sizeCss));
   canvas.width = Math.round(size * dpr);
   canvas.height = Math.round(size * dpr);
-  canvas.style.width = `${size}px`;
-  canvas.style.height = `${size}px`;
+  // Inline !important: base.css's `canvas { width/height: 100% !important }` beats a plain inline size (the notice icon
+  // filled its 44 px well, the hint icon its 32 px well).
+  setDomCanvasCssSize(canvas, `${size}px`);
   // No 2D context (a test double, or a browser out of canvas memory): no icon, never a throw.
   const ctx = typeof canvas.getContext === 'function' ? canvas.getContext('2d') : null;
   if (!ctx) return false;

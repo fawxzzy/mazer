@@ -1737,7 +1737,28 @@
       "filesHint": []
     },
     "MAZER-CHAL-001": {
-      "evidence": null,
+      "evidence": {
+        "prs": [
+          {
+            "repo": "fawxzzy/mazer",
+            "number": 848,
+            "mergedSha": "95ad0b3e"
+          },
+          {
+            "repo": "fawxzzy/mazer",
+            "number": 849,
+            "mergedSha": "08408e7d"
+          },
+          {
+            "repo": "fawxzzy/mazer",
+            "number": 852,
+            "mergedSha": "4370e98e"
+          }
+        ],
+        "headless": true,
+        "deviceChecked": false,
+        "deployedBuild": "dlc98lgrq"
+      },
       "blocker": {
         "ask": "Waits on MAZER-ECON-001 and MAZER-HAZ-002.",
         "kind": "deferred-by-owner",
@@ -6816,14 +6837,41 @@
       "filesHint": []
     },
     "MAZER-GEN-036": {
-      "evidence": null,
+      "evidence": {
+        "prs": [
+          {
+            "repo": "fawxzzy/mazer",
+            "number": 843,
+            "mergedSha": "58330f33"
+          },
+          {
+            "repo": "fawxzzy/mazer",
+            "number": 847,
+            "mergedSha": "73d13188"
+          }
+        ],
+        "headless": true,
+        "deviceChecked": false,
+        "deployedBuild": "qgq1dzzzk"
+      },
       "blocker": null,
       "verify": [],
       "lane": null,
       "filesHint": []
     },
     "MAZER-GEN-037": {
-      "evidence": null,
+      "evidence": {
+        "prs": [
+          {
+            "repo": "fawxzzy/mazer",
+            "number": 854,
+            "mergedSha": "aa6dae2c"
+          }
+        ],
+        "headless": true,
+        "deviceChecked": false,
+        "deployedBuild": "dlc98lgrq"
+      },
       "blocker": null,
       "verify": [],
       "lane": null,
@@ -6844,14 +6892,46 @@
       "filesHint": []
     },
     "MAZER-DATA-012": {
-      "evidence": null,
+      "evidence": {
+        "prs": [
+          {
+            "repo": "fawxzzy/mazer",
+            "number": 841,
+            "mergedSha": "601c5736"
+          },
+          {
+            "repo": "fawxzzy/mazer",
+            "number": 846,
+            "mergedSha": "fb2e9bfa"
+          }
+        ],
+        "headless": true,
+        "deviceChecked": false,
+        "deployedBuild": "qgq1dzzzk"
+      },
       "blocker": null,
       "verify": [],
       "lane": null,
       "filesHint": []
     },
     "MAZER-DATA-013": {
-      "evidence": null,
+      "evidence": {
+        "prs": [
+          {
+            "repo": "fawxzzy/mazer",
+            "number": 842,
+            "mergedSha": "8d03b822"
+          },
+          {
+            "repo": "fawxzzy/mazer",
+            "number": 844,
+            "mergedSha": "da8db57f"
+          }
+        ],
+        "headless": true,
+        "deviceChecked": false,
+        "deployedBuild": "qgq1dzzzk"
+      },
       "blocker": null,
       "verify": [],
       "lane": null,
@@ -6887,6 +6967,114 @@
         "headless": true,
         "deviceChecked": false,
         "deployedBuild": "l3y7kgfvi"
+      },
+      "blocker": null,
+      "verify": [],
+      "lane": null,
+      "filesHint": []
+    },
+    "MAZER-FLOW-020": {
+      "evidence": {
+        "prs": [
+          {
+            "repo": "fawxzzy/mazer",
+            "number": 850,
+            "mergedSha": "7831deeb"
+          }
+        ],
+        "headless": true,
+        "deviceChecked": false,
+        "deployedBuild": "dlc98lgrq"
+      },
+      "blocker": null,
+      "verify": [],
+      "lane": null,
+      "filesHint": []
+    },
+    "MAZER-ACCT-048": {
+      "evidence": {
+        "prs": [
+          {
+            "repo": "fawxzzy/mazer",
+            "number": 853,
+            "mergedSha": "542d4367"
+          }
+        ],
+        "headless": true,
+        "deviceChecked": false,
+        "deployedBuild": "dlc98lgrq"
+      },
+      "blocker": null,
+      "verify": [],
+      "lane": null,
+      "filesHint": []
+    },
+    "MAZER-UI-117": {
+      "evidence": {
+        "prs": [
+          {
+            "repo": "fawxzzy/mazer",
+            "number": 855,
+            "mergedSha": "a128cb62"
+          }
+        ],
+        "headless": true,
+        "deviceChecked": false,
+        "deployedBuild": "dlc98lgrq"
+      },
+      "blocker": null,
+      "verify": [],
+      "lane": null,
+      "filesHint": []
+    },
+    "MAZER-A11Y-001": {
+      "evidence": {
+        "prs": [
+          {
+            "repo": "fawxzzy/mazer",
+            "number": 866,
+            "mergedSha": "ab11d21f"
+          }
+        ],
+        "headless": true,
+        "deviceChecked": false,
+        "deployedBuild": "ab11d21f"
+      },
+      "blocker": null,
+      "verify": [],
+      "lane": null,
+      "filesHint": []
+    },
+    "MAZER-A11Y-002": {
+      "evidence": {
+        "prs": [
+          {
+            "repo": "fawxzzy/mazer",
+            "number": 864,
+            "mergedSha": "6ad52a01"
+          }
+        ],
+        "headless": true,
+        "deviceChecked": false,
+        "deployedBuild": "ab11d21f"
+      },
+      "blocker": null,
+      "verify": [],
+      "lane": null,
+      "filesHint": []
+    },
+    "MAZER-PROG-023": {
+      "evidence": {
+        "prs": [
+          {
+            "repo": "fawxzzy/mazer",
+            "number": 865,
+            "mergedSha": "2b14abb6"
+          }
+        ],
+        "headless": true,
+        "deviceChecked": false,
+        "deployedBuild": "ab11d21f"
       },
       "blocker": null,
       "verify": [],

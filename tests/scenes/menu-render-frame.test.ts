@@ -1140,7 +1140,7 @@ describe('resolveLegacyMenuPathRenderFrame', () => {
     expect(menuSceneSource).toContain('trailHeadColor: resolveLegacyIridescentTrailColor(trailHeadIndex, trailLength, time, palette.trailColor)');
     expect(menuSceneSource).toContain('trailPulsePeriodMs: LEGACY_PLAY_DYNAMIC_TRAIL_PULSE_PERIOD_MS');
     expect(menuSceneSource).toContain('trailPulseEnabled: this.isLegacyTrailShineVisible()');
-    expect(menuSceneSource).toContain('resolveReducedMotion(this.legacyReducedMotionEnabled, this.settings.toggleReducedMotion)');
+    expect(menuSceneSource).toMatch(/resolveReducedMotion\(\s*this\.legacyReducedMotionEnabled,\s*this\.settings\.toggleReducedMotion,\s*this\.settings\.reducedMotionOff\s*\)/);
     expect(menuSceneSource).toContain('private isLegacyTrailShineVisible(): boolean');
     expect(menuSceneSource).toContain('playerCoreRadius: playerMarkerMetrics.coreRadius');
     expect(menuSceneSource).toContain('playerBeaconColor: LEGACY_PLAY_PLAYER_BEACON_COLOR');
@@ -1473,7 +1473,7 @@ describe('resolveLegacyMenuPathRenderFrame', () => {
     expect(toggleFieldSource).toContain("return settings.controlMode === 'stick';");
     // The three toggle rows now come from the shared plan (settingKey per row) and one painter resolves
     // each switch position through the canonical resolver.
-    expect(menuSceneSource).toContain('const checked = resolveLegacyOverlayToggleSwitchIsOn(fieldId, this.settings);');
+    expect(menuSceneSource).toContain('const display = resolveLegacyOverlayToggleDisplayState(fieldId, this.settings, this.legacyReducedMotionEnabled);');
     const planSource = readFileSync(resolve(process.cwd(), 'src/legacy-runtime/legacySettingsSheetPlan.ts'), 'utf8');
     expect(planSource).toContain("settingKey: 'toggleReducedMotion'");
     expect(planSource).toContain("settingKey: 'hapticsEnabled'");
@@ -1571,7 +1571,7 @@ describe('resolveLegacyMenuPathRenderFrame', () => {
     expect(preferenceSource).toContain('this.backdropDirty = true;');
     expect(preferenceSource).toContain('this.boardDynamicDirty = true;');
     expect(preferenceSource).toContain('this.hudDirty = true;');
-    expect(preferenceSource).toContain('resolveReducedMotion(this.legacyReducedMotionEnabled, this.settings.toggleReducedMotion)');
+    expect(preferenceSource).toMatch(/resolveReducedMotion\(\s*this\.legacyReducedMotionEnabled,\s*this\.settings\.toggleReducedMotion,\s*this\.settings\.reducedMotionOff\s*\)/);
     expect(preferenceSource).not.toContain('tryMovePlayerFromInput');
     expect(preferenceSource).not.toContain('legacyWorldTurnHost');
   });
@@ -2123,14 +2123,19 @@ describe('resolveLegacyMenuPathRenderFrame', () => {
       menuSceneSource.indexOf('private buildLeaderboardOverlay(): void'),
       menuSceneSource.indexOf('private buildProgressionResetConfirmationOverlay(): void')
     );
-    expect(overlaySource).toContain('buildLegacyLeaderboardViewModel(this.resolveLegacyLeaderboardViewState())');
+    expect(overlaySource).toContain('buildLegacyLeaderboardViewModel(this.resolveLegacyLeaderboardViewState(), {');
     expect(overlaySource).toContain('buildLegacyLeaderboardOverlayPlan(');
     expect(overlaySource).not.toContain('drawLegacyLeaderboardTitleGlyph');
-    // Same exit language as Settings: no chevron / X; the primary Back to menu row, Escape (handleBackAction)
-    // and the scrim tap close the sheet. Rows scroll under the shared mask and rail; the You row is painted outside it.
+    // Layout C (2026-12-19), exit swapped to the shared back arrow: the header Menu button turns into the arrow (createLegacyLeaderboardExitX, 'back'), and Escape
+    // (handleBackAction) and the scrim tap close the sheet too. No Back to menu row. Rows scroll under the shared mask and
+    // rail; the You row is painted outside it.
     expect(overlaySource).not.toContain('createOverlayBackChevronButton');
-    expect(overlaySource).toContain('plan.exitLabel,');
-    expect(overlaySource).toContain('() => this.handleBackAction(),');
+    expect(overlaySource).toContain("LEGACY_SHEET_SHELL_EXIT_LABELS.back, 'back', () => this.backFromLegacyMenuSheet()");
+    // Design A (2026-12-19): the exit control takes an onActivate callback (Settings passes the back-to-dropdown route);
+    // the Leaderboard passes the same back-to-dropdown route (2026-12-19, X replaced by the back arrow).
+    expect(menuSceneSource).toContain('onActivate: () => void = () => this.handleBackAction()');
+    expect(menuSceneSource).toContain("background.on('pointerdown', onActivate);");
+    expect(overlaySource).toContain('headerControl,');
     expect(overlaySource).toContain('this.overlayScrimCloseBounds = createVisualRect(plan.card.left');
     expect(overlaySource).toContain('this.applyLegacySheetScroll(');
     expect(overlaySource).toContain('this.paintLegacyLeaderboardSelfRow(plan.selfRow)');

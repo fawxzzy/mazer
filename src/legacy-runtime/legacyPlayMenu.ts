@@ -77,6 +77,8 @@ export interface LegacyPlayMenuRowsInput {
   readonly quitArmed: boolean;
   /** The Help row directly below Settings (the Help flag). Default false. */
   readonly helpAvailable?: boolean;
+  /** Share last level: the first row, dim until a level was cleared this session. Absent/null = no row. */
+  readonly shareRow?: { readonly available: boolean } | null;
 }
 
 export const buildLegacyPlayMenuRows = (

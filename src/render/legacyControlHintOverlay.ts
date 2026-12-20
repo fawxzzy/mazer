@@ -56,6 +56,7 @@ import {
   type TextCardBoardView,
   type TextCardPlacement
 } from './textCardPlacement.ts';
+import { readMazerReducedMotion } from './reducedMotionDom.ts';
 
 export const LEGACY_CONTROL_HINT_ELEMENT_ID = 'mazer-control-hint';
 const POLL_MS = 250;
@@ -165,7 +166,8 @@ export interface LegacyControlHintInstallDeps {
 }
 
 export const installLegacyControlHint = (win: Window, game: LegacyControlHintHost, deps: LegacyControlHintInstallDeps = {}): (() => void) => {
-  // Level 1 redo (lab flag `?level1=guide|bend|fork`): the wordless guide replaces the text hint. No flag = the hint below.
+  // Level 1 redo, option C (`?level1=bend` or the build default, legacyLevelOneShape.ts): the wordless guide replaces the
+  // text hint. Today's default (or `?level1=today`) = the hint below.
   if (isLegacyLevelOneWordless(resolveLegacyLevelOneVariant(win.location?.search))) return installLegacyLevelOneGuide(win, game);
   const storage = safeStorage(win);
   // No storage means we cannot honour "one time", so show nothing rather than nag every load.
@@ -226,11 +228,14 @@ export const installLegacyControlHint = (win: Window, game: LegacyControlHintHos
 
 
   const scene = (): SceneView | null => (game.scene.getScene('MenuScene') as SceneView | null) ?? null;
+  // The scene's effective value (device + Settings > Reduce Motion System / On / Off); before the scene exists, the
+  // published root attribute, which boot seeds with the device preference (src/render/reducedMotionDom.ts).
   const reduced = (): boolean => {
     try {
-      if (scene()?.prefersLegacyReducedMotion?.() === true) return true;
-    } catch { /* fall through to the device preference */ }
-    return win.matchMedia?.('(prefers-reduced-motion: reduce)').matches === true;
+      const value = scene()?.prefersLegacyReducedMotion?.();
+      if (typeof value === 'boolean') return value;
+    } catch { /* fall through to the published value */ }
+    return readMazerReducedMotion(win);
   };
 
   /** Keeps the line off the player, the end star, Switches and wrap mouths (the text card rule, bottom first). */

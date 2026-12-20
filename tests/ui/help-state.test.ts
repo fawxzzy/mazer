@@ -372,8 +372,8 @@ describe('help view model', () => {
   });
 
   it('the shard answer shows only while shards can appear', () => {
-    expect(resolveHelpFaqRows().map((row) => row.id)).toEqual(['progress', 'sound']);
-    expect(resolveHelpFaqRows({ includeShards: true }).map((row) => row.id)).toEqual(['progress', 'shards', 'sound']);
+    expect(resolveHelpFaqRows().map((row) => row.id)).toEqual(['progress', 'sound', 'name', 'age']);
+    expect(resolveHelpFaqRows({ includeShards: true }).map((row) => row.id)).toEqual(['progress', 'shards', 'sound', 'name', 'age']);
     expect(resolveHelpViewModel(createHelpDraft(), { includeShards: true }).faqRows).toBe(HELP_FAQ_ROWS);
   });
 
@@ -386,9 +386,35 @@ describe('help view model', () => {
   it('the short answers name only things the game has (Profile, Sound, the Menu) and each fits two short lines', () => {
     for (const row of HELP_FAQ_ROWS) {
       expect(row.answer.length, row.id).toBeLessThanOrEqual(90);
-      expect(row.question.length, row.id).toBeLessThanOrEqual(40);
+      // 22 = the longest question that clears the open/close chevron on one line at 320 px in chromium and webkit
+      // (2026-12-18 captures: a 24-char question touched the chevron).
+      expect(row.question.length, row.id).toBeLessThanOrEqual(22);
       expect(row.answer, row.id).not.toMatch(/teleport|skill|rank|compass|feedback/i);
     }
+  });
+
+  // Privacy lane (Zac 2026-12-18): a public-name line and the minimum age, restating the Mazer Privacy Policy (FawxzzyWeb
+  // src/config/legal.ts "Leaderboard and your name" and "Children") and claiming nothing beyond it.
+  it('the name and age answers restate the privacy policy: public leaderboard name, minimum age 13, no other claim', () => {
+    const byId = new Map(HELP_FAQ_ROWS.map((row) => [row.id, row]));
+    const name = byId.get('name');
+    const age = byId.get('age');
+    expect(name?.question).toBe('Who can see my name?');
+    expect(name?.answer).toBe('Your username and level are public on the leaderboard. Change your name in Profile.');
+    expect(age?.question).toBe('How old must I be?');
+    expect(age?.answer).toBe('You must be at least 13 years old to have a Mazer account.');
+    // Both rows show for every player, with or without the shard layer.
+    for (const includeShards of [false, true]) {
+      const ids = resolveHelpFaqRows({ includeShards }).map((row) => row.id);
+      expect(ids).toContain('name');
+      expect(ids).toContain('age');
+    }
+    // One age only (13), and no law names, no promise the game cannot keep (an age check, a verification).
+    const all = HELP_FAQ_ROWS.map((row) => `${row.question} ${row.answer}`).join(' ');
+    expect(all.match(/\b\d+ years? old\b/g)).toEqual(['13 years old']);
+    expect(all).not.toMatch(/COPPA|GDPR|under 16|under 18|\b16\b|\b18\b|verif|guarantee|parent/i);
+    // The leaderboard shows only username and level (plus a position), never the account email.
+    expect(name?.answer).not.toMatch(/email|address|account id/i);
   });
 });
 

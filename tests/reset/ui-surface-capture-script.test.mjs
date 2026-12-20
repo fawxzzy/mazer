@@ -10,6 +10,7 @@ import {
   LEGACY_GUIDE_TITLE
 } from '../../src/legacy-runtime/legacyGuideContent';
 import { buildLegacySettingsSheetModel } from '../../src/legacy-runtime/legacySettingsSheetPlan';
+import { LEGACY_SHEET_SHELL_EXIT_LABELS } from '../../src/legacy-runtime/legacySheetShell';
 import { LEGACY_MENU_QUICK_IDS, LEGACY_MENU_ROW_LABELS, buildLegacyMenuRows } from '../../src/legacy-runtime/legacyMenuRows';
 import {
   collectGuideTextContainmentIssues,
@@ -21,8 +22,12 @@ import {
   evaluateSurfaceReadiness,
   hasExpectedTextLabels,
   matchesExpectedTextLabel,
+  OVERLAY_EXIT_BUTTON_LABELS,
+  overlayExitReopensMenuDropdown,
   resolveCaptureTarget,
+  resolveOverlayExit,
   resolveOverlayExitPoint,
+  SHEET_SHELL_EXIT_LABELS,
   waitForAuthenticatedFixtureReady,
   waitForSurface
 } from '../../scripts/analysis/capture-ui-surfaces.mjs';
@@ -836,7 +841,7 @@ describe('UI surface capture script contract', () => {
     expect(source).toContain('expectedLabels: []');
     expect(source).toContain("hasLabels(surfaces.menu, ['Login']) && hasVisualButton(surfaces.menu, 'Settings', { iconOnly: true })");
     expect(source).toContain('const closeOverlayToMenu = async (page, timeoutMs) => {');
-    expect(source).toContain("await clickPoint(page, point, 'Back');");
+    expect(source).toContain("await clickPoint(page, exit.point, exit.label ?? 'Back');");
     expect(source).toContain("const pathStyleSurfaceIds = ['menu', 'options', 'play', 'pause'];");
     expect(source).toContain("resolveRouteWithParams(route, { authFixture: 'authenticated' })");
     expect(source).toContain('const openPauseOverlayViaQa = async (page, timeoutMs) => {');
@@ -1228,6 +1233,38 @@ describe('overlay exit control resolution', () => {
   test('returns null when the sheet exposes no exit control', () => {
     expect(resolveOverlayExitPoint({ buttons: [], overlayUi: {} })).toBeNull();
     expect(resolveOverlayExitPoint(undefined)).toBeNull();
+  });
+
+  // Design batch A: the menu Settings exit became the sheet shell's `Back` arrow, which the script did not know, so the
+  // Guide capture threw "Missing Back to menu control". The script keeps its own copy of the shell's labels (it is plain
+  // node); this pins the copy to the app so a renamed exit fails here instead of in a capture run.
+  test('the script knows every sheet shell exit label the app ships, and which one reopens the Menu dropdown', () => {
+    expect(SHEET_SHELL_EXIT_LABELS).toEqual(LEGACY_SHEET_SHELL_EXIT_LABELS);
+    for (const label of Object.values(LEGACY_SHEET_SHELL_EXIT_LABELS)) {
+      expect(OVERLAY_EXIT_BUTTON_LABELS).toContain(label);
+    }
+    expect(overlayExitReopensMenuDropdown(LEGACY_SHEET_SHELL_EXIT_LABELS.back)).toBe(true);
+    expect(overlayExitReopensMenuDropdown(LEGACY_SHEET_SHELL_EXIT_LABELS.close)).toBe(false);
+    expect(overlayExitReopensMenuDropdown(null)).toBe(false);
+  });
+
+  test('resolves the menu Settings back arrow by its label and reports which exit it found', () => {
+    const settings = { buttons: [{ bounds: rect(330, 10, 44, 44), text: LEGACY_SHEET_SHELL_EXIT_LABELS.back }], overlayUi: { backChevron: null } };
+    expect(resolveOverlayExit(settings)).toEqual({ label: 'Back', point: { x: 352, y: 32 } });
+    expect(resolveOverlayExitPoint(settings)).toEqual({ x: 352, y: 32 });
+    const leaderboard = { buttons: [{ bounds: rect(330, 10, 44, 44), text: LEGACY_SHEET_SHELL_EXIT_LABELS.close }], overlayUi: {} };
+    expect(resolveOverlayExit(leaderboard)?.label).toBe('Back to menu');
+  });
+
+  test('the Guide step leaves Settings by the back arrow and never toggles the reopened dropdown shut', () => {
+    const source = readFileSync(resolve(process.cwd(), 'scripts/analysis/capture-ui-surfaces.mjs'), 'utf8');
+    const body = source.slice(source.indexOf('const openGuideFromOptions'), source.indexOf('const closeGuideToOptions'));
+    expect(body).toContain('clickVisualButton(page, SHEET_SHELL_EXIT_LABELS.back, timeoutMs)');
+    expect(body).not.toContain("'Back to menu'");
+    expect(body).toContain("? 'never' : 'when-hidden'");
+    const close = source.slice(source.indexOf('const closeOverlayToMenu'), source.indexOf('const createCheck'));
+    expect(close).toContain('overlayExitReopensMenuDropdown(exit.label)');
+    expect(close).toContain("page.keyboard.press('Escape')");
   });
 });
 

@@ -1,0 +1,13 @@
+### tested_file=docs/ops/sql-proposals/mazer-daily-maze-20261218/apply.sql sha256=97ef9192e15c254663cdbd75c3ff18970184c2fb2556e5a27ad85653fea01543 (LF-normalised)
+### tested_file=docs/ops/sql-proposals/mazer-daily-maze-20261218/scratch-test/pg17/seed.sql sha256=f27689e0eff8700d2b4c1ec4173bc98d5ecdd5a3d8d03278111df39ffecf9048 (LF-normalised)
+### tested_file=docs/ops/sql-proposals/mazer-daily-maze-20261218/scratch-test/pg17/check.sql sha256=07099b0d4434a071ff5bd41ea40a97428878f8ae6ebc2e7b9c95bad083b80624 (LF-normalised)
+### tested_file=docs/ops/sql-proposals/mazer-daily-maze-20261218/scratch-test/pg17/app-stub.sql sha256=8f850853b08f55baaa99e6bfc05c13d0d7d39910a2c8f8dcd9401e3bc38f11f8 (LF-normalised)
+### tested_file=docs/ops/sql-proposals/mazer-daily-maze-20261218/scratch-test/pg17/stub-super.sql sha256=6b38ab8bc77778b425f6dc7bc5f9568bef781b0d1173599d779f731dcbea8aa1 (LF-normalised)
+### tested_file=docs/ops/sql-proposals/mazer-daily-maze-20261218/scratch-test/run-evidence.mjs sha256=252c6be2e775c22a4611c6c97950dcea286f9468cfddeaf2795285e58e5f6398 (LF-normalised)
+PASS  check.sql catches mutant: rank band coins changed (50 -> 40) - CHECK_FAILED state: rank-1 bonus 50 settled, coins total 82 (132 after 03:10 UTC), streak 2
+PASS  check.sql catches mutant: rank_eligible condition removed from ranked_v1 - CHECK_FAILED population = finished + username + not hidden (B, A, E)
+PASS  check.sql catches mutant: streak fix-up loop removed - CHECK_FAILED today re-counted to streak 5 (+8)
+PASS  check.sql catches mutant: streak cap removed - CHECK_FAILED streak day 7 stays at the +10 cap
+PASS  check.sql catches mutant: frozen ranks recomputed live among not-hidden rows - CHECK_FAILED hide after settle: the hidden row leaves the list, P2 still shows its frozen rank 3 (not a live 2)
+PASS  check.sql catches mutant: hidden-now frozen rows kept on the public list - CHECK_FAILED hide after settle: the hidden row leaves the list, P2 still shows its frozen rank 3 (not a live 2)
+SECTION mutants: PASS

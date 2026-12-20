@@ -1,0 +1,10 @@
+### tested_file=docs/ops/sql-proposals/mazer-streak-claim-20261219/apply.sql sha256=b315e9a5815aad59c386ecdf7097889b93aafc91f3c2bb3293aa2d02f5459cae
+### tested_file=docs/ops/sql-proposals/mazer-streak-claim-20261219/rollback.sql sha256=12090c0e8190c0695cab154885b12a5bad1cb7dc0f831a5272ede187e14c36c3
+### tested_file=docs/ops/sql-proposals/mazer-streak-claim-20261219/scratch-test/pg17/seed.sql sha256=ecbd719ba3730afedd2328ba64415701ffce74c237d0653683a72ec35e7893f0
+### tested_file=docs/ops/sql-proposals/mazer-streak-claim-20261219/scratch-test/pg17/check.sql sha256=e19263d0ee461b5e0d6875138242327aad842e1a79941851f92c4c6cbf5718b9
+PASS  apply file runs clean as the runner role (postgres)
+PASS  apply changed the catalog (not a no-op)
+PASS  check file passes after apply
+PASS  second apply either aborts by its own guard or changes nothing - refused by its guard
+PASS  rollback file runs clean as the runner role (postgres)
+PASS  catalog after rollback equals the catalog before apply

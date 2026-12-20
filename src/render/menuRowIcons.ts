@@ -18,6 +18,7 @@ import {
  *   Guide        guide     (Graphics)
  *   Help         lifebuoy  (Graphics; both screens, only while the Help flag is on)
  *   Sound        soundOn / soundOff by the current setting (Graphics; Sound off has no spark, per the set)
+ *   Share last level  share (Graphics; in-game only, first row, dim until a level was cleared this session)
  *   Reset level  reset     (Graphics; in-game only)
  *   Main menu    home      (Graphics; in-game only)
  *   Update ready (gold refresh glyph from updateReadyArt.ts; main menu notice row, only while an update waits)
@@ -43,6 +44,7 @@ export const MENU_ROW_ICON_SOURCES: Readonly<Record<LegacyMenuRowId, MenuRowIcon
   profile: { hudIcon: 'profile', kind: 'hud' },
   'reset-level': { iconId: 'reset', kind: 'vector' },
   settings: { hudIcon: 'settings', kind: 'hud' },
+  share: { iconId: 'share', kind: 'vector' },
   sound: { iconId: 'soundOn', kind: 'vector', offIconId: 'soundOff' },
   // The "Update ready" notice row paints its own gold refresh glyph (menuDropdownButtons.ts, a `notice` row, from
   // updateReadyArt.ts); this entry only satisfies the Record and is never drawn.

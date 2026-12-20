@@ -1,0 +1,31 @@
+PASS  roles
+PASS  auth stand-ins (harness template)
+PASS  app stub (mazer schema)
+PASS  stub-super (role memberships)
+PASS  coin ledger migration (real, live file)
+PASS  streak-claim apply.sql (real proposal, prerequisite)
+PASS  seed
+PASS  boards apply.sql (unchanged file)
+PASS  check.sql
+  CHECK_PASS catalog: authenticated-only execute, no public grant, stable security definer, search_path empty
+  CHECK_PASS anon: both boards refused with 42501
+  CHECK_PASS coins: 9 > 5 (reached first) > 5 (reached later); own row flagged; self rank 2 value 5
+  CHECK_PASS streak: best 7 (first recorded play earlier) > 7 > 3; self rank 2 value 7
+  CHECK_PASS QA hidden: not listed on either board, own row rank null with its real value
+  CHECK_PASS no username: not listed, own row hasUsername false
+  CHECK_PASS zero total and missing rows: not listed, own value 0, rank null
+  CHECK_PASS no caller: self null, no row flagged
+  CHECK_PASS answer keys exactly rows/self, rank/username/value/isRequestingUser; no user id leaves
+  CHECK_PASS N: 1000 -> 100, null -> 50, 0 and -5 -> 1; self rank still given beyond N (123 of 123)
+  CHECK_PASS lifetime: a non-grant row (future spend) is not counted
+  CHECK_PASS hiding bravo: charlie 1, alpha 2 (dense ranks, no gap)
+  CHECK_PASS read-only: row counts unchanged by both calls
+CHECK_PASS count=13 CHECK_FAILED count=0
+REFUSED (expected)  second apply is refused by its own preflight: MAZER_BOARDS_PREIMAGE_FUNCTION_EXISTS
+PASS  rollback.sql
+readback-after-rollback (expect functions 0, coin_ledger true, streak_table true): {"functions":0,"coin_ledger":true,"streak_table":true}
+PASS  clean re-apply after rollback
+postimage-readback: [{"f":"mazer_leaderboard_coins_v1","md5":"97064c722154fa7db0761a2580b7ef6a","def":true,"vol":"s","auth":true,"anon":false,"svc":false,"pub":false},{"f":"mazer_leaderboard_streak_v1","md5":"10d46795fcaf0d18dd7ee26f392d6029","def":true,"vol":"s","auth":true,"anon":false,"svc":false,"pub":false}]
+md5(prosrc) in pglite catalog: 97064c722154fa7db0761a2580b7ef6a 10d46795fcaf0d18dd7ee26f392d6029
+md5 of the apply.sql bodies (LF): 97064c722154fa7db0761a2580b7ef6a 10d46795fcaf0d18dd7ee26f392d6029
+PGLITE RESULT: PASS

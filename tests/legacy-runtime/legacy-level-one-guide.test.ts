@@ -1,11 +1,12 @@
 /**
- * Level 1 redo presenter (2026-12-18): with `?level1=guide|bend|fork` the wordless guide replaces the text hint; without
- * the flag nothing changes. Account rule: the "seen" mark is the account control-hint record (both input classes) and the
+ * Level 1 redo presenter, option C (Zac's pick 2026-12-18): with `?level1=bend` (or a build default flipped to it) the
+ * wordless guide replaces the text hint; without the flag nothing changes (the build default is still today). Account rule: the "seen" mark is the account control-hint record (both input classes) and the
  * guide never writes a device key; with no record it is an in-memory mark for the page only.
  */
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import { LEGACY_CONTROL_HINT_CLASSES } from '../../src/legacy-runtime/legacyControlHint.ts';
+import { setLegacyFirstTimeHintListener } from '../../src/legacy-runtime/legacyFirstTimeHintSignal.ts';
 import {
   setLegacyControlHintRecordProvider,
   type LegacyControlHintRecord
@@ -109,8 +110,8 @@ const setRecord = () => {
 afterEach(() => { setLegacyControlHintRecordProvider(null as never); });
 
 describe('the wordless guide replaces the text hint only behind the flag', () => {
-  it.each(['?level1=guide', '?level1=bend', '?level1=fork'])('%s: a layer of chevrons, no text hint, no words', (search) => {
-    const page = makePage(search);
+  it('?level1=bend: a layer of chevrons, no text hint, no words', () => {
+    const page = makePage('?level1=bend');
     page.settle();
     const layer = page.layer()!;
     expect(layer).toBeDefined();
@@ -125,8 +126,8 @@ describe('the wordless guide replaces the text hint only behind the flag', () =>
     expect(page.layer()).toBeUndefined();
   });
 
-  it('no flag (or an unknown one): the text hint path, no guide layer', () => {
-    for (const search of ['', '?level1=nope', '?level1=today']) {
+  it('no flag, an unknown one, or a removed lab value: the text hint path, no guide layer', () => {
+    for (const search of ['', '?level1=nope', '?level1=today', '?level1=guide', '?level1=fork']) {
       const page = makePage(search);
       page.settle();
       expect(page.layer()).toBeUndefined();
@@ -135,14 +136,14 @@ describe('the wordless guide replaces the text hint only behind the flag', () =>
   });
 
   it('turns each chevron towards the next tile (horizontal route: all point right)', () => {
-    const page = makePage('?level1=guide');
+    const page = makePage('?level1=bend');
     page.settle();
     const dots = page.layer()!.children;
     expect(dots.every((dot) => dot.style['--r'] === '-90deg')).toBe(true);
   });
 
   it('stays dark until the maze has held still, then lights ahead of the player only', () => {
-    const page = makePage('?level1=guide');
+    const page = makePage('?level1=bend');
     page.tick();
     page.tick();
     expect(page.layer()).toBeUndefined();
@@ -154,7 +155,7 @@ describe('the wordless guide replaces the text hint only behind the flag', () =>
 describe('seen = the account record, never a device key', () => {
   it('after four tiles walked it marks both input classes on the account record, then goes away', () => {
     const { markSeen, seen } = setRecord();
-    const page = makePage('?level1=fork');
+    const page = makePage('?level1=bend');
     page.settle();
     page.walkTo(2);
     expect(markSeen).not.toHaveBeenCalled();
@@ -169,7 +170,7 @@ describe('seen = the account record, never a device key', () => {
 
   it('standing still never counts as learning', () => {
     const { markSeen } = setRecord();
-    const page = makePage('?level1=guide');
+    const page = makePage('?level1=bend');
     page.settle();
     for (let i = 0; i < 20; i += 1) page.tick();
     expect(markSeen).not.toHaveBeenCalled();
@@ -186,7 +187,7 @@ describe('seen = the account record, never a device key', () => {
   });
 
   it('with no account record (preview, first-time system off) the mark is in memory and writes no device key', () => {
-    const page = makePage('?level1=guide');
+    const page = makePage('?level1=bend');
     page.settle();
     page.walkTo(5);
     expect(page.layer()).toBeUndefined();
@@ -199,7 +200,7 @@ describe('seen = the account record, never a device key', () => {
 
   it('only on level 1 in play with no overlay', () => {
     setRecord();
-    const page = makePage('?level1=guide');
+    const page = makePage('?level1=bend');
     page.scene.progressionState.tracks.player.level = '2';
     page.settle();
     expect(page.layer()).toBeUndefined();
@@ -209,13 +210,31 @@ describe('seen = the account record, never a device key', () => {
     expect(page.layer()).toBeUndefined();
   });
 
-  it('a player inside the dead-end nub (off the route) gets no light pointing the wrong way', () => {
+  it('a player off the route gets no light pointing the wrong way', () => {
     setRecord();
-    const page = makePage('?level1=fork');
+    const page = makePage('?level1=bend');
     page.settle();
     page.scene.player = { x: 3, y: 5 };
     page.tick();
     page.tick();
     expect(page.layer()?.children.length ?? 0).toBe(0);
+  });
+});
+
+describe('C stays wordless: the guide never sends the text card ack', () => {
+  it('walking the guide to learned never emits the control-hint-dismissed signal (no "Reach these" ring under C)', () => {
+    const heard = vi.fn();
+    const unregister = setLegacyFirstTimeHintListener(heard);
+    try {
+      setRecord();
+      const page = makePage('?level1=bend');
+      page.settle();
+      page.walkTo(5);
+      expect(page.layer()).toBeUndefined();
+      page.dispose();
+      expect(heard).not.toHaveBeenCalled();
+    } finally {
+      unregister();
+    }
   });
 });

@@ -1,0 +1,7 @@
+# PG17 lock-order race (scratch cluster, runner role postgres): a signup transaction inserts into auth.users, sleeps 1.5 s,
+# then inserts a profile; the apply/rollback file starts 0.4 s after it. Written by scratch-test/run-evidence.mjs --only concurrency
+tested_file apply.sql sha256 3801355722395a16a3323b01791494f21957762c7ca17e01a8200a89865ece0d
+tested_file rollback.sql sha256 a952eaca2cf8f34a0d0a2f80211d4ad6cf56f9a32cbcb428ad04c3d01fda0fb9
+PASS  apply.sql while a signup holds auth.users then inserts a profile: both commit, no deadlock
+PASS  rollback.sql (empty age table) during the same signup: both commit, no deadlock
+PASS  control: the first-draft order (trigger before the age table) deadlocks in the same race

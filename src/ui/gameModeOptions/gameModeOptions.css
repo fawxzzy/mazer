@@ -181,9 +181,8 @@
   .gm-v-type { --gm-item-w: 460px; }
   .gm-v-type .gm-name { font-size: 5.2rem; }
 }
-@media (prefers-reduced-motion: reduce) {
-  .gm-v-float .gm-item.is-active .gm-art { animation: none; }
-}
+/* Reduced motion: the one effective value on the root (src/render/reducedMotionDom.ts). */
+:root[data-mazer-motion='reduced'] .gm-v-float .gm-item.is-active .gm-art { animation: none; }
 
 /* The tagline lives once, under the rail; an item only repeats text when it is locked. */
 .gm-sub { display: none; }

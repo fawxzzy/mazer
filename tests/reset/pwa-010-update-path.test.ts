@@ -618,7 +618,17 @@ describe('idle prefetch of the lazy chunks (PWA-010 follow-up)', () => {
     const SAFE: Record<string, string> = {
       '@supabase/supabase-js': 'in the vendor chunk, modulepreloaded by index.html at boot',
       [`${srcRoot.replace(/\\/g, '/')}/boot/main`]: 'lab/options pages boot the app; not part of the app page',
-      [`${srcRoot.replace(/\\/g, '/')}/render/boardPerf/boardCostOptionsPage`]: 'board cost options page (lab page, own entry)'
+      [`${srcRoot.replace(/\\/g, '/')}/render/boardPerf/boardCostOptionsPage`]: 'board cost options page (lab page, own entry)',
+      // Lab only (build default off): prefetching it would cost every player bytes. A failed load is caught in
+      // legacyDailyLabHost (returns false, no crash); the lab user reopens after the page reloads.
+      [`${srcRoot.replace(/\\/g, '/')}/ui/daily/dailyLabMount`]: 'daily lab screen (lab only, default off, load failure caught)',
+      // Browser-tab tutorial lab (default off): loaded at boot, before any deploy can rename it; a failed load shows the
+      // install gate instead (browserTutorialBoot.ts).
+      [`${srcRoot.replace(/\\/g, '/')}/render/browserTutorialOverlay`]: 'browser tutorial lab (boot-time load, default off, failure shows the gate)',
+      // Star ratings pause line (`?stars=on`, default off): prefetching would cost every player bytes. A failed load is
+      // caught in levelStarsPresenter (the line is optional; the card and rating still work).
+      [`${srcRoot.replace(/\\/g, '/')}/ui/stars/levelStarsLine`]: 'stars pause line (preview only, default off, load failure caught)',
+      [`${srcRoot.replace(/\\/g, '/')}/ui/streak/streakBadge`]: 'streak badge (lab switch only, default off, load failure caught)'
     };
     const walk = (dir: string): string[] => readdirSync(dir, { withFileTypes: true }).flatMap((entry) => (
       entry.isDirectory() ? walk(join(dir, entry.name)) : /\.tsx?$/.test(entry.name) ? [join(dir, entry.name)] : []
@@ -642,7 +652,7 @@ describe('idle prefetch of the lazy chunks (PWA-010 follow-up)', () => {
     expect(missing).toEqual([]);
     expect(unreadable).toEqual([]);
     // And the list really holds the four launcher chunks named in the proof plus Mail.
-    for (const name of ['ui/help/helpMount', 'ui/feedback/feedbackMount', 'ui/notice/inFlowNotice', 'ui/modeSelect/modeSelectMount', 'ui/mail/mailMount', 'ui/mail/bundledUpdateCatalog']) {
+    for (const name of ['ui/help/helpMount', 'ui/feedback/feedbackMount', 'ui/notice/inFlowNotice', 'ui/modeSelect/modeSelectMount', 'ui/mail/mailMount', 'ui/mail/bundledUpdateCatalog', 'ui/shareCard/shareCardSheet']) {
       expect([...prefetched].some((target) => target.endsWith(`/src/${name}`))).toBe(true);
     }
   });

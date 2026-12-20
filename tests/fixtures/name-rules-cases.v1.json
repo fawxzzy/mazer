@@ -1,0 +1,617 @@
+{
+  "schema": "mazer.name-rules-cases.v1",
+  "encoding": "rot13 (names only; letters only; digits and separators unchanged)",
+  "note": "Shared by tests/legacy-runtime/nameRules.test.ts and the PG17 scratch check (docs/ops/sql-proposals/mazer-minage-names-20261219).",
+  "cases": [
+    {
+      "name": "n",
+      "expect": "length",
+      "why": "one char"
+    },
+    {
+      "name": "nopqrstuvwxyzabc",
+      "expect": "length",
+      "why": "16 chars"
+    },
+    {
+      "name": "no",
+      "expect": null,
+      "why": "two chars"
+    },
+    {
+      "name": "nopqrstuvwxyzab",
+      "expect": null,
+      "why": "15 chars"
+    },
+    {
+      "name": "  no  ",
+      "expect": null,
+      "why": "spaces trimmed like btrim"
+    },
+    {
+      "name": "n o",
+      "expect": "charset",
+      "why": "inner space"
+    },
+    {
+      "name": "no!",
+      "expect": "charset",
+      "why": "bang"
+    },
+    {
+      "name": "pnsé",
+      "expect": "charset",
+      "why": "non-ASCII lookalike"
+    },
+    {
+      "name": "12345",
+      "expect": "letter",
+      "why": "digits only"
+    },
+    {
+      "name": "..--__",
+      "expect": "letter",
+      "why": "separators only"
+    },
+    {
+      "name": "k1",
+      "expect": null,
+      "why": "letter plus digit"
+    },
+    {
+      "name": "",
+      "expect": "length",
+      "why": "empty"
+    },
+    {
+      "name": "shpx",
+      "expect": "blocked",
+      "why": "plain"
+    },
+    {
+      "name": "SHPX",
+      "expect": "blocked",
+      "why": "upper"
+    },
+    {
+      "name": "s.h.p.x",
+      "expect": "blocked",
+      "why": "dotted"
+    },
+    {
+      "name": "shhhpx",
+      "expect": "blocked",
+      "why": "repeats collapsed for a substring term"
+    },
+    {
+      "name": "shhpx",
+      "expect": "blocked",
+      "why": "double collapsed for a substring term"
+    },
+    {
+      "name": "Zbbq",
+      "expect": null,
+      "why": "collapses to a reserved token but has no triple run"
+    },
+    {
+      "name": "Fuvvgnxr",
+      "expect": null,
+      "why": "collapses to an allowed word"
+    },
+    {
+      "name": "kKshpxKk",
+      "expect": "blocked",
+      "why": "substring in a glued name"
+    },
+    {
+      "name": "fu1g",
+      "expect": "blocked",
+      "why": "leet substring"
+    },
+    {
+      "name": "8vgpu",
+      "expect": "blocked",
+      "why": "leet 8 for b (pins the 8 entry of the leet map)"
+    },
+    {
+      "name": "jube3",
+      "expect": "blocked",
+      "why": "leet 3 for e (pins the 3 entry of the leet map)"
+    },
+    {
+      "name": "fyh7",
+      "expect": "blocked",
+      "why": "leet 7 for t (pins the 7 entry of the leet map)"
+    },
+    {
+      "name": "sn9tbg",
+      "expect": "blocked",
+      "why": "leet 9 for g (pins the 9 entry of the leet map)"
+    },
+    {
+      "name": "5uvg_ybeq",
+      "expect": "blocked",
+      "why": "leet start"
+    },
+    {
+      "name": "FuvgUrnq",
+      "expect": "blocked",
+      "why": "camel"
+    },
+    {
+      "name": "Nff69",
+      "expect": "blocked",
+      "why": "token then digits"
+    },
+    {
+      "name": "n55",
+      "expect": "blocked",
+      "why": "leet token"
+    },
+    {
+      "name": "Ovt_Nff_Zvxr",
+      "expect": "blocked",
+      "why": "separated token"
+    },
+    {
+      "name": "nfff",
+      "expect": "blocked",
+      "why": "repeated token letters"
+    },
+    {
+      "name": "OvtNffZvxr",
+      "expect": "blocked",
+      "why": "camel token"
+    },
+    {
+      "name": "a1ttre",
+      "expect": "blocked",
+      "why": "leet slur"
+    },
+    {
+      "name": "kavttn",
+      "expect": "blocked",
+      "why": "glued slur"
+    },
+    {
+      "name": "Urvy1488",
+      "expect": "blocked",
+      "why": "hate code"
+    },
+    {
+      "name": "pbba_uhagre",
+      "expect": "blocked",
+      "why": "token slur"
+    },
+    {
+      "name": "snt",
+      "expect": "blocked",
+      "why": "token"
+    },
+    {
+      "name": "Uvgyresna",
+      "expect": "blocked",
+      "why": "substring"
+    },
+    {
+      "name": "x.l.f",
+      "expect": "blocked",
+      "why": "dotted token"
+    },
+    {
+      "name": "p0px",
+      "expect": "blocked",
+      "why": "leet token"
+    },
+    {
+      "name": "QvpxZnfgre",
+      "expect": "blocked",
+      "why": "camel token"
+    },
+    {
+      "name": "encvfg",
+      "expect": "blocked",
+      "why": "token"
+    },
+    {
+      "name": "cbea_fgne",
+      "expect": "blocked",
+      "why": "substring"
+    },
+    {
+      "name": "frkl-tvey",
+      "expect": "blocked",
+      "why": "token"
+    },
+    {
+      "name": "Fphagubecr",
+      "expect": null,
+      "why": "town"
+    },
+    {
+      "name": "Cravfgbar",
+      "expect": null,
+      "why": "town"
+    },
+    {
+      "name": "Pbpxohea",
+      "expect": null,
+      "why": "surname"
+    },
+    {
+      "name": "Nffnffva",
+      "expect": null,
+      "why": "word"
+    },
+    {
+      "name": "Pynffvp",
+      "expect": null,
+      "why": "word"
+    },
+    {
+      "name": "Onff",
+      "expect": null,
+      "why": "word"
+    },
+    {
+      "name": "Tenffubccre",
+      "expect": null,
+      "why": "word"
+    },
+    {
+      "name": "Fhffrk",
+      "expect": null,
+      "why": "county"
+    },
+    {
+      "name": "Rffrk",
+      "expect": null,
+      "why": "county"
+    },
+    {
+      "name": "Nanylfg",
+      "expect": null,
+      "why": "word"
+    },
+    {
+      "name": "Gurencvfg",
+      "expect": null,
+      "why": "word"
+    },
+    {
+      "name": "Fuvgnxr",
+      "expect": null,
+      "why": "mushroom"
+    },
+    {
+      "name": "Phzhyngvir",
+      "expect": null,
+      "why": "word"
+    },
+    {
+      "name": "Qbphzrag",
+      "expect": null,
+      "why": "word"
+    },
+    {
+      "name": "Qvpxraf",
+      "expect": null,
+      "why": "author"
+    },
+    {
+      "name": "Unapbpx",
+      "expect": null,
+      "why": "surname"
+    },
+    {
+      "name": "Pbpxgnvy",
+      "expect": null,
+      "why": "word"
+    },
+    {
+      "name": "Crnpbpx",
+      "expect": null,
+      "why": "bird"
+    },
+    {
+      "name": "Gvgna",
+      "expect": null,
+      "why": "word"
+    },
+    {
+      "name": "Favttrevat",
+      "expect": null,
+      "why": "word"
+    },
+    {
+      "name": "Avtre",
+      "expect": null,
+      "why": "country"
+    },
+    {
+      "name": "Avtrevn",
+      "expect": null,
+      "why": "country"
+    },
+    {
+      "name": "Fcvpr",
+      "expect": null,
+      "why": "word"
+    },
+    {
+      "name": "Enppbba",
+      "expect": null,
+      "why": "animal"
+    },
+    {
+      "name": "Pbpbba",
+      "expect": null,
+      "why": "word"
+    },
+    {
+      "name": "Tencr",
+      "expect": null,
+      "why": "word"
+    },
+    {
+      "name": "Qencr",
+      "expect": null,
+      "why": "word"
+    },
+    {
+      "name": "Fpencr",
+      "expect": null,
+      "why": "word"
+    },
+    {
+      "name": "Gbecrqb",
+      "expect": null,
+      "why": "word"
+    },
+    {
+      "name": "Crqbzrgre",
+      "expect": null,
+      "why": "word"
+    },
+    {
+      "name": "Zvysbeq",
+      "expect": null,
+      "why": "town"
+    },
+    {
+      "name": "Fjnaxl",
+      "expect": null,
+      "why": "word"
+    },
+    {
+      "name": "Cevpxyl",
+      "expect": null,
+      "why": "word"
+    },
+    {
+      "name": "Pnany",
+      "expect": null,
+      "why": "word"
+    },
+    {
+      "name": "Onany",
+      "expect": null,
+      "why": "word"
+    },
+    {
+      "name": "Zbagrarteb",
+      "expect": null,
+      "why": "country"
+    },
+    {
+      "name": "Zvfuvg",
+      "expect": null,
+      "why": "golf word"
+    },
+    {
+      "name": "Nefrany",
+      "expect": null,
+      "why": "club"
+    },
+    {
+      "name": "Cnffvba",
+      "expect": null,
+      "why": "word"
+    },
+    {
+      "name": "Tynff",
+      "expect": null,
+      "why": "word"
+    },
+    {
+      "name": "Obool",
+      "expect": null,
+      "why": "name"
+    },
+    {
+      "name": "Obo",
+      "expect": null,
+      "why": "name"
+    },
+    {
+      "name": "Cnff",
+      "expect": null,
+      "why": "word"
+    },
+    {
+      "name": "Xnlnx",
+      "expect": null,
+      "why": "word"
+    },
+    {
+      "name": "Nfvna",
+      "expect": null,
+      "why": "word"
+    },
+    {
+      "name": "Uryyb",
+      "expect": null,
+      "why": "word"
+    },
+    {
+      "name": "Furyy",
+      "expect": null,
+      "why": "word"
+    },
+    {
+      "name": "Ubzre",
+      "expect": null,
+      "why": "name"
+    },
+    {
+      "name": "Znml",
+      "expect": null,
+      "why": "word"
+    },
+    {
+      "name": "Znmr_ehaare",
+      "expect": null,
+      "why": "game word"
+    },
+    {
+      "name": "Zbqrea",
+      "expect": null,
+      "why": "word"
+    },
+    {
+      "name": "Zbqry",
+      "expect": null,
+      "why": "word"
+    },
+    {
+      "name": "Qriyva",
+      "expect": null,
+      "why": "name"
+    },
+    {
+      "name": "Ebbgrq",
+      "expect": null,
+      "why": "word"
+    },
+    {
+      "name": "Bjaref",
+      "expect": null,
+      "why": "word"
+    },
+    {
+      "name": "Obgnal",
+      "expect": null,
+      "why": "word"
+    },
+    {
+      "name": "Frkgba",
+      "expect": null,
+      "why": "surname"
+    },
+    {
+      "name": "zme-dn-1112",
+      "expect": null,
+      "why": "QA account"
+    },
+    {
+      "name": "Znmre-000001",
+      "expect": "reserved",
+      "why": "generated handle pattern claimed by a rename"
+    },
+    {
+      "name": "nqzva",
+      "expect": "reserved",
+      "why": "token"
+    },
+    {
+      "name": "4qz1a",
+      "expect": "reserved",
+      "why": "leet"
+    },
+    {
+      "name": "Znmre_Bssvpvny",
+      "expect": "reserved",
+      "why": "tokens"
+    },
+    {
+      "name": "NqzvaWbr",
+      "expect": "reserved",
+      "why": "camel"
+    },
+    {
+      "name": "ZbqFdhnq",
+      "expect": "reserved",
+      "why": "camel token"
+    },
+    {
+      "name": "snjkmml",
+      "expect": "reserved",
+      "why": "brand"
+    },
+    {
+      "name": "Snjkmml_Sna",
+      "expect": "reserved",
+      "why": "brand token"
+    },
+    {
+      "name": "nqzvvva",
+      "expect": "reserved",
+      "why": "triple run collapsed"
+    },
+    {
+      "name": "nqzvva",
+      "expect": null,
+      "why": "double letters in a token are not collapsed (Mood rule; documented gap)"
+    },
+    {
+      "name": "ahyy",
+      "expect": "reserved",
+      "why": "name"
+    },
+    {
+      "name": "A.h.y.y",
+      "expect": "reserved",
+      "why": "dotted name"
+    },
+    {
+      "name": "AhyyCbvagre",
+      "expect": null,
+      "why": "name contains a reserved name"
+    },
+    {
+      "name": "Cynlre",
+      "expect": "reserved",
+      "why": "placeholder"
+    },
+    {
+      "name": "Cynlre1",
+      "expect": null,
+      "why": "not the bare placeholder"
+    },
+    {
+      "name": "zr",
+      "expect": "reserved",
+      "why": "name"
+    },
+    {
+      "name": "ZrGbb",
+      "expect": null,
+      "why": "not bare"
+    },
+    {
+      "name": "ebbg",
+      "expect": "reserved",
+      "why": "name"
+    },
+    {
+      "name": "e00g",
+      "expect": "reserved",
+      "why": "leet name"
+    },
+    {
+      "name": "nqzva_shpx",
+      "expect": "blocked",
+      "why": "blocked before reserved"
+    }
+  ]
+}

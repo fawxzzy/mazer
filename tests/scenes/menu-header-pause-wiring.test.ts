@@ -161,6 +161,24 @@ describe('MenuScene wiring: pause card', () => {
       .toMatchObject({ command: { type: 'CLOSE_OVERLAY' }, emphasis: 'primary', id: 'back-to-menu', label: 'Back to menu' });
     expect(commands).toContain("case 'CLOSE_OVERLAY':\n        this.handleBackAction();");
   });
+
+  // Design batch A review P3 (2026-12-19): on the live menu sheet (it hangs from the header control) the Back to menu
+  // row is gone and the header back arrow is the exit; the arrow alone reopens the Menu dropdown. Escape and a scrim tap
+  // keep dismissing to the bare menu through handleBackAction, the same rule as Esc in a paused run (batch D).
+  test('menu Settings: the back arrow reopens the dropdown; Escape and the scrim tap dismiss to the bare menu', () => {
+    const headerControl = { height: 40, left: 334, top: 12, width: 40 };
+    const live = buildLegacySettingsSheetPlan({ context: 'menu', headerControl, height: 844, signedIn: true, width: 390 });
+    expect(live.items.some((item) => item.model.id === 'back-to-menu')).toBe(false);
+    expect(live.exit).not.toBeNull();
+    expect(sheet).toContain("LEGACY_SHEET_SHELL_EXIT_LABELS.back, 'back', () => this.backFromLegacyMenuSheet()");
+    const back = methodSource('private backFromLegacyMenuSheet(): void');
+    expect(back).toContain('this.closeOverlay();');
+    expect(back).toContain('this.menuDropdown.open();');
+    expect(methodSource('private handleBackAction(): void')).not.toContain('backFromLegacyMenuSheet');
+    expect(methodSource('private handleOverlayScrimPointerDown(pointer: Phaser.Input.Pointer, objectsUnderPointer: number): boolean'))
+      .not.toContain('backFromLegacyMenuSheet');
+    expect(resolveLegacyOverlayBackAction({ mode: 'menu', overlay: 'options', overlayReturn: 'none' })).toEqual({ kind: 'close-overlay' });
+  });
 });
 
 describe('pause layout: exact settings content height', () => {

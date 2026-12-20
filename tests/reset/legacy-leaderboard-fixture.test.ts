@@ -31,7 +31,7 @@ describe('leaderboard dev/test fixture seed', () => {
   });
 
   test('knows exactly the documented shapes', () => {
-    expect([...LEGACY_LEADERBOARD_FIXTURE_SHAPES]).toEqual(['top3', 'rank57', 'unranked', 'empty', 'loading', 'error', 'offline', 'signed-out']);
+    expect([...LEGACY_LEADERBOARD_FIXTURE_SHAPES]).toEqual(['top3', 'longnames', 'rank57', 'unranked', 'empty', 'loading', 'error', 'offline', 'signed-out']);
   });
 
   test('top3 puts you at rank 2 inside the loaded rows; rank57 leaves you outside them', () => {

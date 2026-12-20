@@ -1,0 +1,11 @@
+WHAT changed: MAZER-CHAL-001 daily maze rules v2 (Zac, 2026-12-19). `src/legacy-runtime/dailyMazeCore.ts` moves to `DAILY_MAZE_VERSION = 2`: every day now has keys (1..3) AND Switches (1..3), ramping with the weekday; each Switch opens a tile-edge wrap (the game's bleed path: a lit wrap's border tiles open and a step off one re-enters at the other). The carve is cut into regions chained only by the wraps, so with every Switch ignored neither the goal nor any key can be reached. New exports `solveDailyMaze` (lit-state BFS, gives the par), `dailyStep`, `dailySwitchCountForDate`, `dailyKeyCountForDate`; the v1 door fields (`switchTile`, `doorTile`, `plainRouteMoves`, `dailyHasSwitch`) are gone. The replay is lit- and key-aware with the same result shape. The lab model, the share grid (wrap-aware route) and the preview page follow; no look change, the daily lab flag is untouched.
+
+WHY it changed: Zac wants every daily to be a real Switch-and-key puzzle, never solvable by walking the plain maze.
+
+Proof: `tests/legacy-runtime/dailyMazeCore.test.ts` checks 2000 consecutive days with an independent BFS (not the module's solver): solvable with par = shortest finish; goal and keys unreachable with every wrap shut; banning any one Switch makes the day unfinishable; counts per weekday; same date = same fingerprint; the solver route replays. Census: 0 failures in 2000 unsalted and 2000 salted days; build median 1.1 ms, p95 11.7 ms, max 63 ms (once per daily load, not per frame).
+
+Decision: the server copy in `docs/ops/sql-proposals/mazer-daily-maze-20261218/` is owned by the SQL lane and was not edited. The parity test runs in a pinned pending-sync mode (sha256 of the v1 copy) and turns strict again by itself once the copy changes, so a half-done sync cannot pass.
+
+Rule: when a feature must ALWAYS be needed (a gate, not a helper), build the board so the need is structural (cut the carve, the wrap is the only bridge) and then check it with shut-gate reachability on every build, instead of placing the feature on a free board and hoping it pays. Failure Mode: a v1-style "door that pays" can always be ignored by a player who walks the plain route.
+
+Status: source only; not wired to a server; not verified on a real phone.

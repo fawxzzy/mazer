@@ -141,6 +141,17 @@ After an explicit Sign out has finished locally, Mazer navigates once to `https:
 - Feature check: `MAZER_HOST_SIGN_OUT_ENABLED` (kill switch) plus the FawxzzyWeb capability ping before leaving: `HEAD https://account.fawxzzy.com/signout/ping`, `mode: 'cors'`, `credentials: 'omit'`, 3 s timeout (the host answers 204 with `Access-Control-Allow-Origin: https://mazer.fawxzzy.com`). 204 = live, go. 404 or any other status, a network or CORS failure, or the timeout = fall back to the old behaviour (local sign-out only, nothing stuck). This replaces the earlier no-cors reachability probe, which could not tell a live endpoint from a 404. Deploy order is now only a courtesy: a Mazer deployed before the endpoint simply keeps the local-only sign-out.
 - While the probe and navigation run, the Sign out screen stays busy (`authSubmitting`), released after 10 s if the page has not left.
 
+## Tutorial lab: one demo maze before the gate (2026-12-18, default OFF)
+
+The one exception to "gate first", and only while a lab switch is on (`?lab=tutorial` turns it on and replays it, `?lab=off` turns it off; key `mazer.lab.tutorial.v1`; or tap the Mazer app icon on the Install screen 7 times within 4 s). Build default OFF: production behaviour is unchanged.
+
+- When it is on, a browser tab that the gate would block first plays ONE demo maze (look B, Zac's pick: a ghost finger shows the swipe, then a "Star reached / That is Mazer." card with three reasons and one install button), then the real Install gate fades in. The gate still always ends the flow; nothing is playable after it.
+- The demo runs as Level Preview (`previewLevel=5&seed=7` added with `replaceState`, the visitor URL restored at the clear): no session, no saves. At the goal the scene asks `holdBrowserTutorialAtGoal()` before the cycle record and the next-maze build, so the level counter never advances in a tab. First-time cards are held off while it runs.
+- The card button: Chromium with a deferred `beforeinstallprompt` calls the native prompt ("Install Mazer"); iOS shows "Add to Home Screen" and the gate's iOS steps; anything else shows "Install Mazer" and the manual steps.
+- Account-return URLs (OAuth callback parameters) skip the demo: the gate comes first as before. Once per tab (`mazer.tutorial.tab-done.v1`, sessionStorage).
+- Code: `src/legacy-runtime/legacyBrowserTutorialLab.ts` (pure decisions), `legacyBrowserTutorialHold.ts` (scene seam), `src/render/browserTutorialOverlay.ts`, `src/boot/browserTutorialBoot.ts`. Tests: `tests/legacy-runtime/legacyBrowserTutorialLab.test.ts`.
+- Before default ON: hide the Level Preview jump rows in the pause menu during the demo; confirm on a real iPhone and Android phone.
+
 ## Not verified
 
 Any real device (iPhone home-screen app, Android WebAPK / Chrome Custom Tab return, tablets, in-app browsers beyond a UA string); a really installed PWA (emulated via `matchMedia` / `navigator.standalone`); WebKit; the live host redirect chain and the `/signout` endpoint (does not exist yet); a successful real OAuth return frame by frame; whether the host's sign-out round trip returns into the installed app window on Android.

@@ -26,7 +26,15 @@ jobs:
     # Pinned: ubuntu-latest moved to 26.04, where `playwright install chromium` is unsupported.
     # Revisit when Playwright supports the newer image.
     runs-on: ubuntu-24.04
-    timeout-minutes: 20
+    # 20 -> 35 (2026-12-19). This job is one serial chain of steps and normally takes 13.5-19 minutes
+    # (median ~16.5 over the 45 runs of 2026-12-18/19), so a 20 minute cap left about one minute of
+    # headroom: 7 of ~100 runs in two days were cancelled at exactly the cap (runs 50269108109,
+    # 50269118755, 50339358965, 50355067449, 50367305658, 50398837902, 50426097625), with every
+    # step before the cut-off green (no hung step: in 50426097625 the cut-off landed 133 s into a
+    # step that took 100 s on a normal run). A slow runner stretches every step, which is what tips
+    # it over. The cap is the backstop for the whole job; a hang in one step is caught sooner by
+    # that step's own `timeout-minutes` below.
+    timeout-minutes: 35
 
     steps:
       - name: Check out source
@@ -58,6 +66,7 @@ jobs:
         run: npm run lint
 
       - name: Verify core, hazard graph, cosmetics, tutorial, and architecture contracts
+        timeout-minutes: 6
         run: >-
           npx --no-install vitest run
           tests/core
@@ -79,6 +88,7 @@ jobs:
       # The progression, RPC, leaderboard, message-inventory, work-report and feedback-launch
       # tests/reset files that used to be listed here run in the "whole tests/reset folder" step below.
       - name: Verify menu scene and legacy-runtime UI boundaries
+        timeout-minutes: 10
         run: >-
           npx --no-install vitest run
           tests/scenes/menu-runtime-diagnostics.test.ts
@@ -126,6 +136,7 @@ jobs:
       # Thread pool, as in scripts/verify/run-test-verify.mjs: long synchronous generation-ladder
       # tests outlast the fork pool's RPC heartbeat ("Timeout calling onTaskUpdate").
       - name: Verify the whole tests/reset folder
+        timeout-minutes: 22
         shell: bash
         run: |
           npx --no-install vitest run tests/reset \
@@ -143,6 +154,7 @@ jobs:
       # tests/reset step above. The Wave 4D-A, 4D-B and 4E required-coverage steps still name some of these
       # files; the runners now only assert that those files exist and sit inside a whole-folder run, so each file runs once.
       - name: Verify the whole tests/render folder
+        timeout-minutes: 8
         run: >-
           npx --no-install vitest run tests/render
           --pool=threads
@@ -155,6 +167,7 @@ jobs:
       # - the files named in the steps above (each runs once);
       # - the files in config/ci-test-exclusions.json (needs the Chromium install: run after it; or cannot run in CI), enforced by check-test-coverage.mjs.
       - name: Verify the remaining tests folders
+        timeout-minutes: 6
         run: >-
           npx --no-install vitest run
           tests/ai
@@ -187,9 +200,11 @@ jobs:
         run: node ./scripts/verify/check-test-coverage.mjs
 
       - name: Build production bundle and PWA assets
+        timeout-minutes: 5
         run: npm run build
 
       - name: Install Chromium for the bounded trail-corner raster check
+        timeout-minutes: 5
         run: npx playwright install --with-deps chromium
 
       # The two tests that launch Playwright Chromium (a loopback server / real layout). They are excluded from the folder run
@@ -209,15 +224,18 @@ jobs:
         run: node ./scripts/analysis/verify-teleport-anchor-preview-lifecycle.mjs --skip-build
 
       - name: Verify Wave 4D-B gameplay transfer (real solver-driven cycle, pause/resume, reduced motion, layouts)
+        timeout-minutes: 8
         run: node ./scripts/analysis/verify-gameplay-teleport-transfer.mjs --skip-build
 
       - name: Verify outro deconstruct is visible on the real clock (real held key, 390x844 + 1280x720, drawn floor falls N -> 0)
+        timeout-minutes: 5
         run: node ./scripts/analysis/verify-outro-deconstruct.mjs --skip-build
 
       - name: Verify Wave 0C ui-surfaces harness failure reporting (real process, negative control)
         run: node ./scripts/analysis/verify-ui-surfaces-failure-reporting.mjs --skip-build
 
       - name: Verify Wave 0C Options/Account real click-through reachability (desktop + compact touch, intercepted portal navigation)
+        timeout-minutes: 5
         run: node ./scripts/analysis/verify-options-account-reachability.mjs --skip-build
 
       - name: Verify the online count is the Menu dropdown's last row (inert, no gap when unknown), the header counter is gone, and the row order is Guide / Sound / Mail / Profile / Leaderboard / Settings / Help (390, 360, 1280)
@@ -226,7 +244,8 @@ jobs:
   ai-navigation-acceptance:
     name: AI navigation acceptance shard ${{ matrix.shard }}
     runs-on: ubuntu-latest
-    timeout-minutes: 20
+    # 20 -> 10: a shard takes 60-110 s, so 20 minutes only delayed noticing a hang (2026-12-19).
+    timeout-minutes: 10
     strategy:
       fail-fast: false
       matrix:
@@ -257,7 +276,8 @@ jobs:
   playbook-clean-environment:
     name: Playbook clean-environment validation
     runs-on: ubuntu-latest
-    timeout-minutes: 20
+    # 20 -> 10: the job takes 20-30 s (2026-12-19).
+    timeout-minutes: 10
     env:
       PLAYBOOK_OFFICIAL_FALLBACK_SPEC: https://github.com/fawxzzy/playbook/releases/download/v0.82.0/playbook-cli-0.82.0.tgz
       PLAYBOOK_OFFICIAL_FALLBACK_SHA256: 57b5afe6fa87a1ad5e132644ea61b38c53c976de33485afa5e4e86800fa060df

@@ -1,0 +1,53 @@
+### tested_file=docs/ops/sql-proposals/mazer-daily-maze-20261218/apply.sql sha256=97ef9192e15c254663cdbd75c3ff18970184c2fb2556e5a27ad85653fea01543 (LF-normalised)
+### tested_file=docs/ops/sql-proposals/mazer-daily-maze-20261218/scratch-test/pg17/seed.sql sha256=f27689e0eff8700d2b4c1ec4173bc98d5ecdd5a3d8d03278111df39ffecf9048 (LF-normalised)
+### tested_file=docs/ops/sql-proposals/mazer-daily-maze-20261218/scratch-test/pg17/app-stub.sql sha256=8f850853b08f55baaa99e6bfc05c13d0d7d39910a2c8f8dcd9401e3bc38f11f8 (LF-normalised)
+### tested_file=docs/ops/sql-proposals/mazer-daily-maze-20261218/scratch-test/pg17/stub-super.sql sha256=6b38ab8bc77778b425f6dc7bc5f9568bef781b0d1173599d779f731dcbea8aa1 (LF-normalised)
+### tested_file=docs/ops/sql-proposals/mazer-daily-maze-20261218/scratch-test/run-evidence.mjs sha256=252c6be2e775c22a4611c6c97950dcea286f9468cfddeaf2795285e58e5f6398 (LF-normalised)
+## closed day (today-2) with 6002 committed finishers, statistics NOT refreshed (a new day is unknown to the planner)
+## A. two sessions call mazer_daily_state_v1 at once: S1 freezes the first batch (2000 rows), then holds its transaction 0.71 s; S2 starts while S1 sleeps
+S1 status=0 wall=1144 ms coinsTotal=60 first batch=357 ms 
+S2 status=0 wall=1041 ms coinsTotal=40 (started while S1 slept: true) 
+PASS  both sessions succeed, no deadlock (40P01) and no lock timeout (55P03)
+PASS  cold-statistics first batch stays linear: 2000 rows under 0.5 ms per row - 357 ms
+PASS  S2 queued behind S1 (advisory lock held until S1 commit) and then saw its own row frozen - 1041 ms, B coins 40 = 10 finish + 30 rank 2
+PASS  S1 coins = 10 finish + 50 rank 1 - 60
+after A (ranked|distinct ranks|max rank|finishers|paid|unsettled): 4000|4000|4000|6002|100|2002
+PASS  each call froze one batch: 4000 rows frozen, 2002 left for later calls - 4000|4000|4000|6002|100|2002
+drain: 2 more calls, 295.728 ms, 22.862 ms
+PASS  the next calls finish the day (4 calls in all), each one ok
+settled (ranked|distinct ranks|max rank|finishers|paid|unsettled): 6002|6002|6002|6002|100|0; A rank|coins 1|50
+PASS  day frozen once for every finisher: ranks 1..N each given once, top 100 paid, A rank 1 paid 50 - 6002|6002|6002|6002|100|0
+## B. the advisory lock holder outlives lock_timeout (1 s in mazer_daily_state_v1): the waiter skips the day instead of failing
+holder status=0 wall=4105 ms; waiter status=0 wall=1082 ms coinsTotal=50 ; waiter next call: t|80
+PASS  waiter returns ok after about 1 s with no error and without the unsettled rank coins - 1082 ms, coins 50 (40 + 10 finish of today-3)
+PASS  next call sees the day the holder settled (+30 rank 2) - t|80
+## B2. a ROW lock held past lock_timeout during the settle (a record retry holding a row): the day is skipped, not the call failed
+row-lock waiter status=0 wall=1163 ms ; day rows (rank:settled) -:false,-:false
+PASS  the call returns ok after about 1 s and the whole batch of that day is undone (no half-frozen day) - 1163 ms, -:false,-:false
+PASS  after the row lock is gone the next call freezes the day (A 1:50, B 2:30) - 1:50,2:30
+## C. cost at scale: a closed day (today-6) with 26000 finishers, cold statistics, every call under statement_timeout 8s (authenticator, read live 2026-11-26)
+first call: 331.151 ms; then hide the account at frozen rank 1500 and the one at live rank 10000
+calls: 13; times 331, 344, 369, 319, 354, 333, 334, 253, 272, 292, 359, 344, 349 ms; max 369.237 ms
+PASS  26000 finishers frozen in 13 calls, every call ok under statement_timeout 8s
+PASS  every call stays under 1500 ms (one batch of at most 2000 rows; the old single call needed about 0.3 ms x 26000 = 7.8 s) - max 369.237 ms
+ranked|distinct|max|finishers|paid|unsettled: 25999|25999|25999|26000|100|0; rank:coins of #1500 (hidden after freeze), #10000 (hidden before), #10001: 1500:0,-:0,10000:0
+PASS  hide between batches: ranks 1..25999 each given once, the frozen #1500 keeps rank 1500, the unfrozen #10000 is unranked, #10001 moves up to 10000 - 25999|25999|25999|26000|100|0; 1500:0,-:0,10000:0
+PASS  the board of that day: settled, 25999 ranked, top 100 = ranks 1..100 - settled=true finishers=25999
+(second call on a settled day: 4.711 ms)
+PASS  a function-level statement_timeout does NOT extend the running statement (why the settle caps its work instead) - psql:<stdin>:3: ERROR:  canceling statement due to statement timeout
+## D. streak race: day D-1 and day D of one account recorded at the same time (the previous day row is locked first)
+D-1 first, D while it is open: {"seen":true,"ok":true,"err":"","rows":"3,4,5","waitMs":959}
+PASS  D-1 recorded first, D during its transaction: D waits and counts streak 5 (D-2 3, D-1 4, D 5) - 3,4,5, D waited 959 ms 
+D first, D-1 while it is open: {"seen":true,"ok":true,"err":"","rows":"3,4,5","waitMs":837}
+PASS  D recorded first, D-1 during its transaction: the fix-up re-counts D to 5, no deadlock - 3,4,5 
+mutant without the previous-day lock: {"seen":true,"ok":true,"err":"","rows":"3,4,1","waitMs":63}
+PASS  the race test catches a missing previous-day lock (mutant ends at streak 1 for D) - 3,4,1
+## two record_v1 calls for the same finished try at once (Edge retry race)
+R1 status=0 {"ok": true, "moves": 15, "status": "finished", "streak": 1, "serverMs": 120054, "switchLit": false, "coinsFinish": 10, "coinsStreak": 0, "rankEligible": true, "rejectReason": null} 
+R2 status=0 {"ok": true, "moves": 15, "status": "finished", "streak": 1, "serverMs": 120054, "switchLit": false, "coinsFinish": 10, "coinsStreak": 0, "rankEligible": true, "rejectReason": null} 
+PASS  both record calls succeed and return the same stored outcome
+PASS  one attempt row only - 1
+## concurrent first starts of a NEW day by 8 players: one salt, everyone gets it
+statuses 0,0,0,0,0,0,0,0; distinct salts returned: 0cfcf137a98cf0ac; errors: none
+PASS  all starts succeed, one salt row, one salt returned to all - salt rows 1
+SECTION concurrency: PASS

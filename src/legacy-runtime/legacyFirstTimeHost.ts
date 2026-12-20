@@ -20,6 +20,7 @@
  */
 import type Phaser from 'phaser';
 import type { HazardUnitKind } from './legacyHazardOnboarding';
+import { isBrowserTutorialActive } from './legacyBrowserTutorialHold';
 import { centerOfCell } from '../render/boardTileBake';
 import { DEFAULT_BOARD_TILE_STYLE } from '../render/boardTileStyle';
 import { CoachMarkView } from '../render/coachMarkView';
@@ -680,6 +681,8 @@ interface FirstTimeSceneView {
   readonly shards?: LegacyFirstTimeShardView | null;
   readonly hazardGates?: LegacyFirstTimeGateView | null;
   readonly hazardOnboarding?: { record(): { readonly introsShown: readonly HazardUnitKind[] } } | null;
+  /** Share result card: the every-10th-level chip waits while a first-time card (e.g. the L11 coin tip) is up. */
+  readonly shareResult?: { holdChip?(held: boolean): void } | null;
   resolveBrowserLocalStorage?(): TutorialStorage | undefined;
   prefersLegacyReducedMotion?(): boolean;
   applyLegacyUiTextCrispness?(text: Phaser.GameObjects.Text): Phaser.GameObjects.Text;
@@ -804,6 +807,7 @@ const installSceneHost = (scene: Phaser.Scene): SceneHost | null => {
     });
     // One text card at a time: the shard cards (unlock notice) wait while a first-time card is up or pending.
     view.shards?.holdNotices?.(controller.busy());
+    view.shareResult?.holdChip?.(controller.busy());
     const local = draw === null ? null : resolveCellLocal(view, draw.anchor);
     if (draw === null || local === null || !container) {
       coachView.draw(null);
@@ -861,6 +865,10 @@ const installSceneHost = (scene: Phaser.Scene): SceneHost | null => {
 };
 
 const resolveSceneHost = (scene: Phaser.Scene): SceneHost | null => {
+  // Browser-tab tutorial (lab, default off): its sandbox maze is a demo, not the player's progress, and its own card owns
+  // the screen at the clear. No first-time card (e.g. "NEW COIN") may open over it (2026-12-18: the coin card covered the
+  // install button at 320x568). Not cached: the answer is re-read every call, so the host installs normally later.
+  if (isBrowserTutorialActive()) return null;
   const host = sceneHosts.get(scene);
   if (host === 'off') return null;
   if (host !== undefined) return host;

@@ -27,12 +27,14 @@ import { bootstrapLegacyRemoteAccountStateForRoute } from '../legacy-runtime/leg
 import { runMazerAccountSignedOutAtBootInBrowser } from './accountActionBoot';
 import { installMazerAccessibilitySurface } from './accessibilitySurface';
 import { installLegacyControlHint } from '../render/legacyControlHintOverlay';
+import { installDailyLabBoot } from '../legacy-runtime/legacyDailyLabHost';
 import { runBoundedAccountBootstrap } from './bootAccountBootstrap';
 import { MAZER_BOOT_SPLASH_MAX_AFTER_GAME_CREATE_MS } from './bootSplash';
 import { waitForMazerUiFonts } from './fontReadiness';
 import { attachMazerGameToWindow, markMazerBootStatus } from './bootStatus';
 import { showMazerBootErrorScreen } from './bootErrorScreen';
 import { runMazerInstallGate, shouldRunMazerInstallGateForBoot } from './installGate';
+import { bindTutorialLabUnlockOnGate, prepareBrowserTutorialBoot, startBrowserTutorialOverlay } from './browserTutorialBoot';
 import { runMazerSignedOutHandoffAtBoot } from './signedOutHandoffBoot';
 import { runMazerOAuthContinuationAtBoot } from './oauthContinuationBoot';
 import { initializeInstallSurface } from './installSurface';
@@ -51,6 +53,7 @@ import { installMazerLazyChunkPrefetch } from './lazyChunkPrefetch';
 import { MAZER_IDLE_PREFETCH_CHUNKS } from './lazyChunks';
 import { installMazerStaleChunkRecovery, isMazerStaleChunkReloadSafe } from './staleChunkRecovery';
 import { installMazerViewportGeometry, syncMazerGameToViewport } from './viewportGeometry';
+import { publishMazerDeviceMotionAtBoot } from '../render/reducedMotionDom';
 import {
   bindMazerUpdateReadyReload,
   mazerUpdateReady,
@@ -262,6 +265,9 @@ const boot = async (): Promise<void> => {
   // Subscribe to beforeinstallprompt / appinstalled as early as boot allows so
   // the event is captured even when it fires before the gate is evaluated.
   initializeInstallSurface(window);
+  // Seed the one DOM reduced-motion value with the device preference; MenuScene overwrites it with the effective
+  // value (Settings > Reduce Motion System / On / Off) as soon as it has the player's settings.
+  publishMazerDeviceMotionAtBoot(window);
   const viewportGeometry = installMazerViewportGeometry();
 
   if (isLocalhostRuntime()) {
@@ -285,12 +291,23 @@ const boot = async (): Promise<void> => {
   // ?forceInstallGate=1) and the legal / password-recovery routes (which redirected above) skip it. The gate
   // only resolves when the page itself is an installed display context; installed launches resolve at once.
   const forceInstallGate = new URLSearchParams(window.location.search).get('forceInstallGate') === '1';
-  if (shouldRunMazerInstallGateForBoot({
+  const installGateRuns = shouldRunMazerInstallGateForBoot({
     forceInstallGate,
     isLocalhostRuntime: isLocalhostRuntime(),
     legalRouteRequested: legalRoute !== null,
     passwordRecoveryRequested: passwordRecoveryRouteRequested
-  })) {
+  });
+  // Browser-tab tutorial lab (look B, build default OFF; browserTutorialBoot.ts): with the lab on, a tab with nothing
+  // account-shaped on the URL plays one sandboxed maze first (Level Preview: no session, no writes) and the gate
+  // comes at its clear. Off, this is `start: false` and the gate below runs exactly as before.
+  const browserTutorial = prepareBrowserTutorialBoot(window, {
+    gateRuns: installGateRuns,
+    accountReturnPending: oauthCallbackRequested || authReturnNotice !== null || accountAction !== null
+  });
+  if (installGateRuns) {
+    bindTutorialLabUnlockOnGate(window);
+  }
+  if (installGateRuns && !browserTutorial.start) {
     markMazerBootStatus('install-gate-checking');
     // The gate overlay replaces the splash; it is up for as long as this is a
     // browser tab (see installPolicy.ts), and only resolves when standalone.
@@ -348,7 +365,16 @@ const boot = async (): Promise<void> => {
   game = new Phaser.Game(createMazerPhaserConfig(viewportGeometry.getSnapshot().fullBleed));
   attachMazerGameToWindow(game);
   installMazerAccessibilitySurface(document, game.canvas);
-  installLegacyControlHint(window, game);
+  if (browserTutorial.start) {
+    // The ghost finger replaces the level-1 text hint; the install gate shows at the tutorial's clear.
+    void startBrowserTutorialOverlay(window, game, browserTutorial, () => {
+      void runMazerInstallGate(document);
+    });
+  } else {
+    installLegacyControlHint(window, game);
+  }
+  // Daily maze lab (MAZER-CHAL-001 PR 3, default off): remembers ?lab=daily, opens the screen on ?dailyOpen=<state>.
+  installDailyLabBoot();
   viewportGeometry.subscribe((geometry) => {
     if (game) {
       syncMazerGameToViewport(game, geometry);

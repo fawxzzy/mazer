@@ -120,7 +120,7 @@ describe('guide structure', () => {
   });
 
   test('MAZER-UI-095/096: the Menu row names Dark mode under Settings, and the Sound row points at the Menu (both Menus have a Sound chip)', () => {
-    expect(row('menu').text).toMatch(/Settings \(Dark mode\)/);
+    expect(row('menu').text).toMatch(/Settings \(Purple theme\)/);
     expect(MENU_SCENE).toContain('this.drawLegacyPlayMenuControl(controls.pause, time);');
     expect(row('sound').text).toMatch(/Turn it off from the Menu\.$/);
     // Menu > Sound on both screens; no Settings sheet carries a Sound row any more.
@@ -618,10 +618,10 @@ describe('Help rows (MAZER-ONB-001 family, only while the Help flag is on)', () 
     for (const item of items) {
       expect(LEGACY_GUIDE_HELP_MENU_ROW.text, item.id).toContain(item.label);
     }
-    expect(LEGACY_GUIDE_HELP_MENU_ROW.text).toMatch(/Settings \(Dark mode\)/);
+    expect(LEGACY_GUIDE_HELP_MENU_ROW.text).toMatch(/Settings \(Purple theme\)/);
     expect(LEGACY_GUIDE_HELP_MENU_ROW.text).toMatch(/top right/i);
     // Guide and Sound are the header icons; Help sits right after Settings in the copy, as in the Menu (Zac 2026-12-09).
-    expect(LEGACY_GUIDE_HELP_MENU_ROW.text).toContain('Settings (Dark mode), Help');
+    expect(LEGACY_GUIDE_HELP_MENU_ROW.text).toContain('Settings (Purple theme), Help');
   });
 
   test('the Help copy keeps the caps and the Guide vocabulary rules (no Close, no rank, no Feedback)', () => {

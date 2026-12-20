@@ -6,7 +6,7 @@
  * never constructs any of it.
  *
  * Unlock notice (2026-12-01, Zac: it "pops up in every level", the pop-ups "don't stay long enough"):
- *  - Once per device: the seen flag is injected (legacyShardNoticeStore.ts) and read from the scene's own storage,
+ *  - Once per account (per-account cache, 2026-12-18; a guest once per session): the seen flag is injected (legacyShardNoticeStore.ts) and read from the scene's own storage,
  *    so Level Preview writes only its in-memory sandbox. It counts as seen once it has been on screen
  *    SHARD_UNLOCK_NOTICE_SEEN_MS; a first-time card that pushes it off sooner puts it back in the queue.
  *  - It stays up SHARD_UNLOCKED_NOTICE.autoDismissMs of ON-SCREEN time, counted here per frame (a pause or the Guide
@@ -18,6 +18,7 @@ import type Phaser from 'phaser';
 import { createLegacyInFlowNoticeHost, type LegacyInFlowNoticeHost } from '../legacy-runtime/legacyInFlowNoticeHost';
 import {
   createLegacyShardUnlockNoticeStore,
+  type LegacyShardNoticeAccount,
   type LegacyShardUnlockNoticeStore,
   type ShardNoticeStorage
 } from '../legacy-runtime/legacyShardNoticeStore';
@@ -140,8 +141,9 @@ export interface ShardPlayPresenterOptions {
   readonly crisp?: (text: Phaser.GameObjects.Text) => void;
   readonly notices?: LegacyInFlowNoticeHost;
   /**
-   * The unlock notice's seen flag. Omitted = the scene's own storage (MenuScene.resolveBrowserLocalStorage: Level
-   * Preview's in-memory sandbox in preview, else the device); a scene without one keeps it in memory only.
+   * The unlock notice's seen flag. Omitted = the scene account's cache in the scene's own storage
+   * (MenuScene.resolveBrowserLocalStorage: Level Preview's in-memory sandbox in preview, else the browser); a guest or a
+   * scene without storage keeps it in memory only.
    */
   readonly unlockNoticeStore?: LegacyShardUnlockNoticeStore;
 }
@@ -149,6 +151,8 @@ export interface ShardPlayPresenterOptions {
 /** The structural slice of the scene the default seen store reads (the scene's private storage resolver). */
 interface ShardPresenterSceneStorageView {
   resolveBrowserLocalStorage?: () => ShardNoticeStorage | null | undefined;
+  /** The scene account and whether its settings were read (MenuScene.resolveShardNoticeAccount); absent = a guest. */
+  resolveShardNoticeAccount?: () => LegacyShardNoticeAccount | null | undefined;
 }
 
 /** On-screen time after which the unlock notice counts as seen (the first-time cards' S5 floor). */
@@ -207,7 +211,10 @@ export class ShardPlayPresenter {
     this.notices = options.notices ?? createLegacyInFlowNoticeHost();
     const view = scene as unknown as ShardPresenterSceneStorageView | null;
     this.unlockNoticeStore = options.unlockNoticeStore
-      ?? createLegacyShardUnlockNoticeStore(() => (typeof view?.resolveBrowserLocalStorage === 'function' ? view.resolveBrowserLocalStorage() : undefined));
+      ?? createLegacyShardUnlockNoticeStore(
+        () => (typeof view?.resolveBrowserLocalStorage === 'function' ? view.resolveBrowserLocalStorage() : undefined),
+        () => (typeof view?.resolveShardNoticeAccount === 'function' ? view.resolveShardNoticeAccount() : null)
+      );
   }
 
   /** Board-space objects for the zoom container (under the crisp cast). */

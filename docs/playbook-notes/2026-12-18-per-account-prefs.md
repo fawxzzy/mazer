@@ -1,0 +1,7 @@
+# Dark mode, floating anchor and the shard notice are per-account caches (follow-up to #857)
+
+- WHAT changed: dark mode, the floating anchor side and the shard unlock notice "seen" flag moved from device-wide keys to per-account caches (`<key>:user:<id>`) that the account sync overwrites; a guest reads the default (dark/anchor) or sees the notice once per session; the boot reads the stored session's account; the shard notice waits for the account read. The old device-wide keys are adopted once into the stored session account's empty cache, then removed at boot. The preference sync now treats an empty per-account cache as first contact (`device.hasValue`), so it never pushes the default over the account value.
+- WHY it changed: Zac 2026-12-18, "Everything should be account based, never device based". The same device-wide pattern #857 fixed for colour-blind remained in three sibling stores (sweep rows in docs/ops/MAZER-DEVICE-VS-ACCOUNT-STORES-2026-12-17.md).
+- Rule: a player setting's browser copy is a per-account cache only, and a sync must treat an empty cache as "no local value", never as the default.
+- Evidence: tests/reset/legacy-account-preference-cache.test.ts (regression + source pins), legacy-preference-account-sync.test.ts (empty-cache first contact), legacy-shard-unlock-notice.test.ts, legacy-floating-anchor.test.ts, tests/theme/dark-mode.test.ts.
+- Status: source-proven, not deployed, not phone-checked.

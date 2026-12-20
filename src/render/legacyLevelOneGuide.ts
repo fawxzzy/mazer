@@ -1,5 +1,6 @@
 /**
- * Level 1 redo presenter (lane "level1-redo", 2026-12-18; flag `?level1=guide|bend|fork`, legacyLevelOneShape.ts): the
+ * Level 1 redo presenter (lane "level1-redo", 2026-12-18; Zac's pick C: `?level1=bend` or the build default in
+ * legacyLevelOneShape.ts): the
  * wordless guide that replaces the level-1 text card. A ghost light runs along the route ahead of the player, a few tiles
  * at a time, over and over, and stops for good once the player has walked a few tiles by themselves: playing is the lesson.
  *
@@ -31,6 +32,7 @@ import {
 } from '../legacy-runtime/legacyLevelOneGuidePlan.ts';
 import { resolveMechanicIconAccentCss } from './mechanicIcons.ts';
 import { resolveTextCardCellMapper, type TextCardBoardScene } from './textCardPlacement.ts';
+import { readMazerReducedMotion } from './reducedMotionDom.ts';
 
 export const LEGACY_LEVEL_ONE_GUIDE_ELEMENT_ID = 'mazer-level-one-guide';
 const STYLE_ELEMENT_ID = 'mazer-level-one-guide-style';
@@ -85,11 +87,14 @@ export const installLegacyLevelOneGuide = (win: Window, game: LegacyLevelOneGuid
   let readyAt = -1;
 
   const scene = (): GuideScene | null => (game.scene.getScene('MenuScene') as GuideScene | null) ?? null;
+  // The scene's effective value (device + Settings > Reduce Motion System / On / Off); before the scene exists, the
+  // published root attribute, which boot seeds with the device preference (src/render/reducedMotionDom.ts).
   const reduced = (): boolean => {
     try {
-      if (scene()?.prefersLegacyReducedMotion?.() === true) return true;
-    } catch { /* fall through to the device preference */ }
-    return win.matchMedia?.('(prefers-reduced-motion: reduce)').matches === true;
+      const value = scene()?.prefersLegacyReducedMotion?.();
+      if (typeof value === 'boolean') return value;
+    } catch { /* fall through to the published value */ }
+    return readMazerReducedMotion(win);
   };
   const record = () => {
     const s = scene();

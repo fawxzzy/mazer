@@ -1,11 +1,22 @@
 /**
  * MAZER-L9: the Settings > Floating anchor switch. Deliberately NOT part of the synced game-toggle blob (so it does not
  * change the account sync fingerprint). MAZER-DATA-012 (Zac 2026-12-17: "Everything should be account based"): it follows
- * the ACCOUNT through the settings sync (legacyPreferenceSync.ts); this key stays the device's working copy, read and written
- * exactly as before, so it works offline and for guests.
- * MAZER-CTRL-003 option B (Zac, 2026-11-19): default ON. With the key absent or unreadable the anchor follows; only a
- * stored 'off' (the player switched it off) gives the old fixed anchor.
+ * the ACCOUNT through the settings sync (legacyPreferenceSync.ts, value pref `anchor`).
+ *
+ * ACCOUNT based, never device based (Zac 2026-12-18, the #857 pattern): the browser keeps only a per-account cache
+ * (`mazer.floating-anchor.v1:user:<id>`, legacyAccountPreferenceCache.ts) that the account sync overwrites. A guest has no
+ * stored setting: it reads the default and a switch lasts for this session only. The old device-wide key is moved into the
+ * stored session's account once at boot and removed (src/theme/accountPreferenceBoot.ts).
+ *
+ * MAZER-CTRL-003 option B (Zac, 2026-11-19): default ON. With nothing cached or unreadable the anchor follows; only a cached
+ * 'off' (the player switched it off) gives the old fixed anchor.
  */
+import {
+  readLegacyAccountPreferenceRaw,
+  writeLegacyAccountPreference,
+  type LegacyPreferenceAccountId
+} from './legacyAccountPreferenceCache';
+
 export const LEGACY_FLOATING_ANCHOR_STORAGE_KEY = 'mazer.floating-anchor.v1';
 
 export const LEGACY_FLOATING_ANCHOR_LABEL = 'Floating anchor';
@@ -13,29 +24,16 @@ export const LEGACY_FLOATING_ANCHOR_DESCRIPTION =
   'When you drag far, your touch point follows your finger, so turning back is short. Follows your account.';
 
 export const readLegacyFloatingAnchorPreference = (
-  storage: Pick<Storage, 'getItem'> | undefined
-): boolean => {
-  if (!storage) {
-    return true;
-  }
-  try {
-    return storage.getItem(LEGACY_FLOATING_ANCHOR_STORAGE_KEY) !== 'off';
-  } catch {
-    return true;
-  }
-};
+  storage: Pick<Storage, 'getItem'> | null | undefined,
+  userId: LegacyPreferenceAccountId
+): boolean => readLegacyAccountPreferenceRaw(storage, LEGACY_FLOATING_ANCHOR_STORAGE_KEY, userId) !== 'off';
 
+/** Returns the value the switch now shows: a guest or a failed write still flips it for this session. */
 export const writeLegacyFloatingAnchorPreference = (
-  storage: Pick<Storage, 'setItem'> | undefined,
+  storage: Pick<Storage, 'setItem'> | null | undefined,
+  userId: LegacyPreferenceAccountId,
   enabled: boolean
 ): boolean => {
-  if (!storage) {
-    return enabled;
-  }
-  try {
-    storage.setItem(LEGACY_FLOATING_ANCHOR_STORAGE_KEY, enabled ? 'on' : 'off');
-  } catch {
-    // Best effort, like every other preference write: the switch still works for this session.
-  }
+  writeLegacyAccountPreference(storage, LEGACY_FLOATING_ANCHOR_STORAGE_KEY, userId, enabled ? 'on' : 'off');
   return enabled;
 };

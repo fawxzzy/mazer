@@ -108,15 +108,15 @@ describe('leaderboard mode tab shell', () => {
     expect('modeTabs' in plan).toBe(false);
   });
 
-  test('the header block sits between the exit row and the column header, inside the card, on whole px', () => {
+  test('the tab strip and meaning row sit between the title and the column header, inside the card, on whole px', () => {
     for (const [width, height] of [[320, 568], [390, 844], [1280, 720]] as const) {
       const plan = buildLegacyLeaderboardOverlayPlan(buildLegacyLeaderboardViewModel(viewState()), width, height);
       const header = plan.modeHeader!;
-      expect(header.rect.top).toBeGreaterThanOrEqual(plan.exit.top + plan.exit.height);
+      expect(header.rect.top).toBeGreaterThanOrEqual(plan.title.centerY);
       expect(header.rect.top + header.rect.height).toBeLessThanOrEqual(plan.columnHeader!.rect.top);
-      // Centred header: eyebrow and caption share one centre line inside the card, the caption under the eyebrow.
+      // Layout C: the tab is left aligned inside the card, the meaning line is on its own row under the strip.
       expect(header.eyebrow.centerX).toBeGreaterThanOrEqual(plan.card.left);
-      expect(header.eyebrow.centerX).toBe(header.caption.centerX);
+      expect(header.caption.left).toBeGreaterThanOrEqual(plan.card.left);
       expect(header.caption.centerY).toBeGreaterThan(header.eyebrow.centerY);
       for (const value of [header.eyebrow.centerX, header.eyebrow.centerY, header.caption.centerY]) {
         expect(Number.isInteger(value), `${width}x${height}`).toBe(true);
