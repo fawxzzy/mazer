@@ -31,9 +31,10 @@ const F = {
 };
 // Prerequisites, in apply order: the live coin ledger migration, then the two proposals this one reads from.
 const PREREQ = [
-  'supabase/migrations/20261212155959_mazer_coin_seen_sync_v1.sql',
+  'docs/ops/sql-proposals/mazer-coin-seen-sync-20261211/apply.sql',
   'docs/ops/sql-proposals/mazer-streak-claim-20261219/apply.sql',
-  'docs/ops/sql-proposals/mazer-daily-maze-20261218/apply.sql',
+  'docs/ops/sql-proposals/mazer-streak-payout-20261219/apply.sql',
+  'docs/ops/sql-proposals/mazer-daily-maze-20261220-v3/apply.sql',
 ];
 const EXPECTED_PASSES = 16;
 const NAMES = ['mazer_leaderboard_coins_v1', 'mazer_leaderboard_streak_v1', 'mazer_leaderboard_level_v1'];

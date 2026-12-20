@@ -16,5 +16,5 @@
     "noFallthroughCasesInSwitch": true,
     "types": ["vitest/globals"]
   },
-  "include": ["src", "vite.config.ts", "scripts/**/*.d.ts", "scripts/**/*.d.mts"]
+  "include": ["src", "vite.config.ts", "scripts/**/*.d.ts", "scripts/**/*.d.mts", "supabase/functions/mazer-daily-submit/submit.ts", "supabase/functions/mazer-daily-submit/verify.ts"]
 }

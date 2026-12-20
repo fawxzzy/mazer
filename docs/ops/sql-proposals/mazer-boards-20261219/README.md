@@ -6,7 +6,7 @@ preimage, and an independent review, per `docs/ops/MAZER-SQL-CHANGE-PROCESS.md`.
 
 **Dependencies (the preflight refuses otherwise):** the streak-claim proposal
 (`docs/ops/sql-proposals/mazer-streak-claim-20261219`, `MAZER_BOARDS_PREIMAGE_STREAK_NOT_APPLIED`) and the daily-maze
-proposal (`docs/ops/sql-proposals/mazer-daily-maze-20261218`, `MAZER_BOARDS_PREIMAGE_DAILY_NOT_APPLIED`) must be applied
+proposal (`docs/ops/sql-proposals/mazer-daily-maze-20261220-v3`, `MAZER_BOARDS_PREIMAGE_DAILY_NOT_APPLIED`) must be applied
 first. Apply order: coin ledger (live since 2026-12-12) -> streak-claim -> daily-maze -> this boards proposal.
 
 ## Why
@@ -119,7 +119,7 @@ this apply.
     `row_number()` (coins, streak, level), daily store dropped, claim store dropped, non-grant (spend) rows counted,
     streak status filter removed, streak read from the client play table, streak tie order by the latest day, coins tie
     order reversed, level nulls first, level mode filter removed, row cap removed, QA hidden listed.
-- pglite 0.5.13 (`scratch-test/pglite/run-pglite.txt`): apply; 16/16 checks; second apply refused
+- pglite 0.5.13 (`scratch-test/pglite/run-pglite.txt`; NOT re-run against v3, the pglite runner has no streak-payout prereq, the PG17 pair is the current proof): apply; 16/16 checks; second apply refused
   (`MAZER_BOARDS_PREIMAGE_FUNCTION_EXISTS`); rollback; read-back functions 0 and all four tables present; clean
   re-apply; stored body md5 = file body md5. pglite runs as a superuser (the PG17 run is the least-privilege proof).
 - `check.sql` covers: catalog shape; anon refused 42501; coins 20 > 12 = 12 = 12 (ranks 1, 2, 2, 2, 5) and each total =

@@ -1,0 +1,167 @@
+### tested_file=docs/ops/sql-proposals/mazer-daily-maze-20261220-v3/apply.sql sha256=cfd96f9bdfb19cee9fd668ec84fcbf3afc87a2248a563669b7980013ed3b0cd1 (LF-normalised)
+### tested_file=docs/ops/sql-proposals/mazer-daily-maze-20261220-v3/scratch-test/pg17/seed.sql sha256=9fad4f6fa0aab5c33abd541aa1084dfa7056ca852e9295c4e16b543dd31ae979 (LF-normalised)
+### tested_file=docs/ops/sql-proposals/mazer-daily-maze-20261220-v3/scratch-test/pg17/check.sql sha256=50edfd93823cf22bd5768a76547a434c112d12914d3cb4c274ca3e2cc338bfcd (LF-normalised)
+### tested_file=docs/ops/sql-proposals/mazer-daily-maze-20261220-v3/scratch-test/pg17/stub-super.sql sha256=6b38ab8bc77778b425f6dc7bc5f9568bef781b0d1173599d779f731dcbea8aa1 (LF-normalised)
+### tested_file=docs/ops/sql-proposals/mazer-daily-maze-20261220-v3/scratch-test/pg17/app-stub.sql sha256=770e01a21767949040e7b17851a5061bc3f16951460b5343d68bb825f357ac64 (LF-normalised)
+### tested_file=docs/ops/sql-proposals/mazer-coin-seen-sync-20261211/apply.sql sha256=c44a6c537cc179cea0d3b3c607645829074102b92f2989cd3e19ac2385253542 (LF-normalised)
+### tested_file=docs/ops/sql-proposals/mazer-streak-claim-20261219/apply.sql sha256=b315e9a5815aad59c386ecdf7097889b93aafc91f3c2bb3293aa2d02f5459cae (LF-normalised)
+### tested_file=docs/ops/sql-proposals/mazer-streak-payout-20261219/apply.sql sha256=6a36645d55c14eec47b461f12cf83ef74cd07d052d4229e1bf4b52d40e3acbf8 (LF-normalised)
+### tested_file=docs/ops/sql-proposals/mazer-daily-maze-20261220-v3/scratch-test/run-evidence.mjs sha256=a0a4084b1c013d5d1bce78dec869732779f2e362f31a4bddb9fd0b8fb409ea14 (LF-normalised)
+## seed + apply as postgres, then check.sql as postgres (psql output, stdout and stderr in order)
+BEGIN
+CREATE FUNCTION
+CREATE FUNCTION
+CREATE FUNCTION
+CREATE FUNCTION
+CREATE FUNCTION
+CREATE FUNCTION
+CREATE FUNCTION
+CREATE FUNCTION
+CREATE FUNCTION
+CREATE FUNCTION
+psql:docs/ops/sql-proposals/mazer-daily-maze-20261220-v3/scratch-test/pg17/check.sql:85: NOTICE:  CHECK_PASS privileges
+DO
+psql:docs/ops/sql-proposals/mazer-daily-maze-20261220-v3/scratch-test/pg17/check.sql:104: NOTICE:  CHECK_PASS start creates the scored try
+psql:docs/ops/sql-proposals/mazer-daily-maze-20261220-v3/scratch-test/pg17/check.sql:104: NOTICE:  CHECK_PASS start answers try 1 of 4, 3 paid retries left at 5 coins, one try row
+psql:docs/ops/sql-proposals/mazer-daily-maze-20261220-v3/scratch-test/pg17/check.sql:104: NOTICE:  CHECK_PASS second start never resets the clock
+psql:docs/ops/sql-proposals/mazer-daily-maze-20261220-v3/scratch-test/pg17/check.sql:104: NOTICE:  CHECK_PASS every player gets the same day salt
+psql:docs/ops/sql-proposals/mazer-daily-maze-20261220-v3/scratch-test/pg17/check.sql:104: NOTICE:  CHECK_PASS one salt row per day
+DO
+psql:docs/ops/sql-proposals/mazer-daily-maze-20261220-v3/scratch-test/pg17/check.sql:132: NOTICE:  CHECK_PASS yesterday refused
+psql:docs/ops/sql-proposals/mazer-daily-maze-20261220-v3/scratch-test/pg17/check.sql:132: NOTICE:  CHECK_PASS tomorrow refused
+psql:docs/ops/sql-proposals/mazer-daily-maze-20261220-v3/scratch-test/pg17/check.sql:132: NOTICE:  CHECK_PASS the old rules version 1 is refused and the server names version 2
+psql:docs/ops/sql-proposals/mazer-daily-maze-20261220-v3/scratch-test/pg17/check.sql:132: NOTICE:  CHECK_PASS unknown maze version refused
+psql:docs/ops/sql-proposals/mazer-daily-maze-20261220-v3/scratch-test/pg17/check.sql:132: NOTICE:  CHECK_PASS refusals write nothing
+DO
+INSERT 0 1
+psql:docs/ops/sql-proposals/mazer-daily-maze-20261220-v3/scratch-test/pg17/check.sql:151: NOTICE:  CHECK_PASS verified finish ranks on the server clock (client said 12345 ms)
+psql:docs/ops/sql-proposals/mazer-daily-maze-20261220-v3/scratch-test/pg17/check.sql:151: NOTICE:  CHECK_PASS streak 2 pays finish 10 + streak 2
+psql:docs/ops/sql-proposals/mazer-daily-maze-20261220-v3/scratch-test/pg17/check.sql:151: NOTICE:  CHECK_PASS a second record answers the stored outcome and writes nothing
+DO
+psql:docs/ops/sql-proposals/mazer-daily-maze-20261220-v3/scratch-test/pg17/check.sql:165: NOTICE:  CHECK_PASS first-day finish: streak 1, no streak coins
+psql:docs/ops/sql-proposals/mazer-daily-maze-20261220-v3/scratch-test/pg17/check.sql:165: NOTICE:  CHECK_PASS finish after 3 h is rejected late
+DO
+INSERT 0 3
+INSERT 0 2
+INSERT 0 1
+psql:docs/ops/sql-proposals/mazer-daily-maze-20261220-v3/scratch-test/pg17/check.sql:216: NOTICE:  CHECK_PASS near-floor finish: accepted, flagged near-floor for support, flag never in the answer
+psql:docs/ops/sql-proposals/mazer-daily-maze-20261220-v3/scratch-test/pg17/check.sql:216: NOTICE:  CHECK_PASS a normal-speed finish carries no review flag
+psql:docs/ops/sql-proposals/mazer-daily-maze-20261220-v3/scratch-test/pg17/check.sql:216: NOTICE:  CHECK_PASS 26 moves in 1 s (< 40 ms/move) rejected
+psql:docs/ops/sql-proposals/mazer-daily-maze-20261220-v3/scratch-test/pg17/check.sql:216: NOTICE:  CHECK_PASS replay verdict rejected is stored
+psql:docs/ops/sql-proposals/mazer-daily-maze-20261220-v3/scratch-test/pg17/check.sql:216: NOTICE:  CHECK_PASS record without a start is refused
+psql:docs/ops/sql-proposals/mazer-daily-maze-20261220-v3/scratch-test/pg17/check.sql:216: NOTICE:  CHECK_PASS record for a try that was never bought is refused
+psql:docs/ops/sql-proposals/mazer-daily-maze-20261220-v3/scratch-test/pg17/check.sql:216: NOTICE:  CHECK_PASS rejections
+DO
+psql:docs/ops/sql-proposals/mazer-daily-maze-20261220-v3/scratch-test/pg17/check.sql:272: NOTICE:  CHECK_PASS population = finished + username + not hidden (B, A, E)
+psql:docs/ops/sql-proposals/mazer-daily-maze-20261220-v3/scratch-test/pg17/check.sql:272: NOTICE:  CHECK_PASS order by server time; bad-word name masked
+psql:docs/ops/sql-proposals/mazer-daily-maze-20261220-v3/scratch-test/pg17/check.sql:272: NOTICE:  CHECK_PASS anon has no self row; today not final
+psql:docs/ops/sql-proposals/mazer-daily-maze-20261220-v3/scratch-test/pg17/check.sql:272: NOTICE:  CHECK_PASS no raw bad name, no user id
+psql:docs/ops/sql-proposals/mazer-daily-maze-20261220-v3/scratch-test/pg17/check.sql:272: NOTICE:  CHECK_PASS caller sees own rank and row
+psql:docs/ops/sql-proposals/mazer-daily-maze-20261220-v3/scratch-test/pg17/check.sql:272: NOTICE:  CHECK_PASS no username: finished, unranked, prompt flag
+psql:docs/ops/sql-proposals/mazer-daily-maze-20261220-v3/scratch-test/pg17/check.sql:272: NOTICE:  CHECK_PASS hidden account: unranked, no username prompt
+psql:docs/ops/sql-proposals/mazer-daily-maze-20261220-v3/scratch-test/pg17/check.sql:272: NOTICE:  CHECK_PASS a finish stored with a username is rank-eligible
+psql:docs/ops/sql-proposals/mazer-daily-maze-20261220-v3/scratch-test/pg17/check.sql:272: NOTICE:  CHECK_PASS username added after the finish: population and order unchanged
+psql:docs/ops/sql-proposals/mazer-daily-maze-20261220-v3/scratch-test/pg17/check.sql:272: NOTICE:  CHECK_PASS late username: still unranked, rankEligible false
+psql:docs/ops/sql-proposals/mazer-daily-maze-20261220-v3/scratch-test/pg17/check.sql:272: NOTICE:  CHECK_PASS rename keeps the rank
+psql:docs/ops/sql-proposals/mazer-daily-maze-20261220-v3/scratch-test/pg17/check.sql:272: NOTICE:  CHECK_PASS hidden later: off the unsettled day
+psql:docs/ops/sql-proposals/mazer-daily-maze-20261220-v3/scratch-test/pg17/check.sql:272: NOTICE:  CHECK_PASS a missing name shows the masked label, never null
+DO
+INSERT 0 120
+INSERT 0 120
+INSERT 0 121
+psql:docs/ops/sql-proposals/mazer-daily-maze-20261220-v3/scratch-test/pg17/check.sql:316: NOTICE:  CHECK_PASS closed day: 121 finishers, top capped at 100, final
+psql:docs/ops/sql-proposals/mazer-daily-maze-20261220-v3/scratch-test/pg17/check.sql:316: NOTICE:  CHECK_PASS state: rank-1 bonus 50 settled, coins total 82 (132 after 03:10 UTC), streak 2
+psql:docs/ops/sql-proposals/mazer-daily-maze-20261220-v3/scratch-test/pg17/check.sql:316: NOTICE:  CHECK_PASS one settle freezes every finisher of the day
+psql:docs/ops/sql-proposals/mazer-daily-maze-20261220-v3/scratch-test/pg17/check.sql:316: NOTICE:  CHECK_PASS rank bonus table 50/30/20/10/0
+psql:docs/ops/sql-proposals/mazer-daily-maze-20261220-v3/scratch-test/pg17/check.sql:316: NOTICE:  CHECK_PASS today is never settled
+psql:docs/ops/sql-proposals/mazer-daily-maze-20261220-v3/scratch-test/pg17/check.sql:316: NOTICE:  CHECK_PASS settle is idempotent
+DO
+psql:docs/ops/sql-proposals/mazer-daily-maze-20261220-v3/scratch-test/pg17/check.sql:349: NOTICE:  CHECK_PASS P1 frozen at rank 2, paid 30
+psql:docs/ops/sql-proposals/mazer-daily-maze-20261220-v3/scratch-test/pg17/check.sql:349: NOTICE:  CHECK_PASS hide after settle: the hidden row leaves the list, P2 still shows its frozen rank 3 (not a live 2)
+psql:docs/ops/sql-proposals/mazer-daily-maze-20261220-v3/scratch-test/pg17/check.sql:349: NOTICE:  CHECK_PASS every shown rank equals the stored rank_final (the rank the coins were paid for)
+psql:docs/ops/sql-proposals/mazer-daily-maze-20261220-v3/scratch-test/pg17/check.sql:349: NOTICE:  CHECK_PASS the hidden account still sees its own frozen rank 2
+psql:docs/ops/sql-proposals/mazer-daily-maze-20261220-v3/scratch-test/pg17/check.sql:349: NOTICE:  CHECK_PASS unhide: P1 back at its frozen rank 2
+psql:docs/ops/sql-proposals/mazer-daily-maze-20261220-v3/scratch-test/pg17/check.sql:349: NOTICE:  CHECK_PASS today is not settled
+DO
+INSERT 0 8
+INSERT 0 8
+INSERT 0 8
+psql:docs/ops/sql-proposals/mazer-daily-maze-20261220-v3/scratch-test/pg17/check.sql:399: NOTICE:  CHECK_PASS live ties: equal server_ms share a rank (1,1,3,3,5,5,5,8); fewer moves first inside a tie (1,1,3,3,5,5,5,8 / T2,T1,T4,T3,T5,T6,T7,T8)
+psql:docs/ops/sql-proposals/mazer-daily-maze-20261220-v3/scratch-test/pg17/check.sql:399: NOTICE:  CHECK_PASS tie split by a batch boundary: the unfrozen half of the tie shows the frozen rank 3, the rest keep 5 and 8 (1,1,3,3,5,5,5,8)
+psql:docs/ops/sql-proposals/mazer-daily-maze-20261220-v3/scratch-test/pg17/check.sql:399: NOTICE:  CHECK_PASS settle across the split: T3 frozen at 3 with 30 coins like T4; ties pay one band; next after a 3-way tie at 5 is 8
+psql:docs/ops/sql-proposals/mazer-daily-maze-20261220-v3/scratch-test/pg17/check.sql:399: NOTICE:  CHECK_PASS settled day: frozen shared ranks read as stored, same display order
+psql:docs/ops/sql-proposals/mazer-daily-maze-20261220-v3/scratch-test/pg17/check.sql:399: NOTICE:  CHECK_PASS self row shows the shared rank
+DO
+INSERT 0 7
+INSERT 0 7
+CREATE FUNCTION
+CREATE FUNCTION
+psql:docs/ops/sql-proposals/mazer-daily-maze-20261220-v3/scratch-test/pg17/check.sql:478: NOTICE:  CHECK_PASS streak day 5 pays +8
+psql:docs/ops/sql-proposals/mazer-daily-maze-20261220-v3/scratch-test/pg17/check.sql:478: NOTICE:  CHECK_PASS streak day 6 pays the +10 cap
+psql:docs/ops/sql-proposals/mazer-daily-maze-20261220-v3/scratch-test/pg17/check.sql:478: NOTICE:  CHECK_PASS streak day 7 stays at the +10 cap
+psql:docs/ops/sql-proposals/mazer-daily-maze-20261220-v3/scratch-test/pg17/check.sql:478: NOTICE:  CHECK_PASS today recorded while yesterday still runs: streak 1 for now
+psql:docs/ops/sql-proposals/mazer-daily-maze-20261220-v3/scratch-test/pg17/check.sql:478: NOTICE:  CHECK_PASS yesterday finishes late: streak 4 (+6)
+psql:docs/ops/sql-proposals/mazer-daily-maze-20261220-v3/scratch-test/pg17/check.sql:478: NOTICE:  CHECK_PASS today re-counted to streak 5 (+8)
+psql:docs/ops/sql-proposals/mazer-daily-maze-20261220-v3/scratch-test/pg17/check.sql:478: NOTICE:  CHECK_PASS state shows the re-counted streak 5
+psql:docs/ops/sql-proposals/mazer-daily-maze-20261220-v3/scratch-test/pg17/check.sql:478: NOTICE:  CHECK_PASS today running: yesterday's streak 2 shows
+psql:docs/ops/sql-proposals/mazer-daily-maze-20261220-v3/scratch-test/pg17/check.sql:478: NOTICE:  CHECK_PASS today rejected with 3 paid retries left: not final, yesterday's streak 2 still shows
+psql:docs/ops/sql-proposals/mazer-daily-maze-20261220-v3/scratch-test/pg17/check.sql:478: NOTICE:  CHECK_PASS streak user buys try 2
+psql:docs/ops/sql-proposals/mazer-daily-maze-20261220-v3/scratch-test/pg17/check.sql:478: NOTICE:  CHECK_PASS streak user buys try 3
+psql:docs/ops/sql-proposals/mazer-daily-maze-20261220-v3/scratch-test/pg17/check.sql:478: NOTICE:  CHECK_PASS streak user buys try 4
+psql:docs/ops/sql-proposals/mazer-daily-maze-20261220-v3/scratch-test/pg17/check.sql:478: NOTICE:  CHECK_PASS all 4 tries rejected: streak 0
+psql:docs/ops/sql-proposals/mazer-daily-maze-20261220-v3/scratch-test/pg17/check.sql:478: NOTICE:  CHECK_PASS yesterday still running: streak 3 alive
+psql:docs/ops/sql-proposals/mazer-daily-maze-20261220-v3/scratch-test/pg17/check.sql:478: NOTICE:  CHECK_PASS yesterday expired unfinished: streak 0
+psql:docs/ops/sql-proposals/mazer-daily-maze-20261220-v3/scratch-test/pg17/check.sql:478: NOTICE:  CHECK_PASS replay context: no outcome while started
+DO
+INSERT 0 4
+INSERT 0 4
+psql:docs/ops/sql-proposals/mazer-daily-maze-20261220-v3/scratch-test/pg17/check.sql:636: NOTICE:  CHECK_PASS retry before the first try refused
+psql:docs/ops/sql-proposals/mazer-daily-maze-20261220-v3/scratch-test/pg17/check.sql:636: NOTICE:  CHECK_PASS try 1 finishes and is the ranked try
+psql:docs/ops/sql-proposals/mazer-daily-maze-20261220-v3/scratch-test/pg17/check.sql:636: NOTICE:  CHECK_PASS spendable = daily coins 10
+psql:docs/ops/sql-proposals/mazer-daily-maze-20261220-v3/scratch-test/pg17/check.sql:636: NOTICE:  CHECK_PASS retry buys try 2 for 5 coins, spendable 10 -> 5
+psql:docs/ops/sql-proposals/mazer-daily-maze-20261220-v3/scratch-test/pg17/check.sql:636: NOTICE:  CHECK_PASS the finished day keeps best try 1 while try 2 runs
+psql:docs/ops/sql-proposals/mazer-daily-maze-20261220-v3/scratch-test/pg17/check.sql:636: NOTICE:  CHECK_PASS same request id replays try 2 and spends nothing
+psql:docs/ops/sql-proposals/mazer-daily-maze-20261220-v3/scratch-test/pg17/check.sql:636: NOTICE:  CHECK_PASS retry on an old maze version refused
+psql:docs/ops/sql-proposals/mazer-daily-maze-20261220-v3/scratch-test/pg17/check.sql:636: NOTICE:  CHECK_PASS faster try 2 ranks; coins and streak unchanged
+psql:docs/ops/sql-proposals/mazer-daily-maze-20261220-v3/scratch-test/pg17/check.sql:636: NOTICE:  CHECK_PASS day row holds best try 2, finish coins paid once
+psql:docs/ops/sql-proposals/mazer-daily-maze-20261220-v3/scratch-test/pg17/check.sql:636: NOTICE:  CHECK_PASS earned daily coins unchanged by the spend and the better try
+psql:docs/ops/sql-proposals/mazer-daily-maze-20261220-v3/scratch-test/pg17/check.sql:636: NOTICE:  CHECK_PASS try 3 bought, spendable 0
+psql:docs/ops/sql-proposals/mazer-daily-maze-20261220-v3/scratch-test/pg17/check.sql:636: NOTICE:  CHECK_PASS slower try 3 keeps best try 2
+psql:docs/ops/sql-proposals/mazer-daily-maze-20261220-v3/scratch-test/pg17/check.sql:636: NOTICE:  CHECK_PASS retry with 0 spendable refused, nothing written
+psql:docs/ops/sql-proposals/mazer-daily-maze-20261220-v3/scratch-test/pg17/check.sql:636: NOTICE:  CHECK_PASS try 4 bought with ledger coins
+psql:docs/ops/sql-proposals/mazer-daily-maze-20261220-v3/scratch-test/pg17/check.sql:636: NOTICE:  CHECK_PASS rejected try 4 never touches the finished day
+psql:docs/ops/sql-proposals/mazer-daily-maze-20261220-v3/scratch-test/pg17/check.sql:636: NOTICE:  CHECK_PASS a 5th try is refused at the cap even with coins
+psql:docs/ops/sql-proposals/mazer-daily-maze-20261220-v3/scratch-test/pg17/check.sql:636: NOTICE:  CHECK_PASS 3 spend rows (15 coins), 4 try rows
+psql:docs/ops/sql-proposals/mazer-daily-maze-20261220-v3/scratch-test/pg17/check.sql:636: NOTICE:  CHECK_PASS spendable math: 10 + 0 + 10 - 15 = 5
+psql:docs/ops/sql-proposals/mazer-daily-maze-20261220-v3/scratch-test/pg17/check.sql:636: NOTICE:  CHECK_PASS state: day finished at best 30 s, try 4 rejected, 15 spent, 5 spendable, earned total still 10
+psql:docs/ops/sql-proposals/mazer-daily-maze-20261220-v3/scratch-test/pg17/check.sql:636: NOTICE:  CHECK_PASS buying try 3 while try 2 runs ends try 2 as abandoned
+psql:docs/ops/sql-proposals/mazer-daily-maze-20261220-v3/scratch-test/pg17/check.sql:636: NOTICE:  CHECK_PASS a late record for the abandoned try answers its stored outcome
+psql:docs/ops/sql-proposals/mazer-daily-maze-20261220-v3/scratch-test/pg17/check.sql:636: NOTICE:  CHECK_PASS leaderboard self row: tries used 4, ranked
+psql:docs/ops/sql-proposals/mazer-daily-maze-20261220-v3/scratch-test/pg17/check.sql:636: NOTICE:  CHECK_PASS Romeo (best 30 s) ranks above Sierra (40 s)
+psql:docs/ops/sql-proposals/mazer-daily-maze-20261220-v3/scratch-test/pg17/check.sql:636: NOTICE:  CHECK_PASS no coins: refused, no try row
+psql:docs/ops/sql-proposals/mazer-daily-maze-20261220-v3/scratch-test/pg17/check.sql:636: NOTICE:  CHECK_PASS unfinished day: the day row mirrors try 2 with a fresh clock
+psql:docs/ops/sql-proposals/mazer-daily-maze-20261220-v3/scratch-test/pg17/check.sql:636: NOTICE:  CHECK_PASS first finish on try 2 pays 10 once; spendable 5 - 5 + 10 = 10
+DO
+SET
+psql:docs/ops/sql-proposals/mazer-daily-maze-20261220-v3/scratch-test/pg17/check.sql:658: NOTICE:  CHECK_PASS authenticated is limited to start/state/leaderboard
+DO
+RESET
+SET
+psql:docs/ops/sql-proposals/mazer-daily-maze-20261220-v3/scratch-test/pg17/check.sql:670: NOTICE:  CHECK_PASS service_role reads the replay context with the stored outcome
+DO
+RESET
+INSERT 0 2
+INSERT 0 2
+psql:docs/ops/sql-proposals/mazer-daily-maze-20261220-v3/scratch-test/pg17/check.sql:709: NOTICE:  CHECK_PASS gate: a7 finishes
+psql:docs/ops/sql-proposals/mazer-daily-maze-20261220-v3/scratch-test/pg17/check.sql:709: NOTICE:  CHECK_PASS gate: a8 finishes
+psql:docs/ops/sql-proposals/mazer-daily-maze-20261220-v3/scratch-test/pg17/check.sql:709: NOTICE:  CHECK_PASS gate: b9 finishes
+psql:docs/ops/sql-proposals/mazer-daily-maze-20261220-v3/scratch-test/pg17/check.sql:709: NOTICE:  CHECK_PASS gate: ba finishes
+psql:docs/ops/sql-proposals/mazer-daily-maze-20261220-v3/scratch-test/pg17/check.sql:709: NOTICE:  CHECK_PASS gate: young, unconfirmed and 6d23h accounts finish and earn finish coins but are not rank-eligible
+psql:docs/ops/sql-proposals/mazer-daily-maze-20261220-v3/scratch-test/pg17/check.sql:709: NOTICE:  CHECK_PASS gate: an account exactly 7 days old is rank-eligible
+psql:docs/ops/sql-proposals/mazer-daily-maze-20261220-v3/scratch-test/pg17/check.sql:709: NOTICE:  CHECK_PASS gate: only the 7 day account joined the board
+psql:docs/ops/sql-proposals/mazer-daily-maze-20261220-v3/scratch-test/pg17/check.sql:709: NOTICE:  CHECK_PASS gate: the young account sees its own finish with no rank
+psql:docs/ops/sql-proposals/mazer-daily-maze-20261220-v3/scratch-test/pg17/check.sql:709: NOTICE:  CHECK_PASS gate: gated names never appear on the board
+DO
+ROLLBACK
+PASS  check.sql exits 0 (every CHECK_PASS reached, rolled back at the end)
+SECTION check: PASS
