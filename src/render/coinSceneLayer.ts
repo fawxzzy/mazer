@@ -28,6 +28,7 @@ import { MOTION_DURATION_MS, MOTION_REDUCED_MS } from './motionScale';
 import { getTypeScaleStep, resolveTypeFaceStack } from './typeScale';
 import { designTokens, phaserMaterialAliases } from '../theme/tokens';
 import { getLegacyHudArrangement } from '../legacy-runtime/legacyHudArrangement';
+import { getLegacyHudStyle } from '../legacy-runtime/legacyHudStyle';
 import type { LegacyCoinCell } from '../legacy-runtime/legacyCoinPlan';
 import type { ShardBoardLayout } from './shardSceneLayer';
 import type { ShardPoint } from './shardLook';
@@ -357,10 +358,13 @@ export class CoinSceneLayer {
     let alpha = resolveCoinHudAlpha(pill, input.keepClear);
     if (inAir > 0) alpha = Math.max(alpha, KEY_FLY.hudMinAlpha);
     g.setAlpha(alpha);
-    g.fillStyle(COLOR['bg.panel'], COIN_HUD.bodyAlpha);
-    g.fillRoundedRect(pill.left, pill.top, pill.width, pill.height, pill.radius);
-    g.lineStyle(HAIRLINE, COLOR['line.normal'], 1);
-    g.strokeRoundedRect(pill.left + 0.5, pill.top + 0.5, pill.width - 1, pill.height - 1, pill.radius - 0.5);
+    // Borderless (Zac's pick R15 = B, legacyHudStyle.ts): the coin and the count float, no box and no border. `?lab=hudclassic` brings it back.
+    if (!getLegacyHudStyle().borderless) {
+      g.fillStyle(COLOR['bg.panel'], COIN_HUD.bodyAlpha);
+      g.fillRoundedRect(pill.left, pill.top, pill.width, pill.height, pill.radius);
+      g.lineStyle(HAIRLINE, COLOR['line.normal'], 1);
+      g.strokeRoundedRect(pill.left + 0.5, pill.top + 0.5, pill.width - 1, pill.height - 1, pill.radius - 0.5);
+    }
     // Landing pop: the icon swells and a soft ring grows out (the key slot's arrival, in coin gold).
     let popScale = 1;
     let ring: { scale: number; alpha: number } | null = null;
