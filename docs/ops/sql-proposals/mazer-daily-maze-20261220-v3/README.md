@@ -96,7 +96,9 @@ share a rank; fewer moves only list first inside a tie); the server replays the 
 - `mazer.mazer_daily_tries` (one row per try: clock, verdict, `rank_eligible`, `review_flag`; `try_no` 1..4) and
   `mazer.mazer_coin_spends` (the spend ledger, `kind 'daily-retry'`, one row per bought try; the attempts row above is
   the DAY and mirrors the best finished try). Both RLS on, no policy.
-- 11 functions, all `security definer`, `search_path` empty, `lock_timeout 3s` (1s in `mazer_daily_state_v1`):
+- 11 functions. The 6 RPC/record functions are `security definer`, `search_path` empty, `lock_timeout 3s` (1s in
+  `mazer_daily_state_v1`); the 5 owner-only helpers below are plain `sql stable` functions revoked from every role (review
+  2026-12-20, finding 4):
   - owner-only helpers: `mazer_daily_today_v1`, `mazer_daily_public_name_v1`, `mazer_daily_ranked_v1(day)`,
     `mazer_coin_spendable_v1(uuid)` (the spendable balance), `mazer_daily_outcome_v1(uuid, date, int)` (the stored
     outcome of one try, in the record RPC's answer shape).
@@ -296,8 +298,28 @@ Catalog only (no row data, no secrets), read through `sb-query.ps1` as `postgres
 
 `rollback.sql` keeps any table that has rows, so player rows survive. The client adds `coinsTotal` from
 `mazer_daily_state_v1` to its balance (PR 3); after a rollback that function is gone and those coins vanish from the
-balance. Today nothing spends them (PR 3 is not built), so a rollback before PR 3 ships loses nothing. Once PR 3 ships,
-roll back the client first, or keep the functions.
+balance. The paid retry (`mazer_daily_retry_v1`, 5 coins) now spends them, so a rollback after players have bought a retry
+loses those spends (the tables are kept when non-empty, the functions are not): roll back the client first, or keep the
+functions. Two coin balances exist after the apply: S10 `mazer_coin_state_v1`/`sync_v1` ignore daily coins and spends, so
+the client must show `spendable` (from `mazer_daily_state_v1`) before the retry flag goes on (review finding 3). Retry
+checks the spendable balance under the account lock, so a double spend is not possible.
+
+## Independent review 2026-12-20 (pre-push, local head a1a19064): PASS, no P0/P1
+
+Hashes re-derived by the reviewer equal this README's. Open P2/P3 items, none blocks the DB apply:
+
+| # | Finding | Decision |
+|---|---|---|
+| 1 | P2: merge conflict with #905 in `mazer-boards-20261219/SHA256SUMS.txt` | The second of v3 / #905 to merge reruns `make-sums.mjs` and the boards PG17 pair |
+| 2 | P3: submit body `tryNo` is optional (`submit.ts` 79-83, 139); a body without it runs against the current paid try | Accepted risk: the shipped client always sends it (`dailyTrySession.ts`), the only victim of a hand-made request is its own try. Making it required changes the approved Edge bundle hash, so it is a follow-up before the retry flag is switched on |
+| 3 | P3: two coin balances (S10 state ignores daily coins) | Client must show `spendable` before the retry flag goes on (see Rollback note) |
+| 4 | P3: helper functions are not `security definer` | README corrected above |
+| 5 | P3: `rollback.sql` guard does not refuse while the boards functions exist; it drops shared `mazer_coin_spendable_v1` / `mazer_coin_spends` | Roll back the boards package first (order in the `rollback.sql` header); follow-up: add a guard check |
+| 6 | P3: daily name mask reads the empty `mazer_daily_bad_words`, the approved list is `mazer_name_terms` | Follow-up: point the mask at `mazer_name_terms` (two owners for one fact) |
+| 7 | P3: missing day/try row answers HTTP 200 `ok:false 'no-attempt'` (`submit.ts` 180) | Follow-up: 409/422 |
+| 8 | P3: no PG end-to-end case for stale-try / paid try 2 through the real `submit.ts` | Follow-up; mocks and check.sql cover it |
+| 9 | P3: audit row said CLOSED for retry | Reworded to ACCEPTED RISK |
+| 10 | note: Q1 rank gate does not apply to the Coins and Streak boards | Settled owner design (Streak = best-ever streak) |
 
 ## SQL proposal checklist
 
@@ -360,7 +382,7 @@ f. **Q1 default taken, no tap recorded**: see the top of this file; the Picks DB
 | Forged replay (a made-up move list) | CLOSED by design | the Edge Function rebuilds the day's maze from the server salt, checks the fingerprint, replays every move; a mismatch is `rejected` (`submit.ts`, e2e 422 cases) | - |
 | Speed hack (fake client time) | CLOSED by design | only the server clock is ranked (`started_at` to `finished_at`, DB time); `client_ms` is stored, never ranked (check.sql "server clock ranked over the client time") | - |
 | Clock / date games (device date, time zone) | CLOSED by design | the day is the server UTC day (`mazer_daily_today_v1`); a wrong day writes nothing; a finish more than 3 h after the start is `rejected` late | - |
-| Re-submit / retry for a better time | CLOSED by design (the paid retry is built) | one day row per account, a second start never resets the clock; a better time needs a NEW try bought with 5 coins (max 3 paid, spend ledger, per-account lock, request-id idempotent; double-retry race R1/R2); the day ranks the BEST try; `record` is idempotent per try; a stale `tryNo` is answered `409 stale-try` (check.sql, concurrency, `submit.ts`) | - |
+| Re-submit / retry for a better time | ACCEPTED RISK (paid retry built; try 1 has unlimited study time before the 5-coin retry) | one day row per account, a second start never resets the clock; a better time needs a NEW try bought with 5 coins (max 3 paid, spend ledger, per-account lock, request-id idempotent; double-retry race R1/R2); the day ranks the BEST try; `record` is idempotent per try; a stale `tryNo` is answered `409 stale-try` (check.sql, concurrency, `submit.ts`) | - |
 | Calling the record RPC directly | CLOSED by design | `mazer_daily_record_v1` is `service_role` only; clients are denied (check.sql privilege checks) | - |
 | Account spoof (submit as someone else) | CLOSED by design | the account comes from `auth.uid()` / the JWT `getUser`, never the body; a mismatch raises `28000` | - |
 | Fake move count | CLOSED by design | moves are derived by the server replay, not sent as a number | - |
