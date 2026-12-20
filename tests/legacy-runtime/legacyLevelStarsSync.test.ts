@@ -227,6 +227,26 @@ describe('stars sync', () => {
       .toEqual(new Map([[1, rec(2, 5, 4)]]));
   });
 
+  it('never sends a record whose stars break the Balanced rule (the SQL would refuse the whole batch with 22023)', async () => {
+    // 3 stars claimed for 30 moves on par 10 (Balanced says 1): one tampered record must not poison the valid ones.
+    const local = new Map([[2, rec(2, 14, 10)], [4, rec(3, 30, 10)], [6, rec(1, 40, 10)]]);
+    expect(levelStarsAheadOf(local, new Map())).toEqual([
+      { level: 2, stars: 2, bestMoves: 14, par: 10 },
+      { level: 6, stars: 1, bestMoves: 40, par: 10 }
+    ]);
+    const server = fakeServer('u1');
+    const storage = memoryStorage();
+    storage.setItem(levelStarsStorageKey('user:u1'), serializeLevelStarsMap(local));
+    const store = createLevelStarsStore(storage, 'user:u1');
+    const scheduler = fakeScheduler();
+    const sync = createLegacyLevelStarsAccountSync({ userId: 'u1', transport: server.transport, store, scheduler });
+    await sync.sync();
+    expect(server.calls).toHaveLength(1);
+    expect((server.calls[0]!.args.p_levels as { level: number }[]).map((i) => i.level)).toEqual([2, 6]);
+    expect([...server.rows.keys()].sort()).toEqual([2, 6]);
+    expect(scheduler.pending()).toBe(0);
+  });
+
   it('pushes what is ahead, pulls what another device did better, and both sides converge', async () => {
     const server = fakeServer('u1');
     server.rows.set(7, rec(3, 12, 12));

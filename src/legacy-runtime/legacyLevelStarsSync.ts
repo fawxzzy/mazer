@@ -17,6 +17,7 @@ import {
   countLegacyAccountSyncBatch,
   type LegacyAccountSyncTransport
 } from './legacyAccountSyncTransport';
+import { rateLevelRun } from './legacyLevelStars';
 import {
   isLevelStarRecordBetter,
   isLevelStarsLevel,
@@ -40,12 +41,16 @@ export interface LevelStarsWireItem {
   readonly par: number;
 }
 
-/** Pure: the levels in `local` that are better than what the account is known to hold, as wire items (level order). */
+/**
+ * Pure: the levels in `local` that are better than what the account is known to hold, as wire items (level order).
+ * A stored record whose stars do not match the Balanced rule for (bestMoves, par) is never sent: the SQL refuses the WHOLE call
+ * with 22023 for one such item, so a single tampered or stale-rule record would otherwise stop the sync for every level.
+ */
 export const levelStarsAheadOf = (
   local: ReadonlyMap<number, LevelStarRecord>,
   remote: ReadonlyMap<number, LevelStarRecord>
 ): LevelStarsWireItem[] => [...local.entries()]
-  .filter(([level, record]) => isLevelStarRecordBetter(record, remote.get(level)))
+  .filter(([level, record]) => rateLevelRun(record.bestMoves, record.par) === record.stars && isLevelStarRecordBetter(record, remote.get(level)))
   .sort(([a], [b]) => a - b)
   .map(([level, r]) => ({ level, stars: r.stars, bestMoves: r.bestMoves, par: r.par }));
 
