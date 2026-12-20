@@ -13,6 +13,7 @@ import {
   resolveLegacyLeaderboardBoard,
   type LegacyLeaderboardBoardId
 } from './legacyLeaderboardBoards';
+import { buildDailyBoardRpcArgs, parseLegacyLeaderboardDailyAnswer } from './legacyLeaderboardDaily';
 import {
   compareLegacyProgressionOrdinals,
   resolveLegacyProgressionOrdinal,
@@ -199,11 +200,16 @@ export const fetchLegacyLeaderboardBoard = async (
   if (rpc === null) {
     return { entries: [], error: resolveLegacyLeaderboardUnavailableMessage(), selfRank: null };
   }
-  const { data, error } = await client.rpc(rpc, { p_limit: LEGACY_LEADERBOARD_BOARD_LIMIT });
+  // The Daily board is asked for one UTC day (a different function and answer shape, legacyLeaderboardDaily.ts).
+  const isDaily = board === 'daily';
+  const { data, error } = await client.rpc(
+    rpc,
+    isDaily ? buildDailyBoardRpcArgs(Date.now()) : { p_limit: LEGACY_LEADERBOARD_BOARD_LIMIT }
+  );
   if (error) {
     return { entries: [], error: resolveLegacyLeaderboardFriendlyError(error.message), selfRank: null };
   }
-  return { error: null, ...parseLegacyLeaderboardBoardAnswer(data) };
+  return { error: null, ...(isDaily ? parseLegacyLeaderboardDailyAnswer(data) : parseLegacyLeaderboardBoardAnswer(data)) };
 };
 
 export const fetchLegacyLeaderboardSelfRank = async (

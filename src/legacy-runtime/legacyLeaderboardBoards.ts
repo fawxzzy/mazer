@@ -1,4 +1,4 @@
-// Leaderboard boards lab: Level | Streak | Coins tabs on the leaderboard sheet (build default OFF: players see no change).
+// Leaderboard boards lab: Level | Streak | Coins | Daily tabs on the leaderboard sheet (build default OFF: players see no change).
 //
 // Zac's picks 2026-12-18/19: the boards are TABS on the one leaderboard sheet (pick B, layout C underline tabs), the
 // sheet ALWAYS opens on the first tab (Level), the streak board ranks the BEST-EVER streak, the coins board ranks
@@ -15,6 +15,7 @@
 //
 // Pure: no Phaser, no DOM globals, no network. Every storage access is inside try/catch.
 import type { LegacyLeaderboardEntry, LegacyLeaderboardSelfRank } from './legacyLeaderboard';
+import { DAILY_BOARD_RPC, formatDailyBoardTime } from './legacyLeaderboardDaily';
 import {
   compareLegacyProgressionOrdinals,
   resolveLegacyProgressionOrdinal
@@ -99,7 +100,7 @@ export const resolveBoardsLabStateFromWindow = (): BoardsLabState => {
 /* Boards                                                              */
 /* ------------------------------------------------------------------ */
 
-export type LegacyLeaderboardBoardId = 'level' | 'streak' | 'coins';
+export type LegacyLeaderboardBoardId = 'level' | 'streak' | 'coins' | 'daily';
 
 export interface LegacyLeaderboardBoardDef {
   readonly id: LegacyLeaderboardBoardId;
@@ -115,12 +116,15 @@ export interface LegacyLeaderboardBoardDef {
   readonly rpc: string | null;
   /** The empty board's one line (null = the live board's own copy). */
   readonly emptyBody: string | null;
+  /** How the value paints (null = grouped decimals). The Daily board shows a time (`0:21.437`), not a count. */
+  readonly formatValue: ((valueText: string) => string) | null;
 }
 
 export const LEGACY_LEADERBOARD_BOARDS: readonly LegacyLeaderboardBoardDef[] = Object.freeze([
-  { caption: 'Highest level reached', column: 'LEVEL', emptyBody: null, id: 'level', label: 'Level', rpc: null, speak: (v: string) => `level ${v}` },
-  { caption: 'Longest play streak (days)', column: 'DAYS', emptyBody: 'Play a maze today to start your streak.', id: 'streak', label: 'Streak', rpc: 'mazer_leaderboard_streak_v1', speak: (v: string) => `${v} ${v === '1' ? 'day' : 'days'}` },
-  { caption: 'Coins collected, all time', column: 'COINS', emptyBody: 'Collect a coin in a maze to get on the board.', id: 'coins', label: 'Coins', rpc: 'mazer_leaderboard_coins_v1', speak: (v: string) => `${v} ${v === '1' ? 'coin' : 'coins'}` }
+  { caption: 'Highest level reached', column: 'LEVEL', emptyBody: null, formatValue: null, id: 'level', label: 'Level', rpc: null, speak: (v: string) => `level ${v}` },
+  { caption: 'Longest play streak (days)', column: 'DAYS', emptyBody: 'Play a maze today to start your streak.', formatValue: null, id: 'streak', label: 'Streak', rpc: 'mazer_leaderboard_streak_v1', speak: (v: string) => `${v} ${v === '1' ? 'day' : 'days'}` },
+  { caption: 'Coins collected, all time', column: 'COINS', emptyBody: 'Collect a coin in a maze to get on the board.', formatValue: null, id: 'coins', label: 'Coins', rpc: 'mazer_leaderboard_coins_v1', speak: (v: string) => `${v} ${v === '1' ? 'coin' : 'coins'}` },
+  { caption: "Today's fastest times", column: 'TIME', emptyBody: "Be the first to finish today's maze.", formatValue: formatDailyBoardTime, id: 'daily', label: 'Daily', rpc: DAILY_BOARD_RPC, speak: (v: string) => `finished in ${v}` }
 ]);
 
 /** The sheet ALWAYS opens on this tab (no tab memory, Zac 2026-12-19). */
@@ -206,6 +210,16 @@ export const reValueLegacyLeaderboardFixture = (
   answer: LegacyLeaderboardBoardAnswer
 ): LegacyLeaderboardBoardAnswer => {
   if (board === 'level') return answer;
+  if (board === 'daily') {
+    // A believable spread of times (whole ms), strictly rising down the board.
+    const timeAt = (position: string): string => String(21_437 + (Number(position) * 1_913));
+    return {
+      entries: answer.entries.map((entry) => ({ ...entry, playerLevel: timeAt(entry.rank) })),
+      selfRank: answer.selfRank === null || answer.selfRank.rank === null
+        ? answer.selfRank
+        : { ...answer.selfRank, playerLevel: timeAt(answer.selfRank.rank) }
+    };
+  }
   const valueAt = (position: string): string => {
     const n = Number(position);
     return String(board === 'streak' ? Math.max(1, 120 - n) : Math.max(1, 12_480 - (n * 211)));

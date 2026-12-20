@@ -192,7 +192,7 @@ import { drawGuideHelpGlyph } from '../render/guideHelpGlyph';
 import { UPDATE_READY_ACCENT, paintUpdateReadyRefreshGlyph } from '../render/updateReadyArt';
 import { MAIL_ACCENT, paintMailEnvelopeGlyph } from '../render/mailArt'; // MAIL HOOK
 import { drawGuideSoundGlyph } from '../render/guideSoundGlyph';
-import { paintGuideGlossarySheet, resetGuideGlossarySelection } from '../legacy-runtime/legacyGuideGlossaryPainter';
+import { paintGuideGlossarySheet, resetGuideGlossarySelection, stepGuideGlossaryBack } from '../legacy-runtime/legacyGuideGlossaryPainter';
 import {
   armLegacyFirstTimeGuideAllTips,
   isLegacyFirstTimeGuideAllTipsAvailable,
@@ -420,6 +420,7 @@ import { createLegacyFeedbackLauncher } from '../legacy-runtime/legacyFeedbackLa
 import { createLegacyHelpLauncher } from '../legacy-runtime/legacyHelpLauncher';
 import { createLegacyAgeGateController } from '../legacy-runtime/legacyAgeGateController';
 import { createMenuMailHook } from '../legacy-runtime/legacyMailHook'; // MAIL HOOK
+import type { LegacyDomSheetShellHooks } from '../legacy-runtime/legacyDomSheetShell'; // MAIL HOOK
 import {
   mazerUpdateReady,
   resolveMenuUpdateReadyShown,
@@ -2138,6 +2139,8 @@ export class MenuScene extends Phaser.Scene {
     getScope: () => (this.authSnapshot.status === 'authenticated' ? this.authSnapshot.userId : null),
     getSyncGate: () => ({ preview: this.levelPreviewLevel !== null, snapshot: this.authSnapshot }), // MAZER-DATA-013 account sync
     isDarkTheme: () => this.darkModeEnabled,
+    // Shared sheet shell (Zac 2026-12-20): Mail hangs from the header Menu button like Help and its back arrow reopens the Menu dropdown.
+    getShell: () => (this.mode === 'menu' ? this.resolveLegacyMailSheetShell() : undefined),
     onChanged: () => {
       this.uiDirty = true;
       // onChanged also fires while Mail stays closed (unread flips, async catalog refresh): only a real close counts.
@@ -8515,7 +8518,7 @@ export class MenuScene extends Phaser.Scene {
 
     // A locked end star (H8 shards not all taken) is a plain tile: standing on it does not finish the level.
     if (nextStep.reachedGoal && this.shards?.goalLocked !== true) {
-      // Browser-tab tutorial lab (default off): the star hands over to Install; no cycle record, no next maze.
+      // Browser-tab tutorial (default on): the star hands over to Install; no cycle record, no next maze.
       if (holdBrowserTutorialAtGoal()) {
         this.boardDynamicDirty = true;
         this.playLegacySoundEffect('goal');
@@ -12703,7 +12706,7 @@ export class MenuScene extends Phaser.Scene {
       context,
       height: this.layout.height,
       safeArea: readMazerViewportGeometry().safeArea,
-      levelPreview: context === 'pause' && this.levelPreviewLevel !== null
+      levelPreview: context === 'pause' && this.levelPreviewLevel !== null && !isBrowserTutorialActive()
         ? {
           checkpoints: LEGACY_LEVEL_PREVIEW_CHECKPOINTS,
           level: Number(this.progressionState.tracks.player.level),
@@ -12762,6 +12765,17 @@ export class MenuScene extends Phaser.Scene {
   private backFromLegacyMenuSheet(): void {
     this.closeOverlay();
     this.reopenLegacyMenuDropdownAfterSheet();
+  }
+
+  // Mail's shared sheet shell hooks (same frame and back path as Help's, openLegacyHelp).
+  private resolveLegacyMailSheetShell(): LegacyDomSheetShellHooks {
+    return {
+      accent: themeIconColor(MENU_DROPDOWN_ACCENT),
+      onBack: () => this.reopenLegacyMenuDropdownAfterSheet(),
+      readHeaderControl: () => this.resolveLegacyLeaderboardHeaderControl(),
+      readSafeArea: () => readMazerViewportGeometry().safeArea,
+      readViewport: () => ({ height: this.layout.height, width: this.layout.width })
+    };
   }
 
   // The sheet shell's back path (Settings, Guide, Help): once the sheet is gone and nothing else is open, the Menu dropdown
@@ -13384,6 +13398,19 @@ export class MenuScene extends Phaser.Scene {
       case 'hazard-hunter':
       case 'hazard-shard': return resolveGuideHazardAccent(glyph);
     }
+  }
+
+  /**
+   * The Guide's one back step (header arrow, `Back`/`Got it` footer, Escape, scrim): a detail view returns to the topic list, and
+   * back from the list closes the sheet (design batch A part 2).
+   */
+  private backFromLegacyGuideSheet(): void {
+    if (stepGuideGlossaryBack() === 'to-list') {
+      this.resetLegacyOverlayScrollState();
+      this.uiDirty = true;
+      return;
+    }
+    this.closeLegacyGuideSheet();
   }
 
   private closeLegacyGuideSheet(): void {
@@ -15842,6 +15869,7 @@ export class MenuScene extends Phaser.Scene {
     const previousOverlay = this.overlay;
     this.orientationFlipOriginLandscape = null;
     this.settingsGuideOpen = false;
+    resetGuideGlossarySelection();
     this.accountDeletePhase = null;
     this.guideOpenedFromMenu = false;
     this.overlayGuideBounds = null;
@@ -15907,6 +15935,7 @@ export class MenuScene extends Phaser.Scene {
     }
     this.orientationFlipOriginLandscape = null;
     this.settingsGuideOpen = false;
+    resetGuideGlossarySelection();
     this.accountDeletePhase = null;
     this.guideOpenedFromMenu = false;
     this.overlayGuideBounds = null;
@@ -16859,7 +16888,7 @@ export class MenuScene extends Phaser.Scene {
     }
     // The Guide sits on top of its Settings sheet: back returns to Settings first.
     if (this.settingsGuideOpen && (this.overlay === 'options' || this.overlay === 'pause')) {
-      this.closeLegacyGuideSheet();
+      this.backFromLegacyGuideSheet();
       return;
     }
     // In a paused run, back (Esc, scrim, browser back) resumes from the dropdown AND from the Settings sheet, like the

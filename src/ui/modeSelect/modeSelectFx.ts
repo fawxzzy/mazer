@@ -111,8 +111,11 @@ export const startModeSelectFx = (layer: HTMLElement, starfield: ModeSelectStarf
     for (const chip of [...chips.keys()]) {
       if (!chip.isConnected) chips.delete(chip);
     }
+    // Only a lone chip (Endless: Level) is drawn in the glyph look; a row of several (the Daily card: size, streak, countdown)
+    // keeps the plain pills so the chips of one row never mix two looks.
+    const lone = chipsHost.querySelectorAll('.mms-chip').length === 1;
     for (const chip of chipsHost.querySelectorAll<HTMLElement>('.mms-chip')) {
-      if (chips.has(chip)) continue;
+      if (chips.has(chip) || !lone) continue;
       const word = (chip.textContent ?? '').trim().toUpperCase();
       if (!word || !isLegacyGlyphWordRenderable(word)) continue;
       const canvas = doc.createElement('canvas');

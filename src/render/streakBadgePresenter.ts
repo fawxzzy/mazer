@@ -16,6 +16,7 @@
  */
 import type { LegacyAccountSyncGateInput } from '../legacy-runtime/legacyAccountSync';
 import { resolveLegacyStreakAccountSync } from '../legacy-runtime/legacyAccountSync';
+import { registerAccountStreakDay } from '../legacy-runtime/legacyAccountStreakDay';
 import {
   STREAK_CLAIM_COINS,
   resolveStreakBadgeSlot,
@@ -28,6 +29,9 @@ import type { StreakBadgeHandle, StreakBadgeProps } from '../ui/streak/streakBad
 
 /** Who is playing, for the live source (the same gate input every account sync uses). */
 export type StreakBadgeAccountInput = Pick<LegacyAccountSyncGateInput, 'snapshot' | 'preview'>;
+
+/** Why a live badge is not shown (see `hiddenReason`). */
+export type StreakBadgeHiddenReason = 'no-account' | 'no-answer' | `stopped:${string}`;
 
 export interface StreakBadgeFrameInput {
   readonly header: StreakBadgeHeaderInput;
@@ -70,6 +74,8 @@ export class StreakBadgePresenter {
   private accountStatus: string | null = null;
   private accountUserId: string | null = null;
   private accountPreview = false;
+  /** Hands the badge's own number to the Daily screens (one streak, no second counter). */
+  private readonly unregisterStreakDay: () => void;
 
   constructor(private readonly lab: Pick<StreakLabState, 'day' | 'claimReady'> & { readonly mode?: StreakLabState['mode'] }, options: StreakBadgePresenterOptions = {}) {
     this.loadBadge = options.loadBadge ?? (() => import('../ui/streak/streakBadge'));
@@ -78,6 +84,7 @@ export class StreakBadgePresenter {
     // Old callers passed only the sample; no mode = sample, so a missing mode can never reach the server.
     this.live = lab.mode === 'live';
     this.sampleClaimReady = this.live ? false : lab.claimReady;
+    this.unregisterStreakDay = registerAccountStreakDay(() => this.view()?.day ?? null);
   }
 
   /**
@@ -183,11 +190,25 @@ export class StreakBadgePresenter {
     };
   }
 
+  /**
+   * Why the badge has nothing to show (live only; null = there is a view). One call answers "why do I not see my streak":
+   * `no-account` (guest / no session), `stopped:<reason>` (sync gave up, e.g. unavailable when the SQL is missing), or
+   * `no-answer` (signed in, the server has not answered yet). An answer of 0 / 0 is NOT a reason: it shows the day-0 badge.
+   */
+  hiddenReason(): StreakBadgeHiddenReason | null {
+    if (!this.live) return null;
+    const sync = this.sync;
+    if (!sync) return 'no-account';
+    if (sync.stoppedBy !== null) return `stopped:${sync.stoppedBy}`;
+    return sync.state ? null : 'no-answer';
+  }
+
   describe(): {
     readonly mode: 'live' | 'sample';
     readonly day: number | null;
     readonly claimReady: boolean;
     readonly claims: number;
+    readonly hiddenReason: StreakBadgeHiddenReason | null;
     readonly shown: boolean;
     readonly lastClaim: StreakClaimOutcome | null;
   } {
@@ -196,6 +217,7 @@ export class StreakBadgePresenter {
       claimReady: view?.claimReady ?? false,
       claims: this.claims,
       day: view?.day ?? null,
+      hiddenReason: this.hiddenReason(),
       lastClaim: this.lastClaim,
       mode: this.live ? 'live' : 'sample',
       shown: this.shown
@@ -204,6 +226,7 @@ export class StreakBadgePresenter {
 
   destroy(): void {
     this.destroyed = true;
+    this.unregisterStreakDay();
     this.badge?.destroy();
     this.badge = null;
   }

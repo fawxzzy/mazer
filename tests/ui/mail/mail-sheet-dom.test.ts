@@ -4,7 +4,7 @@ import { readMailCleared, resetMailClearedMemory } from '../../../src/ui/mail/ma
 import { readMailSeen, resetMailSeenMemory } from '../../../src/ui/mail/mailSeenStorage';
 import { MAIL_COPY } from '../../../src/ui/mail/mailCopy';
 import type { MailUpdateEntry } from '../../../src/ui/mail/mailTypes';
-import { mountMailSheet, type MailMountHandle } from '../../../src/ui/mail/mailMount';
+import { mountMailSheet, MAIL_SHEET_BACK_LABEL, type MailCloseReason, type MailMountHandle } from '../../../src/ui/mail/mailMount';
 import { FEEDBACK_SCRIM_CLASS } from '../../../src/ui/feedback/feedbackKeyIsolation';
 
 /**
@@ -19,6 +19,7 @@ class FakeDoc {
   body!: FakeElement;
   activeElement: FakeElement | null = null;
   createElement(tag: string): FakeElement { const node = new FakeElement(tag.toUpperCase()); node.doc = this; return node; }
+  createElementNS(_ns: string, tag: string): FakeElement { return this.createElement(tag); }
 }
 class FakeElement {
   doc!: FakeDoc;
@@ -26,7 +27,9 @@ class FakeElement {
   children: FakeElement[] = [];
   readonly dataset: Record<string, string> = {};
   readonly listeners = new Map<string, Listener[]>();
-  readonly style = { setProperty: (_name: string, _value: string): void => {} };
+  readonly style = { setProperty: (name: string, value: string): void => { this.styleVars.set(name, value); } };
+  readonly styleVars = new Map<string, string>();
+  readonly classList = { add: (name: string): void => { this.className = `${this.className} ${name}`.trim(); } };
   className = '';
   disabled = false;
   hidden = false;
@@ -46,6 +49,7 @@ class FakeElement {
     if (this.doc.activeElement !== null && node.contains(this.doc.activeElement)) this.doc.activeElement = this.doc.body;
     node.parentElement = null;
   }
+  prepend(...nodes: FakeElement[]): void { for (const node of nodes) node.parentElement = this; this.children = [...nodes, ...this.children]; }
   append(...nodes: FakeElement[]): void { for (const node of nodes) { node.parentElement = this; this.children.push(node); } }
   replaceChildren(...nodes: FakeElement[]): void { const old = this.children; this.children = []; old.forEach((node) => this.detach(node)); this.append(...nodes); }
   remove(): void { const parent = this.parentElement; if (parent === null) return; parent.children = parent.children.filter((c) => c !== this); this.detach(this); }
@@ -73,15 +77,17 @@ const flush = async (): Promise<void> => { for (let i = 0; i < 8; i += 1) await 
 let doc: FakeDoc;
 let handle: MailMountHandle | null;
 let closes: number;
+let reasons: MailCloseReason[];
 let seenChanges: number;
 let scope: string | null;
 const el = (h: MailMountHandle): FakeElement => h.sheet.root as unknown as FakeElement;
 const scrimOf = (h: MailMountHandle): FakeElement => h.scrim as unknown as FakeElement;
 const active = (): FakeElement | null => doc.activeElement;
 
-const open = async (showHelpList = false): Promise<MailMountHandle> => {
+const SHELL = { accent: 0x62d9d0, resolveCssVars: (): Record<string, string> => ({ '--mazer-sheet-exit-size': '44px', '--mazer-sheet-top': '72px' }) };
+const open = async (showHelpList = false, shell?: typeof SHELL): Promise<MailMountHandle> => {
   const source = createMailSource({ getScope: () => scope, loadCatalog: async () => CATALOG });
-  handle = mountMailSheet({ doc: doc as unknown as Document, host: doc.body as unknown as HTMLElement, onClose: () => { closes += 1; }, onSeenChanged: () => { seenChanges += 1; }, showHelpList, source });
+  handle = mountMailSheet({ doc: doc as unknown as Document, host: doc.body as unknown as HTMLElement, onClose: (reason) => { closes += 1; reasons.push(reason); }, onSeenChanged: () => { seenChanges += 1; }, shell, showHelpList, source });
   await handle.sheet.ready();
   return handle;
 };
@@ -97,6 +103,7 @@ beforeEach(() => {
   vi.stubGlobal('HTMLElement', FakeElement);
   handle = null;
   closes = 0;
+  reasons = [];
   seenChanges = 0;
   scope = null;
 });
@@ -191,6 +198,62 @@ describe('mail sheet DOM: focus and Escape', () => {
     expect(insideSheet(h)).toBe(true);
     h.close();
     expect(active()).toBe(before);
+  });
+});
+
+describe('mail sheet DOM: the shared sheet shell (Zac 2026-12-20, match the other dropdown menus)', () => {
+  it('on the shell: centred title only (no kicker), no Close, a back arrow, the shell scrim class and frame variables', async () => {
+    const h = await open(false, SHELL);
+    expect(scrimOf(h).classNames).toContain('mazer-mail-scrim--shell');
+    expect(scrimOf(h).styleVars.get('--mazer-sheet-top')).toBe('72px');
+    expect(el(h).byClass('mazer-mail__kicker')).toHaveLength(0);
+    expect(el(h).byClass('mazer-mail__close')).toHaveLength(0);
+    expect(el(h).byClass('mazer-mail__foot')).toHaveLength(0);
+    const back = el(h).one('mazer-mail__sheet-back');
+    expect(back.getAttribute('aria-label')).toBe(MAIL_SHEET_BACK_LABEL);
+    expect(MAIL_SHEET_BACK_LABEL).toBe('Back to menu');
+    // The arrow is the first control in the dialog, so Tab reaches it first; the title is the only heading in the header.
+    expect(el(h).children[0]).toBe(back);
+    expect(el(h).one('mazer-mail__title').textContent).toBe(MAIL_COPY.inboxTitle);
+  });
+
+  it('the arrow, Escape and the backdrop all close with reason back; a tap inside the sheet does not', async () => {
+    const first = await open(false, SHELL);
+    scrimOf(first).dispatch('click', { target: el(first) });
+    expect(closes).toBe(0);
+    el(first).one('mazer-mail__sheet-back').click();
+    expect(reasons).toEqual(['back']);
+    const second = await open(false, SHELL);
+    key(second, 'Escape');
+    expect(reasons).toEqual(['back', 'back']);
+    const third = await open(false, SHELL);
+    scrimOf(third).dispatch('click', { target: scrimOf(third) });
+    expect(reasons).toEqual(['back', 'back', 'back']);
+  });
+
+  it('closes once: the arrow after Escape does nothing more', async () => {
+    const h = await open(false, SHELL);
+    const back = el(h).one('mazer-mail__sheet-back');
+    key(h, 'Escape');
+    back.click();
+    expect(closes).toBe(1);
+  });
+
+  it('off the shell (tests) the centred modal keeps its Close in a foot and reports a plain close', async () => {
+    const h = await open();
+    expect(scrimOf(h).classNames).not.toContain('mazer-mail-scrim--shell');
+    expect(el(h).byClass('mazer-mail__sheet-back')).toHaveLength(0);
+    el(h).one('mazer-mail__foot').children[0]!.click();
+    expect(reasons).toEqual(['close']);
+  });
+
+  it('the in-sheet Back (update card to inbox) stays inside the sheet and never leaves to the menu', async () => {
+    const h = await open(false, SHELL);
+    el(h).byClass('mazer-mail__item')[0]!.click();
+    expect(h.sheet.getView()).toBe('update');
+    el(h).one('mazer-mail__back').click();
+    expect(h.sheet.getView()).toBe('inbox');
+    expect(closes).toBe(0);
   });
 });
 

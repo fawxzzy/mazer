@@ -175,6 +175,7 @@ The lane branches that added `legacyAuthScreenView.ts`, `legacyLeaderboardView.t
 | `src/legacy-runtime/legacyLeaderboardView.ts` | `You are at position {}, {}.` | raw-static | Pinned self row accessibility label (not painted); the value is spoken per board (`level 12`, `5 days`, `40 coins`, boards lab 2026-12-19); fold into the message module later |
 | `src/legacy-runtime/legacyLeaderboardBoards.ts` | `Play a maze today to start your streak.` | raw-static | Boards lab (default off) Streak board empty state body; rendered by the MenuScene leaderboard sheet; fold into the message module later |
 | `src/legacy-runtime/legacyLeaderboardBoards.ts` | `Collect a coin in a maze to get on the board.` | raw-static | Boards lab (default off) Coins board empty state body; rendered by the MenuScene leaderboard sheet; fold into the message module later |
+| `src/legacy-runtime/legacyLeaderboardBoards.ts` | `Be the first to finish today's maze.` | raw-static | Boards lab (default off) Daily board empty state body; rendered by the MenuScene leaderboard sheet; fold into the message module later |
 | `src/legacy-runtime/legacyLeaderboardView.ts` | `Something went wrong on our side. Try again in a moment.` | raw-static | Leaderboard failure state body (generic); rendered by the MenuScene leaderboard sheet (2026-11-06 redesign); fold into the message module later |
 | `src/legacy-runtime/legacyLeaderboardView.ts` | `Loading the leaderboard…` | raw-static | Leaderboard loading status line; rendered by the MenuScene leaderboard sheet (2026-11-06 redesign); fold into the message module later |
 | `src/legacy-runtime/legacyLeaderboardView.ts` | `It isn’t available yet. Check back soon.` | raw-static | Leaderboard not-set-up state body; rendered by the MenuScene leaderboard sheet (2026-11-06 redesign); fold into the message module later |
@@ -441,7 +442,7 @@ The Mail sheet (`src/ui/mail/`, opened by the Menu's Mail row and the envelope o
 | `src/ui/mail/mailCopy.ts` | `Cleared from this device.` | static | Mail sheet copy key `clearedAll` (MAZER-MSG-003) |
 | `src/ui/mail/mailCopy.ts` | `Mail could not load just now. Close it and open it again in a moment.` | static | Mail sheet copy key `loadFailed` (MAZER-MSG-003) |
 
-### 4h. Browser-tab tutorial card (`?lab=tutorial`, build default off, 2026-12-18)
+### 4h. Browser-tab tutorial card (build default ON since 2026-12-20; `?lab=off` turns it off, `?lab=tutorial` replays it)
 
 The card shown after the demo maze in a browser tab, right before the Install gate (`TUTORIAL_CARD_COPY` in `src/legacy-runtime/legacyBrowserTutorialLab.ts`). Static pre-game copy like the gate's own, not a status event.
 

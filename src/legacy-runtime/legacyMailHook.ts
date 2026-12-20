@@ -9,11 +9,12 @@
  */
 import { isMailUnreadVisible } from '../ui/mail/mailInbox';
 import { createMailSource, loadBundledUpdateCatalog, type MailSource } from '../ui/mail/mailSource';
-import type { MailMountHandle, MailMountOptions } from '../ui/mail/mailMount';
+import type { MailCloseReason, MailMountHandle, MailMountOptions } from '../ui/mail/mailMount';
 import type { MailUpdateEntry } from '../ui/mail/mailTypes';
 import { markUpdatePulsed, pendingPulseEntry } from '../ui/mail/mailUnread';
 import { resolveLegacyMailAccountSync } from './legacyAccountSync';
 import type { LegacyAuthSessionSnapshot } from './legacyAuth';
+import { resolveLegacyDomSheetShellMount, type LegacyDomSheetShellHooks } from './legacyDomSheetShell';
 import type { LegacyMailAccountSync } from './legacyMailSync';
 
 export interface MenuMailHookDeps {
@@ -29,6 +30,13 @@ export interface MenuMailHookDeps {
   /** Test seam: replaces the gate + sync lookup (asked with the current Mail scope). */
   resolveSync?: (scope: string | null) => LegacyMailAccountSync | null;
   isDarkTheme?: () => boolean;
+  /**
+   * The shared sheet shell (main menu, Zac 2026-12-20 "match the other dropdown menus"), asked each time Mail opens: the
+   * card hangs from the header Menu button's frame and a back arrow replaces Close. `onBack` runs after the sheet is gone
+   * when it closed by the back path (arrow, Escape, backdrop), so the scene can reopen the Menu dropdown. Absent or
+   * undefined = the centred modal with Close.
+   */
+  getShell?: () => LegacyDomSheetShellHooks | undefined;
   prefersReducedMotion?: () => boolean;
   /** Test seam: replaces the catalog dynamic import. */
   loadCatalog?: () => Promise<readonly MailUpdateEntry[]>;
@@ -128,25 +136,33 @@ export const createMenuMailHook = (deps: MenuMailHookDeps): MenuMailHook => {
 
   const loadMount = deps.loadMount ?? (() => import('../ui/mail/mailMount'));
 
-  const finish = (): void => {
+  const finish = (reason: MailCloseReason = 'close', onBack?: () => void): void => {
     if (!open) return;
     open = false;
     handle = null;
     if (!destroyed) {
       void recompute();
       deps.onChanged();
+      if (reason === 'back') onBack?.();
     }
   };
 
   const mount = async (): Promise<void> => {
     open = true;
     deps.onChanged();
+    let shell: LegacyDomSheetShellHooks | undefined;
+    try {
+      shell = deps.getShell?.();
+    } catch {
+      shell = undefined;
+    }
     try {
       const { mountMailSheet } = await loadMount();
       if (!open || destroyed) return;
       handle = mountMailSheet({
-        onClose: finish,
+        onClose: (reason) => finish(reason, shell?.onBack),
         onSeenChanged: () => { void recompute(); },
+        shell: shell === undefined ? undefined : resolveLegacyDomSheetShellMount(shell),
         source,
         theme: deps.isDarkTheme?.() === true ? 'dark' : 'default'
       });

@@ -2,23 +2,32 @@ import '../dom/primitives.css';
 import './dailyScreen.css';
 import { writeDailyLabStored, type DailyLabStorage, type DailyLabView } from '../../legacy-runtime/legacyDailyLab';
 import { createMazerButton } from '../dom';
-import { buildDailyLabModel, DAILY_LAB_DEFAULT_STREAK } from './dailyLabModel';
-import { createDailyScreen, type DailyScreenAction } from './dailyScreen';
+import { readAccountStreakDay } from '../../legacy-runtime/legacyAccountStreakDay';
+import type { ShareSheetHandle, ShareSheetOptions } from '../shareCard/shareCardSheet';
+import type { ShareCardModel } from '../shareCard/shareCardModel';
+import { buildDailyLabModel } from './dailyLabModel';
+import { buildDailyShareCard } from './dailyShareCard';
+import { createDailyScreen, type DailyScreenAction, type DailyScreenModel } from './dailyScreen';
 
 /**
- * The daily maze screen inside the real game (MAZER-CHAL-001 PR 3, look A "Card"), LAB ONLY: loaded on demand by
- * src/legacy-runtime/legacyDailyLabHost.ts when the daily lab switch is on. One fixed layer over the menu / mode
- * selector. Sample data (the server is not live); the lab bar under the screen switches the state and the streak, so
- * the installed app (which cannot take a URL) can show every case of the Place ring. Keys stop at the layer.
+ * The daily RESULTS screen inside the real game (MAZER-CHAL-001 PR 3, look A "Card"), LAB ONLY: loaded on demand by
+ * src/legacy-runtime/legacyDailyLabHost.ts when the daily lab switch is on, straight from the Daily card's tap (D3-A: no
+ * middle start screen). One fixed layer over the menu / mode selector. Sample data (the server is not live); the lab bar
+ * under the screen switches the sample place, so the installed app (which cannot take a URL) can show both cases of the
+ * Place ring. The streak is the menu badge's own account streak (D1-A). Tapping the picture opens the ONE shared share
+ * sheet (D4-A). Keys stop at the layer.
  */
 export const DAILY_LAB_LAYER_CLASS = 'mazer-daily-lab';
-const VIEW_LABELS: Readonly<Record<DailyLabView, string>> = { out: '412th', start: 'Start', top: '7th' };
+const VIEW_LABELS: Readonly<Record<DailyLabView, string>> = { out: '412th', top: '7th' };
 
 export interface DailyLabMountOptions {
   readonly doc?: Document;
   readonly host?: HTMLElement;
   readonly view: DailyLabView;
-  readonly streak: number | null;
+  /** The account streak the menu badge shows, or null. Default: the badge's own reader (legacyAccountStreakDay.ts). */
+  readonly readStreak?: () => number | null;
+  /** Test seam: the shared share sheet's chunk. */
+  readonly loadShareSheet?: () => Promise<{ mountShareSheet: (model: ShareCardModel, options?: ShareSheetOptions) => ShareSheetHandle }>;
   readonly storage?: DailyLabStorage | null;
   readonly now?: () => number;
   /** Back / Done / Escape. */
@@ -37,7 +46,10 @@ export const mountDailyLab = (options: DailyLabMountOptions): DailyLabMountHandl
   const doc = options.doc ?? document;
   const host = options.host ?? doc.body;
   const now = options.now ?? (() => Date.now());
-  const state = { streak: options.streak ?? DAILY_LAB_DEFAULT_STREAK, view: options.view };
+  const readStreak = options.readStreak ?? readAccountStreakDay;
+  const state = { view: options.view };
+  let sheet: ShareSheetHandle | null = null;
+  let opening = false;
   const layer = doc.createElement('div');
   layer.className = DAILY_LAB_LAYER_CLASS;
   layer.setAttribute('role', 'dialog');
@@ -48,6 +60,7 @@ export const mountDailyLab = (options: DailyLabMountOptions): DailyLabMountHandl
   const close = (): void => {
     if (closed) return;
     closed = true;
+    sheet?.close();
     layer.remove();
   };
   const finish = (): void => {
@@ -55,13 +68,24 @@ export const mountDailyLab = (options: DailyLabMountOptions): DailyLabMountHandl
     options.onClose();
   };
 
-  const share = (text: string): void => {
-    const nav = doc.defaultView?.navigator;
-    if (nav && typeof nav.share === 'function') {
-      void nav.share({ text }).catch(() => undefined);
-    } else {
-      void nav?.clipboard?.writeText(text).catch(() => undefined);
-    }
+  /** The picture was tapped: the shared share sheet (the same one the level share uses) with the daily card in it. */
+  const openShare = (model: DailyScreenModel): void => {
+    if (sheet !== null || opening) return;
+    opening = true;
+    const r = model.result;
+    const card = buildDailyShareCard({
+      field: r.field ?? Math.max(1, r.rank ?? r.place ?? 1),
+      moves: r.moves,
+      rank: r.rank ?? r.place ?? 1,
+      shareText: r.shareText,
+      streak: model.streak,
+      timeMs: r.timeMs
+    });
+    void (options.loadShareSheet ?? (() => import('../shareCard/shareCardSheet')))().then(({ mountShareSheet }) => {
+      opening = false;
+      if (closed || sheet !== null) return;
+      sheet = mountShareSheet(card, { doc, onClose: () => { sheet = null; } });
+    }).catch(() => { opening = false; });
   };
 
   const segRow = <T extends string>(label: string, values: readonly T[], names: Readonly<Record<T, string>>, current: T, pick: (value: T) => void): HTMLElement => {
@@ -80,16 +104,10 @@ export const mountDailyLab = (options: DailyLabMountOptions): DailyLabMountHandl
   };
 
   const render = (): void => {
-    const model = buildDailyLabModel({ nowMs: now(), streak: state.streak, view: state.view });
+    const model = buildDailyLabModel({ nowMs: now(), streak: readStreak(), view: state.view });
     model.onAction = (action: DailyScreenAction) => {
-      if (action === 'start') {
-        state.view = 'top';
-        render();
-      } else if (action === 'share') {
-        share(model.result?.shareText ?? '');
-      } else {
-        finish();
-      }
+      if (action === 'share') openShare(model);
+      else finish();
     };
     const screen = createDailyScreen(model);
     const bar = doc.createElement('div');
@@ -112,12 +130,8 @@ export const mountDailyLab = (options: DailyLabMountOptions): DailyLabMountHandl
     exits.append(back, off);
     bar.append(
       tag,
-      segRow('State', ['start', 'top', 'out'] as const, VIEW_LABELS, state.view, (view) => {
+      segRow('State', ['top', 'out'] as const, VIEW_LABELS, state.view, (view) => {
         state.view = view;
-        render();
-      }),
-      segRow('Streak', ['on', 'off'] as const, { off: 'First day', on: '3-day streak' }, state.streak > 0 ? 'on' : 'off', (value) => {
-        state.streak = value === 'on' ? DAILY_LAB_DEFAULT_STREAK : 0;
         render();
       }),
       exits

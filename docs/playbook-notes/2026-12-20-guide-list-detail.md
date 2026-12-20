@@ -1,0 +1,5 @@
+- WHAT changed: The Guide sheet is now a list of topics (icon, heading, chevron); tapping a row opens a detail view with the real icon painters drawn large over a glow, plus the topic copy. The back arrow returns detail -> list, and closes the Guide from the list. New pure module `legacyGuideNavigation.ts` holds view state, layout numbers and back logic; `MenuScene.backFromLegacyGuideSheet` routes the Back action.
+- WHY it changed: Design A part 2 (owner picks). The old grid showed every topic and its full text at once; a list plus detail reads better on a small phone and lets the icon be shown at a size where it is recognisable.
+- Rule: Sheet navigation state lives in a pure module with unit tests; painters only read it. Detail previews reuse the real icon painters (no mocks), and glow radii stay inside the stage (pinned by test).
+- Evidence: tests/reset/legacy-guide-navigation.test.ts, tests/reset/legacy-guide-content-drift.test.ts; headless captures at 390x844 (chromium plain, webkit plain and standalone), 320x568 and 1280x720; not checked on a real phone.
+- Status: Source-proven and emulated only.

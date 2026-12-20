@@ -622,9 +622,9 @@ describe('idle prefetch of the lazy chunks (PWA-010 follow-up)', () => {
       // Lab only (build default off): prefetching it would cost every player bytes. A failed load is caught in
       // legacyDailyLabHost (returns false, no crash); the lab user reopens after the page reloads.
       [`${srcRoot.replace(/\\/g, '/')}/ui/daily/dailyLabMount`]: 'daily lab screen (lab only, default off, load failure caught)',
-      // Browser-tab tutorial lab (default off): loaded at boot, before any deploy can rename it; a failed load shows the
+      // Browser-tab tutorial (default on): loaded at boot, before any deploy can rename it; a failed load shows the
       // install gate instead (browserTutorialBoot.ts).
-      [`${srcRoot.replace(/\\/g, '/')}/render/browserTutorialOverlay`]: 'browser tutorial lab (boot-time load, default off, failure shows the gate)',
+      [`${srcRoot.replace(/\\/g, '/')}/render/browserTutorialOverlay`]: 'browser tutorial (boot-time load, failure shows the gate)',
       [`${srcRoot.replace(/\\/g, '/')}/ui/streak/streakBadge`]: 'streak badge (lab switch only, default off, load failure caught)'
     };
     const walk = (dir: string): string[] => readdirSync(dir, { withFileTypes: true }).flatMap((entry) => (

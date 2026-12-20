@@ -297,9 +297,9 @@ const boot = async (): Promise<void> => {
     legalRouteRequested: legalRoute !== null,
     passwordRecoveryRequested: passwordRecoveryRouteRequested
   });
-  // Browser-tab tutorial lab (look B, build default OFF; browserTutorialBoot.ts): with the lab on, a tab with nothing
+  // Browser-tab tutorial (look B, build default ON since 2026-12-20; browserTutorialBoot.ts): when on, a tab with nothing
   // account-shaped on the URL plays one sandboxed maze first (Level Preview: no session, no writes) and the gate
-  // comes at its clear. Off, this is `start: false` and the gate below runs exactly as before.
+  // comes at its clear. Off (?lab=off, returning player), this is `start: false` and the gate below runs exactly as before.
   const browserTutorial = prepareBrowserTutorialBoot(window, {
     gateRuns: installGateRuns,
     accountReturnPending: oauthCallbackRequested || authReturnNotice !== null || accountAction !== null

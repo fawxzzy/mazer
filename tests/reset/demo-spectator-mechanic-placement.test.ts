@@ -68,7 +68,6 @@ const collectMechanicTileOwners = (plan: DemoSpectatorPlan): Array<[string, numb
     ['door', plan.pressureDoor!.fromTileIndex],
     ['door', plan.pressureDoor!.toTileIndex],
     ...plan.patrolLane!.tileIndices.map((tileIndex): [string, number] => ['patrol', tileIndex]),
-    ['hazard', plan.hazardTile!.tileIndex],
     ['gate', plan.timedGate!.fromTileIndex],
     ['gate', plan.timedGate!.toTileIndex]
   ];

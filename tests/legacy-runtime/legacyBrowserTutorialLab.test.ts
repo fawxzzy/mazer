@@ -3,7 +3,9 @@ import { resolve } from 'node:path';
 import { afterEach, describe, expect, test, vi } from 'vitest';
 import {
   TUTORIAL_CARD_COPY,
+  TUTORIAL_BUILD_DEFAULT_ON,
   TUTORIAL_LAB_STORAGE_KEY,
+  TUTORIAL_SAVED_PROGRESS_KEY,
   TUTORIAL_PREVIEW_LEVEL,
   TUTORIAL_SEED,
   TUTORIAL_TAB_DONE_KEY,
@@ -22,6 +24,7 @@ import {
   resetBrowserTutorialHoldForTests,
   startBrowserTutorialHold
 } from '../../src/legacy-runtime/legacyBrowserTutorialHold';
+import { LEGACY_PROGRESSION_STORAGE_KEY } from '../../src/legacy-runtime/legacyProgression';
 import { isLegacyLevelPreviewRoute, resolveLegacyLevelPreviewLevel } from '../../src/legacy-runtime/legacyLevelPreview';
 
 const memoryStorage = (): TutorialStorage & { data: Map<string, string> } => {
@@ -36,10 +39,33 @@ const memoryStorage = (): TutorialStorage & { data: Map<string, string> } => {
 
 const ON = { enabled: true, tabDone: false };
 
-describe('browser tutorial lab switch (default off)', () => {
-  test('off with no URL and nothing stored', () => {
-    expect(resolveTutorialLabState({ search: '', storage: memoryStorage(), session: memoryStorage() })).toEqual({ enabled: false, tabDone: false, auto: false, freezeMs: null });
-    expect(resolveTutorialLabState()).toMatchObject({ enabled: false });
+describe('browser tutorial switch (default ON since 2026-12-20, Zac pick R3)', () => {
+  test('on with no URL and nothing stored (a first-time browser visitor)', () => {
+    expect(TUTORIAL_BUILD_DEFAULT_ON).toBe(true);
+    expect(resolveTutorialLabState({ search: '', storage: memoryStorage(), session: memoryStorage() })).toEqual({ enabled: true, tabDone: false, auto: false, freezeMs: null });
+    expect(resolveTutorialLabState()).toMatchObject({ enabled: true });
+  });
+
+  test('migration: a device that already holds saved progress (a returning player) never gets the default tutorial', () => {
+    expect(TUTORIAL_SAVED_PROGRESS_KEY).toBe(LEGACY_PROGRESSION_STORAGE_KEY);
+    const storage = memoryStorage();
+    storage.setItem(TUTORIAL_SAVED_PROGRESS_KEY, '{"tracks":{"player":{"level":42}}}');
+    expect(resolveTutorialLabState({ search: '', storage, session: memoryStorage() })).toMatchObject({ enabled: false });
+    // The reading never writes anything.
+    expect([...storage.data.keys()]).toEqual([TUTORIAL_SAVED_PROGRESS_KEY]);
+    // An explicit ask still replays it (QA, or a returning player who wants to see it).
+    expect(resolveTutorialLabState({ search: '?lab=tutorial', storage, session: memoryStorage() })).toMatchObject({ enabled: true });
+    expect(storage.data.get(TUTORIAL_LAB_STORAGE_KEY)).toBe('1');
+  });
+
+  test('an unreadable or blocked storage still plays it for a first-time visitor (nothing to say otherwise)', () => {
+    const broken: TutorialStorage = {
+      getItem: () => { throw new Error('denied'); },
+      removeItem: () => { throw new Error('denied'); },
+      setItem: () => { throw new Error('denied'); }
+    };
+    expect(resolveTutorialLabState({ search: '', storage: broken, session: broken })).toMatchObject({ enabled: true });
+    expect(resolveTutorialLabState({ search: '?lab=off', storage: broken, session: broken })).toMatchObject({ enabled: false });
   });
 
   test('?lab=tutorial remembers the switch and clears this tab\'s done mark (replay); ?lab=off clears it', () => {
@@ -52,11 +78,15 @@ describe('browser tutorial lab switch (default off)', () => {
     markTutorialTabDone(session);
     expect(resolveTutorialLabState({ search: '', storage, session })).toMatchObject({ enabled: true, tabDone: true });
     expect(resolveTutorialLabState({ search: '?lab=off', storage, session })).toMatchObject({ enabled: false, tabDone: false });
-    expect(storage.data.has(TUTORIAL_LAB_STORAGE_KEY)).toBe(false);
+    // Off is remembered as '0' (with the default on, a cleared key would turn it back on).
+    expect(storage.data.get(TUTORIAL_LAB_STORAGE_KEY)).toBe('0');
+    expect(resolveTutorialLabState({ search: '', storage, session })).toMatchObject({ enabled: false });
+    expect(resolveTutorialLabState({ search: '?lab=tutorial', storage, session })).toMatchObject({ enabled: true });
   });
 
   test('rides next to other labs, and QA params count only while on', () => {
     const storage = memoryStorage();
+    storage.setItem(TUTORIAL_LAB_STORAGE_KEY, '0');
     expect(resolveTutorialLabState({ search: '?tutAuto=1&tutFreeze=1400', storage })).toMatchObject({ enabled: false, auto: false, freezeMs: null });
     expect(resolveTutorialLabState({ search: '?lab=daily&lab=tutorial&tutAuto=1&tutFreeze=1400', storage })).toMatchObject({ enabled: true, auto: true, freezeMs: 1400 });
     expect(resolveTutorialLabState({ search: '?tutFreeze=-3', storage }).freezeMs).toBeNull();
@@ -141,7 +171,7 @@ describe('ghost finger anchor', () => {
 describe('scene hold: the level never advances before install', () => {
   afterEach(() => resetBrowserTutorialHoldForTests());
 
-  test('off by default: the scene finishes the level as before', () => {
+  test('not started (installed app, returning player, ?lab=off): the scene finishes the level as before', () => {
     expect(isBrowserTutorialActive()).toBe(false);
     expect(holdBrowserTutorialAtGoal()).toBe(false);
   });
@@ -153,6 +183,11 @@ describe('scene hold: the level never advances before install', () => {
     expect(holdBrowserTutorialAtGoal()).toBe(true);
     expect(holdBrowserTutorialAtGoal()).toBe(true);
     expect(listener).toHaveBeenCalledTimes(1);
+  });
+
+  test('MenuScene hides the pause menu level-jump rows while the tutorial runs (a visitor must not jump levels)', () => {
+    const scene = readFileSync(resolve(__dirname, '../../src/scenes/MenuScene.ts'), 'utf8');
+    expect(scene).toContain("levelPreview: context === 'pause' && this.levelPreviewLevel !== null && !isBrowserTutorialActive()");
   });
 
   test('MenuScene asks the hold BEFORE recording the clear or building the next maze', () => {

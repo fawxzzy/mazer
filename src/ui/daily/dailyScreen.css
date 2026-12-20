@@ -15,37 +15,21 @@
 .mazer-daily__head { display: grid; gap: 2px; }
 .mazer-daily__title { font-size: 28px; margin: 0; }
 .mazer-daily__date, .mazer-daily__fine { color: var(--mazer-token-color-text-muted); font-size: 14px; margin: 0; }
-.mazer-daily__h2 { font-size: 16px; margin: 0 0 8px; }
-.mazer-daily__chips { display: grid; gap: 8px; grid-template-columns: repeat(2, minmax(0, 1fr)); }
-.mazer-daily__chip { background: var(--mazer-token-color-bg-panel); border: 1px solid var(--mazer-token-color-line-subtle); border-radius: 12px; display: grid; gap: 2px; padding: 10px 12px; }
-.mazer-daily__chip-label { color: var(--mazer-token-color-text-muted); font-size: 12px; }
-.mazer-daily__chip-value { font-size: 18px; }
-.mazer-daily__start { display: grid; gap: 8px; }
-.mazer-daily__go { min-height: 52px; width: 100%; }
-.mazer-daily__board { display: grid; gap: 4px; list-style: none; margin: 0; padding: 0; }
-.mazer-daily__row { align-items: center; background: var(--mazer-token-color-bg-panel); border-radius: 8px; display: grid; font-size: 14px; gap: 8px; grid-template-columns: 44px 1fr auto auto; min-height: 36px; padding: 0 10px; }
-.mazer-daily__row--self { border: 1px solid var(--mazer-token-color-brand-mint); }
-.mazer-daily__place, .mazer-daily__moves { color: var(--mazer-token-color-text-muted); }
-.mazer-daily__name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .mazer-daily__results { background: var(--mazer-token-color-bg-panel); border: 1px solid var(--mazer-token-color-line-normal); border-radius: var(--mazer-token-radius-sheet, 16px); display: grid; gap: 12px; padding: 16px; }
 .mazer-daily__result-main { align-items: baseline; display: flex; gap: 12px; }
 .mazer-daily__result-time { font-size: 40px; }
 .mazer-daily__result-moves, .mazer-daily__result-place { color: var(--mazer-token-color-text-muted); margin: 0; }
 .mazer-daily__share-grid { font-size: 20px; line-height: 1.15; margin: 0; text-align: center; white-space: pre; }
-.mazer-daily__actions { display: grid; gap: 8px; grid-template-columns: 2fr 1fr; }
+.mazer-daily__actions { display: grid; gap: 8px; }
+/* The picture is the share button (opens the shared share sheet): a bare button around the done image. */
+.mazer-daily__picture { background: none; border: 0; border-radius: 12px; color: inherit; cursor: pointer; display: block; font: inherit; padding: 4px; width: 100%; }
+.mazer-daily__picture:focus-visible { outline: 2px solid var(--mazer-token-color-brand-mint); outline-offset: 2px; }
+.mazer-daily__share-hint { text-align: center; }
 
-/* A "list": dense rows, start button last, small result. */
-.mazer-daily--list .mazer-daily__chips { grid-template-columns: repeat(4, minmax(0, 1fr)); }
-.mazer-daily--list .mazer-daily__chip { padding: 8px 6px; text-align: center; }
-.mazer-daily--list .mazer-daily__chip-value { font-size: 14px; }
+/* Candidate looks of the options round (results only now). */
 .mazer-daily--list .mazer-daily__result-time { font-size: 28px; }
 .mazer-daily--list .mazer-daily__share-grid { font-size: 18px; }
-/* B "card": roomy chips, start button right under them. (default) */
-/* C "hero": the Start button is the first thing; stats become one quiet line. */
 .mazer-daily--hero .mazer-daily__title { font-size: 28px; }
-.mazer-daily--hero .mazer-daily__go { min-height: 64px; font-size: 20px; }
-.mazer-daily--hero .mazer-daily__chips { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 4px 12px; }
-.mazer-daily--hero .mazer-daily__chip { background: none; border: 0; border-bottom: 1px solid var(--mazer-token-color-line-subtle); border-radius: 0; padding: 6px 0; }
 .mazer-daily--hero .mazer-daily__result-time { font-size: 40px; }
 .mazer-daily--hero .mazer-daily__share-grid { font-size: 28px; }
 

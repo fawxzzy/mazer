@@ -192,10 +192,11 @@ const speakLevel = (valueText: string): string => `level ${valueText}`;
 const buildRow = (
   entry: LegacyLeaderboardEntry,
   usernameMaxChars: number,
-  speak: (valueText: string) => string = speakLevel
+  speak: (valueText: string) => string = speakLevel,
+  formatValue: ((valueText: string) => string) | null = null
 ): LegacyLeaderboardRowModel => {
   const rankText = formatLegacyProgressionOrdinal(entry.rank);
-  const levelText = formatLegacyProgressionOrdinal(entry.playerLevel);
+  const levelText = formatValue === null ? formatLegacyProgressionOrdinal(entry.playerLevel) : formatValue(entry.playerLevel);
   const tier = resolveLegacyLeaderboardRankTier(entry.rank);
   return {
     accessibilityLabel: `Position ${rankText}, ${entry.username.trim()}, ${speak(levelText)}${entry.isRequestingUser ? ', you' : ''}`,
@@ -230,7 +231,8 @@ const buildSelfRow = (
   selfUsername: string,
   loadedRankKeys: ReadonlySet<string>,
   usernameMaxChars: number,
-  speak: (valueText: string) => string = speakLevel
+  speak: (valueText: string) => string = speakLevel,
+  formatValue: ((valueText: string) => string) | null = null
 ): LegacyLeaderboardSelfRowModel | null => {
   const name = selfUsername.trim();
   // No usable self-rank: a caller without a username has none (the gate handles that), and a
@@ -251,7 +253,7 @@ const buildSelfRow = (
     };
   }
   const rankText = formatLegacyProgressionOrdinal(selfRank.rank);
-  const levelText = formatLegacyProgressionOrdinal(selfRank.playerLevel);
+  const levelText = formatValue === null ? formatLegacyProgressionOrdinal(selfRank.playerLevel) : formatValue(selfRank.playerLevel);
   return {
     accessibilityLabel: `You are at position ${rankText}, ${speak(levelText)}.`,
     inList: loadedRankKeys.has(normalizeLegacyProgressionOrdinal(selfRank.rank)),
@@ -473,13 +475,14 @@ export const buildLegacyLeaderboardViewModel = (
     ? resolveLegacyLeaderboardModeHeader(modeTabs)
     : { accessibilityLabel: `${board.label} leaderboard: ${board.caption.toLowerCase()}`, caption: board.caption, eyebrow: board.label.toUpperCase() };
   const speak = board === null ? speakLevel : board.speak;
+  const formatValue = board === null ? null : board.formatValue;
   const boardBase = (
     phase: LegacyLeaderboardPhase,
     patch: Partial<LegacyLeaderboardViewModel>
   ): LegacyLeaderboardViewModel => base(phase, { boardTabs, modeHeader, modeTabs, ...patch });
   const loaded = state.entries.slice(0, LEGACY_LEADERBOARD_TOP_N);
   const loadedKeys = new Set(loaded.map((entry) => normalizeLegacyProgressionOrdinal(entry.rank)));
-  const selfRow = buildSelfRow(state.selfRank, state.selfUsername, loadedKeys, usernameMaxChars, speak);
+  const selfRow = buildSelfRow(state.selfRank, state.selfUsername, loadedKeys, usernameMaxChars, speak, formatValue);
 
   if (state.status === 'idle' || state.status === 'loading') {
     return boardBase('loading', { skeletonRowCount: LEGACY_LEADERBOARD_SKELETON_ROWS });
@@ -507,7 +510,7 @@ export const buildLegacyLeaderboardViewModel = (
 
   return boardBase('ready', {
     columns: { level: board === null ? COPY.columnLevel : board.column, player: COPY.columnPlayer, rank: COPY.columnRank },
-    rows: loaded.map((entry) => buildRow(entry, usernameMaxChars, speak)),
+    rows: loaded.map((entry) => buildRow(entry, usernameMaxChars, speak, formatValue)),
     selfNameHint: selfRow === null ? null : resolveSelfNameHint(state.selfUsername),
     selfRow,
     showsOnlineCount: true

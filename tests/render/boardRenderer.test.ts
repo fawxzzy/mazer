@@ -713,17 +713,6 @@ describe('board renderer', () => {
         visible: true,
         readiness: 1,
         cycleProgress: 0.4
-      },
-      {
-        id: 'hazard-tile',
-        kind: 'hazard-tile',
-        label: 'Hazard tile',
-        primaryTileIndex: 1,
-        pathCursor: 1,
-        active: false,
-        visible: true,
-        readiness: 0.5,
-        cycleProgress: 0.2
       }
     ]);
 
@@ -751,17 +740,6 @@ describe('board renderer', () => {
         visible: true,
         readiness: 1,
         cycleProgress: 0.5
-      },
-      {
-        id: 'hazard-tile',
-        kind: 'hazard-tile',
-        label: 'Hazard tile',
-        primaryTileIndex: 1,
-        pathCursor: 1,
-        active: false,
-        visible: true,
-        readiness: 0.62,
-        cycleProgress: 0.25
       }
     ]);
 
@@ -769,7 +747,6 @@ describe('board renderer', () => {
     expect(guideText?.visible).toBe(true);
     expect(guideText?.text).toContain('NEXT RISK: gate cycle');
     expect(guideText?.text).toContain('G gate');
-    expect(guideText?.text).toContain('H hazard');
   });
 
   test('trims the mechanic guide copy in compact play mode', () => {

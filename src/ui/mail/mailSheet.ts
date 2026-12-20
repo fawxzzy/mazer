@@ -16,6 +16,10 @@ import { markUpdateSeen } from './mailUnread';
  * Each list has its own "Clear all" (one in-flow confirm, no red) and an opened message has a "Clear" button. Clear hides
  * an update on this device only; it is never called Delete.
  *
+ * Shared sheet shell (2026-12-20, Zac "match the other dropdown menus"): the header is the centred sheet title alone, like
+ * Settings, the Guide and Help (the old kicker line is gone). On the main menu the header back arrow (mailMount.ts) is the
+ * exit and there is no Close button; off the shell (tests) Close sits in a foot, as in Help.
+ *
  * Views: the inbox (neon two-line cards, dotted ring + dot + the word New while unread) and the update card (a themed
  * "What's new": headline + 1-3 spark-bullet lines; Back returns to the inbox).
  */
@@ -30,6 +34,8 @@ export interface MailSheetOptions {
   /** Draw the Help list too (cases exist). Off in this PR. */
   readonly showHelpList?: boolean;
   readonly idPrefix?: string;
+  /** On the shared sheet shell: the header back arrow is the exit, so there is no Close button. */
+  readonly shell?: boolean;
 }
 
 export interface MailSheetHandle {
@@ -72,12 +78,10 @@ export const createMailSheet = (options: MailSheetOptions, doc: Document = docum
 
   const head = el(doc, 'header', 'mazer-mail__head');
   const heading = el(doc, 'div', 'mazer-mail__heading');
-  const kicker = el(doc, 'span', 'mazer-mail__kicker', MAIL_COPY.kicker);
   const title = el(doc, 'h2', 'mazer-mail__title mazer-sheet-title');
   title.id = `${prefix}-title`;
-  heading.append(kicker, title);
-  const closeButton = createMazerButton({ className: 'mazer-mail__close', label: MAIL_COPY.close, onPress: () => options.onClose?.(), tone: 'quiet' }, doc);
-  head.append(heading, closeButton);
+  heading.append(title);
+  head.append(heading);
 
   const tabs = options.showHelpList === true
     ? createMazerSegmentedControl<MailListId>({
@@ -98,6 +102,11 @@ export const createMailSheet = (options: MailSheetOptions, doc: Document = docum
   root.append(head);
   if (tabs !== null) root.append(tabs.root);
   root.append(body, footer, noticeSlot);
+  if (options.shell !== true) {
+    const foot = el(doc, 'div', 'mazer-mail__foot');
+    foot.append(createMazerButton({ className: 'mazer-mail__close', label: MAIL_COPY.close, onPress: () => options.onClose?.(), tone: 'quiet' }, doc));
+    root.append(foot);
+  }
 
   const updateMore = (): void => {
     root.dataset.more = body.scrollHeight - body.scrollTop - body.clientHeight > 4 ? '1' : '0';

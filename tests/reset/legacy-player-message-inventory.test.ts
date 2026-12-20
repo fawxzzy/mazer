@@ -77,7 +77,7 @@ const HELP = 'src/ui/help/helpState.ts';
 // cards read every visible line from src/brand/authSurfaceCopy.ts (the approved copy matrix, outside the scan dirs),
 // so they have no rows here; tests/reset/auth-surface-copy-lint.test.ts fails on any of their text outside it.
 const PINNED_INVENTORY: readonly InventoryEntry[] = [
-  // Browser-tab tutorial card (`?lab=tutorial`, build default off, 2026-12-18): static pre-game copy before the Install gate.
+  // Browser-tab tutorial card (build default ON since 2026-12-20; `?lab=off` turns it off): static pre-game copy before the Install gate.
   { file: 'src/legacy-runtime/legacyLevelStars.ts', literal: 'Level {}: {}. {} stars in total.', kind: 'static', route: 'pause-line aria label (formatLevelStarsPauseLine); static a11y label, inline OK; shown only while ?stars=on' },
   { file: 'src/legacy-runtime/legacyBrowserTutorialLab.ts', literal: 'That is Mazer.', kind: 'static', route: 'tutorial card title (TUTORIAL_CARD_COPY); shown only while the tutorial lab is on' },
   { file: 'src/legacy-runtime/legacyBrowserTutorialLab.ts', literal: 'Every maze after this one is new, and each one asks a little more of you.', kind: 'static', route: 'tutorial card lead (TUTORIAL_CARD_COPY); shown only while the tutorial lab is on' },
@@ -191,6 +191,7 @@ const PINNED_INVENTORY: readonly InventoryEntry[] = [
   { file: 'src/legacy-runtime/legacyLeaderboardView.ts', literal: 'You are at position {}, {}.', kind: 'raw-static', route: 'Pinned self row accessibility label (not painted); the value is spoken per board (boards lab 2026-12-19); fold into the message module later' },
   { file: 'src/legacy-runtime/legacyLeaderboardBoards.ts', literal: 'Play a maze today to start your streak.', kind: 'raw-static', route: 'Boards lab (default off) Streak board empty state body; rendered by the MenuScene leaderboard sheet; fold into the message module later' },
   { file: 'src/legacy-runtime/legacyLeaderboardBoards.ts', literal: 'Collect a coin in a maze to get on the board.', kind: 'raw-static', route: 'Boards lab (default off) Coins board empty state body; rendered by the MenuScene leaderboard sheet; fold into the message module later' },
+  { file: 'src/legacy-runtime/legacyLeaderboardBoards.ts', literal: "Be the first to finish today's maze.", kind: 'raw-static', route: 'Boards lab (default off) Daily board empty state body; rendered by the MenuScene leaderboard sheet; fold into the message module later' },
   { file: 'src/legacy-runtime/legacyGameModes.ts', literal: 'Highest level reached on the generated ladder.', kind: 'technical', route: 'registry metadata, never rendered (the Endless tab label is the registry label, painted by the leaderboard sheet); documented in docs/architecture/MAZER-GAME-MODES-PRODUCT-CONTRACT.md' },
   { file: 'src/legacy-runtime/legacyLeaderboardView.ts', literal: 'Something went wrong on our side. Try again in a moment.', kind: 'raw-static', route: 'Leaderboard failure state body (generic); rendered by the MenuScene leaderboard sheet; fold into the message module later' },
   { file: 'src/legacy-runtime/legacyLeaderboardView.ts', literal: 'Loading the leaderboard…', kind: 'raw-static', route: 'Leaderboard loading status line; rendered by the MenuScene leaderboard sheet; fold into the message module later' },
