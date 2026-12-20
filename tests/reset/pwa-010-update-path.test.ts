@@ -625,6 +625,12 @@ describe('idle prefetch of the lazy chunks (PWA-010 follow-up)', () => {
       // Browser-tab tutorial (default on): loaded at boot, before any deploy can rename it; a failed load shows the
       // install gate instead (browserTutorialBoot.ts).
       [`${srcRoot.replace(/\\/g, '/')}/render/browserTutorialOverlay`]: 'browser tutorial (boot-time load, failure shows the gate)',
+      // Daily server client chain: loaded only by the lab host behind the dailyServer flag (default off), failures caught.
+      [`${srcRoot.replace(/\\/g, '/')}/legacy-runtime/dailyStubServer`]: 'daily stub server (dev lab only, flag default off)',
+      [`${srcRoot.replace(/\\/g, '/')}/legacy-runtime/dailyServerClient`]: 'daily server client (lab only, flag default off, failure caught)',
+      [`${srcRoot.replace(/\\/g, '/')}/legacy-runtime/dailyTrySession`]: 'daily try session (lab only, flag default off, failure caught)',
+      [`${srcRoot.replace(/\\/g, '/')}/legacy-runtime/legacyCoinSync`]: 'coin sync after a paid try (lab only, failure caught)',
+      [`${srcRoot.replace(/\\/g, '/')}/legacy-runtime/legacyAuth`]: 'auth client for the daily server transport (lab only, failure caught)',
       [`${srcRoot.replace(/\\/g, '/')}/ui/streak/streakBadge`]: 'streak badge (lab switch only, default off, load failure caught)'
     };
     const walk = (dir: string): string[] => readdirSync(dir, { withFileTypes: true }).flatMap((entry) => (

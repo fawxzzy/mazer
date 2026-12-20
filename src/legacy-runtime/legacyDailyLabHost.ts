@@ -5,7 +5,9 @@
  * itself shows today's size, the account streak and the countdown (legacyDailyCard.ts). With the switch off nothing here changes what a player sees: the Daily card stays
  * "Coming soon" and no chunk loads. No Phaser, no scene state.
  */
-import type { DailyLabMountHandle, DailyLabMountOptions } from '../ui/daily/dailyLabMount';
+import type { DailyLabMountHandle, DailyLabMountOptions, DailyLabServerOptions } from '../ui/daily/dailyLabMount';
+import { resolveDailyServerFlag, type DailyServerFlag } from './dailyServerFlag';
+import type { DailyServerTransport } from './dailyServerClient';
 import {
   createDailyLabTapCounter,
   resolveDailyLabStateFromWindow,
@@ -53,15 +55,67 @@ export interface OpenDailyLabOptions {
   readonly onClose?: () => void;
   /** Test seam. */
   readonly loadMount?: () => Promise<DailyLabMountModule>;
+  /** Test seam: the `dailyServer` flag (default: the URL, this app's storage and the build). */
+  readonly serverFlag?: DailyServerFlag;
+  /** Test seam: the server connection for the flag's mode (default: the stub in DEV, else the live auth client). */
+  readonly loadTransport?: (flag: DailyServerFlag) => Promise<DailyServerTransport>;
 }
+
+const isDevBuild = (): boolean => {
+  try {
+    return import.meta.env.DEV === true;
+  } catch {
+    return false;
+  }
+};
+
+/** The connection for the flag: the fake server only inside a DEV build (never in a production bundle's path). */
+const defaultTransport = async (flag: DailyServerFlag): Promise<DailyServerTransport> => {
+  if (flag.mode === 'stub' && import.meta.env.DEV) {
+    const { createDailyStubServer } = await import('./dailyStubServer');
+    return createDailyStubServer({ preset: flag.preset });
+  }
+  const { createDailyServerSupabaseTransport } = await import('./dailyServerClient');
+  return createDailyServerSupabaseTransport();
+};
+
+/**
+ * Flag `dailyServer` (dailyServerFlag.ts, build default OFF): when on, the screen talks to the daily server. The session
+ * is the capability probe: a guest, a missing function (SQL not applied) or a failed first read falls back to today's
+ * sample screen. Off: null, and nothing new loads.
+ */
+const prepareDailyServer = async (options: OpenDailyLabOptions): Promise<DailyLabServerOptions | null> => {
+  const dev = isDevBuild();
+  const flag = options.serverFlag ?? resolveDailyServerFlag({ dev, search: typeof window !== 'undefined' ? window.location.search : '', storage: readStorage() });
+  if (flag.mode === 'off') return null;
+  try {
+    const transport = await (options.loadTransport ?? defaultTransport)(flag);
+    const { createDailyTrySession } = await import('./dailyTrySession');
+    const session = createDailyTrySession({
+      onSpent: (userId) => {
+        // A paid retry went through: pull the account's coin balance (never a local deduction).
+        void import('./legacyCoinSync').then(({ findLegacyCoinAccountSync }) => findLegacyCoinAccountSync(userId)?.sync()).catch(() => undefined);
+      },
+      transport
+    });
+    void session.load();
+    return { dev, session, stub: flag.mode === 'stub' };
+  } catch {
+    return null;
+  }
+};
 
 /** Opens the daily lab screen (no-op while it is already up). Resolves false when the chunk could not load. */
 export const openDailyLab = async (options: OpenDailyLabOptions = {}): Promise<boolean> => {
   if (isDailyLabOpen()) return true;
   try {
-    const { mountDailyLab } = await (options.loadMount ?? (() => import('../ui/daily/dailyLabMount')))();
+    const [{ mountDailyLab }, server] = await Promise.all([
+      (options.loadMount ?? (() => import('../ui/daily/dailyLabMount')))(),
+      prepareDailyServer(options)
+    ]);
     if (isDailyLabOpen()) return true;
     mounted = mountDailyLab({
+      ...(server ? { server } : {}),
       onClose: () => {
         mounted = null;
         options.onClose?.();
