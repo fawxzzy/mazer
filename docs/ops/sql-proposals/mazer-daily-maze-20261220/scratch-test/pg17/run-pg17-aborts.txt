@@ -1,0 +1,20 @@
+### tested_file=docs/ops/sql-proposals/mazer-daily-maze-20261220/apply.sql sha256=7ce3897b6cd56199682578f0df7305d2df1fc1639c8a511501133389881b3cfe (LF-normalised)
+### tested_file=docs/ops/sql-proposals/mazer-daily-maze-20261220/scratch-test/pg17/seed.sql sha256=9fad4f6fa0aab5c33abd541aa1084dfa7056ca852e9295c4e16b543dd31ae979 (LF-normalised)
+### tested_file=docs/ops/sql-proposals/mazer-daily-maze-20261220/scratch-test/pg17/app-stub.sql sha256=8f850853b08f55baaa99e6bfc05c13d0d7d39910a2c8f8dcd9401e3bc38f11f8 (LF-normalised)
+### tested_file=docs/ops/sql-proposals/mazer-daily-maze-20261220/scratch-test/pg17/stub-super.sql sha256=6b38ab8bc77778b425f6dc7bc5f9568bef781b0d1173599d779f731dcbea8aa1 (LF-normalised)
+### tested_file=docs/ops/sql-proposals/mazer-daily-maze-20261220/scratch-test/run-evidence.mjs sha256=8ce4586828092c14e72de90ff9ddd003e7eddc889cbd31aa431aca1ba4948c92 (LF-normalised)
+PASS  preflight aborts: pre-created attempts table - psql:docs/ops/sql-proposals/mazer-daily-maze-20261220/apply.sql:127: ERROR:  MAZER_DAILY_PREIMAGE_TABLE_EXISTS
+PASS    ... and leaves nothing behind (daily functions = 0) - functions=0
+PASS  preflight aborts: existing mazer_daily_* function - psql:docs/ops/sql-proposals/mazer-daily-maze-20261220/apply.sql:127: ERROR:  MAZER_DAILY_PREIMAGE_FUNCTION_EXISTS
+PASS    ... and leaves nothing behind (daily functions = 1) - functions=1
+PASS  preflight aborts: mazer_profiles.leaderboard_hidden missing - psql:docs/ops/sql-proposals/mazer-daily-maze-20261220/apply.sql:127: ERROR:  MAZER_DAILY_PREIMAGE_MISSING_PROFILES
+PASS    ... and leaves nothing behind (daily functions = 0) - functions=0
+PASS  preflight aborts: mazer_profiles.username missing - psql:docs/ops/sql-proposals/mazer-daily-maze-20261220/apply.sql:127: ERROR:  MAZER_DAILY_PREIMAGE_MISSING_PROFILES
+PASS    ... and leaves nothing behind (daily functions = 0) - functions=0
+PASS  postcondition refuses: salts select granted to service_role - psql:<stdin>:853: ERROR:  MAZER_DAILY_POSTCONDITION_SALT_READABLE (table after: none)
+PASS  postcondition refuses: helper ranked_v1 execute granted to authenticated - psql:<stdin>:853: ERROR:  MAZER_DAILY_POSTCONDITION_HELPER_EXECUTE mazer.mazer_daily_ranked_v1(date) (table after: none)
+PASS  postcondition refuses: insert on attempts granted to authenticated - psql:<stdin>:853: ERROR:  MAZER_DAILY_POSTCONDITION_TABLE_PRIVILEGE mazer.mazer_daily_attempts (table after: none)
+PASS  postcondition refuses: a policy on attempts - psql:<stdin>:853: ERROR:  MAZER_DAILY_POSTCONDITION_RLS mazer.mazer_daily_attempts (table after: none)
+PASS  real apply passes under widened default privileges
+PASS  no client table privilege and no server-only function execute after the widened apply - none
+SECTION aborts: PASS

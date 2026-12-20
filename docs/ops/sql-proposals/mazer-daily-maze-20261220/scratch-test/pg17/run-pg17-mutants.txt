@@ -1,0 +1,19 @@
+### tested_file=docs/ops/sql-proposals/mazer-daily-maze-20261220/apply.sql sha256=7ce3897b6cd56199682578f0df7305d2df1fc1639c8a511501133389881b3cfe (LF-normalised)
+### tested_file=docs/ops/sql-proposals/mazer-daily-maze-20261220/scratch-test/pg17/seed.sql sha256=9fad4f6fa0aab5c33abd541aa1084dfa7056ca852e9295c4e16b543dd31ae979 (LF-normalised)
+### tested_file=docs/ops/sql-proposals/mazer-daily-maze-20261220/scratch-test/pg17/check.sql sha256=7a1e784d29ca0c400e2ba9643b3cf91df3d525e83ae3536c72cf10fc9873f140 (LF-normalised)
+### tested_file=docs/ops/sql-proposals/mazer-daily-maze-20261220/scratch-test/pg17/app-stub.sql sha256=8f850853b08f55baaa99e6bfc05c13d0d7d39910a2c8f8dcd9401e3bc38f11f8 (LF-normalised)
+### tested_file=docs/ops/sql-proposals/mazer-daily-maze-20261220/scratch-test/pg17/stub-super.sql sha256=6b38ab8bc77778b425f6dc7bc5f9568bef781b0d1173599d779f731dcbea8aa1 (LF-normalised)
+### tested_file=docs/ops/sql-proposals/mazer-daily-maze-20261220/scratch-test/run-evidence.mjs sha256=8ce4586828092c14e72de90ff9ddd003e7eddc889cbd31aa431aca1ba4948c92 (LF-normalised)
+PASS  check.sql catches mutant: rank band coins changed (50 -> 40) - CHECK_FAILED state: rank-1 bonus 50 settled, coins total 82 (132 after 03:10 UTC), streak 2
+PASS  check.sql catches mutant: rank_eligible condition removed from ranked_v1 - CHECK_FAILED population = finished + username + not hidden (B, A, E)
+PASS  check.sql catches mutant: streak fix-up loop removed - CHECK_FAILED today re-counted to streak 5 (+8)
+PASS  check.sql catches mutant: streak cap removed - CHECK_FAILED streak day 7 stays at the +10 cap
+PASS  check.sql catches mutant: frozen ranks recomputed live among not-hidden rows - CHECK_FAILED hide after settle: the hidden row leaves the list, P2 still shows its frozen rank 3 (not a live 2)
+PASS  check.sql catches mutant: hidden-now frozen rows kept on the public list - CHECK_FAILED hide after settle: the hidden row leaves the list, P2 still shows its frozen rank 3 (not a live 2)
+PASS  check.sql catches mutant: ties split by row_number (no shared rank) - CHECK_FAILED live ties: equal server_ms share a rank (1,1,3,3,5,5,5,8); fewer moves first inside a tie (1,2,3,4,5,6,7,8 / T2,T1,T4,T3,T5,T6,T7,T8)
+PASS  check.sql catches mutant: moves made part of the ranked score - CHECK_FAILED live ties: equal server_ms share a rank (1,1,3,3,5,5,5,8); fewer moves first inside a tie (1,2,3,4,5,5,5,8 / T2,T1,T4,T3,T5,T6,T7,T8)
+PASS  check.sql catches mutant: tie with the last frozen group not kept across a batch boundary - CHECK_FAILED tie split by a batch boundary: the unfrozen half of the tie shows the frozen rank 3, the rest keep 5 and 8 (1,1,3,4,5,5,5,8)
+PASS  check.sql catches mutant: account age condition removed from the rank gate - CHECK_FAILED gate: young, unconfirmed and 6d23h accounts finish and earn finish coins but are not rank-eligible
+PASS  check.sql catches mutant: confirmed address condition removed from the rank gate - CHECK_FAILED gate: young, unconfirmed and 6d23h accounts finish and earn finish coins but are not rank-eligible
+PASS  check.sql catches mutant: near-floor review flag never written - CHECK_FAILED near-floor finish: accepted, flagged near-floor for support, flag never in the answer
+SECTION mutants: PASS

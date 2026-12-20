@@ -1,0 +1,17 @@
+### tested_file=docs/ops/sql-proposals/mazer-daily-maze-20261220/apply.sql sha256=7ce3897b6cd56199682578f0df7305d2df1fc1639c8a511501133389881b3cfe (LF-normalised)
+### tested_file=docs/ops/sql-proposals/mazer-daily-maze-20261220/rollback.sql sha256=464b9021ccb0c651a41aeda4f0f91d2b961d2142a4b6253496cbd9a33653b87d (LF-normalised)
+### tested_file=docs/ops/sql-proposals/mazer-daily-maze-20261220/scratch-test/pg17/seed.sql sha256=9fad4f6fa0aab5c33abd541aa1084dfa7056ca852e9295c4e16b543dd31ae979 (LF-normalised)
+### tested_file=docs/ops/sql-proposals/mazer-daily-maze-20261220/scratch-test/pg17/check.sql sha256=7a1e784d29ca0c400e2ba9643b3cf91df3d525e83ae3536c72cf10fc9873f140 (LF-normalised)
+### tested_file=docs/ops/sql-proposals/mazer-daily-maze-20261220/scratch-test/pg17/app-stub.sql sha256=8f850853b08f55baaa99e6bfc05c13d0d7d39910a2c8f8dcd9401e3bc38f11f8 (LF-normalised)
+### tested_file=docs/ops/sql-proposals/mazer-daily-maze-20261220/scratch-test/pg17/stub-super.sql sha256=6b38ab8bc77778b425f6dc7bc5f9568bef781b0d1173599d779f731dcbea8aa1 (LF-normalised)
+### tested_file=docs/ops/sql-proposals/mazer-daily-maze-20261220/scratch-test/run-evidence.mjs sha256=8ce4586828092c14e72de90ff9ddd003e7eddc889cbd31aa431aca1ba4948c92 (LF-normalised)
+## PostgreSQL 17.9 on x86_64-windows, compiled by msvc-19.44.35225, 64-bit; runner role postgres (rolsuper,rolbypassrls = false,true)
+## scratch-pg.mjs pair --apply --rollback --seed --check --reapply --schemas mazer
+PASS  apply file runs clean as the runner role (postgres)
+PASS  apply changed the catalog (not a no-op)
+PASS  check file passes after apply
+PASS  second apply either aborts by its own guard or changes nothing - refused by its guard
+PASS  rollback file runs clean as the runner role (postgres)
+PASS  catalog after rollback equals the catalog before apply
+PASS  pair exits 0
+SECTION pair: PASS
