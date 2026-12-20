@@ -14,8 +14,9 @@
  * the exact minimum on the installed board (gates reset at install and restart). A board whose keys or end cannot be
  * reached gets no par and no rating.
  *
- * Preview switch: `?stars=on` (also 1 / true). Off by default (LEVEL_STARS_BUILD_DEFAULT), so the shipped look is unchanged
- * until the default flips. Query only, never remembered, never device state.
+ * Switch: ON for everyone (LEVEL_STARS_BUILD_DEFAULT, flipped 2026-12-19 once the account table was applied). `?stars=off`
+ * (also 0 / false) turns it off for that page load and `?stars=on` (also 1 / true) forces it on. Query only, never remembered,
+ * never device state.
  */
 
 import type { LegacyMazeSnapshot, LegacyPoint } from './legacyMaze';
@@ -28,7 +29,7 @@ export interface LevelStarsPoint {
   readonly y: number;
 }
 
-export const LEVEL_STARS_BUILD_DEFAULT = false;
+export const LEVEL_STARS_BUILD_DEFAULT = true;
 export const LEVEL_STARS_QUERY_KEY = 'stars';
 /** At or under this viewport width (CSS px) the pause line drops the word "best" so it clears the ? button (iPhone SE). */
 export const LEVEL_STARS_SHORT_LINE_MAX_WIDTH_PX = 359;

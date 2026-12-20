@@ -1,11 +1,10 @@
 {
   "id": "2026-12-19-h",
   "releasedOn": "2026-12-19",
-  "headline": "Your daily streak",
+  "headline": "Star ratings for every level",
   "lines": [
-    "Signed in? Your play streak now shows at the top left of the Menu.",
-    "Finish a level each day to keep it going, then tap the coin to claim.",
-    "Claimed coins are saved to your account but not yet added to your coin count."
+    "Each level now earns 1 to 3 stars for how short your route was.",
+    "See them on the pause screen and on the card after you finish a level."
   ],
   "notable": false
 }
