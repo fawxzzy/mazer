@@ -173,7 +173,7 @@ describe('MenuScene wiring: pause card', () => {
     expect(sheet).toContain("LEGACY_SHEET_SHELL_EXIT_LABELS.back, 'back', () => this.backFromLegacyMenuSheet()");
     const back = methodSource('private backFromLegacyMenuSheet(): void');
     expect(back).toContain('this.closeOverlay();');
-    expect(back).toContain('this.menuDropdown.open();');
+    expect(back).toContain('this.reopenLegacyMenuDropdownAfterSheet();'); // shared helper opens the dropdown (Design A part 2)
     expect(methodSource('private handleBackAction(): void')).not.toContain('backFromLegacyMenuSheet');
     expect(methodSource('private handleOverlayScrimPointerDown(pointer: Phaser.Input.Pointer, objectsUnderPointer: number): boolean'))
       .not.toContain('backFromLegacyMenuSheet');
