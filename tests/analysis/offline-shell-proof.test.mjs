@@ -3,6 +3,7 @@ import { resolve } from 'node:path';
 import { describe, expect, test } from 'vitest';
 import {
   INSTALL_GATE_SCENARIOS,
+  withTutorialLabOff,
   diffPrecache,
   evaluateGateRow,
   evaluateOfflineRequests,
@@ -239,5 +240,18 @@ describe('service worker configuration the proof depends on', () => {
     for (const url of urls) {
       expect(url.startsWith('/assets/hud/') || url.startsWith('/fonts/mazer-tile-font/'), url).toBe(true);
     }
+  });
+});
+
+describe('install gate matrix loads with the browser tutorial off (nightly failed 2026-12-20 onward)', () => {
+  test('withTutorialLabOff puts lab=off in the query, before any hash', () => {
+    expect(withTutorialLabOff('/')).toBe('/?lab=off');
+    expect(withTutorialLabOff('/?previewLevel=1')).toBe('/?previewLevel=1&lab=off');
+    expect(withTutorialLabOff('/#previewLevel=1&code=x')).toBe('/?lab=off#previewLevel=1&code=x');
+  });
+
+  test('the proof runner navigates every gate scenario through it', () => {
+    const source = readFileSync(resolve(process.cwd(), 'scripts/analysis/verify-offline-shell.mjs'), 'utf8');
+    expect(source).toContain('withTutorialLabOff(scenario.path)');
   });
 });

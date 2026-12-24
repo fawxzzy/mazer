@@ -226,6 +226,18 @@ export const INSTALL_GATE_SCENARIOS = Object.freeze([
   { id: 'standalone-ios-oauth-return', label: 'iPhone home-screen app, OAuth callback return (?code=...&state=...)', host: 'public', display: 'navigator-standalone', ua: 'ios', path: '/?code=qa-code&state=qa-state', expect: { blocked: false } }
 ]);
 
+/**
+ * The browser tutorial (default ON since 2026-12-20) plays one maze before the install gate in a plain tab, so the
+ * gate overlay is not up at load. The gate matrix proves the gate itself, so it loads every scenario with the
+ * tutorial lab off (`?lab=off`, same switch the app documents). Query goes before any hash.
+ */
+export const withTutorialLabOff = (path) => {
+  const hashAt = path.indexOf('#');
+  const head = hashAt === -1 ? path : path.slice(0, hashAt);
+  const hash = hashAt === -1 ? '' : path.slice(hashAt);
+  return `${head}${head.includes('?') ? '&' : '?'}lab=off${hash}`;
+};
+
 /** observed = { blocked: boolean, mode: string|null, booted: boolean } */
 export const evaluateGateRow = (scenario, observed) => {
   const problems = [];
