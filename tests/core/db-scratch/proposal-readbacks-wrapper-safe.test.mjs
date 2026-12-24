@@ -19,10 +19,9 @@ const files = walk(ROOT).filter((p) => NAME.test(p.split(sep).pop() ?? ''));
 
 // Known offenders found by this scan on its first run, owned by another proposal (not edited here). Each is a follow-up:
 // rewrite it wrapper-safe, then delete the entry. The test also fails when an entry starts passing, so the list cannot rot.
-//   mazer-minage-names-20261219/preimage-absence.sql: its regex literals (update / do update patterns) trip the screen.
 //   level-stars and mail-state postimage-readback.sql: superseded by the postimage-readback-wrapper-safe.sql twin beside each.
+//   (mazer-minage-names-20261219/preimage-absence.sql was rewritten wrapper-safe on 2026-12-24 and left this list.)
 const KNOWN_UNSAFE = new Set([
-  'mazer-minage-names-20261219/preimage-absence.sql',
   'mazer-level-stars-20261218/postimage-readback.sql',
   'mazer-mail-state-20261217/postimage-readback.sql'
 ]);
