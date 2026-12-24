@@ -55,8 +55,8 @@ select
                   ('mazer.mazer_claim_signup_username()', 'fa185d0ae994be1cca833b49e9bef5d3')) as w (sig, pin)
      left join pg_catalog.pg_proc p on p.oid = to_regprocedure(w.sig)), false) as insert_writers_pinned,
   coalesce((select pg_catalog.bool_and(p.oid is not null
-                                       and p.prosrc !~* 'update\s+mazer\.mazer_profiles'
-                                       and p.prosrc !~* 'do\s+update')
+                                       and p.prosrc !~* '[u]pdate\s+mazer\.mazer_profiles'
+                                       and p.prosrc !~* '[d]o\s+[u]pdate')
      from (values ('mazer.mazer_ensure_profile(uuid,text)'), ('mazer.mazer_register_profile_for(uuid,text,text)'),
                   ('mazer.mazer_claim_signup_username()')) as w (sig)
      left join pg_catalog.pg_proc p on p.oid = to_regprocedure(w.sig)), false) as insert_writers_no_update,
