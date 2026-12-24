@@ -1,0 +1,27 @@
+### tested_file=docs/ops/sql-proposals/mazer-daily-badwords-20261224/apply.sql sha256=ba13c11e12798fb3782bed1fcb2b5e5b8d8ba6f646484d99de70e7159c4f43d3 (LF-normalised)
+### tested_file=docs/ops/sql-proposals/mazer-daily-badwords-20261224/rollback.sql sha256=199204b8ccdd4caf10212609c391d17a7727897da2e3f4df973c26c0db6dcabb (LF-normalised)
+### tested_file=docs/ops/sql-proposals/mazer-daily-badwords-20261224/badwords.txt sha256=1e95e127390e5b911834b294b8751efc3368dc5117293428547367dd4d4065a8 (LF-normalised)
+### tested_file=docs/ops/sql-proposals/mazer-daily-badwords-20261224/scratch-test/make-apply.mjs sha256=0008295130cfb8981b7521cd2054102310073580f50145c2ad660d0d7e390dbd (LF-normalised)
+### tested_file=docs/ops/sql-proposals/mazer-daily-badwords-20261224/scratch-test/run-evidence.mjs sha256=bf5dfb9bf3f74f3c90160b6391140fc6c6dd70363d8bdf893cb8e43d412c1d53 (LF-normalised)
+### tested_file=git:origin/claude/daily-v2-retry-20261220:docs/ops/sql-proposals/mazer-daily-maze-20261218/scratch-test/pg17/stub-super.sql sha256=6b38ab8bc77778b425f6dc7bc5f9568bef781b0d1173599d779f731dcbea8aa1 (LF-normalised)
+### tested_file=git:origin/claude/daily-v2-retry-20261220:docs/ops/sql-proposals/mazer-daily-maze-20261218/scratch-test/pg17/app-stub.sql sha256=770e01a21767949040e7b17851a5061bc3f16951460b5343d68bb825f357ac64 (LF-normalised)
+### tested_file=docs/ops/sql-proposals/mazer-coin-seen-sync-20261211/apply.sql sha256=c44a6c537cc179cea0d3b3c607645829074102b92f2989cd3e19ac2385253542 (LF-normalised)
+### tested_file=docs/ops/sql-proposals/mazer-streak-claim-20261219/apply.sql sha256=b315e9a5815aad59c386ecdf7097889b93aafc91f3c2bb3293aa2d02f5459cae (LF-normalised)
+### tested_file=docs/ops/sql-proposals/mazer-streak-payout-20261219/apply.sql sha256=6a36645d55c14eec47b461f12cf83ef74cd07d052d4229e1bf4b52d40e3acbf8 (LF-normalised)
+### tested_file=git:origin/claude/daily-v2-retry-20261220:docs/ops/sql-proposals/mazer-daily-maze-20261218/apply.sql sha256=cb28df2740ae2ba109d7c8d2865f05b17a7d8171ed944b2dc3489282372ceb72 (LF-normalised)
+PASS  preflight aborts: daily maze base NOT applied (table missing) - psql:C:/ATLAS/tmp/worktrees/daily-badwords-20261224/docs/ops/sql-proposals/mazer-daily-badwords-20261224/apply.sql:37: ERROR:  MAZER_BADWORDS_PREIMAGE_TABLE_MISSING: apply the daily maze proposal (PR 900) first
+PASS    ... and writes nothing - rows after: -
+PASS  preflight aborts: table already holds a hand-made row - psql:C:/ATLAS/tmp/worktrees/daily-badwords-20261224/docs/ops/sql-proposals/mazer-daily-badwords-20261224/apply.sql:37: ERROR:  MAZER_BADWORDS_PREIMAGE_TABLE_NOT_EMPTY: already applied or hand-made rows exist
+PASS    ... and writes nothing - rows after: 1
+PASS  preflight aborts: name function missing - psql:C:/ATLAS/tmp/worktrees/daily-badwords-20261224/docs/ops/sql-proposals/mazer-daily-badwords-20261224/apply.sql:37: ERROR:  MAZER_BADWORDS_PREIMAGE_FUNCTION_MISSING
+PASS    ... and writes nothing - rows after: 0
+PASS  preflight aborts: table shape changed (created_at dropped) - psql:C:/ATLAS/tmp/worktrees/daily-badwords-20261224/docs/ops/sql-proposals/mazer-daily-badwords-20261224/apply.sql:37: ERROR:  MAZER_BADWORDS_PREIMAGE_TABLE_SHAPE
+PASS    ... and writes nothing - rows after: 0
+PASS  postcondition refuses: select granted to authenticated - psql:<stdin>:113: ERROR:  MAZER_BADWORDS_POSTCONDITION_PRIVILEGE: authenticated (rows after: 0)
+PASS  postcondition refuses: select granted to anon - psql:<stdin>:113: ERROR:  MAZER_BADWORDS_POSTCONDITION_PRIVILEGE: anon (rows after: 0)
+PASS  postcondition refuses: insert granted to service_role - psql:<stdin>:113: ERROR:  MAZER_BADWORDS_POSTCONDITION_PRIVILEGE: service_role write (rows after: 0)
+PASS  postcondition refuses: a policy on the table - psql:<stdin>:113: ERROR:  MAZER_BADWORDS_POSTCONDITION_POLICY (rows after: 0)
+PASS  postcondition refuses: one extra row slipped in - psql:<stdin>:113: ERROR:  MAZER_BADWORDS_POSTCONDITION_LIST: 46 rows, md5 226efdaf8dc6721ba522d7fae1ccc190 (rows after: 0)
+PASS  postcondition refuses: one listed row missing - psql:<stdin>:113: ERROR:  MAZER_BADWORDS_POSTCONDITION_LIST: 44 rows, md5 15034e9f8c705b82dce7e6fedaf0d941 (rows after: 0)
+PASS  postcondition refuses: one row changed (same count) - psql:<stdin>:113: ERROR:  MAZER_BADWORDS_POSTCONDITION_LIST: 45 rows, md5 09a04400036cdd9c2b052e04c4f45b96 (rows after: 0)
+SECTION aborts: PASS

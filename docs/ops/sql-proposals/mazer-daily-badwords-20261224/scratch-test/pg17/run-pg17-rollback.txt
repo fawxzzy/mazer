@@ -1,0 +1,16 @@
+### tested_file=docs/ops/sql-proposals/mazer-daily-badwords-20261224/apply.sql sha256=ba13c11e12798fb3782bed1fcb2b5e5b8d8ba6f646484d99de70e7159c4f43d3 (LF-normalised)
+### tested_file=docs/ops/sql-proposals/mazer-daily-badwords-20261224/rollback.sql sha256=199204b8ccdd4caf10212609c391d17a7727897da2e3f4df973c26c0db6dcabb (LF-normalised)
+### tested_file=docs/ops/sql-proposals/mazer-daily-badwords-20261224/badwords.txt sha256=1e95e127390e5b911834b294b8751efc3368dc5117293428547367dd4d4065a8 (LF-normalised)
+### tested_file=docs/ops/sql-proposals/mazer-daily-badwords-20261224/scratch-test/make-apply.mjs sha256=0008295130cfb8981b7521cd2054102310073580f50145c2ad660d0d7e390dbd (LF-normalised)
+### tested_file=docs/ops/sql-proposals/mazer-daily-badwords-20261224/scratch-test/run-evidence.mjs sha256=bf5dfb9bf3f74f3c90160b6391140fc6c6dd70363d8bdf893cb8e43d412c1d53 (LF-normalised)
+### tested_file=docs/ops/sql-proposals/mazer-daily-badwords-20261224/readback-after-rollback.sql sha256=5426f9082df4a8c5963a23056bc1670a058eaf387ce6976d1924b267aa29c5a8 (LF-normalised)
+### tested_file=docs/ops/sql-proposals/mazer-daily-maze-20261218/scratch-test/pg17/stub-super.sql sha256=6b38ab8bc77778b425f6dc7bc5f9568bef781b0d1173599d779f731dcbea8aa1 (LF-normalised)
+### tested_file=docs/ops/sql-proposals/mazer-daily-maze-20261218/scratch-test/pg17/app-stub.sql sha256=8f850853b08f55baaa99e6bfc05c13d0d7d39910a2c8f8dcd9401e3bc38f11f8 (LF-normalised)
+### tested_file=docs/ops/sql-proposals/mazer-daily-maze-20261218/apply.sql sha256=a6636878422e9a5bda565071eecee31092de3fe56da400ac25ba042acd99b7d2 (LF-normalised)
+PASS  rollback deletes exactly the 45 listed rows - psql:C:/ATLAS/tmp/worktrees/daily-badwords-20261224/docs/ops/sql-proposals/mazer-daily-badwords-20261224/rollback.sql:22: NOTICE:  MAZER_BADWORDS_ROLLBACK_DELETED 45
+PASS  a row someone added later survives
+PASS  a second rollback is idempotent (deletes 0)
+PASS  the listed word no longer masks
+PASS  readback-after-rollback.sql: 1 total row, 0 listed rows left - 1|0
+PASS  rollback with the table already gone (daily maze rolled back first) is a clean no-op
+SECTION rollback: PASS
