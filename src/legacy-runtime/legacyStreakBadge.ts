@@ -7,7 +7,7 @@
  *  - the one place the badge sits: the empty top-left header slot, level with the gear, mirrored from it,
  *  - the copy (screen reader labels) and the fit steps the DOM layer walks when the title is close.
  *
- * Streak days and the claim state are account data (a server owns them; the SQL proposal is not applied), never device
+ * Streak days and the claim state are account data (a server owns them; the streak SQL is applied), never device
  * data: this module never reads or writes storage.
  */
 import { resolveLegacyHeaderControlFrame, LEGACY_HEADER_EDGE_INSET_MIN_PX } from './legacyHeaderControl';

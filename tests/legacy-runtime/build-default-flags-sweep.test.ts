@@ -9,7 +9,7 @@ import { describe, expect, it } from 'vitest';
  * this table in the same PR, so the decision is written down and reviewed instead of drifting.
  */
 const OFF_REASONS: Record<string, string> = {
-  DAILY_SERVER_BUILD_DEFAULT: 'daily SQL (start/retry/state RPCs, submit function) is a proposal, not applied (MAZER-CHAL-001)'
+  DAILY_SERVER_BUILD_DEFAULT: 'daily SQL is applied (2026-12-24) but there is no daily play scene yet: Enter would burn the free try (MAZER-CHAL-001)'
 };
 const EXPECTED_ON = [
   'ACCOUNT_DELETE_ENTRY_BUILD_DEFAULT',
@@ -45,6 +45,10 @@ describe('build-default flags sweep', () => {
   });
   it('flags meant to be on are on', () => {
     for (const name of EXPECTED_ON) expect({ name, value: found.get(name) }).toEqual({ name, value: 'true' });
+  });
+  it('the daily server flag stays off while the daily play screen is still the "comes later" copy', () => {
+    const copy = readFileSync(resolve(__dirname, '../../src/ui/daily/dailyTryCopy.ts'), 'utf8');
+    if (/playLater:/.test(copy)) expect(found.get('DAILY_SERVER_BUILD_DEFAULT')).toBe('false');
   });
   it('flags that ship off carry a reason and are really off', () => {
     for (const [name, reason] of Object.entries(OFF_REASONS)) {

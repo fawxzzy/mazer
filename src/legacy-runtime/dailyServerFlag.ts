@@ -2,8 +2,10 @@
  * Daily maze server wiring switch (MAZER-CHAL-001, lane DAILY-CLIENT 2026-12-20). Build default OFF: with it off the
  * daily lab screen is exactly the sample-results screen it was (no server call, no Enter / Try Again).
  *
- * It only matters while the daily lab is on (legacyDailyLab.ts); the daily SQL (start / retry / state / leaderboard RPCs and
- * the submit Edge Function) is a proposal and is NOT applied, so `on` today finds no functions and falls back to the lab.
+ * It only matters while the daily lab is on (legacyDailyLab.ts). The daily SQL (start / retry / state / leaderboard RPCs and
+ * the submit Edge Function) was APPLIED 2026-12-24 (docs/ops/sql-proposals/mazer-daily-maze-20261220-v3), so `on` now reaches the
+ * live server. It stays OFF because there is still no daily PLAY scene: Enter would start the server clock of the day's free try
+ * and the screen could only say the play screen comes later (dailyTryCopy.ts `playLater`).
  *
  *  - `?dailyServer=on`   wire the live server (through the capability probe), remembered in localStorage
  *                        (`mazer.lab.dailyServer.v1`) so an installed app keeps it.
@@ -15,7 +17,7 @@
  */
 import type { DailyLabStorage } from './legacyDailyLab';
 
-/** The build default: off. Flip to true only once the SQL is applied and the play screen exists. */
+/** The build default: off. The SQL is applied (2026-12-24); flip to true only once the daily play scene exists (tests/legacy-runtime/build-default-flags-sweep.test.ts pins both). */
 export const DAILY_SERVER_BUILD_DEFAULT = false;
 export const DAILY_SERVER_QUERY_PARAM = 'dailyServer';
 export const DAILY_SERVER_STORAGE_KEY = 'mazer.lab.dailyServer.v1';

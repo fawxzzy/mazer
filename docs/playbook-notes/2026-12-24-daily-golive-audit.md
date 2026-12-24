@@ -1,0 +1,6 @@
+- WHAT changed: daily maze go-live audit. The daily flags were NOT flipped: there is no daily play scene (the maze itself), so with `dailyServer` on, Enter would start the server clock of the free try and the screen says the play screen comes later. Recorded in `docs/ops/MAZER-DAILY-MAZE.md` ("Go-live gaps"), in the `DAILY_SERVER_BUILD_DEFAULT` reason (`tests/legacy-runtime/build-default-flags-sweep.test.ts`, plus a new pin that fails if the flag is on while the `playLater` copy exists). Stale "SQL not applied / proposal" comments fixed in the boards, Daily tab, name-rules, streak and sync modules. Release entry 2026-12-24-b for the age check now that its SQL is applied (the 2026-12-20-n and -p entries for #905 and #903 already exist).
+- WHY it changed: the SQL, boards, payout and Edge Function are applied, so the only thing keeping the daily maze off is a missing client piece, and the written reason still said "SQL is a proposal".
+- Rule: a build-default flag's written reason names the real blocker, and a test ties the flag to that blocker.
+- Evidence: see the PR body.
+- Not verified: a real phone; the daily play scene does not exist.
+- Status: Proposed

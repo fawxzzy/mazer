@@ -10,7 +10,7 @@
  * check there). The term list lives ONCE in `legacyNameTerms.v1.json`; apply.sql carries the same rows, pinned by
  * `tests/legacy-runtime/nameRules.test.ts`.
  *
- * Status: the SQL is PROPOSED (not applied); this half is ON (`MAZER_NAME_RULES_CLIENT_ENABLED`, Zac 2026-12-20: all nine
+ * Status: the SQL is APPLIED (2026-12-24); this half is ON (`MAZER_NAME_RULES_CLIENT_ENABLED`, Zac 2026-12-20: all nine
  * README decisions = option A). The app has no name field: sign-up and renames live on the account site (FawxzzyWeb). Here the
  * mirror does two things: it tells the owner of a saved name that breaks the rule (a one-line hint under the Leaderboard You
  * row, legacyLeaderboardView.ts; other players' names are never hidden, README decision 3 = off), and it answers a name

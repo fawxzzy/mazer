@@ -171,7 +171,7 @@ export interface LegacyLeaderboardBoardResult {
 
 /**
  * One call for a Streak or Coins board (boards, build default ON, tabs gated by the capability probe): `mazer_leaderboard_<board>_v1(p_limit)` answers the
- * top N and the caller's own row in one jsonb (docs/ops/sql-proposals/mazer-boards-20261219, NOT applied yet: until it is, the
+ * top N and the caller's own row in one jsonb (docs/ops/sql-proposals/mazer-boards-20261219, APPLIED 2026-12-24; on a server without it the
  * probe finds no function, no tab shows and this is never called; a function that vanishes later sets `functionAbsent`). The Level board keeps its own two calls above.
  */
 export const fetchLegacyLeaderboardBoard = async (

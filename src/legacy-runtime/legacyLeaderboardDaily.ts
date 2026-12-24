@@ -1,7 +1,7 @@
 // The Daily tab of the leaderboard sheet (picks D2-A, 2026-12-20): today's fastest finishers, read from
-// `mazer_daily_leaderboard_v1(p_day date)` (docs/ops/sql-proposals/mazer-daily-maze-20261220-v3, NOT applied yet: until it is,
-// the sheet shows the board's designed "not ready" state, never fake rows). Lab only, behind `?lab=boards` like the Streak
-// and Coins tabs.
+// `mazer_daily_leaderboard_v1(p_day date)` (docs/ops/sql-proposals/mazer-daily-maze-20261220-v3, APPLIED 2026-12-24; a server without it
+// shows the board's designed "not ready" state, never fake rows). Shown by the boards switch (BOARDS_BUILD_DEFAULT, on) once the
+// capability probe answers, like the Streak and Coins tabs.
 //
 // Answer: `{day, final, settled, finishers, top: [{rank, name, serverMs, moves, isSelf}], self: null | {status, rank,
 // serverMs, moves, hasUsername, rankEligible}}`. Mapped onto the live board's entry shape (the time in whole milliseconds
