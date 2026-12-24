@@ -10,7 +10,7 @@ da04f725d0180bc238921c50cdc0dc3bfc3c783aed0c6b7da48b514a04bda250  scratch-test/m
 d0648a5ebee5c7c7585a5e0ac644f8d32449a34be2a2dd5ef3e6a9a0dd2675b1  scratch-test/pg17/app-stub.sql
 76c196fe02e61e09e5f209c979e74de10d15b4e8c594c4d2bc2cd0b07d3335d8  scratch-test/pg17/check.sql
 face4e8a2f7604487c46613a8dc2efe44b4118b2c5b6d4a280d62a01b8779a02  scratch-test/pg17/run-pg17-concurrency.txt
-a2bed90012ce9c72956eec357ed70d6ac7df3017b84d75777cf2bf8cabe85f16  scratch-test/pg17/run-pg17-extra.txt
+3b8579bfb45d1ea668dcc0c99c4e293842da2902a7ae253922ef785c74111ed3  scratch-test/pg17/run-pg17-extra.txt
 b81a827cf7e1324125dd9d033b4ad78b5cc54f4815374f21c9f02d4ebb4fa24e  scratch-test/pg17/run-pg17-mutants.txt
 864ced06eaf66acdb02782df5ec60cb908e906478ebfbf0a244ecb4f7fc2acd7  scratch-test/pg17/run-pg17-pair.txt
 f88587b92857d6f3c69911b0f8eb3479de6c540e46ef239d127269a5c553c75f  scratch-test/pg17/seed.sql
