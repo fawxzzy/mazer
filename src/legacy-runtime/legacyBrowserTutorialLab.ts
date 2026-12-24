@@ -177,6 +177,15 @@ export const buildTutorialSandboxSearch = (search: string): string => {
   return out.length > 0 ? `?${out}` : '';
 };
 
+/**
+ * Whether the ghost finger may draw. It follows the scene's own overlay: Settings, the Guide list, Pause, Leaderboard and
+ * every other sheet set the scene's `overlay` to something other than 'none', and the finger (a DOM canvas above the game canvas)
+ * must not paint over them. An unreadable overlay (field missing) keeps today's behaviour: the finger shows.
+ */
+export const shouldShowTutorialHand = (facts: { readonly mode?: string; readonly overlay?: string | null }): boolean => (
+  facts.mode === 'play' && (facts.overlay === undefined || facts.overlay === null || facts.overlay === 'none')
+);
+
 export type TutorialInstallAction = 'prompt' | 'steps';
 
 export interface TutorialInstallButton {

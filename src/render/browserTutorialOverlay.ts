@@ -21,6 +21,7 @@ import {
   TUTORIAL_CARD_COPY,
   resolveTutorialHandAnchor,
   resolveTutorialInstallButton,
+  shouldShowTutorialHand,
   type TutorialLabState
 } from '../legacy-runtime/legacyBrowserTutorialLab';
 
@@ -28,6 +29,7 @@ type Cell = { x: number; y: number };
 interface MazeLike { solutionPath?: Cell[]; goal: Cell }
 interface SceneLike {
   mode?: string;
+  overlay?: string;
   player?: Cell | null;
   maze?: MazeLike | null;
   boardTileLayer?: { tileSize?: number | null; snappedOrigin?: { x: number; y: number } | null } | null;
@@ -253,7 +255,7 @@ export const installBrowserTutorialOverlay = (win: Window, game: GameLike, optio
       ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
       ctx.clearRect(0, 0, win.innerWidth, win.innerHeight);
     }
-    if (s && s.mode === 'play' && s.maze && s.player && path && path.length > 1) {
+    if (s && shouldShowTutorialHand(s) && s.maze && s.player && path && path.length > 1) {
       if (!startMaze) { startMaze = s.maze; lastInputAt = now; }
       // Belt and braces: the scene hold is the real stop; a different maze means it was missed.
       if (s.maze !== startMaze) { clear(); return; }
