@@ -112,6 +112,21 @@ export const resolveCoinPillSlot = (header: ShardHeaderInput): { left: number; t
 };
 
 /**
+ * Pure: the header furniture the key slot beside the end tile must never cover: the Menu glyph (its painted overhang
+ * included) and the coin count's fixed slot. Same rectangles the generation footprint reserves (hudKeepOutFootprint.ts).
+ */
+export const resolveKeySlotAvoidRects = (header: ShardHeaderInput | null): { left: number; top: number; right: number; bottom: number }[] => {
+  if (header === null) return [];
+  const icon = resolveLegacyHeaderControlFrame({ ...header, placement: 'trailing' });
+  const overhang = Math.ceil(icon.height * ((LEGACY_HEADER_ICON_GLYPH_SCALE - 1) / 2));
+  const coin = resolveCoinPillSlot(header);
+  return [
+    { left: icon.left - overhang, top: icon.top - overhang, right: icon.right + overhang, bottom: icon.bottom + overhang },
+    { left: coin.left, top: coin.top, right: coin.left + coin.width, bottom: coin.top + coin.height }
+  ];
+};
+
+/**
  * Pure: the HUD pill's frame (2026-12-01, Zac: "move the counter to be placed under the drop down menu button"). It hangs
  * under the trailing Menu button: right edges aligned with the painted glyph (the glyph overhangs its control frame), one
  * small gap below it. The top-left slot is free again.
@@ -385,7 +400,16 @@ export class ShardPlayPresenter {
       if (p !== null) keepClear.push(p);
     }
     const hud = resolveShardHudFrame(input.header);
-    this.layer.drawHud(this.run, hud, input.nowMs, input.reducedMotion, input.hudVisible, keepClear, input.toScreen);
+    // The key slot beside the end tile steps back from the player and from every key still to take (a key under its backing
+    // would be hard to read), but not from the end star it sits next to.
+    const slotClear: ShardPoint[] = [];
+    for (let index = this.run.collected; index < this.run.count; index += 1) {
+      const p = this.cellScreen(input, this.run.shardX(index), this.run.shardY(index));
+      if (p !== null) slotClear.push(p);
+    }
+    const playerPoint = input.player === undefined || input.player === null ? null : this.cellScreen(input, input.player.x, input.player.y);
+    if (playerPoint !== null) slotClear.push(playerPoint);
+    this.layer.drawHud(this.run, hud, input.nowMs, input.reducedMotion, input.hudVisible, keepClear, input.toScreen, slotClear, resolveKeySlotAvoidRects(input.header));
     if (hud !== null) {
       // Below the pill actually drawn: the two-row counter (more than 4 keys) is taller than the one-row slot.
       this.noticeTop = Math.max(hud.top + hud.size, this.layer.hudBottom ?? 0) + designTokens.spacingPx[1]!;

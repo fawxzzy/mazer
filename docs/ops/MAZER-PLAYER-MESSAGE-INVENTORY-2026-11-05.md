@@ -459,6 +459,24 @@ The pause-line accessible label (`formatLevelStarsPauseLine` in `src/legacy-runt
 | --- | --- | --- | --- |
 | `src/legacy-runtime/legacyLevelStars.ts` | `Level {}: {}. {} stars in total.` | static | pause-line aria label; shown on the pause screen unless `?stars=off` |
 
+### 4j. Daily maze Enter / Try Again (`?lab=daily&dailyServer=on`, build default off, 2026-12-20)
+
+Every line is built in `src/ui/daily/dailyTryCopy.ts` from the retry contract (`src/legacy-runtime/dailyRetryContract.ts`: 5 coins a retry, 3 paid tries a day, 4 tries in all). Notices are calm info/success banners routed through `createStatusBanner`, never red text. Shown only while the daily lab and the `dailyServer` flag are on; the SQL is not applied, so today the screen falls back to the sample results.
+
+| file | String | Via module | Notes |
+| --- | --- | --- | --- |
+| `src/ui/daily/dailyTryCopy.ts` | `Enter` / `Try Again` + `-5` and the coin icon | static | the try button; aria label `Try Again for 5 coins` |
+| `src/ui/daily/dailyTryCopy.ts` | `Your first try today is free. The clock starts when you tap Enter.` | static | before the first try |
+| `src/ui/daily/dailyTryCopy.ts` | `Try {} of 4` / `Time left {}:{}` | static | running try; the time is the server's clock |
+| `src/ui/daily/dailyTryCopy.ts` | `Try Again costs 5 coins. You have {} coins.` | banner (info) | button off: not enough coins |
+| `src/ui/daily/dailyTryCopy.ts` | `You used all 4 tries today. A new maze comes tomorrow.` | banner (info) | button off: cap |
+| `src/ui/daily/dailyTryCopy.ts` | `Your best try is 1st today. A new try only counts if it is faster.` | banner (info) | button stays on |
+| `src/ui/daily/dailyTryCopy.ts` | `Right now you are {} of {}` / `You finished {} of {}` | static | live rank today; finished once a day is settled |
+| `src/ui/daily/dailyTryCopy.ts` | `Today’s board lists players with a username.` | static | no own row on the board |
+| `src/ui/daily/dailyTryCopy.ts` | `New best today` / `Your best try still counts` / `This try ended without a finish` / `+{} coins` | banner (success / info) | after a finish |
+| `src/ui/daily/dailyTryCopy.ts` | `How does Try Again work?` + 5 lines (free first try, 5 coins, 3 paid tries so 4 in all, best finished try counts, coins never refunded) | static | help fold |
+| `src/ui/daily/dailyTryCopy.ts` | `Could not reach the server. Tap again; you are never charged twice for one tap.` and 9 more refusal / failure lines (`dailyNoticeLine`) | banner (info) | one per server refusal or call failure |
+
 ## 9. Not verified (UNKNOWN)
 
 - Whether the legacy password submit path (`handleLegacyAuthSubmit`) is reachable in the shipped

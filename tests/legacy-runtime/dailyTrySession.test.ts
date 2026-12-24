@@ -1,0 +1,200 @@
+import { describe, expect, it, vi } from 'vitest';
+import { buildDailyMaze, solveDailyMaze } from '../../src/legacy-runtime/dailyMazeCore';
+import { DAILY_MAX_TRIES_PER_DAY, DAILY_RETRY_COST_COINS } from '../../src/legacy-runtime/dailyRetryContract';
+import type { DailyServerTransport } from '../../src/legacy-runtime/dailyServerClient';
+import { createDailyStubServer, DAILY_STUB_SALT, DAILY_STUB_TRY_MS, DAILY_STUB_USER_ID } from '../../src/legacy-runtime/dailyStubServer';
+import type { DailyStubPreset } from '../../src/legacy-runtime/dailyServerFlag';
+import { createDailyTrySession } from '../../src/legacy-runtime/dailyTrySession';
+
+// Lane DAILY-CLIENT (2026-12-20): the Enter / Try Again session against the fake server (same answer shapes as the
+// README "Client contract"). Pins: Enter is free, Try Again costs the contract price, a request id is reused ONLY after a
+// network failure (so one tap never spends twice), refusals are calm notices, guests and a missing function fall back
+// to the local lab, the shown balance is always the server's, and the time left runs on the server's clock.
+const T0 = Date.parse('2026-12-20T12:00:00.000Z');
+
+const setup = (preset: DailyStubPreset = 'fresh', extra: { guest?: boolean; absent?: boolean; skewMs?: number } = {}) => {
+  let clock = T0;
+  const stub = createDailyStubServer({ now: () => clock, preset, ...(extra.guest ? { guest: true } : {}), ...(extra.absent ? { absent: true } : {}) });
+  const onSpent = vi.fn();
+  // The device clock may be wrong: the session must use the server's.
+  const session = createDailyTrySession({ now: () => clock - (extra.skewMs ?? 0), onSpent, transport: stub });
+  return { advance: (ms: number) => { clock += ms; }, onSpent, session, stub };
+};
+const route = (): string => solveDailyMaze(buildDailyMaze('2026-12-20', DAILY_STUB_SALT)) ?? '';
+
+describe('daily try session (fake server)', () => {
+  it('a fresh day: Enter starts the free first try with the server salt and clock', async () => {
+    const { session, stub } = setup();
+    await session.load();
+    expect(session.snapshot()).toMatchObject({ mode: 'server', triesUsed: 0, tryNo: null, spendable: 40, attempt: null });
+    await session.enter();
+    const s = session.snapshot();
+    expect(s.attempt).toMatchObject({ day: '2026-12-20', salt: DAILY_STUB_SALT, tryNo: 1 });
+    expect(s.triesUsed).toBe(1);
+    expect(s.retriesLeft).toBe(DAILY_MAX_TRIES_PER_DAY - 1);
+    expect(stub.spentTotal()).toBe(0);
+    expect(session.remainingMs()).toBe(DAILY_STUB_TRY_MS);
+  });
+
+  it('time left follows the server clock even when the device clock is 10 minutes off', async () => {
+    const { advance, session } = setup('fresh', { skewMs: 10 * 60_000 });
+    await session.load();
+    await session.enter();
+    expect(session.remainingMs()).toBe(DAILY_STUB_TRY_MS);
+    advance(60_000);
+    expect(session.remainingMs()).toBe(DAILY_STUB_TRY_MS - 60_000);
+    advance(DAILY_STUB_TRY_MS);
+    expect(session.remainingMs()).toBe(0);
+  });
+
+  it('a second Enter returns the running try and never resets its clock', async () => {
+    const { advance, session } = setup();
+    await session.load();
+    await session.enter();
+    advance(30_000);
+    await session.enter();
+    expect(session.snapshot().attempt?.tryNo).toBe(1);
+    expect(session.remainingMs()).toBe(DAILY_STUB_TRY_MS - 30_000);
+  });
+
+  it('a finish records the best try, pays coins once, then reads the board', async () => {
+    const { session } = setup();
+    await session.load();
+    await session.enter();
+    await session.submit(route(), 40_000);
+    const s = session.snapshot();
+    expect(s.attempt).toBeNull();
+    expect(s.best?.serverMs).toBe(40_000);
+    expect(s.last?.coinsFinish).toBeGreaterThan(0);
+    expect(s.spendable).toBe(40 + (s.last!.coinsFinish + s.last!.coinsStreak));
+    // 40 s: only Ava (31.2 s) and Kai (38.9 s) are faster on the stub board.
+    expect(s.board?.self?.rank).toBe(3);
+    expect(s.board?.settled).toBe(false);
+  });
+
+  it('Try Again spends the contract price once, pulls the coin sync and starts a new try', async () => {
+    const { onSpent, session, stub } = setup('ended');
+    await session.load();
+    expect(session.snapshot()).toMatchObject({ tryNo: 1, tryStatus: 'finished', spendable: 40 });
+    await session.retry();
+    const s = session.snapshot();
+    expect(s.attempt?.tryNo).toBe(2);
+    expect(s.spendable).toBe(40 - DAILY_RETRY_COST_COINS);
+    expect(stub.spentTotal()).toBe(DAILY_RETRY_COST_COINS);
+    expect(onSpent).toHaveBeenCalledWith(DAILY_STUB_USER_ID);
+    expect(new Set(stub.retryIds).size).toBe(1);
+  });
+
+  it('a slower retry keeps the best try and pays no second finish reward', async () => {
+    const { session } = setup('ended');
+    await session.load();
+    await session.retry();
+    await session.submit(route(), 90_000);
+    const s = session.snapshot();
+    expect(s.last).toMatchObject({ improved: false, coinsFinish: 0, coinsStreak: 0, serverMs: 90_000 });
+    expect(s.best?.serverMs).toBe(52_300);
+  });
+
+  it('a network drop reuses the SAME request id on the next tap, so the retry is bought once', async () => {
+    const { session, stub } = setup('ended');
+    await session.load();
+    stub.dropNext(1);
+    await session.retry();
+    expect(session.snapshot().notice?.kind).toBe('network');
+    const pending = session.pendingRequestId();
+    expect(pending).not.toBeNull();
+    await session.retry();
+    // The dropped call never reached the server; the second tap re-sent the same id.
+    expect(stub.retryIds).toEqual([pending]);
+    expect(stub.spentTotal()).toBe(DAILY_RETRY_COST_COINS);
+    expect(session.pendingRequestId()).toBeNull();
+  });
+
+  it('an answered tap never reuses its id: the next tap is a new purchase', async () => {
+    const { session, stub } = setup('ended');
+    await session.load();
+    await session.retry();
+    await session.submit(route(), 70_000);
+    await session.retry();
+    expect(stub.retryIds).toHaveLength(2);
+    expect(stub.retryIds[0]).not.toBe(stub.retryIds[1]);
+    expect(stub.spentTotal()).toBe(2 * DAILY_RETRY_COST_COINS);
+  });
+
+  it('not enough coins: a calm notice with the server balance, nothing spent', async () => {
+    const { session, stub } = setup('poor');
+    await session.load();
+    await session.retry();
+    expect(session.snapshot().notice).toEqual({ kind: 'not-enough-coins', spendable: 3 });
+    expect(session.snapshot().spendable).toBe(3);
+    expect(stub.spentTotal()).toBe(0);
+  });
+
+  it('cap: all tries used is refused, nothing spent', async () => {
+    const { session, stub } = setup('cap');
+    await session.load();
+    expect(session.snapshot().retriesLeft).toBe(0);
+    const before = stub.spentTotal();
+    await session.retry();
+    expect(session.snapshot().notice?.kind).toBe('retry-cap');
+    expect(stub.spentTotal()).toBe(before);
+  });
+
+  it('no first try: Try Again before Enter is refused', async () => {
+    const { session } = setup();
+    await session.load();
+    await session.retry();
+    expect(session.snapshot().notice?.kind).toBe('no-first-try');
+  });
+
+  it('a stale finish (try already replaced) re-reads the day', async () => {
+    const { session, stub } = setup();
+    await session.load();
+    await session.enter();
+    const transport: DailyServerTransport = { ...stub, submit: async () => ({ data: { ok: false, reason: 'stale-try' }, status: 409 }) };
+    const s2 = createDailyTrySession({ now: () => T0, transport });
+    await s2.load();
+    await s2.submit(route(), 40_000);
+    expect(s2.snapshot().notice?.kind).toBe('stale');
+    expect(s2.snapshot().attempt?.tryNo).toBe(1);
+  });
+
+  it('an empty finish is kept (422): the try still runs', async () => {
+    const { session } = setup();
+    await session.load();
+    await session.enter();
+    await session.submit('', 40_000);
+    expect(session.snapshot().notice?.kind).toBe('kept');
+    expect(session.snapshot().attempt?.tryNo).toBe(1);
+  });
+
+  it('a guest or a missing function (SQL not applied) falls back to the local lab', async () => {
+    const guest = setup('fresh', { guest: true });
+    await guest.session.load();
+    expect(guest.session.snapshot()).toMatchObject({ localReason: 'guest', mode: 'local' });
+    const absent = setup('fresh', { absent: true });
+    await absent.session.load();
+    expect(absent.session.snapshot()).toMatchObject({ localReason: 'unavailable', mode: 'local' });
+    await absent.session.enter();
+    expect(absent.session.snapshot().mode).toBe('local');
+  });
+
+  it('load resumes a running try (the clock keeps going)', async () => {
+    const { advance, session, stub } = setup();
+    await session.load();
+    await session.enter();
+    advance(120_000);
+    const again = createDailyTrySession({ now: () => T0 + 120_000, transport: stub });
+    await again.load();
+    expect(again.snapshot().attempt?.tryNo).toBe(1);
+    expect(again.remainingMs()).toBe(DAILY_STUB_TRY_MS - 120_000);
+  });
+
+  it('an account mismatch (28000) on the first read falls back; never retried under another account', async () => {
+    const stub = createDailyStubServer({ now: () => T0 });
+    const transport: DailyServerTransport = { ...stub, userId: async () => '00000000-0000-4000-8000-00000000beef' };
+    const session = createDailyTrySession({ now: () => T0, transport });
+    await session.load();
+    expect(session.snapshot()).toMatchObject({ localReason: 'account', mode: 'local' });
+  });
+});

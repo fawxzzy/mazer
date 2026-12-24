@@ -1,5 +1,7 @@
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { mountDailyLab } from '../../src/ui/daily/dailyLabMount';
+﻿import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { createDailyStubServer } from '../../src/legacy-runtime/dailyStubServer';
+import { createDailyTrySession } from '../../src/legacy-runtime/dailyTrySession';
+import { DAILY_LAB_SAMPLE_TAG, DAILY_LAB_SERVER_TAG, DAILY_LAB_STUB_TAG, mountDailyLab } from '../../src/ui/daily/dailyLabMount';
 import type { ShareCardModel } from '../../src/ui/shareCard/shareCardModel';
 
 // Picks D4-A + D1-A (2026-12-20): tapping the result picture opens the ONE shared share sheet with the daily card in it
@@ -14,7 +16,11 @@ const makeNode = (tag: string): FakeNode & Record<string, unknown> => {
   const node: FakeNode & Record<string, unknown> = {
     addEventListener: (name: string, fn: (e: unknown) => void) => { (node.listeners[name] ??= []).push(fn); },
     append: (...kids: FakeNode[]) => { node.children.push(...kids); },
-    attrs: {}, children: [], className: '', dataset: {}, listeners: {}, removed: false,
+    attrs: {}, children: [], className: '', dataset: {}, innerHTML: '', listeners: {}, removed: false,
+    classList: { add: (...names: string[]) => { node.className = [node.className, ...names].filter(Boolean).join(' '); } },
+    querySelector: (selector: string) => (selector === '[data-daily-time-left]'
+      ? walk(node).find((n) => n !== node && n.dataset.dailyTimeLeft !== undefined) ?? null
+      : null),
     remove: () => { node.removed = true; },
     replaceChildren: (...kids: FakeNode[]) => { node.children = [...kids]; },
     scrollTop: 0,
@@ -115,5 +121,71 @@ describe('daily lab mount: results, share through the shared sheet', () => {
     await flush();
     expect(handle.isClosed()).toBe(false);
     expect(onClose).not.toHaveBeenCalled();
+  });
+});
+
+// Lane DAILY-CLIENT (2026-12-20): with the `dailyServer` flag on, the same layer shows Enter / Try Again from the server
+// session; a session that fell back (SQL not applied, guest) shows the sample screen exactly as before.
+describe('daily lab mount: server mode (flag dailyServer)', () => {
+  let doc: Document;
+  beforeEach(() => {
+    doc = fakeDoc();
+    vi.stubGlobal('document', doc);
+  });
+  afterEach(() => { vi.unstubAllGlobals(); });
+
+  const mount = async (stubOptions: Parameters<typeof createDailyStubServer>[0], stub = true) => {
+    let clock = NOW;
+    const session = createDailyTrySession({ now: () => clock, transport: createDailyStubServer({ now: () => clock, ...stubOptions }) });
+    await session.load();
+    const ticks: Array<() => void> = [];
+    const cleared: unknown[] = [];
+    const handle = mountDailyLab({
+      doc, now: () => clock, onClose: vi.fn(), readStreak: () => 2, view: 'top',
+      server: { clearInterval: (id) => { cleared.push(id); }, dev: true, session, setInterval: (run) => { ticks.push(run); return 7; }, stub }
+    });
+    const all = (): FakeNode[] => walk(handle.layer as unknown as FakeNode);
+    const action = (name: string): FakeNode | undefined => all().find((n) => n.dataset.dailyAction === name);
+    const tag = (): string => all().find((n) => n.className === 'mazer-daily-lab__tag')!.textContent;
+    return { action, advance: (ms: number) => { clock += ms; }, all, cleared, handle, session, tag, ticks };
+  };
+
+  it('shows Enter with the fake-server tag and no sample State row', async () => {
+    const m = await mount({ preset: 'fresh' });
+    expect(m.tag()).toBe(DAILY_LAB_STUB_TAG);
+    expect(m.action('enter')).toBeDefined();
+    expect(m.all().some((n) => n.attrs['aria-label'] === 'State')).toBe(false);
+    expect(m.all().find((n) => n.dataset.dailyView)!.dataset.dailyView).toBe('enter');
+  });
+
+  it('Enter re-renders into the running try; the tick updates the time left and closes it when time runs out', async () => {
+    const m = await mount({ preset: 'fresh' });
+    click(m.action('enter')!);
+    await flush();
+    expect(m.all().find((n) => n.dataset.dailyView)!.dataset.dailyView).toBe('running');
+    m.advance(1000);
+    m.ticks[0]!();
+    const timer = m.all().find((n) => n.dataset.dailyTimeLeft !== undefined)!;
+    expect(timer.textContent).toMatch(/^Time left \d+:\d\d$/);
+    m.advance(60 * 60_000);
+    m.ticks[0]!();
+    expect(m.all().find((n) => n.dataset.dailyView)!.dataset.dailyView).toBe('ended');
+    expect(m.action('retry')).toBeDefined();
+  });
+
+  it('the live server tag when not the stub; close stops the tick', async () => {
+    const m = await mount({ preset: 'ended' }, false);
+    expect(m.tag()).toBe(DAILY_LAB_SERVER_TAG);
+    m.handle.close();
+    expect(m.cleared).toEqual([7]);
+  });
+
+  it('a session that fell back (functions absent) shows the sample screen exactly as before', async () => {
+    const m = await mount({ absent: true });
+    expect(m.session.snapshot().mode).toBe('local');
+    expect(m.tag()).toBe(DAILY_LAB_SAMPLE_TAG);
+    expect(m.all().some((n) => n.attrs['aria-label'] === 'State')).toBe(true);
+    expect(m.action('share')).toBeDefined();
+    expect(m.action('enter')).toBeUndefined();
   });
 });
