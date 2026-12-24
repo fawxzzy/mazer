@@ -85,16 +85,20 @@ route, plus the fixture identity check in the RPC wrappers). Shapes: `top3` (you
 `legacy-leaderboard-fixture`, plus pins in `menu-render-frame` and the message-inventory guard.
 Guide: it does not describe the leaderboard, so no Guide copy changed (drift test unchanged).
 
-## Boards lab: Level | Streak | Coins (2026-12-19, default OFF)
+## Boards: Level | Streak | Coins (2026-12-19; live behind a capability probe since 2026-12-20)
 
-`?lab=boards` (or localStorage `mazer.lab.boards.v1` = `on`; `?lab=off` clears it) turns the one tab into three equal
+Build default ON (`BOARDS_BUILD_DEFAULT`; `?lab=off` turns it off for that load). A board gets its tab ONLY when its server
+function answered a one-row probe (`legacyLeaderboardBoardsLive.ts`, kicked at leaderboard open and Help open); until the SQL
+is applied the sheet is the old one with no tabs and no error. When at least one other board answers, the one tab becomes equal
 underline tabs, each a full strip-height hit area (>= 44 px). Every open starts on Level. Streak = best streak ever
 (column DAYS), Coins = lifetime coins earned, never reduced by spending (column COINS); both are account-based and
 load from one RPC each (`fetchLegacyLeaderboardBoard`, top 50 plus the caller's own row). The server side is a
 proposal only: `docs/ops/sql-proposals/mazer-boards-20261219/`. Files: `legacyLeaderboardBoards.ts` (flag, defs,
 parser), the `board` view option, `modeHeader.boardTabs` in the plan, `paintLeaderboardModeHeader`. Tests:
-`legacy-leaderboard-boards-sheet`, `legacy-leaderboard-boards-fetch`, `legacyLeaderboardBoards`, `mazer-boards-sql`.
-Flag off is the live sheet unchanged, so no Guide copy changed.
+`legacy-leaderboard-boards-sheet`, `legacy-leaderboard-boards-fetch`, `legacy-leaderboard-boards-live`, `legacyLeaderboardBoards`,
+`legacyLeaderboardBoardsWording`, `mazer-boards-sql`. Streak and Coins show a one-sentence note under the meaning line
+(plan `modeHeader.note`) and a Help row each with the same sentence. Tied rows share a rank (row key `rank:index`). Dev
+fixture: `&boardsFixture=off` plays the unapplied server. Probe off = the live sheet unchanged, so no Guide copy changed.
 
 ## Username editor (MAZER-ACCT-011, 2026-11-12) - REMOVED 2026-11-19 (MAZER-ACCT-047)
 

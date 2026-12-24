@@ -172,7 +172,7 @@ const main = async () => {
         await context.route('**/*', (route) => new URL(route.request().url()).origin === new URL(preview.baseUrl).origin
           ? route.continue() : route.abort());
         const page = await context.newPage();
-        await page.goto(`${preview.baseUrl}/?content=core-only&runtimeDiagnostics=1&authFixture=authenticated&leaderboardFixture=top3&mazeSeed=3749`, { waitUntil: 'load', timeout: 60_000 });
+        await page.goto(`${preview.baseUrl}/?content=core-only&runtimeDiagnostics=1&authFixture=authenticated&leaderboardFixture=top3&boardsFixture=off&mazeSeed=3749`, { waitUntil: 'load', timeout: 60_000 });
         await waitForAuthenticatedFixtureReady(page);
         await page.waitForFunction(() => {
           const v = JSON.parse(document.documentElement.getAttribute('data-mazer-visual-diagnostics'));

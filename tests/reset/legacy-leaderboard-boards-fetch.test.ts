@@ -20,7 +20,7 @@ const clientWith = (answer: { data: unknown; error: { message: string } | null }
   return rpc;
 };
 
-describe('fetchLegacyLeaderboardBoard (boards lab, default OFF)', () => {
+describe('fetchLegacyLeaderboardBoard (boards, live behind the probe)', () => {
   test('calls the board function with the bounded limit and parses rows + self', async () => {
     const rpc = clientWith({
       data: { rows: [{ isRequestingUser: true, rank: 1, username: 'me', value: 9 }], self: { hasUsername: true, rank: 1, value: 9 } },

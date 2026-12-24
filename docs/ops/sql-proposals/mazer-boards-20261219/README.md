@@ -12,8 +12,16 @@ first. Apply order: coin ledger (live since 2026-12-12) -> streak-claim -> daily
 ## Why
 
 Zac's picks (2026-12-18/19): boards live in TABS on the leaderboard sheet (pick B, layout C): Level, Streak, Coins;
-account-based only; usernames are public; QA accounts are hidden exactly like the live Endless board. The client tabs ship
-behind `?lab=boards` (default OFF) and show an error state until these functions exist.
+account-based only; usernames are public; QA accounts are hidden exactly like the live Endless board. The client tabs are live
+(build default ON, `?lab=off` switches them off) but each tab appears ONLY after its function answers a one-row probe:
+until this SQL is applied the sheet stays the old Level-only sheet, with no tabs and no error. Applying this file is what
+turns the Streak and Coins tabs on, with no client change.
+
+The two tab notes (the same sentences the client shows under the tab and in the Help list; pinned across all three places in
+`tests/legacy-runtime/legacyLeaderboardBoardsWording.test.ts`):
+
+- Coins: "Counts every coin you have ever earned. Spending coins never lowers it."
+- Streak: "Your longest run of daily mazes finished on back-to-back days, shown in days."
 
 ## Decisions
 

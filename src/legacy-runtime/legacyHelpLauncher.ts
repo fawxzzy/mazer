@@ -30,6 +30,8 @@ export interface LegacyHelpOpenHooks {
   onAllTips?: () => void;
   /** The shard answer shows only while shards can appear (the hazard layer). */
   includeShards?: boolean;
+  /** The Streak and Coins answers show only while their own board exists (the leaderboard capability probe answered). */
+  boards?: readonly string[];
   /**
    * The shared sheet shell (main menu only, design batch A part 2): the card hangs from the header Menu button's frame and
    * a back arrow replaces Close. `onBack` runs after the sheet is gone when it closed by the back path (arrow, Escape,
@@ -136,6 +138,7 @@ export const createLegacyHelpLauncher = (deps: LegacyHelpLauncherDeps): LegacyHe
         if (!open || destroyed) return;
         handle = mountHelpPopup({
           allTipsLabel: hooks.allTipsLabel ?? null,
+          boards: hooks.boards ?? [],
           includeShards: hooks.includeShards === true,
           onAllTips: hooks.onAllTips,
           onClose: (reason) => finish(reason, hooks.shell?.onBack),
