@@ -53,6 +53,20 @@ INSERT and with it the Auth transaction: no `auth.users` row, no identity, no pr
   behaviour; the Auth hook is the only path that returns a custom message). So FawxzzyWeb and Fitness must call
   `mazer.mazer_username_precheck_v1` before `signUp` and show the reason; the guard is the backstop. Follow-up cards for
   Web and Fitness.
+- **Taken-name message (UNVERIFIED, from memory, not tested).** GoTrue may map a 23505 raised during user creation to
+  "user already registered" / `email_exists`, so a refused taken name could read as an email problem. The precheck
+  follow-ups must cover the taken case too.
+- **Rule mismatch until the precheck ships.** The guard applies Mazer's rules (`mazer_username_check_v1`) to the typed
+  username on Fitness and account-site sign-ups. A name Fitness accepts but Mazer rejects (length, charset) becomes an
+  opaque sign-up failure until the Web and Fitness precheck changes are deployed. Fitness's own validator was not compared.
+  "Not required for safety" below holds for data, not for sign-up UX: apply after those deploys.
+- **Same-name race (not tested).** The taken check reads committed profiles only. Two concurrent sign-ups with the same new
+  name both pass the guard, and the second loses at the profile unique index; `register_new_user` swallows that and gives a
+  generated handle. The concurrency log proves lock order only, so this window remains (narrow).
+- Run `rollback.sql` in a quiet window: its ACCESS EXCLUSIVE queue wait (up to the 3 s `lock_timeout`) stalls `auth.users`
+  reads, sign-in included. The apply only blocks writers.
+- `apply.sql` does not re-check the 8 writer md5 pins inside its transaction; they are a manual preimage step. The preimage
+  pack must also confirm `usage on schema mazer` for `supabase_auth_admin` (the stub grants it).
 - Whether the before-user-created hook is registered live, and OAuth providers that set `username` metadata (they would be
   judged by the same rule): provider config, UNKNOWN.
 - Optional: a v2 of `mazer_before_user_created` that returns the 400 with the reason for the account site as well.
@@ -97,7 +111,7 @@ nothing. No other table is locked, so there is no lock cycle with a sign-up (eit
   skip, taken check, fires on update, sorts last, untrimmed, anonymous skip, search_path, SQLSTATE, execute ACL), all KILLED.
 
 ## Apply order
-0. Web and Fitness: call the precheck before `signUp` (follow-ups) so players see a reason; not required for safety.
+0. Web (#265) and Fitness (#333) call the precheck before `signUp`: merged 2026-12-24; deploy them before this apply so players see a reason (not required for data safety).
 1. #903 (`mazer-minage-names-20261219`) and its own boxes first.
 2. Read-only preimage (`preimage-absence.sql`; every pin true, `sync_pinned` true on production), `unregistered-blocked-names-count.sql`,
    waiting locks / long transactions (`run-preimage-pack.ps1 -IncludeVolatile`).
