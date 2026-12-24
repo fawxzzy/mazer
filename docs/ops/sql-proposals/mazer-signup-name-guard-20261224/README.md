@@ -1,4 +1,17 @@
-# Mazer sign-up name guard (SQL proposal)
+# Mazer sign-up name guard (SQL proposal) - APPLIED 2026-12-24
+
+**Status: APPLIED to production 2026-12-24 12:59 ET** (write log: `apply.sql` sha256
+`a3ecfa06f3be1e5dbed74dbe667247c75f9962d8f93ce96f64ac64e6cc4ff46e`, exit 0), 45 seconds after #903. The review HOLD
+conditions were met first: Web #265 and Fitness #333 are live (their production sign-up bundles carry
+`mazer_username_precheck_v1`), and `preimage-absence.sql` after #903 read `rules_903` true with every pin true.
+`unregistered-blocked-names-count.sql`: all 0 before and after. `postimage-readback.sql`: body md5
+`ade76b8912e400503146fa4eb8feb752` (equals `make-sums.mjs`), first AFTER INSERT trigger
+`mazer_check_signup_name_after_insert`, ACLs as expected. Rollback: `rollback.sql` sha256
+`a3002b58f72d7c9bd0b6549bea73655335b22c73738d28dabaab5978b85bd9cd`, BEFORE the #903 rollback, in a quiet window.
+Not verified: a real sign-up with a blocked name (no QA path avoids a new production account). Follow-ups: Web and
+Fitness do not map `MAZER_SIGNUP_NAME_BLOCKED` / `MAZER_SIGNUP_USERNAME_TAKEN` (a trigger refusal shows the generic
+line); a name taken only as another player's renamed Mazer profile is never prechecked; the "self-heals" comment at
+`apply.sql:16` is misleading (left as reviewed). The text below is the pre-apply proposal, kept as reviewed.
 
 **Status: PROPOSED, NOT APPLIED.** Nothing in this folder has run against any real database. Every run below is on a
 throwaway local PostgreSQL 17 cluster. Applying it needs, per `docs/ops/MAZER-SQL-CHANGE-PROCESS.md`: a fresh read-only

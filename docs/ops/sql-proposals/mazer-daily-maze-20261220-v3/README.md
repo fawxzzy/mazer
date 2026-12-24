@@ -1,4 +1,12 @@
-# Daily maze database proposal (MAZER-CHAL-001), package v3 - PROPOSED, NOT APPLIED
+# Daily maze database proposal (MAZER-CHAL-001), package v3 - APPLIED 2026-12-24
+
+**Status: APPLIED to production 2026-12-24 00:51 ET** (write log: `apply.sql` sha256
+`cfd96f9bdfb19cee9fd668ec84fcbf3afc87a2248a563669b7980013ed3b0cd1`, exit 0). Readback (2026-12-24, read-only wrapper):
+all 11 live function body md5s equal this folder's. The Edge Function `mazer-daily-submit` is deployed (v1 ACTIVE,
+`verify_jwt` on); its downloaded `index.ts` sha256 `22580b099ec3c21ac8eb8c9faf69bd235aacf725810b6a026a11a163c21f7005`
+equals the approved bundle hash below. Rollback: `rollback.sql` sha256
+`5c6ffaa88acdde788a958806e96954043c9c8014bebbff0ae9d3d6260435c553`, run AFTER the bad-word rollback
+(`../mazer-daily-badwords-20261224`). The text below is the pre-apply proposal, kept as reviewed.
 
 Process: `docs/ops/MAZER-SQL-CHANGE-PROCESS.md`. Nothing here has touched the live database and the Edge Function was
 never deployed. The apply needs Zac's box on the exact `apply.sql` sha256 and the exact function bundle sha256 below,

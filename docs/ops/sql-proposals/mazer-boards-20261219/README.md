@@ -1,4 +1,10 @@
-# Coins, streak and level boards (leaderboard tabs) - SQL proposal
+# Coins, streak and level boards (leaderboard tabs) - SQL proposal - APPLIED 2026-12-24
+
+**Status: APPLIED to production 2026-12-24 01:02 ET** (write log: `apply.sql` sha256
+`09e997ce1695ec3842f4588648afd67cb3c4a859c470f9c804c91af0c18ee811`, exit 0). Readback (2026-12-24, read-only wrapper):
+the 3 leaderboard function body md5s equal this folder's. Rollback: `rollback.sql` sha256
+`4067b20cc519d238a40232eaedf49cc1aae6f7cedba6e3657629fe4b52c9c5a5`. The status paragraph below is the pre-apply
+proposal, kept as reviewed.
 
 Status: **PROPOSED, NOT APPLIED.** Round 3 of 2026-12-19 (Zac's decisions of 2026-12-19). Nothing here has run against
 production. An apply needs Zac's box on the sha256 of `apply.sql` (below and in `SHA256SUMS.txt`), a fresh live
