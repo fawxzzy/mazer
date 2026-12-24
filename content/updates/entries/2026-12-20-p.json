@@ -1,11 +1,11 @@
 {
   "id": "2026-12-20-p",
   "releasedOn": "2026-12-20",
-  "headline": "Age and names, made clear",
+  "headline": "Names and age, spelled out",
   "lines": [
-    "Mazer is for players 13 and older, and the Help sheet now says so.",
-    "The Leaderboard and Help say what is public: only your username and level.",
-    "New to this? You are asked your birth month and year once."
+    "Help lists which names are okay. The Leaderboard says only username and level show.",
+    "If your saved name breaks the rules, a hint under your row says how to change it.",
+    "A one-time birth month and year check comes later, once the server side is ready."
   ],
   "notable": false
 }
