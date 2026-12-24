@@ -241,9 +241,9 @@ insert into auth.users (id) select ('00000000-0000-0000-0001-' || lpad(g::text, 
 insert into mazer.mazer_profiles (user_id, username) select ('00000000-0000-0000-0001-' || lpad(g::text, 12, '0'))::uuid, 'bulk' || g from generate_series(1, 120) g;
 insert into mazer.mazer_coin_events (user_id, event_id, kind, amount, level)
   select ('00000000-0000-0000-0001-' || lpad(g::text, 12, '0'))::uuid, 'L2:9:' || g, 'grant', 1, 2 from generate_series(1, 120) g;
-insert into mazer.mazer_daily_attempts (user_id, day, maze_version, status, started_at, finished_at, server_ms, moves, move_list, streak, rank_settled)
+insert into mazer.mazer_daily_attempts (user_id, day, maze_version, status, started_at, finished_at, server_ms, moves, move_list, streak, rank_settled, best_try)
   select ('00000000-0000-0000-0001-' || lpad(g::text, 12, '0'))::uuid, date '2026-12-18', 1, 'finished',
-         timestamptz '2026-12-18 12:00:00+00', timestamptz '2026-12-18 12:01:00+00', 60000, 20, repeat('R', 20), 1, true
+         timestamptz '2026-12-18 12:00:00+00', timestamptz '2026-12-18 12:01:00+00', 60000, 20, repeat('R', 20), 1, true, 1
   from generate_series(1, 120) g;
 insert into mazer.mazer_progression_states (user_id, player_level, level_reached_at)
   select ('00000000-0000-0000-0001-' || lpad(g::text, 12, '0'))::uuid, 5, timestamptz '2026-12-12 00:00:00+00' from generate_series(1, 120) g;

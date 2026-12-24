@@ -1,6 +1,6 @@
 -- Read-only PRE-apply check for THIS change (one statement). Run it through the wrapper right before the box, in addition
 -- to the generic preimage pack (scripts/db-scratch/run-preimage-pack.ps1, with -IncludeVolatile for waiting locks and long
--- transactions) and AFTER the streak-claim (mazer-streak-claim-20261219) and daily-maze (mazer-daily-maze-20261218)
+-- transactions) and AFTER the streak-claim (mazer-streak-claim-20261219) and daily-maze (mazer-daily-maze-20261220-v3)
 -- proposals have been applied and read back.
 -- Expected: schema_mazer true, auth_uid true, hide_qa_column true, coin_ledger true, coin_kinds {grant},
 -- streak_table true, daily_table true, progression_level_columns 4, function_exists false, runner_superuser false,

@@ -9,7 +9,7 @@ import { LEGACY_LEADERBOARD_BOARDS } from '../../src/legacy-runtime/legacyLeader
 import { buildLegacyLeaderboardViewModel, type LegacyLeaderboardViewState } from '../../src/legacy-runtime/legacyLeaderboardView';
 
 // Picks D2-A (2026-12-20): the Daily tab of the leaderboard sheet. The server function is a SQL PROPOSAL (not applied), so
-// these tests pin the CONTRACT in docs/ops/sql-proposals/mazer-daily-maze-20261218 and the sheet's states, not a live answer.
+// these tests pin the CONTRACT in docs/ops/sql-proposals/mazer-daily-maze-20261220-v3 and the sheet's states, not a live answer.
 describe('daily board rpc call', () => {
   it('asks for one UTC day, never the local date', () => {
     expect(DAILY_BOARD_RPC).toBe('mazer_daily_leaderboard_v1');

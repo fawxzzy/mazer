@@ -1,0 +1,77 @@
+### tested_file=docs/ops/sql-proposals/mazer-daily-maze-20261220-v3/apply.sql sha256=cfd96f9bdfb19cee9fd668ec84fcbf3afc87a2248a563669b7980013ed3b0cd1 (LF-normalised)
+### tested_file=docs/ops/sql-proposals/mazer-daily-maze-20261220-v3/rollback.sql sha256=5c6ffaa88acdde788a958806e96954043c9c8014bebbff0ae9d3d6260435c553 (LF-normalised)
+### tested_file=docs/ops/sql-proposals/mazer-daily-maze-20261220-v3/scratch-test/pg17/seed.sql sha256=9fad4f6fa0aab5c33abd541aa1084dfa7056ca852e9295c4e16b543dd31ae979 (LF-normalised)
+### tested_file=docs/ops/sql-proposals/mazer-daily-maze-20261220-v3/scratch-test/pg17/stub-super.sql sha256=6b38ab8bc77778b425f6dc7bc5f9568bef781b0d1173599d779f731dcbea8aa1 (LF-normalised)
+### tested_file=docs/ops/sql-proposals/mazer-daily-maze-20261220-v3/scratch-test/pg17/app-stub.sql sha256=770e01a21767949040e7b17851a5061bc3f16951460b5343d68bb825f357ac64 (LF-normalised)
+### tested_file=docs/ops/sql-proposals/mazer-coin-seen-sync-20261211/apply.sql sha256=c44a6c537cc179cea0d3b3c607645829074102b92f2989cd3e19ac2385253542 (LF-normalised)
+### tested_file=docs/ops/sql-proposals/mazer-streak-claim-20261219/apply.sql sha256=b315e9a5815aad59c386ecdf7097889b93aafc91f3c2bb3293aa2d02f5459cae (LF-normalised)
+### tested_file=docs/ops/sql-proposals/mazer-streak-payout-20261219/apply.sql sha256=6a36645d55c14eec47b461f12cf83ef74cd07d052d4229e1bf4b52d40e3acbf8 (LF-normalised)
+### tested_file=docs/ops/sql-proposals/mazer-daily-maze-20261220-v3/scratch-test/run-evidence.mjs sha256=a0a4084b1c013d5d1bce78dec869732779f2e362f31a4bddb9fd0b8fb409ea14 (LF-normalised)
+## extra: rollback keeps a table that holds player rows
+              set_config              | status  
+--------------------------------------+---------
+ 00000000-0000-0000-0000-0000000000a1 | started
+(1 row)
+
+BEGIN
+SET
+SET
+DO
+DROP FUNCTION
+DROP FUNCTION
+DROP FUNCTION
+DROP FUNCTION
+DROP FUNCTION
+DROP FUNCTION
+DROP FUNCTION
+DROP FUNCTION
+DROP FUNCTION
+DROP FUNCTION
+DROP FUNCTION
+psql:docs/ops/sql-proposals/mazer-daily-maze-20261220-v3/rollback.sql:71: NOTICE:  MAZER_DAILY_ROLLBACK_KEPT_TABLE mazer.mazer_daily_tries rows=1
+psql:docs/ops/sql-proposals/mazer-daily-maze-20261220-v3/rollback.sql:71: NOTICE:  MAZER_DAILY_ROLLBACK_KEPT_TABLE mazer.mazer_daily_attempts rows=1
+psql:docs/ops/sql-proposals/mazer-daily-maze-20261220-v3/rollback.sql:71: NOTICE:  MAZER_DAILY_ROLLBACK_KEPT_TABLE mazer.mazer_daily_salts rows=1
+psql:docs/ops/sql-proposals/mazer-daily-maze-20261220-v3/rollback.sql:71: NOTICE:  MAZER_DAILY_ROLLBACK_KEPT_TABLE mazer.mazer_coin_spends rows=0 (still referenced by a kept table)
+DO
+COMMIT
+PASS  rollback with rows kept runs clean
+kept: mazer.mazer_daily_attempts|mazer.mazer_daily_salts|-|mazer.mazer_daily_tries|mazer.mazer_coin_spends|0
+PASS  player-row tables kept (empty spends kept by the tries FK), empty bad-word table dropped, 0 daily functions left - mazer.mazer_daily_attempts|mazer.mazer_daily_salts|-|mazer.mazer_daily_tries|mazer.mazer_coin_spends|0
+## rollback again (idempotent)
+BEGIN
+SET
+SET
+DO
+psql:docs/ops/sql-proposals/mazer-daily-maze-20261220-v3/rollback.sql:34: NOTICE:  function mazer.mazer_daily_state_v1(uuid) does not exist, skipping
+DROP FUNCTION
+psql:docs/ops/sql-proposals/mazer-daily-maze-20261220-v3/rollback.sql:35: NOTICE:  function mazer.mazer_daily_leaderboard_v1(date) does not exist, skipping
+DROP FUNCTION
+psql:docs/ops/sql-proposals/mazer-daily-maze-20261220-v3/rollback.sql:36: NOTICE:  function mazer.mazer_daily_record_v1(uuid,date,pg_catalog.int4,text,text,pg_catalog.int4,pg_catalog.bool,text,text) does not exist, skipping
+DROP FUNCTION
+psql:docs/ops/sql-proposals/mazer-daily-maze-20261220-v3/rollback.sql:37: NOTICE:  function mazer.mazer_daily_replay_context_v1(uuid,date) does not exist, skipping
+DROP FUNCTION
+psql:docs/ops/sql-proposals/mazer-daily-maze-20261220-v3/rollback.sql:38: NOTICE:  function mazer.mazer_daily_retry_v1(uuid,date,pg_catalog.int4,uuid) does not exist, skipping
+DROP FUNCTION
+psql:docs/ops/sql-proposals/mazer-daily-maze-20261220-v3/rollback.sql:39: NOTICE:  function mazer.mazer_daily_start_v1(uuid,date,pg_catalog.int4) does not exist, skipping
+DROP FUNCTION
+psql:docs/ops/sql-proposals/mazer-daily-maze-20261220-v3/rollback.sql:40: NOTICE:  function mazer.mazer_daily_outcome_v1(uuid,date,pg_catalog.int4) does not exist, skipping
+DROP FUNCTION
+psql:docs/ops/sql-proposals/mazer-daily-maze-20261220-v3/rollback.sql:41: NOTICE:  function mazer.mazer_daily_ranked_v1(date) does not exist, skipping
+DROP FUNCTION
+psql:docs/ops/sql-proposals/mazer-daily-maze-20261220-v3/rollback.sql:42: NOTICE:  function mazer.mazer_coin_spendable_v1(uuid) does not exist, skipping
+DROP FUNCTION
+psql:docs/ops/sql-proposals/mazer-daily-maze-20261220-v3/rollback.sql:43: NOTICE:  function mazer.mazer_daily_public_name_v1(uuid,text) does not exist, skipping
+DROP FUNCTION
+psql:docs/ops/sql-proposals/mazer-daily-maze-20261220-v3/rollback.sql:44: NOTICE:  function mazer.mazer_daily_today_v1() does not exist, skipping
+DROP FUNCTION
+psql:docs/ops/sql-proposals/mazer-daily-maze-20261220-v3/rollback.sql:71: NOTICE:  MAZER_DAILY_ROLLBACK_KEPT_TABLE mazer.mazer_daily_tries rows=1
+psql:docs/ops/sql-proposals/mazer-daily-maze-20261220-v3/rollback.sql:71: NOTICE:  MAZER_DAILY_ROLLBACK_KEPT_TABLE mazer.mazer_daily_attempts rows=1
+psql:docs/ops/sql-proposals/mazer-daily-maze-20261220-v3/rollback.sql:71: NOTICE:  MAZER_DAILY_ROLLBACK_KEPT_TABLE mazer.mazer_daily_salts rows=1
+psql:docs/ops/sql-proposals/mazer-daily-maze-20261220-v3/rollback.sql:71: NOTICE:  MAZER_DAILY_ROLLBACK_KEPT_TABLE mazer.mazer_coin_spends rows=0 (still referenced by a kept table)
+DO
+COMMIT
+PASS  second rollback runs clean
+## re-apply with kept rows must refuse (no silent merge into old rows)
+psql:docs/ops/sql-proposals/mazer-daily-maze-20261220-v3/apply.sql:170: ERROR:  MAZER_DAILY_PREIMAGE_TABLE_EXISTS
+PASS  re-apply refuses with MAZER_DAILY_PREIMAGE_TABLE_EXISTS
+SECTION extra: PASS

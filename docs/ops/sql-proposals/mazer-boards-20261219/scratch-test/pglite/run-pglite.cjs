@@ -4,7 +4,7 @@
 // Runs: roles + auth stand-ins (scripts/db-scratch/templates) -> app-stub -> stub-super -> the REAL coin-ledger migration
 // (supabase/migrations/20261212155959_mazer_coin_seen_sync_v1.sql, live since 2026-12-12) -> the REAL streak-claim
 // proposal apply.sql (docs/ops/sql-proposals/mazer-streak-claim-20261219, must be applied first) -> the REAL daily-maze
-// proposal apply.sql (docs/ops/sql-proposals/mazer-daily-maze-20261218, also a prerequisite) -> seed -> boards
+// proposal apply.sql (docs/ops/sql-proposals/mazer-daily-maze-20261220-v3, also a prerequisite) -> seed -> boards
 // apply.sql (as given, unchanged) -> check.sql (every CHECK_PASS / CHECK_FAILED notice is echoed) -> second apply (must be
 // refused) -> rollback.sql -> readback-after-rollback -> a clean re-apply -> md5 of the stored bodies vs the file bodies.
 // KNOWN DIFFERENCE from a PG17 run: pglite's session user is a SUPERUSER, so `postgres` is not the least-privileged runner
@@ -46,7 +46,7 @@ const EXPECTED_PASSES = 16;
   ok = (await run('streak-claim apply.sql (real proposal, prerequisite)',
     read(join(proposal, '..', 'mazer-streak-claim-20261219', 'apply.sql')))) && ok;
   ok = (await run('daily-maze apply.sql (real proposal, prerequisite)',
-    read(join(proposal, '..', 'mazer-daily-maze-20261218', 'apply.sql')))) && ok;
+    read(join(proposal, '..', 'mazer-daily-maze-20261220-v3', 'apply.sql')))) && ok;
   ok = (await run('seed', read(join(here, '..', 'pg17', 'seed.sql')))) && ok;
   const apply = read(join(proposal, 'apply.sql'));
   ok = (await run('boards apply.sql (unchanged file)', apply)) && ok;

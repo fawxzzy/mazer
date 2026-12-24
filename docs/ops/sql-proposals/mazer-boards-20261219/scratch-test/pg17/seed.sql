@@ -56,13 +56,14 @@ cross join lateral pg_catalog.generate_series(1, u.n) as g;
 -- Daily maze rows as mazer_daily_record_v1 / _state_v1 leave them (finished = replay-verified; rejected = refused).
 insert into mazer.mazer_daily_attempts
   (user_id, day, maze_version, status, started_at, finished_at, server_ms, moves, move_list, reject_reason,
-   streak, coins_finish, coins_streak, coins_rank, rank_settled)
+   streak, coins_finish, coins_streak, coins_rank, rank_settled, best_try)
 select d.id::uuid, d.day, 1, d.status, d.day + time '12:00', d.day + time '12:01',
        case when d.status = 'finished' then 60000 end,
        case when d.status = 'finished' then 20 end,
        case when d.status = 'finished' then pg_catalog.repeat('R', 20) end,
        case when d.status = 'rejected' then 'replay-mismatch' end,
-       d.streak, d.cf, d.cs, d.cr, d.status = 'finished'
+       d.streak, d.cf, d.cs, d.cr, d.status = 'finished',
+       case when d.status = 'finished' then 1 end
 from (values
   ('00000000-0000-0000-0000-0000000000c3', date '2026-12-01', 'finished', 1, 0, 0, 0),
   ('00000000-0000-0000-0000-0000000000c3', date '2026-12-02', 'finished', 2, 0, 0, 0),

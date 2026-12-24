@@ -1,0 +1,28 @@
+### tested_file=docs/ops/sql-proposals/mazer-daily-maze-20261220-v3/apply.sql sha256=cfd96f9bdfb19cee9fd668ec84fcbf3afc87a2248a563669b7980013ed3b0cd1 (LF-normalised)
+### tested_file=docs/ops/sql-proposals/mazer-daily-maze-20261220-v3/scratch-test/pg17/seed.sql sha256=9fad4f6fa0aab5c33abd541aa1084dfa7056ca852e9295c4e16b543dd31ae979 (LF-normalised)
+### tested_file=docs/ops/sql-proposals/mazer-daily-maze-20261220-v3/scratch-test/pg17/stub-super.sql sha256=6b38ab8bc77778b425f6dc7bc5f9568bef781b0d1173599d779f731dcbea8aa1 (LF-normalised)
+### tested_file=docs/ops/sql-proposals/mazer-daily-maze-20261220-v3/scratch-test/pg17/app-stub.sql sha256=770e01a21767949040e7b17851a5061bc3f16951460b5343d68bb825f357ac64 (LF-normalised)
+### tested_file=docs/ops/sql-proposals/mazer-coin-seen-sync-20261211/apply.sql sha256=c44a6c537cc179cea0d3b3c607645829074102b92f2989cd3e19ac2385253542 (LF-normalised)
+### tested_file=docs/ops/sql-proposals/mazer-streak-claim-20261219/apply.sql sha256=b315e9a5815aad59c386ecdf7097889b93aafc91f3c2bb3293aa2d02f5459cae (LF-normalised)
+### tested_file=docs/ops/sql-proposals/mazer-streak-payout-20261219/apply.sql sha256=6a36645d55c14eec47b461f12cf83ef74cd07d052d4229e1bf4b52d40e3acbf8 (LF-normalised)
+### tested_file=docs/ops/sql-proposals/mazer-daily-maze-20261220-v3/scratch-test/run-evidence.mjs sha256=a0a4084b1c013d5d1bce78dec869732779f2e362f31a4bddb9fd0b8fb409ea14 (LF-normalised)
+PASS  preflight aborts: pre-created attempts table - psql:docs/ops/sql-proposals/mazer-daily-maze-20261220-v3/apply.sql:170: ERROR:  MAZER_DAILY_PREIMAGE_TABLE_EXISTS
+PASS    ... and leaves nothing behind (daily functions = 0) - functions=0
+PASS  preflight aborts: existing mazer_daily_* function - psql:docs/ops/sql-proposals/mazer-daily-maze-20261220-v3/apply.sql:170: ERROR:  MAZER_DAILY_PREIMAGE_FUNCTION_EXISTS
+PASS    ... and leaves nothing behind (daily functions = 1) - functions=1
+PASS  preflight aborts: mazer_profiles.leaderboard_hidden missing - psql:docs/ops/sql-proposals/mazer-daily-maze-20261220-v3/apply.sql:170: ERROR:  MAZER_DAILY_PREIMAGE_MISSING_PROFILES
+PASS    ... and leaves nothing behind (daily functions = 0) - functions=0
+PASS  preflight aborts: mazer_profiles.username missing - psql:docs/ops/sql-proposals/mazer-daily-maze-20261220-v3/apply.sql:170: ERROR:  MAZER_DAILY_PREIMAGE_MISSING_PROFILES
+PASS    ... and leaves nothing behind (daily functions = 0) - functions=0
+PASS  preflight aborts: S10 not applied (mazer_coin_state_v1 body differs) - psql:docs/ops/sql-proposals/mazer-daily-maze-20261220-v3/apply.sql:170: ERROR:  MAZER_DAILY_PREIMAGE_COIN_BALANCE_NOT_S10
+PASS    ... and leaves nothing behind (daily functions = 0) - functions=0
+PASS  preflight aborts: S10 not applied (mazer_coin_state_v1 missing) - psql:docs/ops/sql-proposals/mazer-daily-maze-20261220-v3/apply.sql:170: ERROR:  MAZER_DAILY_PREIMAGE_COIN_BALANCE_NOT_S10
+PASS    ... and leaves nothing behind (daily functions = 0) - functions=0
+PASS  postcondition refuses: salts select granted to service_role - psql:<stdin>:1227: ERROR:  MAZER_DAILY_POSTCONDITION_SALT_READABLE (table after: none)
+PASS  postcondition refuses: helper ranked_v1 execute granted to authenticated - psql:<stdin>:1227: ERROR:  MAZER_DAILY_POSTCONDITION_HELPER_EXECUTE mazer.mazer_daily_ranked_v1(date) (table after: none)
+PASS  postcondition refuses: insert on attempts granted to authenticated - psql:<stdin>:1227: ERROR:  MAZER_DAILY_POSTCONDITION_TABLE_PRIVILEGE mazer.mazer_daily_attempts (table after: none)
+PASS  postcondition refuses: a policy on attempts - psql:<stdin>:1227: ERROR:  MAZER_DAILY_POSTCONDITION_RLS mazer.mazer_daily_attempts (table after: none)
+PASS  rollback refuses a state that is not v3 (retry_v1 missing) and drops nothing - psql:docs/ops/sql-proposals/mazer-daily-maze-20261220-v3/rollback.sql:32: ERROR:  MAZER_DAILY_ROLLBACK_STATE_MISMATCH: a mazer_daily_* function exists but the v3 record_v1 (9 arguments) or retry_v1 is missing; this rollback is only valid for the v3 apply.sql state (functions 9 -> 9)
+PASS  real apply passes under widened default privileges
+PASS  no client table privilege and no server-only function execute after the widened apply - none
+SECTION aborts: PASS

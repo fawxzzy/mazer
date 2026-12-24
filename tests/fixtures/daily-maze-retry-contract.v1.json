@@ -1,0 +1,17 @@
+{
+  "schema": "mazer.daily-maze-retry-contract.v1",
+  "note": "CANONICAL. Server side of the daily maze paid retry (docs/ops/sql-proposals/mazer-daily-maze-20261220-v3, README 'Client contract'). tests/legacy-runtime/dailyMazeServerParity.test.ts pins every apply.sql constant and the Edge Function try cap to these values; a client copy must match them.",
+  "retryCostCoins": 5,
+  "maxPaidRetries": 3,
+  "maxTriesPerDay": 4,
+  "mazeVersion": 2,
+  "refusals": ["wrong-day", "maze-version", "no-first-try", "retry-cap", "not-enough-coins"],
+  "rpcs": {
+    "start": "mazer_daily_start_v1",
+    "retry": "mazer_daily_retry_v1",
+    "state": "mazer_daily_state_v1",
+    "leaderboard": "mazer_daily_leaderboard_v1"
+  },
+  "submitFunction": "mazer-daily-submit",
+  "ui": { "enter": "Enter", "tryAgain": "Try Again", "costTag": "-5" }
+}
