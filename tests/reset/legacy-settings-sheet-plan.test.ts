@@ -519,7 +519,7 @@ describe('Colour-blind mode row (MAZER-A11Y-001, default-off lab)', () => {
   });
 });
 
-describe('Delete account row (privacy lane 2026-12-18, option A, default off)', () => {
+describe('Delete account row (privacy lane 2026-12-18, option A, default on since 2026-12-24)', () => {
   const sectionIds = (context: 'menu' | 'pause', accountDeleteRow?: boolean): string[] => (
     buildLegacySettingsSheetModel(context, { accountDeleteRow, buildStamp: 'Build main-x' }).sections.map((s) => s.id)
   );

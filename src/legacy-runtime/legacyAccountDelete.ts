@@ -7,21 +7,21 @@
  * leaderboard row, mail state, feedback and help requests go with the account. Mazer therefore never deletes
  * anything itself: this module only decides WHETHER the "Delete account" entry is shown and WHERE it goes.
  *
- * Gate: DEFAULT OFF. MAZER-UI-100 / MAZER-ACCT-043 say account screens live only on the account host. Zac picked option A
+ * Gate: DEFAULT ON since 2026-12-24 (was off from 2026-12-18). MAZER-UI-100 / MAZER-ACCT-043 say account screens live only on the account host. Zac picked option A
  * on 2026-12-18 (docs/ops/privacy-delete-20261218/README.md): a "Delete account" row at the foot of the main-menu
  * Settings sheet (legacySettingsSheetPlan.ts `accountDeleteRow`) opens a two-tap confirm card painted by MenuScene from
  * `resolveAccountDeleteConfirmView`, then hands off to the account page. No account screen is drawn inside Mazer. The
- * build default stays false until the FawxzzyWeb Mazer Privacy text (children, leaderboard names, deletion) is deployed;
- * shipping it is the one-line flip below. Until then the only way to see the entry is the per-load lab word
- * `?lab=accountdelete`; it is never remembered and never read from storage.
+ * FawxzzyWeb Mazer Privacy text (children, leaderboard names, deletion) is live, so the build default is now true; turning
+ * it back off is the one-line flip below. The per-load lab word `?lab=accountdelete` still forces it on; it is never
+ * remembered and never read from storage. The row shows only in the signed-in main-menu Settings sheet.
  *
  * Pure: no Phaser, no DOM, no storage. The confirm step is the existing two-tap pattern (arm, then confirm); the
  * typed-name proof and the password check stay on the account host, which is the only place the deletion can run.
  */
 import { buildMazerAccountPortalUrl } from './legacyAccountPortal';
 
-/** Build default. A literal type: turning the entry on is a deliberate one-line source change once the Web text is live. */
-export const ACCOUNT_DELETE_ENTRY_BUILD_DEFAULT = false as const;
+/** Build default. A literal type: turning the entry on or off is a deliberate one-line source change. */
+export const ACCOUNT_DELETE_ENTRY_BUILD_DEFAULT = true as const;
 
 export const ACCOUNT_DELETE_LAB_QUERY_PARAM = 'lab';
 export const ACCOUNT_DELETE_LAB_QUERY_ON = 'accountdelete';
