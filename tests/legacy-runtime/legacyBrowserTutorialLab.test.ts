@@ -15,6 +15,7 @@ import {
   resolveTutorialHandAnchor,
   resolveTutorialInstallButton,
   resolveTutorialLabState,
+  shouldShowTutorialHand,
   shouldStartBrowserTutorial,
   type TutorialStorage
 } from '../../src/legacy-runtime/legacyBrowserTutorialLab';
@@ -210,5 +211,22 @@ describe('boot wiring keeps MAZER-PWA-007', () => {
     expect(prep).toBeLessThan(gate);
     expect(main).toMatch(/if \(installGateRuns && !browserTutorial\.start\) \{/);
     expect(main).toMatch(/accountReturnPending: oauthCallbackRequested \|\| authReturnNotice !== null \|\| accountAction !== null/);
+  });
+});
+
+describe('ghost finger yields to every sheet', () => {
+  test('draws only in play with no overlay; Settings, Guide, Pause and the rest hide it', () => {
+    expect(shouldShowTutorialHand({ mode: 'play', overlay: 'none' })).toBe(true);
+    expect(shouldShowTutorialHand({ mode: 'play' })).toBe(true);
+    for (const overlay of ['options', 'pause', 'auth', 'confirm-progression-reset', 'leaderboard', 'mode-select']) {
+      expect(shouldShowTutorialHand({ mode: 'play', overlay })).toBe(false);
+    }
+    expect(shouldShowTutorialHand({ mode: 'menu', overlay: 'none' })).toBe(false);
+  });
+
+  test('the overlay frame loop asks the helper and the scene view carries the overlay field', () => {
+    const src = readFileSync(resolve(__dirname, '../../src/render/browserTutorialOverlay.ts'), 'utf8');
+    expect(src).toMatch(/if \(s && shouldShowTutorialHand\(s\) && s\.maze/);
+    expect(src).toMatch(/interface SceneLike \{\s+mode\?: string;\s+overlay\?: string;/);
   });
 });
