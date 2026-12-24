@@ -1,0 +1,10 @@
+﻿### tested_file=C:\ATLAS\tmp\worktrees\mazer-data013-20261217\docs\ops\sql-proposals\mazer-mail-state-20261217\apply.sql sha256=956ca520d414b2f19c93ad7d8237d92e0a6da339c8271e4233ed0838965a5d4a (LF-normalised)
+### tested_file=C:\ATLAS\tmp\worktrees\mazer-data013-20261217\docs\ops\sql-proposals\mazer-mail-state-20261217\rollback.sql sha256=a7773e21a1d421e62c52106d8e694d44cf03b595c9abedcde8611b11bcf558d4 (LF-normalised)
+### tested_file=C:\ATLAS\tmp\worktrees\mazer-data013-20261217\docs\ops\sql-proposals\mazer-mail-state-20261217\scratch-test\pg17\seed.sql sha256=744ea98e7fdfb2fd95d2560f7dd736fc6bc6b46ac7154bf9080e08e675ead5ea (LF-normalised)
+### tested_file=C:\ATLAS\tmp\worktrees\mazer-data013-20261217\docs\ops\sql-proposals\mazer-mail-state-20261217\scratch-test\pg17\check.sql sha256=dc36aee8480b555354ecb8e4bcc7db96e14f553c7138e8ce089f60849132aa0e (LF-normalised)
+PASS  apply file runs clean as the runner role (postgres)
+PASS  apply changed the catalog (not a no-op)
+PASS  check file passes after apply
+PASS  second apply either aborts by its own guard or changes nothing - refused by its guard
+PASS  rollback file runs clean as the runner role (postgres)
+PASS  catalog after rollback equals the catalog before apply

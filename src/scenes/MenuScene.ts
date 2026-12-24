@@ -23,15 +23,39 @@ import {
 } from '../render/boardTileLayer';
 import { StartPinwheelLayer, usesStartPinwheelLayer } from '../render/startPinwheelLayer';
 import { withCosmeticColours } from '../theme/cosmeticScope';
+import { themeIconColor } from '../theme/themes';
 import { readDarkModePreference, writeDarkModePreference } from '../legacy-runtime/legacyDarkModePreference';
+import {
+  raiseColourBlindAsked,
+  readColourBlindAsked,
+  readColourBlindPreference,
+  readColourBlindSessionAccountId,
+  resolveColourBlindAccountId,
+  writeColourBlindPreference
+} from '../legacy-runtime/legacyColourBlindPreference';
+import { createColourBlindPromptGate } from '../legacy-runtime/legacyColourBlindPrompt';
+import { isColourBlindSettingVisible, resolveColourBlindLabStateFromWindow, resolveColourBlindShapeCues } from '../theme/colourBlind/colourBlindLab';
+import { readActiveColourBlindVariant, readColourBlindBootState } from '../theme/colourBlind/colourBlindBoot';
+import { drawColourBlindGoalRing } from '../render/colourBlindGoalRing';
+import { readDarkModeBootState } from '../theme/accountPreferenceBoot';
+import { claimLegacyPreferenceReload, resolveLegacyPulledPreferenceEffects } from '../legacy-runtime/legacyPreferenceApply';
+import {
+  forgetLegacyPreferenceSceneSync,
+  hasLegacyPreferenceAccountRead,
+  notifyLegacyPreferenceChanged,
+  pollLegacyPreferenceSync
+} from '../legacy-runtime/legacyPreferenceSceneBridge';
 import { HUD_ICON_CELL_PX, HUD_ICON_GLYPH_BOX } from '../render/hudIconAtlas';
 import { MazeRevealDriver, resolveMazeMarkerAlpha, type MazeRevealClock } from '../render/mazeRevealDriver';
+import { COIN_ICON_GROUP, MazeIconReveal, type MazeIconSet } from '../render/mazeIconReveal';
 import { centerOfCell, drawBoardMarkers, type BoardTileDock } from '../render/boardTileBake';
 import { resolvePlayerCoreAlphaScale, shouldDrawEndpointMarker } from '../render/endpointMarkerLayering';
 import { isGoalStarSpinning, resolveGoalStarRotation } from '../render/goalStarSpin';
-import { drawLegacyBleedGateLayer } from '../render/bleedGateSceneLayer';
-import { BLEED_GATE_LIT, drawBleedGatePlan, resolveBleedGateDrawPlan } from '../render/bleedGateRenderer';
-import { BLEED_GATE_PLATE, resolveBoardTileGates } from '../render/bleedGateTileLook';
+import { drawLegacyBleedGateLayer, hasLegacyBleedGateLayerMotion, syncSwitchLayerFrameGate } from '../render/bleedGateSceneLayer';
+import { BLEED_GATE_LIT } from '../render/bleedGateRenderer';
+import { MECHANIC_ICON_ACCENT, drawMechanicIconGlyph } from '../render/mechanicIcons';
+import type { IconGraphics } from '../render/iconGraphics';
+import { resolveBoardTileGates } from '../render/bleedGateTileLook';
 import {
   hasLegacyBleedGates,
   isLegacyBleedGateAnimating,
@@ -65,13 +89,17 @@ import {
   TRAIL_TAIL_FADE,
   type ReducedMotionSource
 } from '../render/reducedMotion';
+import { publishMazerReducedMotion } from '../render/reducedMotionDom';
+import { resolveTrailTailFeather, resolveTrailTailTrim } from '../render/trailLengthLimit';
 import { alignBoundsToWholePixels, alignCameraToWholePixels } from '../render/pixelAlignment';
 import { AppLoaderOverlay } from '../render/appLoaderOverlay';
-import { isMazerBootSplashPresent } from '../boot/bootSplash';
+import { isMazerBootSplashPresent, readMazerBootSplashMessage } from '../boot/bootSplash';
+import { createLoaderLabelLatch, resolveLatchedLoaderLabel } from '../render/appLoaderLabel';
 import { resolveUiTransitionPlan, type UiTransitionKind } from '../render/uiTransition';
 import { UiTransitionGhost } from '../render/uiTransitionGhost';
 import { UiEntranceDriver } from '../render/uiEntranceDriver';
 import { PlayerLocatorState } from '../render/playerLocator';
+import { resolvePlayerLocatorPingScale } from '../render/playerLocatorPingScale';
 import { stepTrailColourRedraw } from '../render/trailColourRedraw';
 import {
   resolvePlayerMarkerCenter,
@@ -146,7 +174,6 @@ import { resolveTeleportAnchorCandidates, type TeleportRect, type TeleportViewpo
 import {
   EDGE_STATION_COUNT,
   drawEdgeBeams,
-  drawEdgeMarker,
   drawEdgeMarkers,
   resolveEdgeMarkerStates,
   resolveEdgeRingFills,
@@ -161,10 +188,30 @@ import {
 import type { LegacyControlHintDeviceFacts } from '../legacy-runtime/legacyControlHint';
 import { isLegacyDesktopPointerDevice, isLegacyPlayLabel, resolveLegacyDesktopPlayLabelCell, resolveLegacyPlayLabel } from '../legacy-runtime/legacyPlayLabel';
 import { drawGuidePauseGlyph } from '../render/guidePauseGlyph';
+import { drawGuideHelpGlyph } from '../render/guideHelpGlyph';
+import { UPDATE_READY_ACCENT, paintUpdateReadyRefreshGlyph } from '../render/updateReadyArt';
+import { MAIL_ACCENT, paintMailEnvelopeGlyph } from '../render/mailArt'; // MAIL HOOK
 import { drawGuideSoundGlyph } from '../render/guideSoundGlyph';
-import { paintGuideGlossarySheet, resetGuideGlossarySelection } from '../legacy-runtime/legacyGuideGlossaryPainter';
+import { paintGuideGlossarySheet, resetGuideGlossarySelection, stepGuideGlossaryBack } from '../legacy-runtime/legacyGuideGlossaryPainter';
+import {
+  armLegacyFirstTimeGuideAllTips,
+  isLegacyFirstTimeGuideAllTipsAvailable,
+  noteLegacyFirstTimeGuideClosed,
+  resolveLegacyFirstTimeGuideSheetOptions
+} from '../legacy-runtime/legacyFirstTimeGuideHost';
+import { LEGACY_FIRST_TIME_GUIDE_LABELS } from '../legacy-runtime/legacyFirstTimeGuide';
 import { drawGuideHazardGlyph, resolveGuideHazardAccent } from '../render/guideHazardGlyph';
 import { HazardMomentView } from '../render/hazardMomentRenderer';
+import { resolveLegacyPlayHudKeepOut } from '../render/hudKeepOutFootprint';
+import { ShardPlayPresenter } from '../render/shardPlayPresenter';
+import { CoinPlayPresenter } from '../render/coinPlayPresenter';
+import { LevelStarsPresenter } from '../render/levelStarsPresenter';
+import { ShareResultPresenter } from '../render/shareResultPresenter';
+import { resolveLevelStarsEnabled } from '../legacy-runtime/legacyLevelStars';
+import { StreakBadgePresenter } from '../render/streakBadgePresenter';
+import { resolveStreakLabStateFromWindow } from '../legacy-runtime/legacyStreakLab';
+import { resolveCoinSpinEnabled } from '../legacy-runtime/coinSpinFlag';
+import { isShardIntroCard, seedHazardPreviewStorage } from '../legacy-runtime/legacyShardHint';
 import {
   HAZARD_EXPOSURE_STORAGE_KEY,
   HAZARD_INTRO_CARD_SHOW_MS,
@@ -174,11 +221,14 @@ import {
 } from '../legacy-runtime/legacyHazardOnboarding';
 import { resolveHazardAudioSound } from '../legacy-runtime/legacyHazardAudioEvents';
 import { GEOMETRY_BUDGET_SATURATION_LEVEL } from '../legacy-runtime/legacyGeometryBudget';
+import { applyLegacyGatedKeys, resolveLegacyGatedKeyCount } from '../legacy-runtime/legacyGatedKeyRun';
 import {
   createLegacySoundEffects,
   installLegacyAudioUnlock,
   type LegacySoundEffectKind
 } from '../legacy-runtime/legacySoundEffects';
+import { passthroughMenuFreezeFrame, shouldFreezeForMenuDropdown, type LegacyMenuFreezeFrame } from '../legacy-runtime/legacyMenuFreezeClock';
+import { installLegacyMenuFreeze, type LegacyMenuFreezeHandle } from '../legacy-runtime/legacyMenuFreezeScene';
 import {
   INTRO_LASER_MS,
   INTRO_POP_MS,
@@ -256,6 +306,7 @@ import {
   resolveLegacyLevelPreviewLevel,
   type LegacyLevelPreviewStorage
 } from '../legacy-runtime/legacyLevelPreview';
+import { holdBrowserTutorialAtGoal, isBrowserTutorialActive } from '../legacy-runtime/legacyBrowserTutorialHold';
 import {
   resolveLegacyOverlayBackAction,
   type LegacyOverlayKind,
@@ -276,6 +327,7 @@ import {
   createLegacyMenuResetGenerationRequest,
   createLegacyPlayResetGenerationRequest,
   createLegacyRuntimeMazeForMode,
+  resolveLegacyBuildGridSize,
   consumeLegacyGenerationRequestState,
   createLegacyGenerationRequest,
   shouldConsumeLegacyGenerationRequest,
@@ -283,6 +335,7 @@ import {
   type LegacyGenerationMode,
   type LegacyGenerationRequest,
 } from '../legacy-runtime/legacyGenerationLifecycle';
+import { type LegacyMazeRenderFrame, resolveLegacyMazeRenderFrameFor } from '../legacy-runtime/legacyMazeRenderFrame';
 import {
   createLegacyResetRequest,
   hasPendingLegacyResetRequest,
@@ -326,7 +379,7 @@ import {
   type LegacyPlayMoveFlags,
   type LegacyPlayPointerStart
 } from '../legacy-runtime/legacyPlayStep';
-import { resolveLegacyWalkedTrail } from '../legacy-runtime/legacyWalkedTrail';
+import { resolveLegacyStepsTrail } from '../legacy-runtime/legacyStepsTrail';
 import {
   LegacyDirectionalIntentResolver,
   resolveLegacyCardinalDirectionsFromVector,
@@ -354,6 +407,7 @@ import {
   type LegacyPathVisualStyle
 } from '../legacy-runtime/legacyPathVisualStyle';
 import { resolveLegacyMenuButtonChrome } from '../legacy-runtime/legacyMenuButtonChrome';
+import { armLegacyFirstTimeHost, noteLegacyFirstTimeCoinTouch, noteLegacyFirstTimeStep, resolveLegacyFirstTimeOwnedHazardKinds } from '../legacy-runtime/legacyFirstTimeHost';
 import { resolveLegacyHeaderControlFrame } from '../legacy-runtime/legacyHeaderControl';
 import {
   buildLegacyMenuRows,
@@ -363,6 +417,15 @@ import {
   type LegacyMenuRowId
 } from '../legacy-runtime/legacyMenuRows';
 import { createLegacyFeedbackLauncher } from '../legacy-runtime/legacyFeedbackLauncher';
+import { createLegacyHelpLauncher } from '../legacy-runtime/legacyHelpLauncher';
+import { createLegacyAgeGateController } from '../legacy-runtime/legacyAgeGateController';
+import { createMenuMailHook } from '../legacy-runtime/legacyMailHook'; // MAIL HOOK
+import type { LegacyDomSheetShellHooks } from '../legacy-runtime/legacyDomSheetShell'; // MAIL HOOK
+import {
+  mazerUpdateReady,
+  resolveMenuUpdateReadyShown,
+  shouldUpdateReadyRebuildMenu
+} from '../legacy-runtime/legacyUpdateReady';
 import { createLegacyRatingPromptGate, type LegacyRatingPromptStep } from '../legacy-runtime/legacyRatingPrompt';
 import { LegacyMenuDropdownController, type MenuDropdownHost } from '../render/menuDropdownButtons';
 import {
@@ -370,7 +433,6 @@ import {
   LEGACY_PLAY_MENU_DIM_ALPHA,
   LEGACY_PLAY_MENU_PANEL_WIDTH_PX,
   LEGACY_PLAY_MENU_RESUME_ACTION,
-  LEGACY_PLAY_MENU_RESUME_LABEL,
   LEGACY_PLAY_MENU_TOGGLE_ACTION,
   buildLegacyPlayMenuRows,
   resolveLegacyPlayMenuBack,
@@ -381,20 +443,37 @@ import {
   type LegacyPlayMenuView
 } from '../legacy-runtime/legacyPlayMenu';
 import { MENU_ROW_ICON_SOURCES, drawMenuRowVectorIcon } from '../render/menuRowIcons';
+import { resolveLegacyMenuTitleDimAlpha } from '../legacy-runtime/legacyMenuQuickButtons';
+import { buildMenuQuickInput } from '../render/menuQuickButtonInput';
 import {
   clearMazerPendingAccountAction,
   peekMazerPendingAccountAction,
   resolveMazerAccountActionStep
 } from '../legacy-runtime/legacyAccountActionHandoff';
-import { MENU_DROPDOWN_ACCENT, MENU_DROPDOWN_FOREGROUND, drawMenuBurgerGlyph } from '../render/menuDropdownArt';
+import { MENU_DROPDOWN_ACCENT, MENU_DROPDOWN_FOREGROUND } from '../render/menuDropdownArt';
+import { drawMenuToggle, resolveMenuToggleRingPhase } from '../render/menuToggleArt';
+import { resolveMenuToggleIdleAlpha } from '../render/menuToggleIdleDim';
+import { resolveLegacyMenuWordmarkCell } from '../legacy-runtime/legacyMenuWordmarkCell';
+import {
+  LEGACY_PHONE_PLAY_LABEL_RISE_PX,
+  resolveFrontDoorLabelReveal,
+  resolvePhonePlayLabelCell
+} from '../legacy-runtime/legacyFrontDoorLabelReveal';
+import { drawSheetBackControl } from '../render/sheetBackControl';
+import { LEGACY_SHEET_SHELL_EXIT_LABELS, type LegacySheetShellExitKind } from '../legacy-runtime/legacySheetShell';
+import { drawPresenceDot } from '../render/presenceCounterView';
+import { LeaderboardOnlineCounterView, paintLeaderboardModeHeader, type LeaderboardSheetHeaderHost } from '../render/leaderboardSheetHeaderView';
 import {
   ensureMenuPlayLabelGlowTexture,
   resolveMenuPlayLabelAttention,
   resolveMenuPlayLabelGlowRect,
   resolveMenuPlayLabelSweepMix
 } from '../render/menuPlayLabelAttention';
+import { drawMenuPlayLabelBorder, resolveMenuPlayLabelBorderBox } from '../render/menuPlayLabelBorder';
+import { primeLegacyUiButtonFrame } from '../legacy-runtime/legacyUiButtonFrame';
 import { resolveLegacyMinHitRect } from '../legacy-runtime/legacyHitTarget';
 import { resolveLegacyFrontDoorHitZone, shouldFrontDoorTapAnywhereStartRun } from '../legacy-runtime/legacyFrontDoorHitZone';
+import { createSurfaceCloseEdge, isFrontDoorStartBlocked } from '../legacy-runtime/legacyFrontDoorStartGate';
 import {
   resolveLegacyTapRecoveryTarget,
   shouldRecoverLegacyTapAfterUiRebuild
@@ -406,11 +485,7 @@ import {
   type LegacyUsernameRename
 } from '../legacy-runtime/legacyAccountUsernameState';
 import { LegacyPresenceController } from '../legacy-runtime/legacyPresenceController';
-import { formatOnline } from '../legacy-runtime/legacyPresenceContract';
-import { PresenceCounterView } from '../render/presenceCounterView';
 import { resolveBoardWallFillRect } from '../render/boardWallFill';
-import { designTokens } from '../theme/tokens';
-import { resolveLegacyPresenceCounterPlacement } from '../legacy-runtime/legacyPresenceCounterLayout';
 import {
   LEGACY_UI_COMPACT_BREAKPOINT,
   resolveLegacyOverlayPanelLayout,
@@ -457,6 +532,14 @@ import {
   type LegacyProgressionResetStrategy
 } from '../legacy-runtime/legacyProgressionResetFlow';
 import {
+  ACCOUNT_DELETE_STEP_DELAY_MS,
+  resolveAccountDeleteConfirmView,
+  resolveAccountDeleteEntry,
+  stepAccountDelete,
+  type AccountDeleteEvent,
+  type AccountDeletePhase
+} from '../legacy-runtime/legacyAccountDelete';
+import {
   isLegacyGlyphWordRenderable,
   resolveLegacyGlyphWordColumns,
   resolveLegacyGlyphWordLayout,
@@ -498,6 +581,7 @@ import {
 import { applyLegacyOverlayFieldCommit } from '../legacy-runtime/legacyOverlayFieldCommit';
 import {
   applyLegacyOverlayToggleField,
+  resolveLegacyOverlayToggleDisplayState,
   resolveLegacyOverlayToggleSwitchIsOn,
   resolveLegacyOverlayToggleStateText,
   type LegacyOverlayToggleFieldId
@@ -537,6 +621,7 @@ import {
   LEGACY_PROGRESSION_PHONE_MENU_MAX_WIDTH,
   LEGACY_PROGRESSION_STORAGE_KEY,
   createEmptyLegacyProgressionState,
+  predictLegacyProgressionTrackAfterCycle,
   readLegacyProgressionState,
   recordLegacyProgressionCycle,
   resolveLegacyMazeGenerationProfileForProgression,
@@ -566,6 +651,12 @@ import {
   type LegacyMenuDemoSession
 } from '../legacy-runtime/legacyMenuDemoSession';
 import {
+  LEGACY_LAST_PLAYED_GAME_MODE_STORAGE_KEY,
+  readLegacyLastPlayedGameMode,
+  writeLegacyLastPlayedGameMode
+} from '../legacy-runtime/legacyMenuModeFollow';
+import { LEGACY_DEFAULT_GAME_MODE_ID, isLegacyGameModeId, type LegacyGameModeId } from '../legacy-runtime/legacyGameModes';
+import {
   LegacyMazePrefetchSlot,
   createLegacyMazeGenerationJobInput,
   createLegacyMazeGenerationJobInputFromRequest,
@@ -579,6 +670,7 @@ import {
   isLegacyBootPlayMazeCheapToBuildInline,
   shouldStartLegacyBootPlayMazeEarly
 } from '../legacy-runtime/legacyBootPlayMazeHold';
+import { applyLegacyLevelOneShape } from '../legacy-runtime/legacyLevelOneShape';
 import {
   createLegacyAuthScopedStorage,
   createLegacyGuestAuthSnapshot,
@@ -590,6 +682,7 @@ import {
   readLegacyAuthSessionSnapshot,
   readLegacyRememberedIdentityState,
   resolveLegacyAuthScopedStorageKey,
+  resolveLegacyAuthStorageScope,
   signOutLegacyAuth,
   subscribeLegacyAuthState,
   syncLegacyRememberedIdentityFromAuthenticatedSession,
@@ -617,12 +710,26 @@ import {
   withMazerSignInContinuation
 } from '../legacy-runtime/legacySignInContinuation';
 import {
+  fetchLegacyLeaderboardBoard,
   fetchLegacyLeaderboardPage,
   fetchLegacyLeaderboardSelfRank,
   type LegacyLeaderboardEntry,
   type LegacyLeaderboardSelfRank
 } from '../legacy-runtime/legacyLeaderboard';
 import {
+  getLegacyLeaderboardAvailableBoards,
+  markLegacyLeaderboardBoardAbsent,
+  probeLegacyLeaderboardBoards,
+  resolveLegacyLeaderboardActiveBoard
+} from '../legacy-runtime/legacyLeaderboardBoardsLive';
+import {
+  LEGACY_LEADERBOARD_FIRST_BOARD,
+  resolveBoardsLabStateFromWindow,
+  resolveLegacyLeaderboardBoard,
+  type LegacyLeaderboardBoardId
+} from '../legacy-runtime/legacyLeaderboardBoards';
+import {
+  LEGACY_LEADERBOARD_SHEET_SIZES,
   buildLegacyLeaderboardOverlayPlan,
   resolveLegacyLeaderboardRowScreenRect,
   type LegacyLeaderboardOverlayPlan
@@ -646,6 +753,7 @@ import {
   type LegacyLeaderboardViewModel,
   type LegacyLeaderboardViewState
 } from '../legacy-runtime/legacyLeaderboardView';
+import { fitLegacyLeaderboardEllipsis } from '../legacy-runtime/legacyLeaderboardNameFit';
 import { readLegacyLeaderboardFixtureShape } from '../legacy-runtime/legacyLeaderboardFixture';
 import {
   LEGACY_ACCOUNT_STATUS_COLORS,
@@ -678,6 +786,7 @@ import {
   type LegacyQueuedPlayerMessage,
   type LegacyPlayerMessage
 } from '../legacy-runtime/legacyPlayerMessage';
+import { resolveLegacySoundToggleMessage } from '../legacy-runtime/legacySoundToggleMessage';
 import { resolveLegacyPlayerMessageToastFrame } from '../legacy-runtime/legacyPlayerMessageToast';
 import { RAINBOW_UI_SATURATION, RAINBOW_UI_VALUE } from '../render/rainbowUiPalette';
 import {
@@ -840,15 +949,6 @@ interface VisualTextLabel {
   text: string;
 }
 
-interface LegacyMazeRenderFrame {
-  boardLeft: number;
-  boardTop: number;
-  boardWidth: number;
-  boardHeight: number;
-  tileSize: number;
-  safeInset: number;
-}
-
 interface LegacyPixelTileRect {
   height: number;
   left: number;
@@ -892,6 +992,7 @@ interface MenuSceneVisualDiagnostics {
     reducedMotion: boolean;
     reducedMotionSource: ReducedMotionSource;
     reducedMotionSettingOn: boolean;
+    reducedMotionSettingOff: boolean;
   };
   materialSystem: {
     version: typeof CYBER_ARCADE_MATERIAL_VERSION;
@@ -1425,6 +1526,8 @@ interface LegacyQaDiagnosticsApi {
   // MAZER-L10: the current maze's bleed gates and which are lit (read-only, for evidence scripts).
   // pathFromPlayer: the real wrap-aware solver's route from the player to the gate over the grid as it stands.
   getBleedGates(): { x: number; y: number; axis: string; line: number; lit: boolean; pathFromPlayer: LegacyPoint[] }[];
+  /** Coins: the presenter's own readout (coins on the board, balance, persisted); null before the scene is built. */
+  getCoinDiagnostics(): (ReturnType<CoinPlayPresenter['describe']> & { player: LegacyPoint; goal: LegacyPoint; start: LegacyPoint; maze: { width: number; height: number; seed: number; solutionLength: number }; hudKeepOut: readonly { left: number; top: number; cols: number; rows: number }[] | null; keyCells: LegacyPoint[] }) | null;
   // Retired with the old diamond/conduit presentation (the one procedural edge
   // system replaced it): always null, kept so external QA scripts do not throw.
   getGameplayTransferPresentationDiagnostics(): null;
@@ -1593,9 +1696,6 @@ const LEGACY_PATH_TILE_CUE_ALPHA = 0.42;
 const LEGACY_PATH_CONNECTOR_SEAM_PAD_RATIO = 0.16;
 const LEGACY_PATH_CONNECTOR_SEAM_EDGE_ALPHA_RATIO = 0.72;
 const LEGACY_PATH_CONNECTOR_SEAM_CORE_ALPHA_RATIO = 0.94;
-const LEGACY_BOARD_MAZE_SAFE_INSET_RATIO = 0.018;
-const LEGACY_BOARD_MAZE_SAFE_INSET_MIN = 4;
-const LEGACY_BOARD_MAZE_SAFE_INSET_MAX = 7;
 // Bleed-off/wrap corridors are just a small strip past the board's own
 // edge -- easy to miss. A soft pulse travels from where the corridor meets
 // the grid (progress 0) out to the true screen edge (progress 1), fading in
@@ -1644,15 +1744,16 @@ const LEGACY_WORDMARK_CHIP_FILL_CANVAS_MIX = 0.12;
 const LEGACY_WORDMARK_CHIP_RIM_LIGHTEN = 0.4;
 // MAZER-UI-024 menu "online" counter chips: the number in lit Mazer mint, the word ONLINE dimmer.
 const LEGACY_PRESENCE_CHIP_FILL = cyberArcadeMaterial.rail.mint;
-const LEGACY_PRESENCE_CHIP_RIM = mixLegacyIridescentColor(cyberArcadeMaterial.rail.mint, boardMaterial.white, 0.6);
-const LEGACY_PRESENCE_WORD_FILL = mixLegacyIridescentColor(cyberArcadeMaterial.rail.mint, boardMaterial.void, 0.7);
-const LEGACY_PRESENCE_WORD_RIM = mixLegacyIridescentColor(cyberArcadeMaterial.rail.mint, boardMaterial.void, 0.4);
 // One frame's worth of defer (at 60fps) for the goal-reached maze precompute
 // (applyLegacyWorldTurnPlayerMovement) -- just enough for the arrival
 // frame's render to happen before the still-blocking build runs, with
 // enormous margin left in the 340ms ACTIVE_PLAY_GOAL_RESET_HOLD_MS window
 // this needs to finish inside. See that call site's own comment.
 const LEGACY_PLAY_GOAL_DECONSTRUCT_PRECOMPUTE_DEFER_MS = 16;
+// Wrap ladder: from this level (3 wraps, Switch cap 2) the next play maze starts in the worker when the current one
+// goes live (primeLegacyEarlyNextPlayMaze), under its own slot label.
+const LEGACY_EARLY_NEXT_PLAY_MAZE_FROM_LEVEL = 100;
+const LEGACY_EARLY_NEXT_PLAY_MAZE_LABEL = 'play-next';
 // Comfortably covers every string this renders today (level numbers are at
 // most a handful of digits) with real headroom.
 const LEGACY_TILE_FONT_GLYPH_POOL_SIZE = 8;
@@ -1661,8 +1762,8 @@ const LEGACY_TILE_FONT_GLYPH_POOL_SIZE = 8;
 // glyph it used to be drawn from exclusively.
 const LEGACY_TITLE_WORD = 'MAZER';
 // MAZER-UI-050: the front-door play label sits this far above the old Start spot
-// (px, whole numbers so Images stay pixel-aligned).
-const LEGACY_MENU_PLAY_LABEL_RISE_PX = 14;
+// (px, whole numbers so Images stay pixel-aligned). Design batch B raised it (legacyFrontDoorLabelReveal.ts).
+const LEGACY_MENU_PLAY_LABEL_RISE_PX = LEGACY_PHONE_PLAY_LABEL_RISE_PX;
 const LEGACY_MENU_PLAY_LABEL_PHONE_MAX_WIDTH_PX = 600;
 // "MAZER", "START", and "LOGIN" are all exactly 5 characters -- covers the
 // title wordmark and both primary front-door button labels with no waste.
@@ -1782,6 +1883,9 @@ const visualRectFromBounds = (rect: { left: number; top: number; width: number; 
 
 const copyPoint = (point: LegacyPoint): LegacyPoint => ({ x: point.x, y: point.y });
 
+/** Body text of the Settings confirm cards (Reset progress, Delete account): one literal shared, not a copy per card. */
+const LEGACY_CONFIRM_CARD_BODY_COLOR = '#d9fff5';
+
 export class MenuScene extends Phaser.Scene {
   private settings: LegacySettings = copyLegacySettings(LEGACY_DEFAULTS);
   private optionFieldDrafts: LegacyOptionFieldDrafts = createLegacyOptionFieldDrafts(LEGACY_DEFAULTS);
@@ -1813,7 +1917,13 @@ export class MenuScene extends Phaser.Scene {
   private authGateLocked = false;
   // MAZER-UI-024: menu "online now" counter (legacyPresenceController.ts). No session while signed out.
   private readonly presence = new LegacyPresenceController({ now: () => this.time.now });
+  // The ONE "<n> online" counter, on the Leaderboard sheet header (2026-12-08); null while that sheet is not built.
+  private leaderboardOnlineCounter: LeaderboardOnlineCounterView | null = null;
+  // MAZER-PWA-009: whether the main menu shows the gold "Update ready" row and the Menu badge (legacyUpdateReady.ts).
+  private menuUpdateReadyShown = false;
   private guestPlayGranted = false;
+  // Front-door Start gate (legacyFrontDoorStartGate.ts): performance.now() of the last DOM surface close (Mail, Help, rating popup).
+  private frontDoorSurfaceClosedAtMs: number | null = null;
   private playerMessageToastGraphics!: Phaser.GameObjects.Graphics;
   // MAZER-MOTION-002: fading snapshot cover for Start / overlay open / overlay close (src/render/uiTransition.ts).
   private uiTransitionGhost: UiTransitionGhost | null = null;
@@ -1827,6 +1937,9 @@ export class MenuScene extends Phaser.Scene {
   private authGateLoadingBlocker: Phaser.GameObjects.Rectangle | null = null;
   // MAZER-VIS-039: the one app loader (icon, ring, fade in/out) behind the `Signing you in…` cover (src/render/appLoader.ts).
   private appLoader: AppLoaderOverlay | null = null;
+  // The cover's label never changes while it is up, and a cover that starts over the HTML splash copies the splash's text
+  // (otherwise "Opening Mazer…" and "Signing in…" cross-faded at the hand-off; src/render/appLoaderLabel.ts).
+  private readonly loaderLabelLatch = createLoaderLabelLatch();
   // Same deferred-to-update() pattern as pendingBootPlayStart above, for
   // the same reason -- applyLegacyAuthSnapshot can run synchronously mid-
   // create() (the runtime auth fixture resolves immediately), before
@@ -1851,6 +1964,8 @@ export class MenuScene extends Phaser.Scene {
   // (legacyPlayMenu.ts rows), the pause surface showing (dropdown or the Settings sheet it opened), and the Reset
   // level two-tap arm (same rule as Quit, legacyQuitConfirm.ts).
   private playMenu!: LegacyMenuDropdownController<LegacyPlayMenuRowId>;
+  // Freeze while either dropdown is open (legacyMenuFreezeClock.ts): the world runs on a pausable sim clock.
+  private menuFreeze: LegacyMenuFreezeHandle | null = null;
   private playMenuView: LegacyPlayMenuView = 'menu';
   private playResetConfirmState: LegacyQuitConfirmState = IDLE_LEGACY_PLAY_RESET_CONFIRM_STATE;
   // Level Preview (dev/QA route ?previewLevel=N; see legacyLevelPreview.ts).
@@ -1865,6 +1980,10 @@ export class MenuScene extends Phaser.Scene {
   private leaderboardEntries: readonly LegacyLeaderboardEntry[] = [];
   private leaderboardSelfRank: LegacyLeaderboardSelfRank | null = null;
   private leaderboardSequence = 0;
+  // Boards (build default on, ?lab=off kills it): Level | Streak | Coins tabs, each only once its server function answered
+  // the capability probe (legacyLeaderboardBoardsLive.ts); every open starts on the first tab (Zac 2026-12-19).
+  private readonly leaderboardBoardsLab = resolveBoardsLabStateFromWindow().enabled;
+  private leaderboardBoard: LegacyLeaderboardBoardId = LEGACY_LEADERBOARD_FIRST_BOARD;
   // Deliberately NOT part of authForm/LegacyAuthFieldId -- that state
   // machine is scoped to the signed-out sign-in credential form
   // (its Enter key submits sign-in, its fields reset on sign-in/out). The
@@ -1924,6 +2043,8 @@ export class MenuScene extends Phaser.Scene {
   private progressionState: LegacyProgressionState = readLegacyProgressionState(undefined);
   // L4: signed in, the menu demo's in-memory track for this session (legacyMenuDemoSession.ts); null = today's demo.
   private menuDemoSession: LegacyMenuDemoSession | null = null;
+  // The mode the next run starts in (the mode-select pick); recorded as the last-played mode when the run starts.
+  private runGameModeId: LegacyGameModeId = LEGACY_DEFAULT_GAME_MODE_ID;
   private latestAuthMessage: LegacyPlayerMessage | null = null;
   private latestRemoteSyncResult: LegacyRemoteProgressionSyncResult | null = null;
   private remoteSettingsSyncQueue: Promise<void> = Promise.resolve();
@@ -1944,6 +2065,17 @@ export class MenuScene extends Phaser.Scene {
   // Pulse Gates (slice H3): created only with the layer flag on, so flag off never reaches any of it.
   private hazardGates: LegacyHazardGateController | null = null;
   private hazardGateView: HazardGateCanvasView | null = null;
+  // Shards (H8 UI v1, shardPlayPresenter.ts): built only with the layer flag on, like the gates above.
+  private shards: ShardPlayPresenter | null = null;
+  // MAZER-ECON-002: coin pickups, on for everyone. null only before create / after teardown.
+  private coins: CoinPlayPresenter | null = null;
+  // Star ratings (picks CCBB 2026-12-18): on for everyone (`?stars=off` turns it off for one page load).
+  private levelStars: LevelStarsPresenter | null = null;
+  // Share result card (picks 1C + 2D 2026-12-19, always on): the last clear, the pause row and the every-10th chip.
+  private shareResult: ShareResultPresenter | null = null;
+  // Play streak badge (default on, legacyStreakLab.ts): the signed-in account's server streak; sample data only on
+  // `?lab=streak&streakDay=N` demo links; `?lab=off` = none. A live claim pulls the coin balance (server pays, no local +N).
+  private streakBadge: StreakBadgePresenter | null = null;
   private hazardGateImage: Phaser.GameObjects.Image | null = null;
   private hazardGateTextureKey: string | null = null;
   private hazardGateEjecting = false;
@@ -1973,23 +2105,70 @@ export class MenuScene extends Phaser.Scene {
   // handleLegacyPlayTouchControl) instead of a fixed on-screen position, so
   // the board never has to reserve permanent space for a control widget.
   private playFloatingStickOrigin: { x: number; y: number } | null = null;
-  // MAZER-L9: device-local Settings > Floating anchor (default on since CTRL-003 option B). When on, the controller
+  // MAZER-L9: per-account Settings > Floating anchor (default on since CTRL-003 option B). When on, the controller
   // drags playFloatingStickOrigin behind a far finger (src/legacy-runtime/legacyFloatingAnchor.ts).
   private floatingAnchorEnabled = true;
   // MAZER-UI-102: Settings > Dark mode. The theme itself is installed at boot (src/theme/themeBoot.ts); this mirrors the
   // stored switch for the row, and flipping it saves and reloads so every baked piece is built under one theme.
   private darkModeEnabled = false;
+  // MAZER-A11Y-001: colour-blind mode (build default on; palette and goal ring only when the account has it on); the account-synced device copy.
+  private colourBlindEnabled = false;
+  // MAZER-A11Y-001: the account colourBlindEnabled (and dark mode, floating anchor, shard notice) was read for (null = guest: no stored setting). Account based, never device.
+  private colourBlindAccountId: string | null = null;
+  /** MAZER-DATA-012: the account switched dark mode on this device; reload (once) when the menu is idle. */
+  private darkReloadPending = false;
   // MAZER-FB-001: the 1-5 star rating popup (a DOM modal, loaded on demand). No Menu row (Zac, 2026-11-25): the rating
   // prompt gate offers it on main-menu entry from level 50 (legacyRatingPrompt.ts). While it is open the pause
   // surfaces behind it are not built (see isLegacyPlayMenuDropdownView / buildPauseOverlay).
   private readonly feedbackLauncher = createLegacyFeedbackLauncher({
     getAuthSnapshot: () => this.authSnapshot,
     isDarkTheme: () => this.darkModeEnabled,
+    // shown false = the popup never appeared (chunk failed, or Play was tapped while it loaded): nothing to release.
+    onClosed: ({ shown }) => { this.uiDirty = true; if (shown) { this.noteFrontDoorSurfaceClosed(); } }
+  });
+  // Help screen (MAZER-ONB-001 family, `?lab=help`, build default on in browsers): the Help row after Guide opens a DOM sheet
+  // (loaded on demand) with topic tiles, Quick fixes and the form. While it is open the pause surfaces behind it are
+  // not built, the same as the rating popup.
+  private readonly helpLauncher = createLegacyHelpLauncher({
+    isDarkTheme: () => this.darkModeEnabled,
+    isSignedIn: () => this.authSnapshot.status === 'authenticated',
+    onClosed: () => { this.uiDirty = true; this.noteFrontDoorSurfaceClosed(); }
+  });
+  // Minimum age 13 (README decision 6 = option A): the age check sheet, asked once a session on the first leaderboard open,
+  // only after the server probe says this account has not answered. Silent while the SQL is not applied.
+  private readonly ageGate = createLegacyAgeGateController({
+    isDarkTheme: () => this.darkModeEnabled,
     onClosed: () => { this.uiDirty = true; }
+  });
+  // MAIL HOOK (MAZER-MSG-003): the Mail row, the Menu-button envelope and the inbox sheet live in legacyMailHook.ts.
+  private readonly frontDoorMailCloseEdge = createSurfaceCloseEdge();
+  private readonly mailHook = createMenuMailHook({
+    getScope: () => (this.authSnapshot.status === 'authenticated' ? this.authSnapshot.userId : null),
+    getSyncGate: () => ({ preview: this.levelPreviewLevel !== null, snapshot: this.authSnapshot }), // MAZER-DATA-013 account sync
+    isDarkTheme: () => this.darkModeEnabled,
+    // Shared sheet shell (Zac 2026-12-20): Mail hangs from the header Menu button like Help and its back arrow reopens the Menu dropdown.
+    getShell: () => (this.mode === 'menu' ? this.resolveLegacyMailSheetShell() : undefined),
+    onChanged: () => {
+      this.uiDirty = true;
+      // onChanged also fires while Mail stays closed (unread flips, async catalog refresh): only a real close counts.
+      if (this.frontDoorMailCloseEdge(this.mailHook.isOpen())) {
+        this.noteFrontDoorSurfaceClosed();
+      }
+    },
+    prefersReducedMotion: () => this.prefersLegacyReducedMotion()
   });
   // MAZER-MODE-002 look D: the game-mode selector is a DOM layer over the dimmed menu canvas (loaded on demand).
   private readonly modeSelectLayer = createLegacyModeSelectLayer({ onUnavailable: () => this.startModeSelectFallback() });
   private readonly ratingPromptGate = createLegacyRatingPromptGate({ storage: () => this.resolveBrowserLocalStorage() });
+  // MAZER-A11Y-001: the one-time skippable colour-blind question after sign-up (build default on, asked once per account; legacyColourBlindPrompt.ts).
+  private readonly colourBlindPromptGate = createColourBlindPromptGate({
+    labEnabled: () => resolveColourBlindLabStateFromWindow().enabled,
+    accountRead: () => hasLegacyPreferenceAccountRead(this),
+    alreadyAsked: () => this.colourBlindEnabled
+      || readColourBlindAsked(this.resolveBrowserLocalStorage(), resolveColourBlindAccountId(this.authSnapshot))
+      || this.resolveBrowserLocalStorage() === undefined
+  });
+  private colourBlindPromptOpen = false;
   private readonly floatingAnchor = createFloatingAnchorController(resolveFloatingAnchorConfig({
     coarsePointer: true,
     devicePixelRatio: 3
@@ -2112,6 +2291,8 @@ export class MenuScene extends Phaser.Scene {
   // here any more: boardTileLayer.image (the baked Chip/Trace board) sits right after it.
   // Board tile style flag: Chip by default, ?tileStyle=trace for the alternate.
   private boardTileStyle: BoardTileStyleId = DEFAULT_BOARD_TILE_STYLE;
+  /** Tiles redesign 2026-12-12: the level of the board on screen (the keyline tile tone follows its difficulty band). */
+  private boardTileLevel = 1;
   private boardTileLayer!: BoardTileLayer;
   private boardTileLayerTextureKey: string | null = null;
   /** MAZER-VIS-065: the Pinwheel start mark, one baked strip (startPinwheelLayer.ts). */
@@ -2120,11 +2301,17 @@ export class MenuScene extends Phaser.Scene {
   private boardTileRankGrid: Int32Array | null = null;
   // MAZER-VIS-040: the soft build / deconstruct front (mazeRevealTimeline.ts); null outside a full-motion reveal.
   private readonly mazeReveal = new MazeRevealDriver();
+  // When the maze's icons appear: at the player spawn, each on contact with its own edge-star beam (mazeIconReveal.ts).
+  private readonly iconReveal = new MazeIconReveal();
+  // Bound once so the per-frame icon-reveal calls allocate nothing: the icon list (asked once per maze, at the landing),
+  // the edge stars (asked once per maze, to give each beam its star) and the per-cell alpha the keys, padlock and Switch ask.
+  private readonly iconRevealSupply = (): MazeIconSet | null => this.collectLegacyMazeIcons();
+  private readonly iconRevealStations = (): ReadonlyArray<EdgeStation> => this.resolveLegacyEdgeStations();
+  private readonly iconRevealAlphaAt = (x: number, y: number): number => this.iconReveal.alphaAt(x, y);
   private boardTileDockMaze: LegacyMazeSnapshot | null = null;
   private boardTileDocks: BoardTileDock[] = [];
   private boardTileDockOwners: Uint8Array | null = null;
   private boardDynamicGraphics!: Phaser.GameObjects.Graphics;
-  private presenceView: PresenceCounterView | null = null;
   // Goal beacon (halo + ping): its own layer UNDER the trail canvas so the trail always sits on top of it.
   private goalBeaconGraphics!: Phaser.GameObjects.Graphics;
   // Find-me ping scheduler for the play-mode player locator (src/render/playerLocator.ts).
@@ -2242,6 +2429,8 @@ export class MenuScene extends Phaser.Scene {
   private playerSpawnBurstGraphics!: Phaser.GameObjects.Graphics;
   // The one spawn/outbound laser (edgeMarkers.ts drawSpawnLaser).
   private spawnLaserGraphics!: Phaser.GameObjects.Graphics;
+  // The icon-reveal beams (mazeIconReveal.ts) have their own layer so the spawn-beam layer keeps exactly the 8 spawn beams + poof.
+  private iconRevealGraphics!: Phaser.GameObjects.Graphics;
   // The eight edge diamonds: lowest depth in boardZoomContainer (see drawLegacyEdgeMarkers).
   private edgeMarkerGraphics!: Phaser.GameObjects.Graphics;
   private uiTexts: Phaser.GameObjects.Text[] = [];
@@ -2252,6 +2441,10 @@ export class MenuScene extends Phaser.Scene {
   private overlayGuideBounds: VisualRect | null = null;
   // The Guide is a sub-view of the options/pause sheet, not its own overlay (Pause must keep holding the run).
   private settingsGuideOpen = false;
+  // Privacy lane 2026-12-18 (option A): the Delete account confirm card, a sub-view of the menu Settings sheet like the
+  // Guide. null = not open; otherwise the two-tap phase from legacyAccountDelete.ts. It only ever hands off.
+  private accountDeletePhase: AccountDeletePhase | null = null;
+  private accountDeletePhaseChangedAt = 0;
   /** MAZER-UI-096: the Guide was opened from a Menu dropdown row, so its Close goes back to that Menu, not to Settings. */
   private guideOpenedFromMenu = false;
   private progressionResetState: LegacyProgressionResetState = INITIAL_LEGACY_PROGRESSION_RESET_STATE;
@@ -2356,7 +2549,7 @@ export class MenuScene extends Phaser.Scene {
   // drawLegacyContinuousPlayTrail call in play mode; null until the first
   // one runs (or if the trail is empty/off-screen that frame).
   private lastTrailPerfDiagnostics: LegacyTrailPerfDiagnostics | null = null;
-  // MAZER-PERF-002: the walked trail's route is memoised per (maze, trail, player), and the trail canvas is rebuilt only when
+  // MAZER-PERF-002: the steps trail's route is memoised per (maze, trail, player), and the trail canvas is rebuilt only when
   // its picture can differ (src/render/trailPerfectPathCache.ts, trailRedrawGate.ts).
   private readonly trailPerfectPathCache = new TrailPerfectPathCache();
   private trailDrawRecord: TrailDrawRecord | null = null;
@@ -2380,6 +2573,10 @@ export class MenuScene extends Phaser.Scene {
   private hudDirty = true;
   private backdropDirty = true;
   private uiDirty = true;
+  /** Scene time of the last touch / pointer move / key press (the Menu button's idle dim, menuToggleIdleDim.ts). */
+  private menuToggleLastActivityMs = 0;
+  /** TAP TO PLAY stays whole once built during a menu visit (legacyFrontDoorLabelReveal.ts); reset on leaving the menu. */
+  private frontDoorLabelRevealLatched = false;
   private menuStaticDrawLifecyclePhase: LegacyMenuStaticDrawLifecyclePhase = 'idle';
   private menuStaticDrawRowsVisible: number | null = null;
   private menuStaticDrawTileOrder: LegacyPoint[] = [];
@@ -2518,8 +2715,10 @@ export class MenuScene extends Phaser.Scene {
     }
     this.loadPersistedLegacyAuthSnapshot();
     this.loadPersistedLegacyGameToggleSettings();
-    this.floatingAnchorEnabled = readLegacyFloatingAnchorPreference(this.resolveBrowserLocalStorage());
-    this.darkModeEnabled = readDarkModePreference(this.resolveBrowserLocalStorage());
+    this.colourBlindAccountId = resolveColourBlindAccountId(this.authSnapshot);
+    this.floatingAnchorEnabled = readLegacyFloatingAnchorPreference(this.resolveBrowserLocalStorage(), this.colourBlindAccountId);
+    this.darkModeEnabled = readDarkModePreference(this.resolveBrowserLocalStorage(), this.colourBlindAccountId);
+    this.colourBlindEnabled = readColourBlindPreference(this.resolveBrowserLocalStorage(), this.colourBlindAccountId);
     this.loadPersistedMazeCycleTelemetryHistory();
     this.loadPersistedLegacyProgressionState();
     this.applyBootstrappedLegacyAccountState();
@@ -2575,9 +2774,21 @@ export class MenuScene extends Phaser.Scene {
     // Same real-2D-canvas approach as the player glow above, for the goal
     // star's own ambient halo -- see the field's own comment.
     this.boardDynamicGraphics = this.add.graphics();
-    this.presenceView = null;
     this.goalBeaconGraphics = this.add.graphics();
     this.titleGraphics = this.add.graphics();
+    this.shards = this.hazardLab?.runtime
+      ? new ShardPlayPresenter(this, { depth: LEGACY_HAZARD_MOMENT_DEPTH, crisp: (text) => this.applyLegacyUiTextCrispness(text) })
+      : null;
+    // Coins (MAZER-ECON-002): on for everyone. `?coinSpin=off` is the one diagnostic switch (still coins, coinSpinFlag.ts).
+    this.coins = new CoinPlayPresenter(this, { spin: resolveCoinSpinEnabled(runtimeSearch), depth: LEGACY_HAZARD_MOMENT_DEPTH, crisp: (text) => this.applyLegacyUiTextCrispness(text) });
+    this.levelStars = resolveLevelStarsEnabled(runtimeSearch) ? new LevelStarsPresenter() : null;
+    this.shareResult = new ShareResultPresenter();
+    // The chip opens the pause screen first, so the run is paused under the share sheet.
+    this.shareResult.onChipTap = () => {
+      if (this.mode === 'play' && this.overlay !== 'pause') this.openOverlay('pause');
+    };
+    const streakLab = resolveStreakLabStateFromWindow();
+    this.streakBadge = streakLab.enabled ? new StreakBadgePresenter(streakLab) : null;
     this.boardZoomContainer.add([
       // First child = lowest depth: the diamonds sit under the board, the title,
       // the header icons and every other menu element.
@@ -2596,7 +2807,13 @@ export class MenuScene extends Phaser.Scene {
       // Pulse Gate layer (slice H3): its own canvas over the trail and glow, under the crisp cast. Flag on only.
       ...(this.hazardGateImage ? [this.hazardGateImage] : []),
       this.startPinwheelLayer.image,
+      // Shards (H8): gems, cage ring, gather and coach ring, under the crisp cast. Flag on only.
+      ...(this.shards ? this.shards.boardObjects : []),
+      // Coins (MAZER-ECON-002): their own Graphics and spin sprites, never the baked board.
+      ...(this.coins ? this.coins.boardObjects : []),
       this.boardDynamicGraphics,
+      // The locked-end padlock (lockedPadlock.ts) paints over the end star the markers just drew. Flag on only.
+      ...(this.shards ? this.shards.boardTopObjects : []),
       this.titleGraphics
     ]);
     this.overlayGraphics = this.add.graphics();
@@ -2604,8 +2821,15 @@ export class MenuScene extends Phaser.Scene {
     this.controllerHalo = new ControllerHaloView(this, () => resolveMazerCanvasResolution());
     this.menuDropdown = this.createLegacyMenuDropdown();
     this.playMenu = this.createLegacyPlayMenu();
+    this.menuFreeze = installLegacyMenuFreeze(this, () => shouldFreezeForMenuDropdown({
+      menuDropdownOpen: this.menuDropdown?.isOpen() === true,
+      playMenuOpen: this.playMenu?.isOpen() === true
+    }));
+    // First-time cards: the host exists from the first frame, so a level that opens with a key offers its card at once.
+    armLegacyFirstTimeHost(this);
     this.playerSpawnBurstGraphics = this.add.graphics();
     this.spawnLaserGraphics = this.add.graphics();
+    this.iconRevealGraphics = this.add.graphics();
     this.uiTransitionGhost = new UiTransitionGhost(this, 'mazer-ui-transition-ghost', LEGACY_PLAYER_MESSAGE_TOAST_DEPTH - 1);
     // MAZER-MOTION-011: after update (every rebuildUi path has run) so freshly built objects never show one frame at rest.
     this.events.on(Phaser.Scenes.Events.POST_UPDATE, this.applyUiEntrance, this);
@@ -2613,8 +2837,26 @@ export class MenuScene extends Phaser.Scene {
     // A restarted scene keeps its fields: re-arm the launcher the previous SHUTDOWN destroyed.
     this.feedbackLauncher.activate();
     this.events.once(Phaser.Scenes.Events.SHUTDOWN, () => this.feedbackLauncher.destroy());
+    this.helpLauncher.activate();
+    this.ageGate.activate();
+    this.events.once(Phaser.Scenes.Events.SHUTDOWN, () => this.ageGate.destroy());
+    this.mailHook.activate(); // MAIL HOOK
+    this.events.once(Phaser.Scenes.Events.SHUTDOWN, () => this.helpLauncher.destroy());
+    this.events.once(Phaser.Scenes.Events.SHUTDOWN, () => this.mailHook.destroy()); // MAIL HOOK
+    // destroy() closes Mail without a change callback and this field survives a scene restart: reset the edge so a stale
+    // "was open" never reads as a close (and drops one tap) on the first change after the restart.
+    this.events.once(Phaser.Scenes.Events.SHUTDOWN, () => { this.frontDoorMailCloseEdge(false); });
+    // MAZER-PWA-009: a new version starts waiting -> rebuild, so the main menu shows the row and badge. Only on the bare
+    // main menu: a run, the pause or an open overlay is never rebuilt mid-gesture; closeOverlay() and enterMenuMode()
+    // rebuild later and pick the ready state up then.
+    this.events.once(Phaser.Scenes.Events.SHUTDOWN, mazerUpdateReady.subscribe(() => {
+      if (shouldUpdateReadyRebuildMenu({ mode: this.mode, overlay: this.overlay })) {
+        this.uiDirty = true;
+      }
+    }));
     this.modeSelectLayer.activate();
     this.events.once(Phaser.Scenes.Events.SHUTDOWN, () => this.modeSelectLayer.destroy());
+    this.events.once(Phaser.Scenes.Events.SHUTDOWN, () => forgetLegacyPreferenceSceneSync(this));
     this.time.delayedCall(1200, () => this.modeSelectLayer.prefetch());
     // The rating prompt treats the first menu frame after a (re)create as a fresh main-menu entry.
     this.ratingPromptGate.reset();
@@ -2769,6 +3011,8 @@ export class MenuScene extends Phaser.Scene {
     this.events.once(Phaser.Scenes.Events.SHUTDOWN, () => {
       this.uiTransitionGhost?.release();
       this.uiTransitionGhost = null;
+      this.shards?.destroy();
+      this.shards = null;
       // The CanvasTexture is registered in the game-level TextureManager,
       // which outlives this scene instance -- unlike a plain Graphics
       // object or Image (which Phaser destroys along with the scene), a
@@ -2812,6 +3056,14 @@ export class MenuScene extends Phaser.Scene {
       this.detachRuntimeDiagnostics();
       this.detachLegacyPlayFocusGuards();
       this.hazardLab?.runtime?.dispose();
+      this.coins?.destroy();
+      this.coins = null;
+      this.levelStars?.destroy();
+      this.levelStars = null;
+      this.shareResult?.destroy();
+      this.shareResult = null;
+      this.streakBadge?.destroy();
+      this.streakBadge = null;
       this.detachLegacyPlayKeyboardFallback();
       this.detachLegacyPlayTouchControlFallback();
       this.detachLegacyQaDiagnosticsSurface();
@@ -3030,7 +3282,7 @@ export class MenuScene extends Phaser.Scene {
       this.uiEntrance.cancel();
       return;
     }
-    this.uiEntrance.update(this.time.now, [
+    this.uiEntrance.update(this.legacyUiNow(), [
       ...this.uiGraphics,
       ...this.uiButtons.map((button) => button.background),
       ...this.uiTexts.filter((text) => text.active && text.getData('hud') !== true)
@@ -3043,7 +3295,7 @@ export class MenuScene extends Phaser.Scene {
     if (this.uiTransitionSuppressed || !this.uiTransitionGhost) {
       return;
     }
-    this.uiTransitionGhost.begin(resolveUiTransitionPlan(kind, this.prefersLegacyReducedMotion()), this.time.now);
+    this.uiTransitionGhost.begin(resolveUiTransitionPlan(kind, this.prefersLegacyReducedMotion()), this.legacyUiNow());
   }
 
   private installLegacyQaDiagnosticsSurface(): void {
@@ -3079,6 +3331,16 @@ export class MenuScene extends Phaser.Scene {
         // MAZER-L10: over the grid as it stands (an unlit bleed gate's path is closed).
         resolveLegacyPlayableShortestPath(resolveLegacyBleedGateViewGrid(this.maze), from ?? this.player, this.maze.goal)
       ),
+      getCoinDiagnostics: () => (this.coins ? {
+        ...this.coins.describe(),
+        player: { x: this.player.x, y: this.player.y },
+        goal: { x: this.maze.goal.x, y: this.maze.goal.y },
+        start: { x: this.maze.start.x, y: this.maze.start.y },
+        maze: { width: this.maze.width, height: this.maze.height, seed: this.maze.seed, solutionLength: this.maze.solutionPath?.length ?? 0 },
+        // Lab decision 3: what the placement rules kept clear, and where the keys landed (cell ids, y * width + x).
+        hudKeepOut: this.maze.hudKeepOut ?? null,
+        keyCells: (this.shards?.describe().cells ?? []).map((p) => ({ x: p.x, y: p.y }))
+      } : null),
       getBleedGates: () => (this.maze.bleedGates ?? []).map((gate) => ({
         x: gate.x,
         y: gate.y,
@@ -3407,6 +3669,9 @@ export class MenuScene extends Phaser.Scene {
   }
 
   public update(time: number, delta: number): void {
+    const freeze = this.stepMenuFreeze(time, delta);
+    time = freeze.simNow;
+    delta = freeze.simDelta;
     if (this.floatingAnchor?.active === true) {
       this.advanceLegacyFloatingAnchor(time);
     }
@@ -3483,12 +3748,14 @@ export class MenuScene extends Phaser.Scene {
     }
     this.consumePendingMazerAccountAction();
     this.syncLegacyRatingPrompt(time);
+    this.syncLegacyColourBlindPrompt(time);
+    this.syncLegacyPreferences();
     this.syncLegacyAuthOpeningTimeout(time);
     this.syncLegacyAuthGateLoadingScreen(time);
-    this.recordRuntimeFrame(delta);
+    this.recordRuntimeFrame(freeze.realDelta);
     this.updateHazardWorldClock(time);
     this.updateHazardMoments(time);
-    this.uiTransitionGhost?.update(time, delta);
+    this.uiTransitionGhost?.update(freeze.realNow, freeze.realDelta);
     if (this.overlay === 'auth') {
       // Auth owns the full screen. The level announcer sits above the normal
       // overlay depth, so freezing simulation alone can strand its current
@@ -3524,7 +3791,7 @@ export class MenuScene extends Phaser.Scene {
     }
 
     this.holdLegacyPlayMazeLifecycleDuringPause(time);
-    this.updateLegacyFlowFeedback(time);
+    this.updateLegacyFlowFeedback(freeze.realNow);
 
     const pendingReset = this.pendingResetRequest;
     if (pendingReset !== null && shouldConsumeLegacyResetRequest(pendingReset, time)) {
@@ -3694,6 +3961,25 @@ export class MenuScene extends Phaser.Scene {
     }
     if (this.hazardGateView) {
       this.drawLegacyHazardGateLayer();
+    }
+    if (this.shards && this.drawLegacyShardLayer(time)) {
+      this.boardDynamicDirty = true;
+    }
+    // Coins draw into their own Graphics and never force the dynamic board.
+    this.drawLegacyCoinLayer(time);
+    if (this.levelStars) {
+      this.drawLegacyLevelStars();
+    }
+    // Idle (no chip queued, the usual case) costs nothing per frame: no call, no input object.
+    if (this.shareResult?.needsFrame()) {
+      this.shareResult.frame({
+        boardBusy: this.menuStaticDrawLifecyclePhase === 'building' || this.menuStaticDrawLifecyclePhase === 'deconstructing',
+        nowMs: this.time.now,
+        overlayUp: this.overlay !== 'none'
+      });
+    }
+    if (this.streakBadge) {
+      this.drawLegacyStreakBadge();
     }
     if (this.hudDirty || shouldDrawDynamicBoard) {
       this.drawHud(time);
@@ -4508,6 +4794,22 @@ export class MenuScene extends Phaser.Scene {
 
     this.installLegacyPlayKeyboardFallback();
     this.installLegacyPlayTouchControlFallback();
+    this.installMenuToggleIdleWake();
+  }
+
+  /**
+   * Design batch B: any touch, pointer move or key press wakes the idle-dimmed Menu button (menuToggleIdleDim.ts).
+   * Registered after installInput's own handlers so the scene's primary pointerdown handler stays the first one
+   * (tests/reset/legacy-ui-tap-recovery.test.ts reads installInput in source order).
+   */
+  private installMenuToggleIdleWake(): void {
+    this.menuToggleLastActivityMs = this.time.now;
+    const noteMenuToggleActivity = (): void => {
+      this.menuToggleLastActivityMs = this.time.now;
+    };
+    this.input.on('pointerdown', noteMenuToggleActivity);
+    this.input.on('pointermove', noteMenuToggleActivity);
+    this.input.keyboard?.on('keydown', noteMenuToggleActivity);
   }
 
   private installLegacyPlayKeyboardFallback(): void {
@@ -4618,7 +4920,7 @@ export class MenuScene extends Phaser.Scene {
     if (event.key === 'Enter' && this.mode === 'menu' && this.overlay === 'none') {
       event.preventDefault();
       // MAZER-MODE-002: Enter is the keyboard Play button, so it opens the mode-select sheet like a tap does.
-      if (this.hasLegacyPlayAccess() && !this.menuDropdown.isShown()) {
+      if (this.hasLegacyPlayAccess() && !this.isFrontDoorStartBlocked()) {
         this.requestLegacyPlayStart();
       }
       return true;
@@ -4866,8 +5168,9 @@ export class MenuScene extends Phaser.Scene {
     return this.setLegacyOverlayScrollOffset(this.overlayScrollOffset + (Math.sign(deltaY) * wheelStep));
   }
 
-  // Menu Settings and the Leaderboard have no Close pill: besides the primary Back to menu row and
-  // Escape, a tap on the dimmed scrim outside the card closes them. Only the
+  // Menu Settings and the Leaderboard have no Close pill: besides the header exit (the Leaderboard X, the Settings back
+  // arrow) and Escape, a tap on the dimmed scrim outside the card closes them. The back arrow alone steps back to the
+  // Menu dropdown; Escape and the scrim dismiss to the bare menu, like Esc in a paused run (batch D). Only the
   // un-covered scrim counts (nothing under the pointer, outside the card), and
   // never the Guide sub-view, which keeps its own Got it exit.
   private handleOverlayScrimPointerDown(pointer: Phaser.Input.Pointer, objectsUnderPointer: number): boolean {
@@ -5125,13 +5428,29 @@ export class MenuScene extends Phaser.Scene {
     return true;
   }
 
+  private noteFrontDoorSurfaceClosed(): void {
+    this.frontDoorSurfaceClosedAtMs = performance.now();
+  }
+
+  // TAP TO PLAY / Login stay off while the dropdown (open or closing) or any sub menu (Mail, Help, rating popup, mode
+  // selector) is up, and for a short window after a DOM one closes. Every front-door start path asks this one gate.
+  private isFrontDoorStartBlocked(): boolean {
+    return isFrontDoorStartBlocked({
+      domSurfaceClosedAtMs: this.frontDoorSurfaceClosedAtMs,
+      domSurfaceOpen: this.mailHook.isOpen() || this.helpLauncher.isOpen() || this.ageGate.isOpen() || this.feedbackLauncher.isShown() || this.modeSelectLayer.isOpen(),
+      dropdownShown: this.menuDropdown?.isShown() === true,
+      nowMs: performance.now(),
+      overlay: this.overlay
+    });
+  }
+
   // Tap anywhere on the front door starts a run, except within a margin of any other UI button.
   private handleFrontDoorTapAnywhere(pointer: Phaser.Input.Pointer, objectsUnderPointer: number): boolean {
     const start = this.uiButtons.find((button) => button.semanticAction === 'Start');
     if (!shouldFrontDoorTapAnywhereStartRun({
       hasStartButton: start !== undefined,
       levelPreviewActive: this.levelPreviewLevel !== null,
-      menuOpen: this.menuDropdown.isShown(),
+      menuOpen: this.isFrontDoorStartBlocked(),
       mode: this.mode,
       objectsUnderPointer,
       otherButtonBounds: this.uiButtons.filter((button) => button !== start).map((button) => button.bounds),
@@ -5201,19 +5520,95 @@ export class MenuScene extends Phaser.Scene {
   private toggleLegacyFloatingAnchor(): void {
     this.floatingAnchorEnabled = writeLegacyFloatingAnchorPreference(
       this.resolveBrowserLocalStorage(),
+      this.colourBlindAccountId,
       !this.floatingAnchorEnabled
     );
     this.floatingAnchor.up();
     this.uiDirty = true;
+    notifyLegacyPreferenceChanged(this);
+  }
+
+  // MAZER-DATA-012: settings follow the account (legacyPreferenceSync.ts). Once per frame; settings a sync pulled land here.
+  private syncLegacyPreferences(): void {
+    pollLegacyPreferenceSync(this, (names) => {
+      const effects = resolveLegacyPulledPreferenceEffects(names);
+      const storage = this.resolveBrowserLocalStorage();
+      if (effects.anchor) {
+        this.floatingAnchorEnabled = readLegacyFloatingAnchorPreference(storage, this.colourBlindAccountId);
+        this.floatingAnchor.up();
+        this.uiDirty = true;
+      }
+      if (effects.colourBlind && readColourBlindPreference(storage, this.colourBlindAccountId) !== this.colourBlindEnabled) {
+        // The palette is applied at boot like the theme, so a pulled change takes the same bounded reload.
+        this.colourBlindEnabled = readColourBlindPreference(storage, this.colourBlindAccountId);
+        this.darkReloadPending = true;
+        this.uiDirty = true;
+      }
+      if (effects.dark && readDarkModePreference(storage, this.colourBlindAccountId) !== this.darkModeEnabled) {
+        this.darkModeEnabled = readDarkModePreference(storage, this.colourBlindAccountId);
+        this.darkReloadPending = true;
+        this.uiDirty = true;
+      }
+    });
+    this.followColourBlindAccount();
+    // The theme is read once at boot, so a pulled dark-mode change reloads (once per target value) when nothing is open.
+    if (this.darkReloadPending && this.isRatingPromptSurfaceIdle() && claimLegacyPreferenceReload(Date.now())) {
+      this.darkReloadPending = false;
+      window.location.reload();
+    }
+  }
+
+  // The shard unlock notice's seen flag is per account and waits for this page's account read (legacyShardNoticeStore.ts,
+  // read by ShardPlayPresenter through the scene). A Level Preview sandbox never syncs, so its own flag counts as read.
+  resolveShardNoticeAccount(): { userId: string | null; accountRead: boolean } {
+    return {
+      userId: resolveColourBlindAccountId(this.authSnapshot),
+      accountRead: this.levelPreviewStorage !== null || hasLegacyPreferenceAccountRead(this)
+    };
+  }
+
+  // MAZER-A11Y-001: sign-in, sign-out or an account switch re-reads colour-blind mode, dark mode and floating anchor for the
+  // new account (a guest has none).
+  // It reloads only when the value differs from what the boot applied AND the boot would then read this same account (its
+  // stored session), so a sign-in still resolving, a fixture or an unstored session never loops; else it follows next launch.
+  private followColourBlindAccount(): void {
+    const accountId = resolveColourBlindAccountId(this.authSnapshot);
+    if (accountId === this.colourBlindAccountId) {
+      return;
+    }
+    this.colourBlindAccountId = accountId;
+    const storage = this.resolveBrowserLocalStorage();
+    this.colourBlindEnabled = readColourBlindPreference(storage, accountId);
+    // Dark mode and floating anchor are per-account caches too (accountPreferenceBoot.ts); the anchor applies live.
+    this.darkModeEnabled = readDarkModePreference(storage, accountId);
+    this.floatingAnchorEnabled = readLegacyFloatingAnchorPreference(storage, accountId);
+    this.floatingAnchor.up();
+    this.uiDirty = true;
+    const bootDiffers = this.colourBlindEnabled !== readColourBlindBootState().accountOn || this.darkModeEnabled !== readDarkModeBootState().accountOn;
+    if (bootDiffers && readColourBlindSessionAccountId(storage) === accountId) {
+      this.darkReloadPending = true;
+    }
+  }
+
+  private toggleLegacyColourBlind(): void {
+    const next = !this.colourBlindEnabled;
+    if (!writeColourBlindPreference(this.resolveBrowserLocalStorage(), this.colourBlindAccountId, next)) {
+      return;
+    }
+    this.colourBlindEnabled = next;
+    this.uiDirty = true;
+    notifyLegacyPreferenceChanged(this);
+    this.time.delayedCall(160, () => window.location.reload());
   }
 
   private toggleLegacyDarkMode(): void {
     const next = !this.darkModeEnabled;
-    if (!writeDarkModePreference(this.resolveBrowserLocalStorage(), next)) {
+    if (!writeDarkModePreference(this.resolveBrowserLocalStorage(), this.colourBlindAccountId, next)) {
       return;
     }
     this.darkModeEnabled = next;
     this.uiDirty = true;
+    notifyLegacyPreferenceChanged(this);
     // Short beat so the switch visibly flips, then a reload applies the theme to everything at once.
     this.time.delayedCall(160, () => window.location.reload());
   }
@@ -6022,6 +6417,8 @@ export class MenuScene extends Phaser.Scene {
       {
         browserMobileParity: this.resolveLegacyBrowserMobileParity(width, height),
         menuActionMode: this.authSnapshot.status === 'authenticated' ? 'authenticated' : 'guest',
+        // HUD safe band (render layout only; generator inputs never pass it, so the maze is unchanged).
+        reservePlayHudBand: true,
         safeArea: viewportGeometry.safeArea,
         useFloatingTouchControls: true
       }
@@ -6128,9 +6525,21 @@ export class MenuScene extends Phaser.Scene {
     // path, not a discard of the maze this very call is about to install.
     this.clearPendingLegacyMenuDemoResetTransition();
     const generationState = consumeLegacyGenerationRequestState(request, request.budget.scale);
+    if (request.mode !== 'menu') {
+      this.frontDoorLabelRevealLatched = false;
+    }
     this.mode = request.mode;
     this.mazeSeed = request.seed;
-    this.maze = generationState.maze;
+    // Keys behind Switches (manifest v4): a play maze with keys and Switches gets its walls and moved Switches here,
+    // before anything reads or draws it (legacyGatedKeyRun.ts; every other maze is returned as-is).
+    const gatedKeyLevel = parseLegacyHazardLevel(resolveLegacyGenerationTrack(this.progressionState, this.mode).level);
+    this.boardTileLevel = gatedKeyLevel;
+    this.maze = applyLegacyGatedKeys(generationState.maze, {
+      mode: this.mode,
+      hazardLayerOn: this.shards !== null && this.hazardGates !== null,
+      level: gatedKeyLevel,
+      exposureStage: this.resolveLegacyHazardExposureStage(this.mode, gatedKeyLevel)
+    });
     this.titleGraphics.setVisible(generationState.titleVisible);
     this.menuDemoEpisode = this.mode === 'menu' ? createLegacyDemoWalkerEpisode(this.maze) : null;
     if (this.mode === 'menu') {
@@ -6139,6 +6548,10 @@ export class MenuScene extends Phaser.Scene {
       // ai-runner track (one level per completed demo maze), never from the
       // PLAYER's track -- see resolveLegacyGenerationTrack.
       const menuTrack = resolveLegacyGenerationTrack(this.progressionState, 'menu');
+      // Shards (2026-12-01): the menu maze's shards are placed before the walker is built, so the AI walks
+      // start -> each shard -> goal (legacyMenuDemoShardLegs.ts).
+      this.installLegacyHazardGateLayer();
+      const shardCells = this.resolveLegacyMenuDemoShardCells();
       const bootstrap = createLegacyMenuDemoBootstrap(
         this.maze,
         TRAIL_TAIL_FADE,
@@ -6146,8 +6559,13 @@ export class MenuScene extends Phaser.Scene {
         {
           aiSkillLevel: resolveLegacyProgressionLevel(menuTrack.targetComplexity),
           aiSkillRank: menuTrack.rank
-        }
+        },
+        shardCells
       );
+      if (shardCells.length > 0 && bootstrap.shardLegs === 0) {
+        // Fail open: no walkable shard legs, so the star must not stay caged.
+        this.shards?.clearRun();
+      }
       this.menuDemoEpisode = bootstrap.episode;
       this.menuDemoConfig = bootstrap.config;
       this.menuDemoState = bootstrap.state;
@@ -6182,7 +6600,15 @@ export class MenuScene extends Phaser.Scene {
       // everything in between (deconstruct through build-out).
     }
     this.resetLegacyWorldTurnHost();
-    this.installLegacyHazardGateLayer();
+    if (this.mode !== 'menu') {
+      // The menu installed its layer above, before the demo walker.
+      this.installLegacyHazardGateLayer();
+    }
+    this.installLegacyCoinLayer();
+    if (this.levelStars) {
+      this.installLegacyLevelStars();
+    }
+    this.installLegacyShareResult();
     this.startHazardMomentsLevel();
     this.nextDemoMoveAtMs = nextDemoMoveAtMs;
     this.optionFieldDrafts = createLegacyOptionFieldDrafts(this.settings);
@@ -6198,6 +6624,7 @@ export class MenuScene extends Phaser.Scene {
     } else if (generationState.startsPlayTimer) {
       this.playStartedAtMs = this.time.now;
     }
+    this.primeLegacyEarlyNextPlayMaze();
   }
 
   private shouldDelayLegacyMenuDeconstructRebuild(request: LegacyGenerationRequest, time: number): boolean {
@@ -6777,6 +7204,11 @@ export class MenuScene extends Phaser.Scene {
   // maze's own tile order, none of which change in the few hundred ms
   // between this call and the arm call consuming its result.
   private precomputeLegacyDeconstructResetMaze(mode: LegacyGenerationMode): void {
+    // Wrap ladder: the next play maze may already be building since this level went live.
+    if (mode === 'play' && this.adoptLegacyEarlyNextPlayMaze()) {
+      this.pendingLegacyDeconstructResetMaze = null;
+      return;
+    }
     const scale = this.resolveLegacyProgressionScaleForMode(mode);
     const profile = this.resolveLegacyMazeGenerationProfileForMode(mode);
     const aspectRatio = this.resolveLegacyBoardAspectRatioForMode(mode, scale);
@@ -6802,12 +7234,7 @@ export class MenuScene extends Phaser.Scene {
     // reveal animation the player is already watching, not mid-motion, so
     // full candidate-search quality is worth its cost there.
     // MAZER-PERF-008: off the main thread when a worker is available (identical call, identical maze).
-    if (this.deconstructResetMazeSlot.start(
-      createLegacyMazeGenerationJobInput({
-        aspectRatio, mode, profile, scale, seed, selection: { candidateCount: 1, targetComplexity }, hazard: this.resolveLegacyHazardJob(mode)
-      }),
-      mode
-    )) {
+    if (this.deconstructResetMazeSlot.start(this.createLegacyDeconstructResetJobInput(mode, seed), mode)) {
       this.pendingLegacyDeconstructResetMaze = null;
       return;
     }
@@ -6820,6 +7247,69 @@ export class MenuScene extends Phaser.Scene {
       aspectRatio
     );
     this.pendingLegacyDeconstructResetMaze = { mode, seed, maze };
+  }
+
+  // The goal-reset job for `seed`, resolved from the CURRENT progression state exactly as the precompute builds it.
+  private createLegacyDeconstructResetJobInput(mode: LegacyGenerationMode, seed: number) {
+    const scale = this.resolveLegacyProgressionScaleForMode(mode);
+    return createLegacyMazeGenerationJobInput({
+      aspectRatio: this.resolveLegacyBoardAspectRatioForMode(mode, scale),
+      mode,
+      profile: this.resolveLegacyMazeGenerationProfileForMode(mode),
+      scale,
+      seed,
+      selection: { candidateCount: 1, targetComplexity: this.resolveLegacyTargetComplexityForMode(mode) },
+      hazard: this.resolveLegacyHazardJob(mode)
+    });
+  }
+
+  // Wrap ladder (MAZER-PERF-008 follow-on): a big board's maze takes up to a few seconds in the worker on a phone,
+  // longer than the ~0.3 s between the goal and the goal-reset take, which then rebuilt it on the main thread (a
+  // freeze). So as soon as a play maze from LEGACY_EARLY_NEXT_PLAY_MAZE_FROM_LEVEL goes live, the NEXT level's maze
+  // starts in the worker, with a fresh seed and the progression the next level will have
+  // (predictLegacyProgressionTrackAfterCycle). It is parked under its own label, so no other deconstruct can take it.
+  private primeLegacyEarlyNextPlayMaze(): void {
+    if (this.mode !== 'play' || !this.deconstructResetMazeSlot.available) {
+      return;
+    }
+    const track = this.progressionState.tracks.player;
+    const next = predictLegacyProgressionTrackAfterCycle(track);
+    // Levels are ordinals that may be stored as strings (very long runs); past 2^53 Number() is still far above the gate.
+    if (!(Number(next.level) >= LEGACY_EARLY_NEXT_PLAY_MAZE_FROM_LEVEL)) {
+      return;
+    }
+    const saved = this.progressionState;
+    this.progressionState = { ...saved, tracks: { ...saved.tracks, player: next } };
+    try {
+      // The saved attempt seed is keyed on level and cycle count, so the current level's saved seed never applies here.
+      const input = this.createLegacyDeconstructResetJobInput('play', this.createFreshLegacyPlayGenerationSeed());
+      this.deconstructResetMazeSlot.start(input, LEGACY_EARLY_NEXT_PLAY_MAZE_LABEL);
+    } finally {
+      this.progressionState = saved;
+    }
+  }
+
+  // At the goal (progression already recorded): the early build becomes the goal-reset build only when every generation
+  // input matches what the goal-reset would build now (resolveLegacyMazeGenerationJobKey: profile, scale, aspect ratio,
+  // selection, hazard) and its seed is still fresh; else it is dropped and the goal-reset builds as before. A seed
+  // builds the same maze on either path, so this only changes WHEN the build starts, never which maze a seed makes.
+  private adoptLegacyEarlyNextPlayMaze(): boolean {
+    const slot = this.deconstructResetMazeSlotInstance;
+    const early = slot?.peekInput(LEGACY_EARLY_NEXT_PLAY_MAZE_LABEL) ?? null;
+    if (!slot || early === null) {
+      return false;
+    }
+    const track = this.progressionState.tracks.player;
+    const now = this.createLegacyDeconstructResetJobInput('play', early.seed);
+    if (
+      resolveLegacyMazeGenerationJobKey(now) !== resolveLegacyMazeGenerationJobKey(early)
+      || early.seed === this.mazeSeed
+      || early.seed === track.lastMazeSeed
+    ) {
+      slot.clear(LEGACY_EARLY_NEXT_PLAY_MAZE_LABEL);
+      return false;
+    }
+    return slot.relabel(LEGACY_EARLY_NEXT_PLAY_MAZE_LABEL, 'play');
   }
 
   // Consumes (and clears) a maze precomputeLegacyDeconstructResetMaze already
@@ -7097,8 +7587,15 @@ export class MenuScene extends Phaser.Scene {
   // stretching the intro, and the tile reveal, bleed docks, level digit,
   // spawn laser and input unlock can never drift apart.
   private advanceLegacyMenuStaticDrawStage(time: number): void {
-    if (this.mazeReveal.update(this.resolveLegacyMazeRevealClock(time))) {
+    const revealClock = this.resolveLegacyMazeRevealClock(time);
+    if (this.mazeReveal.update(revealClock)) {
       this.boardPathDirty = true;
+      this.boardDynamicDirty = true;
+    }
+    const iconTick = this.iconReveal.tick(revealClock, time, this.iconRevealSupply);
+    if (iconTick.redraw || iconTick.rebake) {
+      // Only a maze with a Switch has a plate in the bake to redraw.
+      this.boardPathDirty = this.boardPathDirty || (iconTick.rebake && hasLegacyBleedGates(this.maze));
       this.boardDynamicDirty = true;
     }
     if (this.menuStaticDrawRowsVisible === null && this.menuStaticDrawTilesVisible === null) {
@@ -7279,6 +7776,9 @@ export class MenuScene extends Phaser.Scene {
     this.pendingResetRequest = null;
     this.overlay = 'none';
     this.overlayReturn = 'none';
+    // Back from a run (2026-12-01): the demo starts again on the followed mode's current level, then climbs.
+    this.menuDemoSession = null;
+    this.progressionState = this.applyLegacyMenuDemoSessionTo(this.progressionState);
     this.refreshRuntimeMazeSeedIfUnpinned();
     const menuReturnGenerationScale = this.resolveLegacyProgressionScaleForMode('menu');
     this.applyGenerationRequest(
@@ -7302,6 +7802,7 @@ export class MenuScene extends Phaser.Scene {
     if (!this.hasLegacyPlayAccess()) {
       return;
     }
+    this.recordLegacyLastPlayedGameMode();
     if (this.mode === 'menu') {
       this.beginUiTransition('start');
     }
@@ -7311,6 +7812,7 @@ export class MenuScene extends Phaser.Scene {
     // play request. This is the Start -> loading -> menu race.
     this.pendingGenerationRequest = null;
     this.clearPendingLegacyMenuDemoResetTransition();
+    this.frontDoorLabelRevealLatched = false;
     this.mode = 'play';
     this.pendingOverlayMazeRebuild = false;
     this.pendingResetRequest = null;
@@ -7402,6 +7904,8 @@ export class MenuScene extends Phaser.Scene {
     }
     const previousPlayer = copyPoint(this.player);
     this.player = nextFrame.player;
+    // Shards (2026-12-01): the demo takes each shard as it lands on it (in order only; silent in the menu).
+    this.shards?.arrive(nextFrame.player, time);
     this.markLegacyPlayerLeftStartIfApplicable(this.maze.start);
     this.armLegacyPlayerVisualMotion(
       previousPlayer,
@@ -7412,6 +7916,10 @@ export class MenuScene extends Phaser.Scene {
     this.trail = nextFrame.trail;
     this.nextDemoMoveAtMs = time + nextFrame.delayMs;
     if (this.shouldStartLegacyMenuDeconstructOnGoalArrival(nextFrame)) {
+      if (this.shards?.goalLocked === true) {
+        // Never reached: the last leg starts on the last shard. Fail open rather than hold a caged star.
+        this.shards.clearRun();
+      }
       this.completeLegacyMenuDemoAtGoal(time);
       return;
     }
@@ -7624,6 +8132,42 @@ export class MenuScene extends Phaser.Scene {
       playerLevel: parseLegacyHazardLevel(resolveLegacyGenerationTrack(this.progressionState, 'play').level),
       workerOverlay: takeLegacyMazeHazardOverlay(this.maze, level, exposureStage)
     });
+    // Shards ride the same build inputs and the gates live in play, so the placed route is the one play checks.
+    this.shards?.install(this.maze, {
+      mode: this.mode === 'play' ? 'play' : 'menu',
+      level,
+      saturationLevel: GEOMETRY_BUDGET_SATURATION_LEVEL,
+      exposureStage,
+      specs: gates.liveGateSpecs(),
+      placementProfile: this.mode === 'play' ? 'play' : 'menu'
+    }, () => performance.now());
+    if (this.mode !== 'play' && gates.demoReplayActive) {
+      // A Pulse Gate menu board replays the gate witness, which knows nothing about shards: no shards there.
+      this.shards?.clearRun();
+    }
+  }
+
+  // Every icon the maze shows, for mazeIconReveal.ts. A future icon adds one line here and multiplies its
+  // own alpha by this.iconReveal.alpha(<its group>).
+  private collectLegacyMazeIcons(): MazeIconSet | null {
+    const maze = this.maze;
+    if (!maze) {
+      return null;
+    }
+    const icons: { group: string; cell: { x: number; y: number } }[] = [];
+    if (maze.start) icons.push({ group: 'start', cell: maze.start });
+    if (maze.goal) icons.push({ group: 'goal', cell: maze.goal });
+    for (const gate of maze.bleedGates ?? []) icons.push({ group: 'switch', cell: gate });
+    for (const cell of this.resolveLegacyMenuDemoShardCells()) icons.push({ group: 'key', cell });
+    // Coins are the LAST thing the level plan places, and the last thing the reveal fires at: one volley, all together.
+    for (const coin of this.coins?.coins ?? []) icons.push({ group: COIN_ICON_GROUP, cell: coin });
+    return { icons, cols: maze.width, rows: maze.height };
+  }
+
+  // The menu maze's shard cells in collection order (none when the layer is off or placed nothing).
+  private resolveLegacyMenuDemoShardCells(): readonly LegacyPoint[] {
+    const shards = this.shards;
+    return shards?.active === true ? shards.describe().cells : [];
   }
 
   private createLegacyHazardGateCanvas(): void {
@@ -7660,12 +8204,12 @@ export class MenuScene extends Phaser.Scene {
     const clock = this.hazardLab?.runtime?.clock;
     const reducedMotion = this.prefersLegacyReducedMotion();
     if (gates.mode === 'menu') {
-      view.draw(gates, this.hazardGateLayout, gates.demoTick, 0, reducedMotion, this.hazardGateLayout.alpha);
+      view.draw(gates, this.hazardGateLayout, gates.demoTick, 0, reducedMotion, this.hazardGateLayout.alpha * this.iconReveal.alpha('key'));
       return;
     }
     const tick = clock?.ticks ?? 0;
     const rampStep = clock?.phase === 'running' ? resolveHazardGateRampStep(clock.remainderMs, this.hazardGateTickMs) : 0;
-    view.draw(gates, this.hazardGateLayout, tick, rampStep, reducedMotion, this.hazardGateLayout.alpha);
+    view.draw(gates, this.hazardGateLayout, tick, rampStep, reducedMotion, this.hazardGateLayout.alpha * this.iconReveal.alpha('key'));
   }
 
   private resolveLegacyHazardLabDiagnostics(): { worldClock?: unknown; pulseGates?: unknown } {
@@ -7674,8 +8218,218 @@ export class MenuScene extends Phaser.Scene {
     }
     return {
       worldClock: describeHazardLabClock(this.hazardLab),
-      ...(this.hazardGates ? { pulseGates: this.hazardGates.describe() } : {})
+      ...(this.hazardGates ? { pulseGates: this.hazardGates.describe() } : {}),
+      ...(this.shards ? { shards: this.shards.describe() } : {})
     };
+  }
+
+  // MAZER-ECON-002 coins: plan this maze's coins (after the keys are placed). Menu demo = no coins.
+  private installLegacyCoinLayer(): void {
+    const coins = this.coins;
+    if (!coins) {
+      return;
+    }
+    if (this.mode !== 'play') {
+      coins.clear();
+      return;
+    }
+    const level = parseLegacyHazardLevel(resolveLegacyGenerationTrack(this.progressionState, this.mode).level);
+    const count = coins.install(this.maze, {
+      level,
+      avoid: this.resolveLegacyMenuDemoShardCells(),
+      storage: this.resolveBrowserLocalStorage(),
+      scope: resolveLegacyAuthStorageScope({ userId: this.authSnapshot?.userId ?? null }),
+      account: { snapshot: this.authSnapshot ?? null, preview: this.levelPreviewStorage !== null }
+    });
+    if (count > 0) {
+      noteLegacyFirstTimeCoinTouch(this, 'coin-level-start');
+    }
+  }
+
+  // Star ratings (on by default, `?stars=off` off): plan par for this play maze (same level, storage and account inputs as the coins).
+  private installLegacyLevelStars(): void {
+    const stars = this.levelStars;
+    if (!stars) {
+      return;
+    }
+    if (this.mode !== 'play') {
+      stars.clear();
+      return;
+    }
+    stars.install({
+      level: parseLegacyHazardLevel(resolveLegacyGenerationTrack(this.progressionState, this.mode).level),
+      maze: this.maze,
+      keys: this.resolveLegacyMenuDemoShardCells(),
+      storage: this.resolveBrowserLocalStorage(),
+      scope: resolveLegacyAuthStorageScope({ userId: this.authSnapshot?.userId ?? null }),
+      account: { snapshot: this.authSnapshot ?? null, preview: this.levelPreviewStorage !== null }
+    });
+  }
+
+  // Share result card: track this level's moves and route (play only; the menu demo never records a result).
+  private installLegacyShareResult(): void {
+    const share = this.shareResult;
+    if (!share) {
+      return;
+    }
+    if (this.mode !== 'play') {
+      share.clear();
+      return;
+    }
+    share.install({
+      level: parseLegacyHazardLevel(resolveLegacyGenerationTrack(this.progressionState, this.mode).level),
+      maze: this.maze,
+      keys: this.resolveLegacyMenuDemoShardCells(),
+      scope: resolveLegacyAuthStorageScope({ userId: this.authSnapshot?.userId ?? null })
+    });
+  }
+
+  // Once per frame: the stars card hides under overlays; the pause line shows on the pause screen only.
+  private drawLegacyLevelStars(): void {
+    this.levelStars?.frame({
+      header: {
+        height: this.layout.height,
+        hudHeight: this.layout.lanes.hud?.height ?? 64,
+        hudTop: this.layout.lanes.hud?.top ?? 0,
+        safeArea: this.layout.headerSafeInset,
+        sizeScale: this.layout.headerIconScale,
+        width: this.layout.width
+      },
+      pauseView: this.isLegacyPlayMenuDropdownView(),
+      overlayUp: this.overlay !== 'none',
+      reducedMotion: this.prefersLegacyReducedMotion()
+    });
+  }
+
+  // Once per frame (lab): the streak badge sits in the menu header's empty top-left slot while the menu title shows.
+  private drawLegacyStreakBadge(): void {
+    this.streakBadge?.frame({
+      header: {
+        height: this.layout.height,
+        hudHeight: this.layout.lanes.hud?.height ?? 64,
+        hudTop: this.layout.lanes.hud?.top ?? 0,
+        safeArea: this.layout.headerSafeInset,
+        sizeScale: this.layout.headerIconScale,
+        titleReserveHeight: this.layout.titleReserveHeight,
+        titleX: this.layout.titleX,
+        titleY: this.layout.titleY,
+        width: this.layout.width
+      },
+      visible: this.mode === 'menu' && this.overlay === 'none' && !this.authGateLocked,
+      account: { snapshot: this.authSnapshot, preview: this.levelPreviewStorage !== null }
+    });
+  }
+
+  // Coins: the step landed on `point`. Chirp, +1 pill, and the one-time Coin card on the first pickup.
+  private noteLegacyCoinArrival(point: LegacyPoint): void {
+    const pickup = this.coins?.arrive(point, this.time.now) ?? null;
+    if (pickup === null) {
+      return;
+    }
+    this.playLegacySoundEffect('coinCollected');
+    this.hudDirty = true;
+    if (this.coins) {
+      noteLegacyFirstTimeCoinTouch(this, 'coin-pickup');
+    }
+  }
+
+  // Once per frame. Never marks the dynamic board dirty (its own Graphics redraws itself).
+  private drawLegacyCoinLayer(time: number): void {
+    const coins = this.coins;
+    if (!coins) {
+      return;
+    }
+    const layout = this.hazardGateLayout;
+    const origin = this.boardTileLayer.snappedOrigin ?? { x: layout.mazeLeft, y: layout.mazeTop };
+    const matrix = this.boardZoomContainer.getWorldTransformMatrix();
+    const playing = this.mode === 'play';
+    const screenOf = (cell: LegacyPoint): { x: number; y: number } => {
+      const out = matrix.transformPoint(origin.x + ((cell.x + 0.5) * layout.tileSize), origin.y + ((cell.y + 0.5) * layout.tileSize));
+      return { x: out.x, y: out.y };
+    };
+    coins.frame({
+      nowMs: time,
+      reducedMotion: this.prefersLegacyReducedMotion(),
+      layout: {
+        originX: origin.x,
+        originY: origin.y,
+        tileSize: layout.tileSize,
+        backingScale: this.resolveBoardTileBackingScale(),
+        alpha: layout.alpha,
+        iconAlpha: this.iconRevealAlphaAt
+      },
+      header: {
+        height: this.layout.height,
+        hudHeight: this.layout.lanes.hud?.height ?? 64,
+        hudTop: this.layout.lanes.hud?.top ?? 0,
+        safeArea: this.layout.headerSafeInset,
+        sizeScale: this.layout.headerIconScale,
+        width: this.layout.width
+      },
+      playing,
+      hudVisible: playing && this.overlay === 'none' && !this.menuDropdown.isOpen(),
+      keepClear: playing && this.maze ? [screenOf(this.maze.goal), screenOf(this.player)] : [],
+      toScreen: (p) => {
+        const out = matrix.transformPoint(p.x, p.y);
+        return { x: out.x, y: out.y };
+      }
+    });
+  }
+
+  // H8 shards: the step landed on `point`. Collect sound on each shard; the unlock moment is drawn by the layer.
+  private noteLegacyShardArrival(point: LegacyPoint): void {
+    const arrival = this.shards?.arrive(point, this.time.now) ?? null;
+    if (arrival === null) {
+      return;
+    }
+    this.playLegacySoundEffect(resolveHazardAudioSound('hazard.shard.collected'));
+    this.boardDynamicDirty = true;
+    this.hudDirty = true;
+  }
+
+  // Once per frame with the layer on. Returns true when the end star's look changed (caged <-> open).
+  private drawLegacyShardLayer(time: number): boolean {
+    const shards = this.shards;
+    if (!shards) {
+      return false;
+    }
+    const layout = this.hazardGateLayout;
+    const origin = this.boardTileLayer.snappedOrigin ?? { x: layout.mazeLeft, y: layout.mazeTop };
+    const matrix = this.boardZoomContainer.getWorldTransformMatrix();
+    return shards.frame({
+      nowMs: time,
+      reducedMotion: this.prefersLegacyReducedMotion(),
+      layout: {
+        originX: origin.x,
+        originY: origin.y,
+        tileSize: layout.tileSize,
+        backingScale: this.resolveBoardTileBackingScale(),
+        // The menu demo maze shows its shards too (2026-12-01), on the board layer only.
+        alpha: layout.alpha,
+        // Each key, and the padlock on the goal, appears on its own beam's contact (mazeIconReveal.ts).
+        iconAlpha: this.iconRevealAlphaAt
+      },
+      goal: this.maze?.goal ?? null,
+      player: this.mode === 'play' ? this.player : null,
+      surface: this.mode === 'play' ? 'play' : 'menu',
+      // The chip takes the free leading header slot; the presenter resolves the frame from these.
+      header: {
+        height: this.layout.height,
+        hudHeight: this.layout.lanes.hud?.height ?? 64,
+        hudTop: this.layout.lanes.hud?.top ?? 0,
+        safeArea: this.layout.headerSafeInset,
+        sizeScale: this.layout.headerIconScale,
+        width: this.layout.width
+      },
+      // The open menu dropdown counts too: the DOM notice would otherwise sit over it.
+      hudVisible: this.mode === 'play' && this.overlay === 'none' && !this.menuDropdown.isOpen(),
+      toScreen: (p) => {
+        const out = matrix.transformPoint(p.x, p.y);
+        return { x: out.x, y: out.y };
+      },
+      viewWidth: this.layout.width,
+      viewHeight: this.layout.height
+    });
   }
 
   private resetLegacyWorldTurnHost(): void {
@@ -7759,12 +8513,32 @@ export class MenuScene extends Phaser.Scene {
     this.armLegacyPlayerVisualMotion(previousPlayer, nextStep.player, this.time.now, this.resolveLegacyPlayerVisualMoveDurationMs());
     this.trail = nextStep.trail;
     this.appendLegacyPlayCyclePoint(nextStep.player);
+    noteLegacyFirstTimeStep(this, previousPlayer, nextStep.player);
+    if (this.shards) {
+      this.noteLegacyShardArrival(nextStep.player);
+    }
+    if (this.coins) {
+      this.noteLegacyCoinArrival(nextStep.player);
+    }
+    this.levelStars?.step();
+    this.shareResult?.step(nextStep.player);
 
-    if (nextStep.reachedGoal) {
+    // A locked end star (H8 shards not all taken) is a plain tile: standing on it does not finish the level.
+    if (nextStep.reachedGoal && this.shards?.goalLocked !== true) {
+      // Browser-tab tutorial (default on): the star hands over to Install; no cycle record, no next maze.
+      if (holdBrowserTutorialAtGoal()) {
+        this.boardDynamicDirty = true;
+        this.playLegacySoundEffect('goal');
+        return { accepted: true, events: [{ type: 'player-reached-goal', entityId: 'player' }] };
+      }
       const firstGoalArrival = this.playCompletedAtMs === null;
       this.playCompletedAtMs ??= this.time.now;
       if (firstGoalArrival) {
         this.noteHazardMomentsLevelCleared();
+        const starsResult = this.levelStars?.complete(this.prefersLegacyReducedMotion()) ?? null;
+        this.shareResult?.complete({ timeMs: this.resolveLegacyPlayElapsedMs(), stars: starsResult });
+        // Play streak: one "played today" per finished level (signed-in accounts only; preview never reaches the server).
+        this.streakBadge?.notePlayCompleted({ snapshot: this.authSnapshot, preview: this.levelPreviewStorage !== null });
       }
       this.recordMazeCycleCompletion('play');
       this.armLegacyPlayerTransferEnergy(this.time.now);
@@ -7941,6 +8715,7 @@ export class MenuScene extends Phaser.Scene {
       const mediaQuery = window.matchMedia('(prefers-reduced-motion: reduce)');
       this.legacyReducedMotionMediaQuery = mediaQuery;
       this.legacyReducedMotionEnabled = mediaQuery.matches;
+      this.publishLegacyReducedMotionToDom();
       this.legacyReducedMotionMediaQueryListener = (event) => {
         this.applyLegacyReducedMotionPreference(event.matches);
       };
@@ -7978,6 +8753,7 @@ export class MenuScene extends Phaser.Scene {
   // Settings > Reduce Motion switch, or settings replaced by an account sync).
   private settleLegacyReducedMotionChange(wasReduced: boolean): void {
     const reducedMotion = this.prefersLegacyReducedMotion();
+    this.publishLegacyReducedMotionToDom();
     if (wasReduced === reducedMotion) {
       return;
     }
@@ -7997,7 +8773,20 @@ export class MenuScene extends Phaser.Scene {
   }
 
   private prefersLegacyReducedMotion(): boolean {
-    return resolveReducedMotion(this.legacyReducedMotionEnabled, this.settings.toggleReducedMotion);
+    return resolveReducedMotion(
+      this.legacyReducedMotionEnabled,
+      this.settings.toggleReducedMotion,
+      this.settings.reducedMotionOff
+    );
+  }
+
+  // The DOM layers (CSS `:root[data-mazer-motion='reduced']`, the control hint, the level-1 guide, the boot splash)
+  // read this one attribute instead of the device media query, so the player's On / Off choice reaches them too.
+  private publishLegacyReducedMotionToDom(): void {
+    if (typeof document === 'undefined') {
+      return;
+    }
+    publishMazerReducedMotion(document, this.prefersLegacyReducedMotion());
   }
 
   // MOVEMENT gate: the travelling shine/sheen band, the swell and the width breathing.
@@ -8326,10 +9115,19 @@ export class MenuScene extends Phaser.Scene {
       this.boardDynamicDirty = true;
     }
     const reducedMotion = this.prefersLegacyReducedMotion();
+    // No Switch pulse / halo / beam repaint behind an overlay or menu; the guide clock also holds during a key fly.
+    const live = syncSwitchLayerFrameGate(this.maze, time, {
+      overlayOpen: this.overlay !== 'none',
+      menuOpen: this.menuDropdown?.isOpen() === true || this.playMenu?.isOpen() === true,
+      keyFlying: this.shards?.isKeyFlying(time, reducedMotion) === true
+    });
     if (isLegacyBleedGateAnimating(this.maze, time, reducedMotion)) {
       this.boardDynamicDirty = true;
-    } else if (!reducedMotion && readLegacyBleedGateTriggeredKeys(this.maze).size > 0
+    } else if (live && !reducedMotion && readLegacyBleedGateTriggeredKeys(this.maze).size > 0
       && this.isLegacyColourRedrawDue(time)) {
+      this.boardDynamicDirty = true;
+    } else if (live && hasLegacyBleedGateLayerMotion(this.maze, time, reducedMotion) && this.isLegacyColourRedrawDue(time)) {
+      // An asleep Switch's halo / guide line, or a lit one's beams: same colour cadence, no schedule of their own.
       this.boardDynamicDirty = true;
     }
   }
@@ -8488,7 +9286,10 @@ export class MenuScene extends Phaser.Scene {
       start: this.maze.start ? { x: this.maze.start.x, y: this.maze.start.y } : undefined,
       goal: this.maze.goal ? { x: this.maze.goal.x, y: this.maze.goal.y } : undefined,
       // MAZER-VIS-063: gate tiles bake a darker floor (and idle corner brackets until lit).
-      gates: resolveBoardTileGates(this.maze.bleedGates, (gate) => isLegacyBleedGateTriggered(this.maze, gate)),
+      // A Switch's plate joins the bake on its own contact, together with its arrows (mazeIconReveal.ts).
+      gates: resolveBoardTileGates(this.maze.bleedGates, (gate) => isLegacyBleedGateTriggered(this.maze, gate))
+        .filter((gate) => !this.iconReveal.plateHidden(gate.x, gate.y)),
+      level: this.boardTileLevel,
       boardLeft: mazeRenderFrame.boardLeft,
       boardTop: mazeRenderFrame.boardTop,
       reveal: this.resolveBoardTileReveal(),
@@ -8953,8 +9754,14 @@ export class MenuScene extends Phaser.Scene {
     return sweepFrame.phase === 'filling' ? edgeAmount : 1 - edgeAmount;
   }
 
+  /** The wordmark and Tap to Play ghost together (one floor, one driver) while the dropdown is open, so nothing sits behind the header chips. */
+  private resolveLegacyMenuHeaderGhostAlpha(): number {
+    return resolveLegacyMenuTitleDimAlpha(this.menuDropdown.openProgress());
+  }
+
   private drawLegacyMenuPathTitle(time: number): void {
     this.titleGraphics.clear();
+    this.titleGraphics.setAlpha(this.resolveLegacyMenuHeaderGhostAlpha());
     // The eight edge diamonds (4 corners + 4 edge midpoints) are a screen-wide
     // ambient decoration, not really part of the title itself -- they render
     // in play mode too (still gated off during most overlays), in their own
@@ -9008,7 +9815,12 @@ export class MenuScene extends Phaser.Scene {
       // (LEGACY_GLYPH_LETTER_ROWS in legacyMenuTitle.ts) -- deriving the
       // per-tile pixel size from the title's own already-computed height
       // keeps this the same overall footprint the raster path used to fill.
-      const titleGlyphCellSize = Math.max(1, Math.round(titleLayout.height / 7));
+      // Design batch B: then fill the width the header fit reserved (legacyMenuWordmarkCell.ts), a bigger MAZER.
+      const titleGlyphCellSize = resolveLegacyMenuWordmarkCell({
+        pathCell: Math.max(1, Math.round(titleLayout.height / 7)),
+        pathColumns: titleLayout.columns,
+        glyphColumns: resolveLegacyGlyphWordColumns(LEGACY_TITLE_WORD)
+      });
       const titleGlyphLayout = resolveLegacyGlyphWordLayout(LEGACY_TITLE_WORD, titleCenterX, titleCenterY, titleGlyphCellSize);
       this.drawLegacyGlyphWordTileBlock(
         this.titleGraphics,
@@ -9112,25 +9924,8 @@ export class MenuScene extends Phaser.Scene {
     boardWidth: number,
     boardHeight: number
   ): LegacyMazeRenderFrame {
-    const boardSize = Math.min(boardWidth, boardHeight);
-    const safeInset = clamp(
-      Math.round(boardSize * LEGACY_BOARD_MAZE_SAFE_INSET_RATIO),
-      LEGACY_BOARD_MAZE_SAFE_INSET_MIN,
-      LEGACY_BOARD_MAZE_SAFE_INSET_MAX
-    );
-    const renderWidth = Math.max(1, boardWidth - (safeInset * 2));
-    const renderHeight = Math.max(1, boardHeight - (safeInset * 2));
-
-    return {
-      // Whole css px: the baked board is an Image, and Phaser (roundPixels) floors an Image's position, so a
-      // fractional board origin put the board up to one css px away from the player, trail and markers.
-      boardLeft: Math.round(boardLeft + safeInset),
-      boardTop: Math.round(boardTop + safeInset),
-      boardWidth: renderWidth,
-      boardHeight: renderHeight,
-      tileSize: Math.min(renderWidth / Math.max(1, this.maze.width), renderHeight / Math.max(1, this.maze.height)),
-      safeInset
-    };
+    // The frame maths is shared with the HUD keep-out (legacyMazeRenderFrame.ts), so both place a cell the same way.
+    return resolveLegacyMazeRenderFrameFor(boardLeft, boardTop, boardWidth, boardHeight, this.maze.width, this.maze.height);
   }
 
   private resolveLegacyBoardTopCenterNotchBounds(
@@ -9289,6 +10084,14 @@ export class MenuScene extends Phaser.Scene {
     }, resolveMazerCanvasResolution());
   }
 
+  // Icon-reveal beams, kept out of the spawn-laser method (its station use is pinned by a test).
+  private drawIconRevealEffects(mazeLeft: number, mazeTop: number, tileSize: number, colour: number): ReadonlySet<number> {
+    return this.iconReveal.drawEffects(
+      this.iconRevealGraphics, this.iconRevealStations, mazeLeft, mazeTop, tileSize,
+      this.boardZoomContainer, this.resolveBoardTileBackingScale(), colour
+    );
+  }
+
   // All 8 beams, both directions, in one place. Drawn into spawnLaserGraphics
   // (top-level, above the board, cleared every drawDynamicBoard).
   private drawLegacyEdgeLasers(
@@ -9300,6 +10103,7 @@ export class MenuScene extends Phaser.Scene {
     spawnBurst: ReturnType<typeof this.resolveLegacyPlayerSpawnBurstState>
   ): void {
     let firingIds: ReadonlySet<number> = new Set<number>();
+    let iconBeamsFiring = false;
     // Resolved first: the beams attach to each diamond's CURRENT orbit position (MAZER-VIS-061, resolveEdgeBeams spinRad).
     const ring = this.resolveLegacyEdgeRing(time, spawnBurst);
     if (!this.prefersLegacyReducedMotion() && this.overlay === 'none') {
@@ -9337,12 +10141,17 @@ export class MenuScene extends Phaser.Scene {
           stations: this.resolveLegacyEdgeStations()
         }).firingIds;
       }
+      // The icon beams (mazeIconReveal.ts) draw on their own layer, after the player's own spawn beams.
+      if (this.iconReveal.effectsActive) {
+        iconBeamsFiring = this.drawIconRevealEffects(mazeLeft, mazeTop, mazeTileSize, playerColour).size > 0;
+      }
     }
     // The diamonds lighting + spin are derived from the intro / outro
     // timelines, so the markers redraw on EVERY frame while a lifecycle is
     // active and once more when it ends (the final frame clears the lighting:
     // no stale lit frames survive into play).
-    const firing = firingIds.size > 0;
+    // edgeBeamFiringIds stays the spawn/departure beams only; an icon beam only keeps the marker redraw going.
+    const firing = firingIds.size > 0 || iconBeamsFiring;
     this.edgeBeamFiringIds = firingIds;
     const ringActive = ring.lifecycle !== null;
     this.edgeRing = ring;
@@ -9443,12 +10252,12 @@ export class MenuScene extends Phaser.Scene {
     return resolveWrapEndStationIds(this.resolveBleedOffDockVisualEligibility(), this.maze);
   }
 
-  // Play mode's drawn trail (MAZER trail walked path, owner 2026-11-25): the path the player actually walked, built
-  // from this.trail (one tile per accepted move; Trail Fade keeps the newest moves only, so the oldest kept move is the
-  // origin). It unwrites only when the player steps back onto the tile it came from; loops and self-crossings keep both
-  // passes, and wrap crossings stay non-adjacent pairs that the path builder splits (navigationCoreTrail.ts). It used to
-  // be the shortest route over the visited tiles, which jumped across loops. Rule and edge cases:
-  // src/legacy-runtime/legacyWalkedTrail.ts. Memoised by route identity (trailPerfectPathCache.ts).
+  // Play mode's drawn trail (owner 2026-11-25 walked path; 2026-12-03 "last 25 steps"): the steps the player took, built
+  // from this.trail (one tile per accepted move). A step back is written like any other step, nothing is un-written, so
+  // the trim to the newest 25 tiles (trailLengthLimit.ts) shows the last 25 steps and going back and forth stacks the
+  // trail under the player. Loops and self-crossings keep both passes, and wrap crossings stay non-adjacent pairs that the
+  // path builder splits (navigationCoreTrail.ts). Rule and edge cases: src/legacy-runtime/legacyStepsTrail.ts. Memoised
+  // by route identity (trailPerfectPathCache.ts).
   private resolveLegacyPlayPerfectPathTrail(): LegacyPoint[] {
     return this.trailPerfectPathCache.resolve(
       this.maze,
@@ -9459,7 +10268,7 @@ export class MenuScene extends Phaser.Scene {
   }
 
   private computeLegacyPlayPerfectPathTrail(): LegacyPoint[] {
-    return resolveLegacyWalkedTrail(this.trail, this.player);
+    return resolveLegacyStepsTrail(this.trail, this.player);
   }
 
   private drawDynamicBoard(time: number): void {
@@ -9468,6 +10277,7 @@ export class MenuScene extends Phaser.Scene {
     this.goalBeaconGraphics.clear();
     this.playerSpawnBurstGraphics.clear();
     this.spawnLaserGraphics.clear();
+    this.iconRevealGraphics.clear();
     // Same "hidden by default, shown only if actually redrawn this frame"
     // convention as trailCanvasImage (see drawLegacyContinuousPlayTrail) --
     // fillLegacyPlayerMarkerTile (the only thing that draws into this image)
@@ -9480,10 +10290,10 @@ export class MenuScene extends Phaser.Scene {
     // resolveLegacyPlayPerfectPathTrail only ever reads this.maze/this.trail/
     // this.player -- the exact same shared fields the menu demo AI already
     // populates every step, so it was never actually play-specific, just
-    // wired to only run there. Both surfaces draw the same walked trail
-    // (legacyWalkedTrail.ts: the path actually walked, unwritten only by
-    // stepping back along it), so the menu demo's walker, dead-end backtracks
-    // included, gets play's exact trail behavior, as asked.
+    // wired to only run there. Both surfaces draw the same steps trail
+    // (legacyStepsTrail.ts: the steps actually taken, back-steps included),
+    // so the menu demo's walker, dead-end backtracks included, gets play's
+    // exact trail behavior, as asked.
     // resolveLegacyMenuDeconstructTrailAlpha only reads menuStaticDrawLifecyclePhase
     // (shared by both surfaces, "menu" in the name is just legacy) -- it was
     // gated to menu mode here for no reason tied to the function itself, which
@@ -9520,8 +10330,10 @@ export class MenuScene extends Phaser.Scene {
       this.bleedGlowColourSmoother.next(resolveBleedGlowColor(this.trailPaletteHead, time, this.prefersLegacyReducedMotion()), time)
     );
     // MAZER-L10: bleed gates (Pulse ring) and the draw-in of a lit gate's path, under the trail and player.
-    if (hasLegacyBleedGates(this.maze) && this.menuStaticDrawLifecyclePhase !== 'building') {
+    if (hasLegacyBleedGates(this.maze) && this.menuStaticDrawLifecyclePhase !== 'building' && this.iconReveal.alpha('switch') > 0) {
       drawLegacyBleedGateLayer(this.boardDynamicGraphics, {
+        alpha: 1,
+        alphaAt: this.iconRevealAlphaAt,
         maze: this.maze,
         mazeLeft,
         mazeTop,
@@ -9530,7 +10342,10 @@ export class MenuScene extends Phaser.Scene {
         reducedMotion: this.prefersLegacyReducedMotion(),
         fieldColor: this.settings.darkMode ? SHARED_BACKDROP_PHASER : resolveLegacyMenuBackdropPalette(this.settings.darkMode).fieldColor,
         isVisible: (point) => this.isLegacyMenuPointVisibleInStaticDraw(point),
-        brackets: this.boardTileLayer.snappedOrigin && { origin: this.boardTileLayer.snappedOrigin, plans: this.boardTileLayer.bleedGateBrackets }
+        brackets: this.boardTileLayer.snappedOrigin && { origin: this.boardTileLayer.snappedOrigin, plans: this.boardTileLayer.bleedGateBrackets },
+        // Switch beams in the player colour, like the edge lasers. BOTH surfaces (play and the main-menu AI demo): the demo's
+        // walker lights Switches through the same pass-over, so it must show the same beams (Zac 2026-12-11: not seen on the menu).
+        beams: { colour: resolvePlayerColour(this.trailPaletteHead, time, this.prefersLegacyReducedMotion()), devicePixelRatio: this.resolveBoardTileBackingScale() }
       });
     }
     this.drawLegacyProgressionBadge();
@@ -9565,10 +10380,10 @@ export class MenuScene extends Phaser.Scene {
     // on top of the trail's coloring instead of getting painted over
     // whenever the trail passes through those cells.
     if (markersBuiltIn && markerDeconstructAlpha > 0 && this.maze.start && this.isLegacyMenuPointVisibleInStaticDraw(this.maze.start)) {
-      this.fillPlayDynamicMarkerTile(this.maze.start, mazeLeft, mazeTop, mazeTileSize, 0.9 * markerDeconstructAlpha * markerRevealAlpha, 'start', time);
+      this.fillPlayDynamicMarkerTile(this.maze.start, mazeLeft, mazeTop, mazeTileSize, 0.9 * markerDeconstructAlpha * markerRevealAlpha * this.iconReveal.alpha('start'), 'start', time);
     }
     if (markersBuiltIn && markerDeconstructAlpha > 0 && this.maze.goal && this.isLegacyMenuPointVisibleInStaticDraw(this.maze.goal)) {
-      this.fillPlayDynamicMarkerTile(this.maze.goal, mazeLeft, mazeTop, mazeTileSize, 0.95 * markerDeconstructAlpha * markerRevealAlpha, 'goal', time);
+      this.fillPlayDynamicMarkerTile(this.maze.goal, mazeLeft, mazeTop, mazeTileSize, 0.95 * markerDeconstructAlpha * markerRevealAlpha * this.iconReveal.alpha('goal'), 'goal', time);
     }
 
     if (this.hazardGates) {
@@ -9629,7 +10444,7 @@ export class MenuScene extends Phaser.Scene {
     this.drawLegacyEdgeLasers(time, mazeLeft, mazeTop, mazeTileSize, renderedPlayerPoint, playerSpawnBurst);
 
     // The header menu button (L6 dropdown) is its own depth-3 GameObject above the board, so the trail can never paint over it.
-    this.drawLegacyMenuPresenceCounter(time);
+    // (The "online" counter used to be drawn here; since 2026-12-03 it is the dropdown's last row.)
     this.boardDynamicDirty = false;
   }
 
@@ -10099,64 +10914,22 @@ export class MenuScene extends Phaser.Scene {
     }
   }
 
-  // MAZER-UI-024: presence runs only while signed in (menu or play); the counter redraws only on change.
+  // MAZER-UI-024: presence runs only while signed in (menu or play), whatever is open, so the count is known before
+  // the Leaderboard sheet opens. Zac 2026-12-08: the one counter lives on that sheet's header (no Menu row any more)
+  // and repaints IN PLACE here: never a UI rebuild for a count step (it would tear down the list's scroll gesture).
   private tickLegacyPresence(time: number): void {
     this.presence.setSignedIn(this.authSnapshot.status === 'authenticated');
-    if (this.mode === 'menu' && this.presence.needsRedraw(time, this.prefersLegacyReducedMotion())) {
-      this.boardDynamicDirty = true;
-    }
+    this.refreshLegacyLeaderboardOnlineCounter(time);
   }
 
-  // MAZER-UI-033: the website header counter, copied exactly: dot, number, "online" (src/render/presenceCounterView.ts).
-  // Live = pulsing dot + "7 online"; signed in but no count yet = dim dot alone; signed out = nothing.
-  private drawLegacyMenuPresenceCounter(time: number): void {
-    if (this.mode !== 'menu' || this.overlay !== 'none' || !this.presence.isActive()) {
-      this.presenceView?.hide();
+  private refreshLegacyLeaderboardOnlineCounter(time: number): void {
+    const counter = this.leaderboardOnlineCounter;
+    if (counter === null) {
       return;
     }
     const reducedMotion = this.prefersLegacyReducedMotion();
-    const frame = this.presence.frame(time, reducedMotion);
-    const live = frame.visible && frame.value !== null;
-    this.presenceView ??= new PresenceCounterView(this, {
-      dotColor: LEGACY_PRESENCE_CHIP_FILL,
-      fontFamily: LEGACY_UI_FONT_FAMILY,
-      strokeColor: designTokens.color['bg.canvas'],
-      textColor: `#${cyberArcadeMaterial.rail.white.toString(16).padStart(6, '0')}`
-    });
-    const view = this.presenceView;
-    const placement = resolveLegacyPresenceCounterPlacement({
-      countText: live ? formatOnline(frame.value) : null,
-      layout: this.layout,
-      measure: (value) => view.measure(value)
-    });
-    view.draw(this.boardDynamicGraphics, placement, { live, reducedMotion, textAlpha: frame.alpha, timeMs: time });
-  }
-
-  // One word of chip cells for the menu counter (and its Guide icon): the number is the lit part, the word ONLINE the
-  // quiet label. Draws into the caller's graphics without clearing it.
-  private drawLegacyPresenceGlyphWord(
-    graphics: Phaser.GameObjects.Graphics,
-    text: string,
-    centerX: number,
-    centerY: number,
-    cellSize: number,
-    alpha: number,
-    lit: boolean
-  ): void {
-    const glyphLayout = resolveLegacyGlyphWordLayout(text, centerX, centerY, cellSize);
-    const geometry = resolveChipGridGeometry({
-      cellSize: glyphLayout.cellSize,
-      columns: glyphLayout.columns,
-      grid: glyphLayout.grid,
-      left: glyphLayout.left,
-      rows: glyphLayout.rows,
-      top: glyphLayout.top
-    });
-    const colors = lit
-      ? { fill: LEGACY_PRESENCE_CHIP_FILL, rim: LEGACY_PRESENCE_CHIP_RIM }
-      : { fill: LEGACY_PRESENCE_WORD_FILL, rim: LEGACY_PRESENCE_WORD_RIM };
-    for (const cell of glyphLayout.cells) {
-      drawChipCell(graphics, geometry, glyphLayout.left, glyphLayout.top, cell.column, cell.row, colors, alpha);
+    if (this.overlay !== 'leaderboard' || !counter.refresh(this.presence.frame(time, reducedMotion), time, reducedMotion)) {
+      this.leaderboardOnlineCounter = null;
     }
   }
 
@@ -10424,7 +11197,13 @@ export class MenuScene extends Phaser.Scene {
     if (geometry.totalLength <= 0 || geometry.vertices.length < 2) {
       return;
     }
-    const vertices = resampleTrailVertices(geometry.vertices, LEGACY_PLAY_TRAIL_RESAMPLE_INTERVAL_PX);
+    const resampledVertices = resampleTrailVertices(geometry.vertices, LEGACY_PLAY_TRAIL_RESAMPLE_INTERVAL_PX);
+    // Trail length limit (src/render/trailLengthLimit.ts, Zac 2026-12-03: newest 25 tiles): null while the route is not
+    // longer than the limit, so a short trail is drawn exactly as before. Only what is DRAWN is trimmed (history, steps
+    // route, palette head and the redraw gate keep the whole route). Kept vertices keep their absolute distances (colour,
+    // sparkles, taper unchanged).
+    const tailTrim = resolveTrailTailTrim(resampledVertices, geometry.totalLength, tileSize);
+    const vertices = tailTrim ? tailTrim.vertices : resampledVertices;
     const perfBuildEndedAtMs = performance.now();
 
     // Trail Shine setting + reduced motion share this one gate (see
@@ -10438,7 +11217,7 @@ export class MenuScene extends Phaser.Scene {
     let shineState: ReturnType<typeof advanceTrailShineState> | null = null;
     if (shineEnabled) {
       shineState = advanceTrailShineState(
-        geometry.totalLength,
+        tailTrim ? tailTrim.visibleLength : geometry.totalLength,
         animationTime,
         this.trailShineLapStartedAtMs,
         this.trailShineLapCycleLength,
@@ -10523,9 +11302,10 @@ export class MenuScene extends Phaser.Scene {
       const baseColor = sample.glow;
       let coreColor = sample.core;
       let coreAlpha = ageAlpha * alphaMultiplier;
-
       if (shineState && shineState.visible && shineState.halfLength > 0) {
-        const distanceFromShineCenter = Math.abs(midDistance - shineState.centerDistance);
+        // With a trail limit the shine laps the drawn part only (its distances start at the cut).
+        const shineDistance = tailTrim ? midDistance - tailTrim.cutDistance : midDistance;
+        const distanceFromShineCenter = Math.abs(shineDistance - shineState.centerDistance);
         if (distanceFromShineCenter <= shineState.halfLength) {
           const taper = 1 - clamp(distanceFromShineCenter / shineState.halfLength, 0, 1);
           const highlightStrength = taper * shineState.envelopeAlpha;
@@ -10543,7 +11323,14 @@ export class MenuScene extends Phaser.Scene {
         }
       }
 
-      segments.push({ previous, current, baseColor, coreColor, coreAlpha });
+      // Trail limit feather: fades the bloom, thread, ground and fills and shrinks the sparkles (keylines too) at the cut.
+      // Applied AFTER the shine so the travelling highlight cannot relight the faded end into a hard cut.
+      const tailFeather = tailTrim ? resolveTrailTailFeather(tailTrim, midDistance) : undefined;
+      if (tailFeather !== undefined) {
+        coreAlpha *= tailFeather;
+      }
+
+      segments.push({ previous, current, baseColor, coreColor, coreAlpha, tailFeather });
     }
 
     // Composited on the real 2D canvas (src/render/navigationCoreTrailCanvas.ts),
@@ -10552,14 +11339,16 @@ export class MenuScene extends Phaser.Scene {
     // blur to reach for, and a raw CanvasRenderingContext2D gives real round
     // joins on one continuous path plus a genuine shadowBlur halo, neither
     // of which a Graphics stroke call exposes).
-    const canvasSegments: TrailLayerSegment[] = segments.map((segment) => ({
+    const canvasSegments: Array<TrailLayerSegment & Pick<StarDustSegment, 'radiusScale'>> = segments.map((segment) => ({
       previous: segment.previous,
       current: segment.current,
       glowColor: segment.baseColor,
       coreColor: segment.coreColor,
       alpha: segment.coreAlpha,
-      // The dark ground follows the lifecycle fade only, never the age fade (keeps the core's contrast).
-      underlayAlpha: alphaMultiplier
+      // The dark ground follows the lifecycle fade only, never the age fade (keeps the core's contrast). The length limit's
+      // cut feather also fades it, so the trimmed end leaves no dark stub (x * 1 is exact: untrimmed trails are unchanged).
+      underlayAlpha: alphaMultiplier * (segment.tailFeather ?? 1),
+      ...(segment.tailFeather === undefined ? {} : { radiusScale: segment.tailFeather })
     }));
     this.drawTrailCanvasSegments(canvasSegments, coreWidth, glowWidth, underlayWidth, glowAlphaScale, {
       tileSize,
@@ -10795,7 +11584,13 @@ export class MenuScene extends Phaser.Scene {
     context.opacity = Math.min(1, alpha);
     const phase = time !== undefined ? resolveMenuBlinkPhase(time, LEGACY_MENU_BLINK_PULSE_MS, this.prefersLegacyReducedMotion()) : 0;
     const backingScale = this.resolveBoardTileBackingScale();
-    if (kind === 'goal') {
+    // H8: a locked star is caged (still, dimmed, no beacon); after the unlock it turns from the unlock instant.
+    const shardGoal = kind === 'goal' ? this.shards?.goalMarker(time ?? 0, this.prefersLegacyReducedMotion()) ?? null : null;
+    const goalClockMs = shardGoal === null ? (time ?? 0) : shardGoal.clockMs;
+    if (shardGoal !== null) {
+      context.opacity = Math.min(1, alpha * shardGoal.opacity);
+    }
+    if (kind === 'goal' && (shardGoal === null || shardGoal.beacon)) {
       drawGoalBeacon(underContext, {
         goal: point,
         tileSize,
@@ -10836,20 +11631,24 @@ export class MenuScene extends Phaser.Scene {
       goal: kind === 'goal' ? point : undefined,
       startTile: endpointTiles.start,
       goalTile: endpointTiles.goal,
-      phase,
+      phase: shardGoal?.still === true ? 0 : phase,
       reducedMotion: this.prefersLegacyReducedMotion(),
       // The slow spin (goalStarSpin.ts): from the shared scene clock; 0 (tip up, static) under Reduce Motion.
-      goalStarRotation: kind === 'goal' ? resolveGoalStarRotation(time ?? 0, this.prefersLegacyReducedMotion()) : 0,
+      goalStarRotation: kind === 'goal' ? resolveGoalStarRotation(goalClockMs, this.prefersLegacyReducedMotion()) : 0,
       // MAZER-VIS-053: the start spiral turns on the SAME clock and period as the star (in phase), and the star's border is
       // the shared border colour of the edge diamonds (same function, same trail head, same reduced-motion rule).
       startSpiralRotation: kind === 'start' ? resolveStartSpiralRotation(time ?? 0, this.prefersLegacyReducedMotion()) : 0,
       // L5 (endpointTileSkins.ts): the default skins (Seed spiral, Twin stars) animate on the same scene clock.
-      endpointTimeMs: time ?? 0,
+      endpointTimeMs: kind === 'goal' ? goalClockMs : time ?? 0,
       endpointBorderColor: resolveSharedBorderColor(this.trailPaletteHead, time ?? 0, this.prefersLegacyReducedMotion())
     };
     // Chip: the star / play arrow straight onto the baked tile (no pad, no badge: nothing is painted under the trail
     // any more); Trace: its own marker artwork. Both go through the same call.
     drawBoardMarkers(context, markerInput);
+    // MAZER-A11Y-001 2B: colour-blind mode only, the white target ring round the goal (src/render/colourBlindGoalRing.ts).
+    if (kind === 'goal' && resolveColourBlindShapeCues(readActiveColourBlindVariant()).has('goal-ring')) {
+      drawColourBlindGoalRing(this.boardDynamicGraphics, { originX: origin.x, originY: origin.y, goal: point, tileSize, alpha });
+    }
   }
 
   // Retired: drawLegacyMarkerGemCatchlight used to draw a short diagonal
@@ -10917,6 +11716,7 @@ export class MenuScene extends Phaser.Scene {
       coreAlphaScale: resolvePlayerCoreAlphaScale(
         this.maze.goal ? resolveEndpointRingBlend(point.x, point.y, this.maze.goal, reducedMotion) : 0
       ),
+      pingTravelScale: resolvePlayerLocatorPingScale(this.maze.width, this.maze.height).travelScale,
       pingStartMs: this.playerLocatorState.activePingStartMs,
       reducedMotion
     });
@@ -11012,12 +11812,13 @@ export class MenuScene extends Phaser.Scene {
       this.hazardOnboardingFor = this.hazardLab;
       this.hazardOnboarding = createHazardOnboarding({
         enabled: this.hazardLab?.state.enabled === true,
-        resolveStorage: () => createLegacyAuthScopedStorage(
-          this.resolveBrowserLocalStorage(),
-          HAZARD_EXPOSURE_STORAGE_KEY,
-          this.authSnapshot
-        ),
-        saturationLevel: GEOMETRY_BUDGET_SATURATION_LEVEL
+        resolveStorage: () => {
+          const storage = createLegacyAuthScopedStorage(this.resolveBrowserLocalStorage(), HAZARD_EXPOSURE_STORAGE_KEY, this.authSnapshot);
+          // Level Preview has no history: read it as a player who reached the previewed level by the schedule (H8).
+          return this.levelPreviewLevel === null ? storage : seedHazardPreviewStorage(storage, HAZARD_EXPOSURE_STORAGE_KEY, this.levelPreviewLevel);
+        },
+        saturationLevel: GEOMETRY_BUDGET_SATURATION_LEVEL,
+        registryOwnedKinds: resolveLegacyFirstTimeOwnedHazardKinds(this.hazardLab?.state.enabled === true)
       });
     }
     return this.hazardOnboarding;
@@ -11047,12 +11848,18 @@ export class MenuScene extends Phaser.Scene {
     // Built once per scene while the layer is on (never while off), so a card costs only its model and two setText calls.
     const view = this.resolveHazardMomentView();
     const startedAt = performance.now();
-    const moments = onboarding.levelStart(this.progressionState.tracks.player.level);
-    if (moments.introCard !== null) {
+    // H8: no placed shards (failed placement or none this level) = the shard hint is not shown, so it is not spent.
+    const moments = onboarding.levelStart(this.progressionState.tracks.player.level, {
+      withheldKinds: this.shards?.active === true ? [] : ['shard']
+    });
+    // H8: the shard's first-time moment is the in-flow notice plus the coach mark, not the card.
+    if (isShardIntroCard(moments.introCard)) {
+      this.shards?.requestFirstHint();
+    } else if (moments.introCard !== null) {
       view.showCard(moments.introCard, HAZARD_INTRO_CARD_SHOW_MS);
     }
     const cardShowMs = moments.introCard === null ? null : Math.round((performance.now() - startedAt) * 1000) / 1000;
-    if (moments.introCard !== null) {
+    if (moments.introCard !== null && !isShardIntroCard(moments.introCard)) {
       this.hazardMomentCardAnchor = copyPoint(this.player);
       this.playLegacySoundEffect(resolveHazardAudioSound('hazard.intro'));
     }
@@ -11071,6 +11878,7 @@ export class MenuScene extends Phaser.Scene {
 
   private noteHazardMomentsLevelCleared(): void {
     this.hazardMomentView?.dismissCard();
+    this.shards?.levelEnded();
     this.resolveHazardOnboarding()?.levelCleared(this.progressionState.tracks.player.level);
   }
 
@@ -11259,7 +12067,8 @@ export class MenuScene extends Phaser.Scene {
     layout: LegacyGlyphWordLayout,
     time: number,
     active = false,
-    sweepCenter: number | null = null
+    sweepCenter: number | null = null,
+    playBorder = false
   ): number {
     // drawLegacyGlyphWordTileBlock: same real corridor-tile material and
     // full-hue rainbow mirage every other tile-block word on screen uses
@@ -11268,8 +12077,19 @@ export class MenuScene extends Phaser.Scene {
     // reads as the same material as the title and level number instead of a
     // third, visually distinct treatment.
     const visiblePieceCount = this.resolveLegacyMenuPathTitleVisiblePieces(layout.cells.length);
-    const revealProgress = layout.cells.length > 0 ? visiblePieceCount / layout.cells.length : 1;
-    this.drawLegacyGlyphWordTileBlock(graphics, layout, time, active ? 1 : 0.95, revealProgress, true, sweepCenter);
+    // Design batch B: latch the label once fully built, so the demo board's deconstruct no longer drops its letters.
+    const reveal = resolveFrontDoorLabelReveal({
+      rawProgress: layout.cells.length > 0 ? visiblePieceCount / layout.cells.length : 1,
+      latched: this.frontDoorLabelRevealLatched && this.mode === 'menu'
+    });
+    this.frontDoorLabelRevealLatched = reveal.latched && this.mode === 'menu';
+    const revealProgress = reveal.progress;
+    // Selector polish 2026-12-08: TAP TO PLAY wears the selector Play button's rainbow glass border (menuPlayLabelBorder.ts).
+    if (playBorder) {
+      graphics.clear();
+      drawMenuPlayLabelBorder(graphics, resolveMenuPlayLabelBorderBox(layout.left + (layout.width / 2), layout.top + (layout.height / 2), layout.width, layout.height), time, sweepCenter);
+    }
+    this.drawLegacyGlyphWordTileBlock(graphics, layout, time, active ? 1 : 0.95, revealProgress, !playBorder, sweepCenter);
     this.drawLegacyWordmarkAmbientSparkles(
       graphics,
       layout.left + (layout.width / 2),
@@ -11298,6 +12118,17 @@ export class MenuScene extends Phaser.Scene {
   }
 
   // Per-frame flow feedback: reverts an expired "Tap again to quit" row.
+  // Freeze while a dropdown is open (legacyMenuFreezeClock.ts): the sim clock `time` holds, this real clock does not.
+  // Anything that must keep running behind an open menu (the dropdown itself, quit/reset confirm windows, the UI cover and
+  // entrance) reads and writes it, never `time`/`this.time.now`.
+  private legacyUiNow(): number {
+    return this.menuFreeze?.current()?.realNow ?? this.time.now;
+  }
+
+  private stepMenuFreeze(time: number, delta: number): LegacyMenuFreezeFrame {
+    return this.menuFreeze?.current() ?? passthroughMenuFreezeFrame(time, delta);
+  }
+
   private updateLegacyFlowFeedback(time: number): void {
     if (hasLegacyQuitConfirmExpired(this.quitConfirmState, time)) {
       this.quitConfirmState = IDLE_LEGACY_QUIT_CONFIRM_STATE;
@@ -11369,7 +12200,7 @@ export class MenuScene extends Phaser.Scene {
   private drawLegacyLevelPreviewBadge(): void {
     // Hazard lab (slice H1): a quiet "LAB" chip in the same slot while the layer is on via the lab switch.
     const labChip = this.hazardLab?.chipText ?? null;
-    if (this.levelPreviewLevel === null && labChip === null) {
+    if ((this.levelPreviewLevel === null && labChip === null) || isBrowserTutorialActive()) {
       return;
     }
     const previewText = this.levelPreviewLevel === null
@@ -11416,7 +12247,9 @@ export class MenuScene extends Phaser.Scene {
       && this.overlay === 'none'
       && (this.menuStaticDrawLifecyclePhase === 'idle' || this.menuStaticDrawLifecyclePhase === 'settled')
       && this.resolveLegacyPlayerSpawnBurstState(time).markerRevealAlpha >= 1;
-    this.playerLocatorState.update(time, live, this.player?.x ?? -1, this.player?.y ?? -1, this.prefersLegacyReducedMotion());
+    // Idle repeats come sooner on bigger boards (playerLocatorPingScale.ts); the first ping still waits 5 s.
+    const repeatMs = this.maze ? resolvePlayerLocatorPingScale(this.maze.width, this.maze.height).repeatMs : undefined;
+    this.playerLocatorState.update(time, live, this.player?.x ?? -1, this.player?.y ?? -1, this.prefersLegacyReducedMotion(), repeatMs);
   }
 
   private hasLegacyPlayTrailPulsePendingFrame(time: number): boolean {
@@ -11468,7 +12301,7 @@ export class MenuScene extends Phaser.Scene {
     }
 
     const { controls } = touchControlLayout;
-    // MAZER-UI-095: the Menu button (three lines, the main menu's own glyph and blink) where the Settings cog was.
+    // MAZER-UI-095: the Menu button (three lines, the main menu's own Beacon button) where the Settings cog was.
     // Same fixed hit region and the same 'pause' touch route, which returns before any stick/anchor drag can start.
     this.drawLegacyPlayMenuControl(controls.pause, time);
 
@@ -11535,26 +12368,38 @@ export class MenuScene extends Phaser.Scene {
     });
   }
 
-  // MAZER-UI-095: the in-game Menu button. The main menu's closed toggle draw (drawMenuBurgerGlyph, same colour, same
-  // header blink alpha, held still under Reduced Motion) at the old cog's visual footprint, centred in `rect`, the real
-  // touch hit target (tuned for thumb reach, bigger than the glyph). While the run is paused the play-menu controller
-  // draws the same glyph, open as an X, at the same frame (resolveLegacyPlayMenuToggleFrame).
+  // MAZER-UI-095: the in-game Menu button. The main menu's closed toggle draw (drawMenuToggle: the Beacon, a filled
+  // accent block with the three lines in the dark control ink, a soft ring that carries the header blink; the ring is
+  // held still under Reduced Motion) at the old cog's visual footprint, centred in `rect`, the real touch hit target
+  // (tuned for thumb reach, bigger than the glyph). While the run is paused the play-menu controller draws the same
+  // Beacon, open as an X, at the same frame (resolveLegacyPlayMenuToggleFrame).
   private drawLegacyPlayMenuControl(
     rect: ReturnType<typeof resolveTouchControlLayout>['controls']['pause'],
     time: number
   ): void {
-    const phase = resolveMenuBlinkPhase(time, LEGACY_MENU_BLINK_PULSE_MS, this.prefersLegacyReducedMotion());
-    const blinkAlpha = clamp(0.22 + (phase * 0.78), 0.14, 1);
     const frame = this.resolveLegacyPlayMenuToggleFrame(rect);
-    drawMenuBurgerGlyph(
+    drawMenuToggle(
       this.hudGraphics,
       frame.centerX,
       frame.centerY,
       frame.width,
       0,
-      MENU_DROPDOWN_FOREGROUND,
-      blinkAlpha
+      themeIconColor(MENU_DROPDOWN_ACCENT),
+      {
+        ring: resolveMenuToggleRingPhase(time, this.prefersLegacyReducedMotion(), LEGACY_MENU_BLINK_PULSE_MS),
+        alpha: this.resolveLegacyMenuToggleIdleAlpha(time, false)
+      }
     );
+  }
+
+  // Design batch B: the Menu button rests 15% dimmer and halves after 1.75 s without input (menuToggleIdleDim.ts).
+  private resolveLegacyMenuToggleIdleAlpha(time: number, held: boolean): number {
+    return resolveMenuToggleIdleAlpha({
+      nowMs: time,
+      lastActivityMs: this.menuToggleLastActivityMs,
+      reducedMotion: this.prefersLegacyReducedMotion(),
+      held
+    });
   }
 
   private resolveLegacyPlayMenuToggleFrame(
@@ -11841,6 +12686,9 @@ export class MenuScene extends Phaser.Scene {
     if (this.feedbackLauncher.isOpen()) {
       return;
     }
+    if (this.helpLauncher.isOpen()) {
+      return;
+    }
     if (this.isLegacyPlayMenuDropdownView()) {
       this.buildLegacyPlayMenuOverlay();
       return;
@@ -11853,11 +12701,19 @@ export class MenuScene extends Phaser.Scene {
       this.buildLegacyGuideSheetOverlay(context);
       return;
     }
+    if (context === 'menu' && this.accountDeletePhase !== null) {
+      this.buildAccountDeleteConfirmCard(this.accountDeletePhase);
+      return;
+    }
+    // Design batch A: the main-menu sheet hangs from the header Menu button, which turns into a back arrow (the pause
+    // sheet keeps its Resume row: the in-game header belongs to the HUD).
+    const headerControl = context === 'menu' ? this.resolveLegacyLeaderboardHeaderControl() : undefined;
     const plan = buildLegacySettingsSheetPlan({
+      headerControl,
       context,
       height: this.layout.height,
       safeArea: readMazerViewportGeometry().safeArea,
-      levelPreview: context === 'pause' && this.levelPreviewLevel !== null
+      levelPreview: context === 'pause' && this.levelPreviewLevel !== null && !isBrowserTutorialActive()
         ? {
           checkpoints: LEGACY_LEVEL_PREVIEW_CHECKPOINTS,
           level: Number(this.progressionState.tracks.player.level),
@@ -11874,18 +12730,31 @@ export class MenuScene extends Phaser.Scene {
       signedIn: this.authSnapshot.status === 'authenticated',
       width: this.layout.width,
       // MAZER-FLOW-019: build stamp from the page's own bundle name + the build-time sha, no network call.
-      buildStamp: resolveLegacyBuildStampText()
+      buildStamp: resolveLegacyBuildStampText(),
+      colourBlindRow: isColourBlindSettingVisible(
+        resolveColourBlindLabStateFromWindow(),
+        this.colourBlindAccountId !== null,
+        this.colourBlindEnabled
+      ),
+      // Privacy lane 2026-12-18: default off (ACCOUNT_DELETE_ENTRY_BUILD_DEFAULT); signed-in menu sheet only.
+      accountDeleteRow: context === 'menu'
+        && this.authSnapshot.status === 'authenticated'
+        && resolveAccountDeleteEntry({ search: typeof window === 'undefined' ? '' : window.location.search }).enabled
     });
     this.overlayMovementSpeedSliderBounds = null;
 
-    // No Close pill / X / back arrow: the primary top row (Resume in pause,
-    // Back to menu in the menu) is the exit. In the menu a tap on the scrim
-    // outside the card also closes the sheet (handleOverlayScrimPointerDown).
+    // Exit: in the menu the header back arrow (back to the open dropdown) and a tap on the scrim outside the card
+    // (handleOverlayScrimPointerDown); in pause the Resume row.
     this.overlayScrimCloseBounds = context === 'menu'
       ? createVisualRect(plan.card.left, plan.card.top, plan.card.width, plan.card.height)
       : null;
     this.drawLegacySheetCard(plan.card);
     this.createOverlayTitle(plan.title.text, plan.title.centerY);
+    if (plan.exit !== null && headerControl !== undefined) {
+      this.uiButtons.push(this.createLegacyLeaderboardExitX(
+        plan.exit, headerControl, LEGACY_SHEET_SHELL_EXIT_LABELS.back, 'back', () => this.backFromLegacyMenuSheet()
+      ));
+    }
 
     const scrollMetrics = this.applyLegacySheetScroll(plan.scrollRailViewport, plan.contentHeight, plan.scrollable);
     const scrollOffset = scrollMetrics?.offset ?? 0;
@@ -11899,13 +12768,38 @@ export class MenuScene extends Phaser.Scene {
     }
   }
 
+  // The sheet shell's back arrow on a main-menu sheet: close it and reopen the Menu dropdown it came from.
+  private backFromLegacyMenuSheet(): void {
+    this.closeOverlay();
+    this.reopenLegacyMenuDropdownAfterSheet();
+  }
+
+  // Mail's shared sheet shell hooks (same frame and back path as Help's, openLegacyHelp).
+  private resolveLegacyMailSheetShell(): LegacyDomSheetShellHooks {
+    return {
+      accent: themeIconColor(MENU_DROPDOWN_ACCENT),
+      onBack: () => this.reopenLegacyMenuDropdownAfterSheet(),
+      readHeaderControl: () => this.resolveLegacyLeaderboardHeaderControl(),
+      readSafeArea: () => readMazerViewportGeometry().safeArea,
+      readViewport: () => ({ height: this.layout.height, width: this.layout.width })
+    };
+  }
+
+  // The sheet shell's back path (Settings, Guide, Help): once the sheet is gone and nothing else is open, the Menu dropdown
+  // it came from opens again.
+  private reopenLegacyMenuDropdownAfterSheet(): void {
+    if (this.mode === 'menu' && this.overlay === 'none' && !this.helpLauncher.isOpen()) {
+      this.menuDropdown.open();
+    }
+  }
+
   // Pause > Quit to Menu (tap, click or Q). With no move made on this maze it
   // quits at once; after a move the first press arms the row ("Tap again to
   // quit", reverts after LEGACY_QUIT_CONFIRM_TIMEOUT_MS) and the second quits.
   private pressLegacyQuitToMenu(): void {
     const press = pressLegacyQuitConfirm(this.quitConfirmState, {
       movesMade: this.playCyclePath.length > 1,
-      nowMs: this.time.now
+      nowMs: this.legacyUiNow()
     });
     this.quitConfirmState = press.state;
     this.uiDirty = true;
@@ -11948,6 +12842,99 @@ export class MenuScene extends Phaser.Scene {
       case 'SIGN_OUT':
         void this.handleLegacyAuthSignOut();
         return;
+      case 'BEGIN_ACCOUNT_DELETE':
+        this.stepLegacyAccountDelete('open');
+        return;
+    }
+  }
+
+  // Privacy lane 2026-12-18 (option A): the two-tap Delete account confirm (legacyAccountDelete.ts). 'open' shows the
+  // card, the first danger tap arms it, the second hands off to the account page, where the password proof and the
+  // typed confirmation run. Cancel (and Back / Escape) returns to Settings. Mazer never deletes anything itself.
+  private stepLegacyAccountDelete(event: AccountDeleteEvent): void {
+    if (event === 'cancel') {
+      this.accountDeletePhase = null;
+      this.resetLegacyOverlayScrollState();
+      this.uiDirty = true;
+      return;
+    }
+    const step = stepAccountDelete(this.accountDeletePhase ?? 'closed', event);
+    if (step.navigateTo !== null) {
+      this.accountDeletePhase = null;
+      this.uiDirty = true;
+      window.location.assign(step.navigateTo);
+      return;
+    }
+    if (step.phase !== this.accountDeletePhase || event === 'open') {
+      this.accountDeletePhaseChangedAt = this.time.now;
+      // Redraw once the danger button settles (ghost-tap guard).
+      this.time.delayedCall(ACCOUNT_DELETE_STEP_DELAY_MS + 40, () => {
+        if (this.overlay === 'options' && this.accountDeletePhase !== null) {
+          this.uiDirty = true;
+        }
+      });
+    }
+    this.accountDeletePhase = step.phase;
+    this.resetLegacyOverlayScrollState();
+    this.uiDirty = true;
+  }
+
+  // Same card, title, body and button look as the Reset progress confirm (buildProgressionResetConfirmationOverlay):
+  // Cancel first (outlined secondary), the danger step second, both full inner width.
+  private buildAccountDeleteConfirmCard(phase: AccountDeletePhase): void {
+    const view = resolveAccountDeleteConfirmView(phase, this.time.now - this.accountDeletePhaseChangedAt);
+    const panel = this.resolveOverlayPanelFrame();
+    const compact = panel.width < LEGACY_UI_COMPACT_BREAKPOINT;
+    const sizes = LEGACY_SETTINGS_SIZES;
+    const cardPadding = compact ? sizes.cardPaddingCompact : sizes.cardPaddingRegular;
+    const titleHeight = compact ? sizes.titleHeightCompact : sizes.titleHeightRegular;
+    const titleGap = compact ? sizes.titleGapCompact : sizes.titleGapRegular;
+    const cardWidth = Math.min(compact ? 360 : 400, Math.max(1, panel.width - (compact ? 16 : 48)));
+    const innerWidth = cardWidth - (cardPadding * 2);
+    const bodyFontSize = 16;
+    const bodyLineHeight = 22;
+    const blockGap = 16;
+    const buttonHeight = sizes.actionHeight;
+    const buttonGap = sizes.sectionGap;
+    const bodyLines = this.measureLegacySheetWrappedLines(view.body, innerWidth, bodyFontSize);
+    const contentHeight = (bodyLines * bodyLineHeight) + blockGap + (view.buttons.length * buttonHeight)
+      + ((view.buttons.length - 1) * buttonGap);
+    const availableHeight = Math.max(1, panel.height);
+    const cardHeight = Math.min(availableHeight, (cardPadding * 2) + titleHeight + titleGap + contentHeight);
+    const cardLeft = Math.round(panel.centerX - (cardWidth / 2));
+    const cardTop = Math.round(panel.top + ((availableHeight - cardHeight) / 2));
+
+    // The scrim never closes a confirm card: only Cancel, Back or Escape leave it.
+    this.overlayScrimCloseBounds = null;
+    this.drawLegacySheetCard({ height: cardHeight, left: cardLeft, top: cardTop, width: cardWidth });
+    this.createOverlayTitle(view.title, cardTop + cardPadding + Math.round(titleHeight / 2));
+    let cursorY = cardTop + cardPadding + titleHeight + titleGap;
+    const body = this.addLegacySheetWrappedText(
+      view.body,
+      panel.centerX,
+      cursorY + ((bodyLines * bodyLineHeight) / 2),
+      innerWidth,
+      LEGACY_CONFIRM_CARD_BODY_COLOR,
+      bodyFontSize,
+      14,
+      bodyLines + 1,
+      { alpha: 0.96, originX: 0.5 }
+    );
+    body.setAlign('center');
+    cursorY += (bodyLines * bodyLineHeight) + blockGap;
+    for (const button of view.buttons) {
+      this.uiButtons.push(this.createLegacyAuthActionButton(
+        cardLeft + (cardWidth / 2),
+        cursorY + (buttonHeight / 2),
+        innerWidth,
+        buttonHeight,
+        button.label,
+        () => this.stepLegacyAccountDelete(button.event),
+        button.tone,
+        undefined,
+        { disabled: !button.enabled }
+      ));
+      cursorY += buttonHeight + buttonGap;
     }
   }
 
@@ -12060,6 +13047,17 @@ export class MenuScene extends Phaser.Scene {
           }));
           return;
         }
+        if (model.settingKey === 'colourBlind') {
+          this.uiButtons.push(this.createToggleSwitchRow({
+            checked: this.colourBlindEnabled,
+            item,
+            label: model.label,
+            onClick: () => this.toggleLegacyColourBlind(),
+            rect,
+            stateText: (this.colourBlindEnabled ? model.onLabel : model.offLabel) ?? ''
+          }));
+          return;
+        }
         if (model.settingKey === 'darkMode') {
           this.uiButtons.push(this.createToggleSwitchRow({
             checked: this.darkModeEnabled,
@@ -12072,14 +13070,16 @@ export class MenuScene extends Phaser.Scene {
           return;
         }
         const fieldId = model.settingKey as LegacyOverlayToggleFieldId;
-        const checked = resolveLegacyOverlayToggleSwitchIsOn(fieldId, this.settings);
+        // Reduce Motion: the switch shows the effective state, the word the choice (System / On / Off).
+        const display = resolveLegacyOverlayToggleDisplayState(fieldId, this.settings, this.legacyReducedMotionEnabled);
+        const checked = display.switchIsOn;
         this.uiButtons.push(this.createToggleSwitchRow({
           checked,
           item,
           label: model.label,
           onClick: () => this.applyOverlayToggleFieldChange(fieldId),
           rect,
-          stateText: resolveLegacyOverlayToggleStateText(fieldId, checked)
+          stateText: display.stateText
             ?? (checked ? (model.onLabel ?? '') : (model.offLabel ?? ''))
         }));
         return;
@@ -12364,9 +13364,18 @@ export class MenuScene extends Phaser.Scene {
     const model = buildLegacyGuideSheetModel(context, {
       hasKeyboard: this.resolveLegacyGuideHasKeyboard(),
       // Slice H6: met + live hazard kinds while the layer is on; [] (the unchanged sheet) while off.
-      hazardKinds: this.resolveHazardOnboarding()?.guideKinds() ?? []
+      hazardKinds: this.resolveHazardOnboarding()?.guideKinds() ?? [],
+      // First-time cards slice 4 (?lab=firsttime): hide-until-met rows, "New" pills, foot actions; undefined while off.
+      // With Help on, "All tips" lives in the Help sheet, so the foot keeps only "Show tips again".
+      firstTime: resolveLegacyFirstTimeGuideSheetOptions(this, { allTipsInHelp: this.helpLauncher.isEnabled() }),
+      // Help (?lab=help): the Menu row lists Help and a Help row follows it; the unchanged rows while off.
+      help: this.helpLauncher.isEnabled(),
+      // Coins (MAZER-ECON-002): the Coin row follows the Guide.
+      coins: this.coins !== null
     });
-    const card = paintGuideGlossarySheet(this, model);
+    // Design batch A part 2: the main-menu Guide hangs from the shared sheet shell (header back arrow, no Got it footer);
+    // the pause Guide keeps its footer (the in-game header belongs to the HUD).
+    const card = paintGuideGlossarySheet(this, model, context === 'menu' ? this.resolveLegacyLeaderboardHeaderControl() : undefined);
     this.overlayGuideBounds = createVisualRect(card.left, card.top, card.width, card.height);
   }
 
@@ -12379,18 +13388,36 @@ export class MenuScene extends Phaser.Scene {
       case 'player-block': return cyberArcadeMaterial.signal.player;
       case 'touch-stick': return cyberArcadeMaterial.rail.mint;
       case 'trail-swatch': return playerPalette.trailColor;
-      case 'edge-marker': return cyberArcadeMaterial.rail.cyan;
+      case 'wrap-dock': return cyberArcadeMaterial.rail.cyan;
       case 'bleed-gate': return BLEED_GATE_LIT;
+      case 'locked-star': return MECHANIC_ICON_ACCENT['locked-star'];
+      case 'coin': return MECHANIC_ICON_ACCENT.coin;
       case 'level-numeral': return playerPalette.playerCoreColor;
       case 'online-count': return LEGACY_PRESENCE_CHIP_FILL;
       case 'menu-burger': return MENU_DROPDOWN_ACCENT;
       case 'menu-pause': return MENU_DROPDOWN_ACCENT;
+      case 'help-lifebuoy': return MENU_DROPDOWN_ACCENT;
+      case 'update-refresh': return UPDATE_READY_ACCENT;
+      case 'mail-envelope': return MAIL_ACCENT;
       case 'sound-speaker': return cyberArcadeMaterial.rail.cyan;
       case 'hazard-gate':
       case 'hazard-sentry':
       case 'hazard-hunter':
       case 'hazard-shard': return resolveGuideHazardAccent(glyph);
     }
+  }
+
+  /**
+   * The Guide's one back step (header arrow, `Back`/`Got it` footer, Escape, scrim): a detail view returns to the topic list, and
+   * back from the list closes the sheet (design batch A part 2).
+   */
+  private backFromLegacyGuideSheet(): void {
+    if (stepGuideGlossaryBack() === 'to-list') {
+      this.resetLegacyOverlayScrollState();
+      this.uiDirty = true;
+      return;
+    }
+    this.closeLegacyGuideSheet();
   }
 
   private closeLegacyGuideSheet(): void {
@@ -12400,6 +13427,7 @@ export class MenuScene extends Phaser.Scene {
     this.settingsGuideOpen = false;
     this.overlayGuideBounds = null;
     resetGuideGlossarySelection();
+    noteLegacyFirstTimeGuideClosed(this);
     this.resetLegacyOverlayScrollState();
     this.uiDirty = true;
     const target = resolveLegacyGuideCloseTarget({
@@ -12411,6 +13439,8 @@ export class MenuScene extends Phaser.Scene {
     // the sheet's own Back to menu uses. In a game it returns to the paused dropdown (playMenuView is still 'menu').
     if (target === 'main-menu' && this.overlay === 'options') {
       this.handleBackAction();
+      // Design batch A part 2: the Guide's back arrow, like Settings', lands on the open Menu dropdown it came from.
+      this.reopenLegacyMenuDropdownAfterSheet();
     }
   }
 
@@ -12462,7 +13492,7 @@ export class MenuScene extends Phaser.Scene {
   // shares with the board (legacyGuideContent.ts `boardDraw`):
   //   goal-star / start-marker -> drawBoardMarkers via the Phaser graphics adapter (shared)
   //   trail-swatch -> chip tiles from computeChipGeometry (shared geometry); level-numeral -> the wordmark chip draw
-  //   edge-marker  -> drawEdgeMarker (shared)
+  //   wrap-dock  -> the board's dock via the mechanic icon registry (shared)
   //   touch-stick / player-block -> guide-local
   //   miniatures of the same shapes and tokens (see the status/reasonId there).
   drawLegacyGuideIcon(
@@ -12504,28 +13534,28 @@ export class MenuScene extends Phaser.Scene {
       case 'trail-swatch':
         this.drawLegacyOptionsGuideTrailGlyph(graphics, centerX, centerY, badgeRadius);
         return;
-      case 'edge-marker':
-        drawEdgeMarker(
-          graphics,
-          { id: 1, inwardAngle: Math.PI / 2, isCorner: false, side: 'top', x: centerX, y: centerY },
-          { alpha: 0.95, energized: false, energy: 0, fill: 0.6, flash: 0, hidden: false, id: 1, spinRad: 0 }
-        );
+      case 'wrap-dock':
+        // The board's own dock (a tile and the fading chips running off the edge), through the mechanic icon registry.
+        drawMechanicIconGlyph(graphics as unknown as IconGraphics, 'wrap', centerX, centerY, badgeRadius, {
+          boardTileStyle: this.boardTileStyle,
+          devicePixelRatio: this.resolveBoardTileBackingScale()
+        });
+        return;
+      case 'locked-star':
+        // The board's own padlock over the dimmed goal, through the mechanic icon registry (the route normally paints it first).
+        drawMechanicIconGlyph(graphics as unknown as IconGraphics, 'locked-star', centerX, centerY, badgeRadius, {
+          boardTileStyle: this.boardTileStyle,
+          devicePixelRatio: this.resolveBoardTileBackingScale()
+        });
+        return;
+      case 'coin':
+        // MAZER-ECON-002: the board's own coin through the mechanic icon registry (the route normally paints it first).
+        drawMechanicIconGlyph(graphics as unknown as IconGraphics, 'coin', centerX, centerY, badgeRadius);
         return;
       case 'bleed-gate':
-        // MAZER-L10: the board's own gate draw (src/render/bleedGateRenderer.ts). MAZER-VIS-067: the sleeping gate,
-        // still: the pale plate (a disc, to sit in the round badge) with the ink ring and chevrons on it.
-        graphics.fillStyle(BLEED_GATE_PLATE, 1);
-        graphics.fillCircle(centerX, centerY, badgeRadius * 0.92);
-        drawBleedGatePlan(graphics, resolveBleedGateDrawPlan({
-          axis: 'horizontal',
-          centerX,
-          centerY,
-          tileSize: badgeRadius * 2.2,
-          activation: 0,
-          timeSec: 0,
-          reducedMotion: true,
-          lit: false
-        }));
+        // MAZER-L10 / MAZER-VIS-067: the board's own asleep Switch (plate, still halo, sleeping gate), through the
+        // mechanic icon registry (src/render/mechanicIcons.ts drawSwitchGlyph): one drawing path.
+        drawMechanicIconGlyph(graphics as unknown as IconGraphics, 'switch', centerX, centerY, badgeRadius);
         return;
       case 'level-numeral': {
         // The same dot-matrix chip renderer the level announcer and wordmarks use, at icon scale.
@@ -12537,19 +13567,29 @@ export class MenuScene extends Phaser.Scene {
         return;
       }
       case 'online-count': {
-        // The menu counter's own chip draw (drawLegacyPresenceGlyphWord), a sample two-digit number.
-        const columns = resolveLegacyGlyphWordLayout('12', 0, 0, 1).columns;
-        const cellSize = clamp(Math.floor((badgeRadius * 2 - 3) / Math.max(7, columns)), 2, 3);
-        this.drawLegacyPresenceGlyphWord(graphics, '12', centerX, centerY, cellSize, 1, true);
+        // The Leaderboard header counter's own live dot (src/render/presenceCounterView.ts drawPresenceDot), frozen lit.
+        drawPresenceDot(graphics, LEGACY_PRESENCE_CHIP_FILL, centerX, centerY, Math.max(3, Math.round(badgeRadius * 0.34)), 1, true);
         return;
       }
       case 'menu-burger':
-        // The header menu button's own three-line draw (src/render/menuDropdownArt.ts), closed.
-        drawMenuBurgerGlyph(graphics, centerX, centerY, badgeRadius * 1.3, 0, MENU_DROPDOWN_FOREGROUND);
+        // The header menu button's own Beacon + three-line draw (src/render/menuToggleArt.ts), closed, no ring (the pulse would spill out of the badge).
+        drawMenuToggle(graphics, centerX, centerY, badgeRadius * 1.3, 0, themeIconColor(MENU_DROPDOWN_ACCENT), { plateSize: badgeRadius * 1.5, ring: 1 });
         return;
       case 'menu-pause':
         // The in-maze row: the icon set's pause bars, so it does not repeat the burger the Menu row shows.
         drawGuidePauseGlyph(graphics, centerX, centerY, badgeRadius * 0.9, MENU_DROPDOWN_FOREGROUND);
+        return;
+      case 'help-lifebuoy':
+        // The Menu's Help row icon (lifebuoy), so the Guide and the Menu show the same thing.
+        drawGuideHelpGlyph(graphics, centerX, centerY, badgeRadius * 0.9, MENU_DROPDOWN_FOREGROUND);
+        return;
+      case 'update-refresh':
+        // The Menu's "Update ready" row icon (its own refresh painter), so the Guide and the row cannot drift.
+        paintUpdateReadyRefreshGlyph(graphics, centerX, centerY, badgeRadius * 1.8);
+        return;
+      case 'mail-envelope':
+        // The Menu's Mail row icon (its own envelope painter), so the Guide, the row and the symbol cannot drift.
+        paintMailEnvelopeGlyph(graphics, centerX, centerY, badgeRadius * 1.8, MAIL_ACCENT, MAIL_ACCENT);
         return;
       case 'sound-speaker':
         drawGuideSoundGlyph(graphics, centerX, centerY, badgeRadius * 0.9, accentColor);
@@ -12643,6 +13683,7 @@ export class MenuScene extends Phaser.Scene {
     cells: Array<{ column: number; row: number }>
   ): void {
     const geometry = resolveChipGridGeometry({ grid, columns, rows, left, top, cellSize });
+    // The Guide shows the reference (explorer band) keyline tone, like its registry icons (mechanicIcons.ts).
     const colors = resolveBoardSwatchColors(this.boardTileStyle);
     for (const cell of cells) {
       drawChipCell(graphics, geometry, left, top, cell.column, cell.row, colors, 1);
@@ -12764,7 +13805,7 @@ export class MenuScene extends Phaser.Scene {
     fontSize: number,
     originX: number,
     maxWidth: number,
-    options: { alpha?: number; bold?: boolean; mask?: Phaser.Display.Masks.GeometryMask | null } = {}
+    options: { alpha?: number; bold?: boolean; ellipsis?: boolean; mask?: Phaser.Display.Masks.GeometryMask | null } = {}
   ): Phaser.GameObjects.Text {
     const pad = 8;
     const compensatedX = originX === 0 ? x - pad : originX === 1 ? x + pad : x;
@@ -12779,6 +13820,14 @@ export class MenuScene extends Phaser.Scene {
       fontSize,
       Math.min(fontSize, 11)
     ).setOrigin(originX, 0.5).setAlpha(options.alpha ?? 1);
+    // A name that still overflows at the minimum font ends in an ellipsis (the score column stays visible).
+    if (options.ellipsis === true && label.width > maxWidth + (pad * 2)) {
+      const fit = fitLegacyLeaderboardEllipsis(text, (candidate) => {
+        label.setText(candidate);
+        return label.width - (pad * 2);
+      }, maxWidth);
+      label.setText(fit);
+    }
     if (options.mask) {
       label.setMask(options.mask);
     }
@@ -12828,6 +13877,8 @@ export class MenuScene extends Phaser.Scene {
     if (!item.playable || this.isModeSelectInputGuarded()) {
       return;
     }
+    // In memory only: startPlayMode records it as the last-played mode the menu follows.
+    this.runGameModeId = isLegacyGameModeId(item.id) ? item.id : LEGACY_DEFAULT_GAME_MODE_ID;
     this.closeOverlay();
     this.dispatchUiBridgeCommand({ type: 'START_RUN' }, () => this.startPlayMode());
   }
@@ -12875,35 +13926,43 @@ export class MenuScene extends Phaser.Scene {
   }
 
   private buildLeaderboardOverlay(): void {
-    const view = buildLegacyLeaderboardViewModel(this.resolveLegacyLeaderboardViewState());
+    const view = buildLegacyLeaderboardViewModel(this.resolveLegacyLeaderboardViewState(), {
+      availableBoards: getLegacyLeaderboardAvailableBoards(),
+      board: resolveLegacyLeaderboardActiveBoard(this.leaderboardBoardsLab, this.leaderboardBoard)
+    });
+    const headerControl = this.resolveLegacyLeaderboardHeaderControl();
     const plan = buildLegacyLeaderboardOverlayPlan(
       view,
       this.layout.width,
       this.layout.height,
       readMazerViewportGeometry().safeArea,
       {
-        measureBodyLines: (text, maxWidth, fontSize) => this.measureLegacySheetWrappedLines(text, maxWidth, fontSize)
+        headerControl,        measureBodyLines: (text, maxWidth, fontSize) => this.measureLegacySheetWrappedLines(text, maxWidth, fontSize)
       }
     );
-    // Exit: no X, no back arrow. The primary top row (same row as Settings'
-    // Back to menu), Escape (handleBackAction) and a tap on the scrim outside
-    // the card (handleOverlayScrimPointerDown) all close the sheet.
+    // Exit (layout C "Menu X", Zac 2026-12-19): the header Menu button turns into an X and closes the sheet; Escape
+    // (handleBackAction) and a tap on the scrim outside the card close it too. There is no Back to menu row.
     this.overlayScrimCloseBounds = createVisualRect(plan.card.left, plan.card.top, plan.card.width, plan.card.height);
     this.drawLegacySheetCard(plan.card);
     this.createOverlayTitle(plan.title.text, plan.title.centerY);
-    this.uiButtons.push(this.createLegacyAuthActionButton(
-      plan.exit.left + (plan.exit.width / 2),
-      plan.exit.top + (plan.exit.height / 2),
-      plan.exit.width,
-      plan.exit.height,
-      plan.exitLabel,
-      () => this.handleBackAction(),
-      // MAZER-UI-099: one primary per surface. A state action (Retry / Sign in) takes the primary slot.
-      plan.stateBlock?.action != null ? 'secondary' : 'primary'
+    this.uiButtons.push(this.createLegacyLeaderboardExitX(
+      plan.exit, headerControl, LEGACY_SHEET_SHELL_EXIT_LABELS.back, 'back', () => this.backFromLegacyMenuSheet()
     ));
 
-    if (plan.modeTabs !== null) {
-      this.paintLegacyLeaderboardModeTabs(plan.modeTabs);
+    // Header block (corrected 2026-12-09): online counter row, ENDLESS between two rules, meaning line, all centred (render module).
+    this.leaderboardOnlineCounter = null;
+    if (plan.modeHeader !== null) {
+      const host = this.resolveLegacyLeaderboardHeaderHost();
+      const colors = this.resolveLegacyLeaderboardHeaderColors();
+      paintLeaderboardModeHeader(host, plan.modeHeader, colors);
+      this.paintLegacyLeaderboardBoardNote(plan.modeHeader.note);
+      for (const tab of plan.modeHeader.boardTabs ?? []) {
+        this.uiButtons.push(this.createLegacyLeaderboardBoardTab(tab));
+      }
+      if (plan.online !== null) {
+        this.leaderboardOnlineCounter = LeaderboardOnlineCounterView.create(host, plan.online, colors);
+        this.refreshLegacyLeaderboardOnlineCounter(this.time.now);
+      }
     }
 
     const list = plan.list;
@@ -12935,17 +13994,142 @@ export class MenuScene extends Phaser.Scene {
     }
   }
 
-  // Per-mode tab strip (lane L11): display-only chips, one per registered mode (Endless today).
-  private paintLegacyLeaderboardModeTabs(tabs: NonNullable<LegacyLeaderboardOverlayPlan['modeTabs']>): void {
-    const material = cyberArcadeMaterial;
-    for (const tab of tabs) {
-      const color = tab.selected ? material.rail.mint : material.rail.muted;
-      this.overlayGraphics.fillStyle(color, tab.selected ? 0.14 : 0.06);
-      this.overlayGraphics.fillRoundedRect(tab.left, tab.top, tab.width, tab.height, tab.height / 2);
-      this.overlayGraphics.lineStyle(1, color, tab.selected ? 0.7 : 0.3);
-      this.overlayGraphics.strokeRoundedRect(tab.left + 0.5, tab.top + 0.5, tab.width - 1, tab.height - 1, (tab.height - 1) / 2);
-      this.addLegacyLeaderboardText(tab.left + (tab.width / 2), tab.top + (tab.height / 2), tab.label, color, 13, 0.5, tab.width - 8, { bold: tab.selected });
+  // The header Menu button's frame (the same one the closed menu draws); the open leaderboard draws it as an X.
+  private resolveLegacyLeaderboardHeaderControl(): { height: number; left: number; top: number; width: number } {
+    return resolveLegacyHeaderControlFrame({
+      height: this.layout.height,
+      hudHeight: this.layout.lanes.hud?.height ?? 64,
+      hudTop: this.layout.lanes.hud?.top ?? 0,
+      placement: 'trailing',
+      safeArea: this.layout.headerSafeInset,
+      sizeScale: this.layout.headerIconScale,
+      width: this.layout.width
+    });
+  }
+
+  // The shared sheet shell's exit (legacySheetShell.ts): an X on the Leaderboard, a back arrow (sheetBackControl.ts) on a
+  // sheet opened from the Menu dropdown. Both sit on the header Menu button's Beacon block, exactly where it was.
+  private createLegacyLeaderboardExitX(
+    hit: { height: number; left: number; top: number; width: number },
+    frame: { height: number; left: number; top: number; width: number },
+    text: string,
+    kind: LegacySheetShellExitKind = 'close',
+    onActivate: () => void = () => this.handleBackAction()
+  ): UiButton {
+    const chrome = this.add.graphics().setDepth(6);
+    const frameX = frame.left + (frame.width / 2);
+    const frameY = frame.top + (frame.height / 2);
+    // Static Beacon (the ring is held still, so Reduce Motion needs no branch): open as an X (progress 1), or the arrow.
+    if (kind === 'back') {
+      drawSheetBackControl(chrome, frameX, frameY, Math.min(frame.width, frame.height), themeIconColor(MENU_DROPDOWN_ACCENT));
+    } else {
+      drawMenuToggle(chrome, frameX, frameY, Math.min(frame.width, frame.height), 1, themeIconColor(MENU_DROPDOWN_ACCENT));
     }
+    const x = hit.left + (hit.width / 2);
+    const y = hit.top + (hit.height / 2);
+    const background = this.add.rectangle(x, y, hit.width, hit.height, 0, 0.001).setDepth(7);
+    background.setInteractive({ useHandCursor: true });
+    background.on('pointerdown', onActivate);
+    const label = this.add.text(x, y, '', { fontSize: '1px' }).setVisible(false);
+    this.uiTexts.push(label);
+    return {
+      background,
+      bounds: createVisualRect(hit.left, hit.top, hit.width, hit.height),
+      iconOnly: true,
+      label,
+      semanticAction: LEGACY_SHEET_SHELL_EXIT_LABELS[kind],
+      setActive: () => undefined,
+      text,
+      destroy: () => {
+        chrome.destroy();
+        background.destroy();
+        label.destroy();
+      }
+    };
+  }
+
+  // Boards lab: an invisible full-height hit area over one tab label (the label itself is painted by the header view).
+  private createLegacyLeaderboardBoardTab(
+    tab: NonNullable<NonNullable<LegacyLeaderboardOverlayPlan['modeHeader']>['boardTabs']>[number]
+  ): UiButton {
+    const { rect } = tab;
+    const x = rect.left + (rect.width / 2);
+    const y = rect.top + (rect.height / 2);
+    const background = this.add.rectangle(x, y, rect.width, rect.height, 0, 0.001).setDepth(7);
+    background.setInteractive({ useHandCursor: true });
+    background.on('pointerdown', () => this.selectLegacyLeaderboardBoard(resolveLegacyLeaderboardBoard(tab.id).id));
+    const label = this.add.text(x, y, '', { fontSize: '1px' }).setVisible(false);
+    this.uiTexts.push(label);
+    return {
+      background,
+      bounds: createVisualRect(rect.left, rect.top, rect.width, rect.height),
+      iconOnly: true,
+      label,
+      semanticAction: tab.accessibilityLabel,
+      setActive: () => undefined,
+      text: tab.label.text,
+      destroy: () => {
+        background.destroy();
+        label.destroy();
+      }
+    };
+  }
+
+  // The one-sentence note under the caption on the Streak and Coins boards (what the number counts). Wrapped, muted.
+  private paintLegacyLeaderboardBoardNote(note: NonNullable<LegacyLeaderboardOverlayPlan['modeHeader']>['note']): void {
+    if (note === null) {
+      return;
+    }
+    const label = this.padLegacyCompactUiText(this.add.text(note.left - 8, note.top, note.text, {
+      color: toCyberArcadeCssHex(cyberArcadeMaterial.rail.muted),
+      fontFamily: LEGACY_UI_FONT_FAMILY,
+      fontSize: `${note.fontSize}px`,
+      lineSpacing: note.lineHeight - note.fontSize - 3,
+      wordWrap: { useAdvancedWrap: true, width: Math.max(1, note.maxWidth - 16) }
+    })).setOrigin(0, 0).setAlpha(0.94);
+    this.uiTexts.push(label);
+  }
+
+  private selectLegacyLeaderboardBoard(board: LegacyLeaderboardBoardId): void {
+    if (
+      resolveLegacyLeaderboardActiveBoard(this.leaderboardBoardsLab, this.leaderboardBoard) === null
+      || board === this.leaderboardBoard
+      || !getLegacyLeaderboardAvailableBoards().includes(board)
+    ) {
+      return;
+    }
+    this.leaderboardBoard = board;
+    this.leaderboardEntries = [];
+    this.leaderboardSelfRank = null;
+    this.resetLegacyOverlayScrollState();
+    void this.loadLeaderboard();
+  }
+
+  private resolveLegacyLeaderboardHeaderHost(): LeaderboardSheetHeaderHost {
+    return {
+      addGraphics: () => {
+        const graphics = this.add.graphics();
+        this.uiGraphics.push(graphics);
+        return graphics;
+      },
+      addText: (x, y, text, color, fontSize, originX, maxWidth, options = {}) => (
+        this.addLegacyLeaderboardText(x, y, text, color, fontSize, originX, maxWidth, options)
+      ),
+      textPadX: 8
+    };
+  }
+
+  private resolveLegacyLeaderboardHeaderColors(): Parameters<typeof paintLeaderboardModeHeader>[2] {
+    const rail = cyberArcadeMaterial.rail;
+    return {
+      caption: rail.muted,
+      dot: LEGACY_PRESENCE_CHIP_FILL,
+      eyebrow: rail.mint,
+      number: rail.white,
+      rule: LEGACY_CYBER_PANEL_STROKE_ALT,
+      ruleAlpha: LEGACY_LEADERBOARD_SHEET_SIZES.ruleAlpha,
+      word: rail.muted
+    };
   }
 
   private paintLegacyLeaderboardColumnHeader(
@@ -12972,7 +14156,7 @@ export class MenuScene extends Phaser.Scene {
         header.rect.width
       );
     }
-    this.overlayGraphics.lineStyle(1, LEGACY_CYBER_PANEL_STROKE_ALT, 0.4);
+    this.overlayGraphics.lineStyle(1, LEGACY_CYBER_PANEL_STROKE_ALT, LEGACY_LEADERBOARD_SHEET_SIZES.ruleAlpha);
     this.overlayGraphics.lineBetween(header.rect.left, header.ruleY, header.rect.left + header.rect.width, header.ruleY);
   }
 
@@ -13044,6 +14228,7 @@ export class MenuScene extends Phaser.Scene {
       });
       this.addLegacyLeaderboardText(rect.left + row.nameLeft, centerY, model.usernameText, nameColor, 15, 0, row.nameMaxWidth, {
         bold: model.emphasized || model.isOwn,
+        ellipsis: true,
         mask
       });
       this.addLegacyLeaderboardText(rect.left + row.levelRight, centerY, model.levelText, nameColor, 15, 1, row.levelMaxWidth, {
@@ -13068,7 +14253,7 @@ export class MenuScene extends Phaser.Scene {
     this.addLegacyLeaderboardText(rect.left + self.rankCenterX, centerY, model.rankText, material.rail.mint, 19, 0.5, 52, { bold: true });
     if (model.usernameText !== null) {
       // Username only, vertically centred in the pinned row. Renames live on the account screen.
-      this.addLegacyLeaderboardText(rect.left + self.nameLeft, centerY, model.usernameText, material.rail.white, 15, 0, self.nameMaxWidth, { bold: true });
+      this.addLegacyLeaderboardText(rect.left + self.nameLeft, centerY, model.usernameText, material.rail.white, 15, 0, self.nameMaxWidth, { bold: true, ellipsis: true });
     }
     this.addLegacyLeaderboardText(rect.left + self.levelRight, centerY, model.levelText, material.rail.mint, 19, 1, self.levelMaxWidth, { bold: true });
   }
@@ -13235,7 +14420,7 @@ export class MenuScene extends Phaser.Scene {
     }
     const bodyColor = state.phase === 'failed' || state.phase === 'blocked'
       ? '#ffb4c4'
-      : state.phase === 'done' ? '#72e0bf' : '#d9fff5';
+      : state.phase === 'done' ? '#72e0bf' : LEGACY_CONFIRM_CARD_BODY_COLOR;
     const body = this.addLegacySheetWrappedText(
       bodyCopy,
       panel.centerX,
@@ -13689,8 +14874,15 @@ export class MenuScene extends Phaser.Scene {
     });
   }
 
+  /**
+   * Toasts and the overlay message are painted every frame from the queue; only the auth banner is part of the built UI.
+   * An expiring toast must therefore NOT rebuild the UI under an open sheet: the rebuild destroys the sheet's objects
+   * mid-gesture (the Leaderboard counter test caught it: a toast queued before a dropdown, held by the menu freeze, expired
+   * just after the sheet opened). It only refreshes diagnostics there.
+   */
   private expireLegacyPlayerMessages(time: number): void {
     let expired = false;
+    let builtUiAffected = false;
     const nextQueue = expireLegacyPlayerMessageQueue(this.playerMessageQueue, time);
     if (nextQueue.length !== this.playerMessageQueue.length) {
       this.playerMessageQueue = nextQueue;
@@ -13708,10 +14900,15 @@ export class MenuScene extends Phaser.Scene {
     ) {
       this.clearLegacyAuthFeedbackMessage();
       expired = true;
+      builtUiAffected = true;
     }
 
     if (expired) {
-      this.markLegacyPlayerMessagesDirty();
+      if (this.overlay !== 'none' && !builtUiAffected) {
+        this.visualDiagnosticsLastPublishedAtMs = Number.NEGATIVE_INFINITY;
+      } else {
+        this.markLegacyPlayerMessagesDirty();
+      }
     }
   }
 
@@ -14062,6 +15259,7 @@ export class MenuScene extends Phaser.Scene {
     // still read from it) but is invisible -- the visible word is the tile
     // glyphs drawn onto `panel` below.
     let glyphLayout: LegacyGlyphWordLayout | null = null;
+    const playBorder = isLegacyPlayLabel(text);
     if (isPrimaryFrontDoorButton && isLegacyGlyphWordRenderable(text)) {
       label.setAlpha(0);
       const glyphColumns = resolveLegacyGlyphWordColumns(text);
@@ -14073,14 +15271,16 @@ export class MenuScene extends Phaser.Scene {
       // Desktop only: the 262 px button box fits just a 3 px cell, so the play label takes its cell from the viewport.
       const glyphCellSize = isLegacyPlayLabel(text) && this.layout.width >= LEGACY_MENU_PLAY_LABEL_PHONE_MAX_WIDTH_PX && isLegacyDesktopPointerDevice(this.readLegacyPlayLabelDeviceFacts())
         ? resolveLegacyDesktopPlayLabelCell({ fallbackCell: fittedGlyphCellSize, glyphColumns, viewportWidth: this.layout.width })
-        : fittedGlyphCellSize;
+        : isLegacyPlayLabel(text) && this.layout.width < LEGACY_MENU_PLAY_LABEL_PHONE_MAX_WIDTH_PX
+          ? resolvePhonePlayLabelCell(fittedGlyphCellSize)
+          : fittedGlyphCellSize;
       // Drawn in local coordinates around (0,0) with `panel` itself
       // positioned at (x, y) -- setScale on the graphics object then scales
       // around its own (x, y) origin correctly for the blink/grow-shrink
       // pulse, instead of scaling around the scene's (0,0) corner.
       panel.setPosition(x, y);
       glyphLayout = resolveLegacyGlyphWordLayout(text, 0, 0, glyphCellSize);
-      this.drawLegacyMenuFrontDoorGlyphButton(panel, glyphLayout, 0, false);
+      this.drawLegacyMenuFrontDoorGlyphButton(panel, glyphLayout, 0, false, null, playBorder);
       if (playLabelGlow) {
         const glowRect = resolveMenuPlayLabelGlowRect(x, y, glyphLayout.width);
         playLabelGlow.setPosition(glowRect.centerX, glowRect.centerY).setDisplaySize(glowRect.width, glowRect.height);
@@ -14106,9 +15306,17 @@ export class MenuScene extends Phaser.Scene {
 
     background.on('pointerover', () => setActive(true));
     background.on('pointerout', () => setActive(false));
-    background.on('pointerdown', onClick);
+    // The front-door primary action (TAP TO PLAY / Login) is off while a dropdown or sub menu is up (legacyFrontDoorStartGate.ts).
+    background.on('pointerdown', options.explicitHitZone === true
+      ? () => {
+        if (!this.isFrontDoorStartBlocked()) {
+          onClick();
+        }
+      }
+      : onClick);
 
-    return {
+    // Rebuild-frame snap fix: a button built mid-frame shows its current frame at once (legacyUiButtonFrame.ts).
+    return primeLegacyUiButtonFrame<UiButton>({
       background,
       bounds: createVisualRect(x - (width / 2), y - (height / 2), width, height),
       label,
@@ -14118,16 +15326,19 @@ export class MenuScene extends Phaser.Scene {
       updateFrame: glyphLayout
         ? (time: number) => {
           if (!playLabelGlow) {
-            this.drawLegacyMenuFrontDoorGlyphButton(panel, glyphLayout!, time, primaryButtonActive);
+            this.drawLegacyMenuFrontDoorGlyphButton(panel, glyphLayout!, time, primaryButtonActive, null, playBorder);
             return;
           }
           // MAZER-UI-094: breath (scale + glow) and light sweep; reduced motion = static (scale 1, no glow, no sweep).
           const attention = resolveMenuPlayLabelAttention(time, this.prefersLegacyReducedMotion());
           panel.setScale(attention.scale);
           const revealProgress = this.drawLegacyMenuFrontDoorGlyphButton(
-            panel, glyphLayout!, time, primaryButtonActive, attention.sweepCenter
+            panel, glyphLayout!, time, primaryButtonActive, attention.sweepCenter, playBorder
           );
-          playLabelGlow.setAlpha(attention.glowAlpha * revealProgress);
+          // Ghosts with the wordmark while the dropdown is open (same floor and driver), so it never sits behind the header chips.
+          const ghost = this.resolveLegacyMenuHeaderGhostAlpha();
+          panel.setAlpha(ghost);
+          playLabelGlow.setAlpha(attention.glowAlpha * revealProgress * ghost);
         }
         : undefined,
       destroy: () => {
@@ -14136,7 +15347,7 @@ export class MenuScene extends Phaser.Scene {
         background.destroy();
         label.destroy();
       }
-    };
+    }, this.time.now);
   }
 
   // MAZER-UI-095 / MAZER-UI-096: what BOTH Menu dropdowns share, so they look and behave alike: one controller class
@@ -14144,16 +15355,15 @@ export class MenuScene extends Phaser.Scene {
   // (menuRowIcons.ts). Each screen adds only its row list (legacyMenuRows.ts) and what its rows do.
   private resolveLegacyMenuDropdownSharedHost<TId extends LegacyMenuRowId>(): Omit<MenuDropdownHost<TId>, 'select'> {
     return {
-      blinkAlpha: (time, active) => clamp(
-        0.22 + (resolveMenuBlinkPhase(time, LEGACY_MENU_BLINK_PULSE_MS, this.prefersLegacyReducedMotion()) * 0.78) + (active ? 0.08 : 0),
-        0.14,
-        1
-      ),
+      ringPhase: (time) => resolveMenuToggleRingPhase(time, this.prefersLegacyReducedMotion(), LEGACY_MENU_BLINK_PULSE_MS),
+      toggleAlpha: (time, held) => this.resolveLegacyMenuToggleIdleAlpha(time, held),
       drawIcon: (graphics, id, centerX, centerY, size, alpha, lit) => {
         drawMenuRowVectorIcon(graphics, id, centerX, centerY, size, alpha, { soundEnabled: this.settings.soundEnabled }, lit);
       },
       fontFamily: LEGACY_UI_FONT_FAMILY,
-      now: () => this.time.now,
+      frameNow: () => this.time.now,
+      now: () => this.legacyUiNow(),
+      presenceDotColor: LEGACY_PRESENCE_CHIP_FILL,
       placeIcon: (image, id, centerX, centerY, size, alpha) => {
         const icon = this.resolveLegacyMenuRowIconTexture(id);
         this.applyLegacyHudIconFrame(image, icon?.metrics ?? MAZER_HUD_SETTINGS_ICON_METRICS, centerX, centerY, size, alpha);
@@ -14187,8 +15397,8 @@ export class MenuScene extends Phaser.Scene {
   }
 
   // L6 "Menu A: Dropdown panel" (owner pick 2026-11-19). The controller owns the toggle, panel, rows and scrim; the
-  // scene only supplies the shared host and what each row does. MAZER-UI-096: Guide and Sound are rows here too (out
-  // of Settings), the same as in a game; no pause, so the X just closes.
+  // scene only supplies the shared host and what each row does. MAZER-UI-096: the same panel as in a game. Guide and
+  // Sound are header icon buttons left of the toggle (2026-12-09), not rows; no pause, so the X just closes.
   private createLegacyMenuDropdown(): LegacyMenuDropdownController<LegacyMainMenuRowId> {
     let profileShown = true;
     return new LegacyMenuDropdownController<LegacyMainMenuRowId>({
@@ -14224,7 +15434,7 @@ export class MenuScene extends Phaser.Scene {
       },
       keepOpenOnSelect: (id) => shouldLegacyPlayMenuStayOpen(id, {
         movesMade: this.playCyclePath.length > 1,
-        nowMs: this.time.now,
+        nowMs: this.legacyUiNow(),
         quitState: this.quitConfirmState,
         resetState: this.playResetConfirmState
       }),
@@ -14248,6 +15458,15 @@ export class MenuScene extends Phaser.Scene {
           this.uiDirty = true;
         }
         return;
+      case 'help':
+        this.openLegacyHelp();
+        return;
+      case 'update':
+        mazerUpdateReady.applyUpdate();
+        return;
+      case 'mail': // MAIL HOOK
+        this.mailHook.open();
+        return;
       case 'sound':
         this.applyOverlayToggleFieldChange('soundEnabled');
         this.uiDirty = true;
@@ -14265,8 +15484,61 @@ export class MenuScene extends Phaser.Scene {
   }
 
   private isLegacyPlayMenuDropdownView(): boolean {
-    return this.mode === 'play' && this.overlay === 'pause' && this.playMenuView === 'menu' && !this.settingsGuideOpen
+    return this.mode === 'play' && this.overlay === 'pause' && this.playMenuView === 'menu' && !this.helpLauncher.isOpen()
+      && !this.settingsGuideOpen
       && !this.feedbackLauncher.isOpen();
+  }
+
+  // Help (MAZER-ONB-001 family): the sheet over whichever menu it came from. "All tips" is offered only while the
+  // first-time Guide hides tips; the shard answer only while shards can appear (the hazard layer is on).
+  private openLegacyHelp(): void {
+    // Learn which boards exist for the next open (fire and forget; the Streak/Coins answers show once they answer).
+    if (this.leaderboardBoardsLab) {
+      void probeLegacyLeaderboardBoards(this.authSnapshot);
+    }
+    const opened = this.helpLauncher.open({ gameMode: this.runGameModeId, level: this.progressionState.tracks.player.level }, {
+      allTipsLabel: isLegacyFirstTimeGuideAllTipsAvailable(this) ? LEGACY_FIRST_TIME_GUIDE_LABELS.allTips : null,
+      boards: this.leaderboardBoardsLab ? getLegacyLeaderboardAvailableBoards() : [],
+      includeShards: (this.resolveHazardOnboarding()?.guideKinds() ?? []).includes('shard'),
+      onAllTips: () => this.openLegacyGuideWithAllTips(),
+      // Design batch A part 2: from the main menu Help hangs from the shared sheet shell (header back arrow, no Close) and
+      // its back path reopens the Menu dropdown; from the pause Menu it keeps the centred sheet and its Close.
+      shell: this.mode === 'menu'
+        ? {
+          accent: themeIconColor(MENU_DROPDOWN_ACCENT),
+          onBack: () => this.reopenLegacyMenuDropdownAfterSheet(),
+          readHeaderControl: () => this.resolveLegacyLeaderboardHeaderControl(),
+          readSafeArea: () => readMazerViewportGeometry().safeArea,
+          readViewport: () => ({ height: this.layout.height, width: this.layout.width })
+        }
+        : undefined
+    });
+    if (opened) {
+      this.uiDirty = true;
+    }
+  }
+
+  // Help's "All tips" (moved from the Guide foot): the sheet is already gone; arm every tip, then open the Guide the way
+  // this screen's Guide row does (its Close comes back to the same menu).
+  private openLegacyGuideWithAllTips(): void {
+    armLegacyFirstTimeGuideAllTips(this);
+    if (this.mode === 'play') {
+      if (this.overlay !== 'pause') {
+        return;
+      }
+      this.settingsGuideOpen = true;
+      this.guideOpenedFromMenu = true;
+      this.resetLegacyOverlayScrollState();
+      this.uiDirty = true;
+      return;
+    }
+    this.dispatchUiBridgeCommand({ type: 'NAVIGATE', surface: 'settings' }, () => this.openOverlay('options'));
+    if (this.overlay === 'options') {
+      this.settingsGuideOpen = true;
+      this.guideOpenedFromMenu = true;
+      this.resetLegacyOverlayScrollState();
+      this.uiDirty = true;
+    }
   }
 
   // Rating prompt (Zac, 2026-11-25): on main-menu entry only, signed in, idle menu, from level 50; the decision and the
@@ -14288,22 +15560,63 @@ export class MenuScene extends Phaser.Scene {
     }
   }
 
+  // MAZER-A11Y-001: the colour-blind question, once per account, on an idle main menu (never over the rating popup).
+  private syncLegacyColourBlindPrompt(time: number): void {
+    const step = this.colourBlindPromptGate.poll({
+      authResolved: !this.authGateAwaitingResolution,
+      nowMs: time,
+      onMainMenu: this.mode === 'menu',
+      sandbox: this.levelPreviewLevel !== null,
+      signedIn: this.authSnapshot.status === 'authenticated',
+      surfaceIdle: this.isRatingPromptSurfaceIdle() && !this.feedbackLauncher.isOpen() && !this.colourBlindPromptOpen
+    });
+    if (step.action !== 'offer') {
+      return;
+    }
+    this.colourBlindPromptOpen = true;
+    void import('../ui/colourBlind/colourBlindPrompt').then(({ mountColourBlindPrompt }) => {
+      mountColourBlindPrompt({
+        onAnswer: (turnOn) => {
+          const storage = this.resolveBrowserLocalStorage();
+          raiseColourBlindAsked(storage, this.colourBlindAccountId);
+          this.colourBlindPromptOpen = false;
+          this.colourBlindPromptGate.closed();
+          if (turnOn && writeColourBlindPreference(storage, this.colourBlindAccountId, true)) {
+            this.colourBlindEnabled = true;
+            this.time.delayedCall(160, () => window.location.reload());
+          }
+          this.uiDirty = true;
+          notifyLegacyPreferenceChanged(this);
+        }
+      });
+    }, () => {
+      // The chunk failed to load: leave the flag down so a later visit asks again.
+      this.colourBlindPromptOpen = false;
+      this.colourBlindPromptGate.closed();
+    });
+  }
+
   // Idle main menu: not in a game, not the level preview sandbox, nothing on top (no overlay such as the mode-select
   // sheet, no open dropdown). Asked again right before the popup mounts, because its first load is asynchronous.
   private isRatingPromptSurfaceIdle(): boolean {
     return this.mode === 'menu'
       && this.levelPreviewLevel === null
       && this.overlay === 'none'
-      && !this.menuDropdown.isOpen();
+      && !this.menuDropdown.isOpen()
+      && !this.helpLauncher.isOpen();
   }
 
   private openLegacyFeedback(offer: Extract<LegacyRatingPromptStep, { action: 'offer' }>): void {
     const level = this.progressionState.tracks.player.level;
     const opened = this.feedbackLauncher.open({ gameMode: this.mode, level, source: 'menu' }, {
       canMount: () => this.isRatingPromptSurfaceIdle(),
-      onClosed: ({ shown }) => this.ratingPromptGate.markClosed({ highestLevel: offer.highestLevel, shown, userId: offer.userId }),
+      onClosed: ({ shown }) => {
+        this.ratingPromptGate.markClosed({ highestLevel: offer.highestLevel, shown, userId: offer.userId });
+        notifyLegacyPreferenceChanged(this);
+      },
       onSubmitResult: (result, auth) => {
         if (result.status === 'saved') this.ratingPromptGate.markSubmitted(auth.userId);
+        notifyLegacyPreferenceChanged(this);
       }
     });
     if (opened) {
@@ -14318,7 +15631,7 @@ export class MenuScene extends Phaser.Scene {
     if (!this.playMenu.isOpen()) {
       this.playMenu.open();
     }
-    const nowMs = this.time.now;
+    const nowMs = this.legacyUiNow();
     const buttons = this.playMenu.buildButtons({
       items: buildLegacyPlayMenuRows({
         quitArmed: isLegacyQuitConfirmArmed(this.quitConfirmState, nowMs),
@@ -14328,14 +15641,16 @@ export class MenuScene extends Phaser.Scene {
           resetPending: hasPendingLegacyResetRequest(this.pendingResetRequest),
           runCompleted: this.playCompletedAtMs !== null
         }),
+        helpAvailable: this.helpLauncher.isEnabled(),
+        shareRow: this.shareResult ? { available: this.shareResult.shareAvailable() } : null,
         soundEnabled: this.settings.soundEnabled
       }),
       panelWidth: LEGACY_PLAY_MENU_PANEL_WIDTH_PX,
+      quick: buildMenuQuickInput<LegacyPlayMenuRowId>({ soundEnabled: this.settings.soundEnabled }),
       safeArea: { left: safeArea.left, right: safeArea.right },
       toggle: {
         closedAction: LEGACY_PLAY_MENU_TOGGLE_ACTION,
-        openAction: LEGACY_PLAY_MENU_RESUME_ACTION,
-        openLabel: LEGACY_PLAY_MENU_RESUME_LABEL
+        openAction: LEGACY_PLAY_MENU_RESUME_ACTION
       },
       toggleFrame: this.resolveLegacyPlayMenuToggleFrame(pause),
       toggleHit: createVisualRect(pause.left, pause.top, pause.width, pause.height),
@@ -14357,6 +15672,9 @@ export class MenuScene extends Phaser.Scene {
         this.resetLegacyOverlayScrollState();
         this.uiDirty = true;
         return;
+      case 'help':
+        this.openLegacyHelp();
+        return;
       case 'sound':
         this.applyOverlayToggleFieldChange('soundEnabled');
         this.uiDirty = true;
@@ -14367,6 +15685,10 @@ export class MenuScene extends Phaser.Scene {
       case 'main-menu':
         this.pressLegacyQuitToMenu();
         return;
+      case 'share':
+        // The sheet opens over the pause screen, which stays open under it.
+        void this.shareResult?.open();
+        return;
     }
   }
 
@@ -14376,7 +15698,7 @@ export class MenuScene extends Phaser.Scene {
   private pressLegacyPlayResetLevel(): void {
     const press = pressLegacyQuitConfirm(this.playResetConfirmState, {
       movesMade: this.playCyclePath.length > 1,
-      nowMs: this.time.now
+      nowMs: this.legacyUiNow()
     });
     this.playResetConfirmState = press.state;
     this.uiDirty = true;
@@ -14398,12 +15720,23 @@ export class MenuScene extends Phaser.Scene {
     });
     // Visual glyph stays 32-40px; the touch target is grown to the 44px floor (legacyHitTarget.ts).
     const hit = resolveLegacyMinHitRect(frame, this.layout);
+    // MAZER-PWA-009: an update that lands while the panel is open waits for the next closed rebuild (no row shifts).
+    this.menuUpdateReadyShown = resolveMenuUpdateReadyShown({
+      panelShown: this.menuDropdown.isShown(),
+      previous: this.menuUpdateReadyShown,
+      ready: mazerUpdateReady.isReady()
+    });
     const items = buildLegacyMenuRows('main', {
+      helpAvailable: this.helpLauncher.isEnabled(),
+      mailRow: this.mailHook.row(), // MAIL HOOK
       profileAvailable: this.authSnapshot.status !== 'unavailable',
-      soundEnabled: this.settings.soundEnabled
+      soundEnabled: this.settings.soundEnabled,
+      updateReady: this.menuUpdateReadyShown
     });
     return this.menuDropdown.buildButtons({
       items,
+      quick: buildMenuQuickInput<LegacyMainMenuRowId>({ soundEnabled: this.settings.soundEnabled }),
+      toggle: { mailPulseStart: (timeMs) => this.mailHook.pulseStart(timeMs), mailSymbol: this.mailHook.symbol(), updateBadge: this.menuUpdateReadyShown }, // MAIL HOOK
       safeArea: this.layout.headerSafeInset,
       toggleFrame: frame,
       toggleHit: createVisualRect(hit.left, hit.top, hit.width, hit.height),
@@ -14458,14 +15791,39 @@ export class MenuScene extends Phaser.Scene {
     this.leaderboardErrorMessage = null;
     this.uiDirty = true;
 
-    const [pageResult, selfRankResult] = await Promise.all([
-      fetchLegacyLeaderboardPage(request.offset, request.limit, this.authSnapshot),
-      fetchLegacyLeaderboardSelfRank(this.authSnapshot)
-    ]);
+    // Which tabs exist is decided by the capability probe (legacyLeaderboardBoardsLive.ts): fire and forget, the tab strip
+    // appears when it answers. Until then (and when the SQL is not applied) the sheet is the old Level-only sheet.
+    if (this.leaderboardBoardsLab) {
+      void probeLegacyLeaderboardBoards(this.authSnapshot).then((changed) => {
+        if (changed) {
+          this.uiDirty = true;
+        }
+      });
+    }
+    const board = resolveLegacyLeaderboardActiveBoard(this.leaderboardBoardsLab, this.leaderboardBoard) ?? LEGACY_LEADERBOARD_FIRST_BOARD;
+    // Streak / Coins come from one RPC that returns the page and the caller's own row together.
+    const [pageResult, selfRankResult] = board === 'level'
+      ? await Promise.all([
+        fetchLegacyLeaderboardPage(request.offset, request.limit, this.authSnapshot),
+        fetchLegacyLeaderboardSelfRank(this.authSnapshot)
+      ])
+      : await fetchLegacyLeaderboardBoard(board, this.authSnapshot).then((result) => [result, result] as const);
     if (sequence !== this.leaderboardSequence) {
       // A newer request (or the overlay closing and reopening) has already
       // started -- this response is stale, discard it rather than letting it
       // clobber whatever the newer request already resolved.
+      return;
+    }
+
+    if ('functionAbsent' in pageResult && pageResult.functionAbsent === true && board !== LEGACY_LEADERBOARD_FIRST_BOARD) {
+      // The board's function vanished (the SQL was rolled back): its tab goes away and the sheet falls back to Level,
+      // never to an error screen.
+      markLegacyLeaderboardBoardAbsent(board);
+      this.leaderboardBoard = LEGACY_LEADERBOARD_FIRST_BOARD;
+      this.leaderboardEntries = [];
+      this.leaderboardSelfRank = null;
+      this.resetLegacyOverlayScrollState();
+      void this.loadLeaderboard();
       return;
     }
 
@@ -14565,6 +15923,8 @@ export class MenuScene extends Phaser.Scene {
     const previousOverlay = this.overlay;
     this.orientationFlipOriginLandscape = null;
     this.settingsGuideOpen = false;
+    resetGuideGlossarySelection();
+    this.accountDeletePhase = null;
     this.guideOpenedFromMenu = false;
     this.overlayGuideBounds = null;
     if (previousOverlay === 'confirm-progression-reset' && kind !== 'confirm-progression-reset') {
@@ -14574,7 +15934,7 @@ export class MenuScene extends Phaser.Scene {
     // MAZER-MOTION-002: snapshot the screen as it is (the canvas holds the last frame until the next render).
     if (kind !== previousOverlay) {
       this.beginUiTransition('overlay-open');
-      this.uiEntrance.begin(this.time.now, this.prefersLegacyReducedMotion());
+      this.uiEntrance.begin(this.legacyUiNow(), this.prefersLegacyReducedMotion());
     }
     this.playResetConfirmState = IDLE_LEGACY_PLAY_RESET_CONFIRM_STATE;
     if (kind === 'pause') {
@@ -14588,7 +15948,10 @@ export class MenuScene extends Phaser.Scene {
     if (kind === 'leaderboard') {
       // Fresh open: drop the previous standing so a stale You row never shows while loading.
       this.leaderboardSelfRank = null;
+      // Boards lab: every open starts on the first tab (Level), never the last one viewed (Zac 2026-12-19).
+      this.leaderboardBoard = LEGACY_LEADERBOARD_FIRST_BOARD;
       void this.loadLeaderboard();
+      this.ageGate.maybeAsk({ userId: this.levelPreviewLevel === null && isLegacyRemoteAccountProviderEligible(this.authSnapshot) ? this.authSnapshot.userId : null });
     }
     this.resetLegacyOverlayScrollState();
     this.activeInputField = null;
@@ -14626,6 +15989,8 @@ export class MenuScene extends Phaser.Scene {
     }
     this.orientationFlipOriginLandscape = null;
     this.settingsGuideOpen = false;
+    resetGuideGlossarySelection();
+    this.accountDeletePhase = null;
     this.guideOpenedFromMenu = false;
     this.overlayGuideBounds = null;
     if (this.overlay === 'confirm-progression-reset') {
@@ -14675,6 +16040,11 @@ export class MenuScene extends Phaser.Scene {
     if (result.nextPlayer !== null) {
       // MAZER-L10: a new attempt: every bleed gate goes dark and its path hides again.
       resetLegacyBleedGates(this.maze);
+      // H8: the shards go back too, the star locks again, and the shard notice and coach mark close.
+      this.shards?.restartAttempt();
+      this.coins?.restart();
+      this.levelStars?.restart();
+      this.shareResult?.restart();
       this.boardPathDirty = true;
       this.player = result.nextPlayer;
       this.syncLegacyPlayerVisualMotionTo(result.nextPlayer);
@@ -14785,12 +16155,13 @@ export class MenuScene extends Phaser.Scene {
 
   private applyOverlayToggleFieldChange(fieldId: LegacyOverlayToggleFieldId): void {
     const wasReducedMotion = this.prefersLegacyReducedMotion();
-    const result = applyLegacyOverlayToggleField(this.settings, fieldId);
+    const result = applyLegacyOverlayToggleField(this.settings, fieldId, this.legacyReducedMotionEnabled);
     this.settings = writeLegacyGameToggleSettings(this.resolveLegacyGameToggleStorage(), result.settings);
     this.syncLegacyRemoteSettings();
     this.settleLegacyReducedMotionChange(wasReducedMotion);
     if (fieldId === 'soundEnabled') {
       this.playLegacySoundEffect('toggleOn');
+      this.pushLegacyPlayerMessage(resolveLegacySoundToggleMessage(this.settings.soundEnabled));
     }
     if (fieldId === 'controlMode') {
       this.resetLegacyPlayInputBuffer();
@@ -14822,7 +16193,10 @@ export class MenuScene extends Phaser.Scene {
       LEGACY_DEFAULTS
     );
     const scopedStorage = this.resolveLegacyGameToggleStorage();
+    const wasReducedMotion = this.prefersLegacyReducedMotion();
     this.settings = readLegacyGameToggleSettings(scopedStorage, LEGACY_DEFAULTS);
+    // An account switch can change Reduce Motion: every settings replacement settles it (and republishes the DOM value).
+    this.settleLegacyReducedMotionChange(wasReducedMotion);
     // Removed settings (Board Zoom; Trail Fade, Trail Shine, Animated Background): drop the keys an older build stored.
     scrubRetiredGameToggleKeysFromStorage(scopedStorage);
     this.optionFieldDrafts = createLegacyOptionFieldDrafts(this.settings);
@@ -15046,7 +16420,9 @@ export class MenuScene extends Phaser.Scene {
       this.publishLegacyRemoteSyncResult(result.remoteSyncResult);
     }
     if (result.settings) {
+      const wasReducedMotion = this.prefersLegacyReducedMotion();
       this.settings = result.settings;
+      this.settleLegacyReducedMotionChange(wasReducedMotion);
       this.optionFieldDrafts = createLegacyOptionFieldDrafts(result.settings);
       this.backdropDirty = true;
       this.boardPathDirty = true;
@@ -15075,16 +16451,35 @@ export class MenuScene extends Phaser.Scene {
     );
   }
 
-  // L4 (legacyMenuDemoSession.ts): signed in, the demo follows the player's level for this
-  // session only and is never written; signed out keeps today's seeded, persisted demo.
+  // L4 (legacyMenuDemoSession.ts): the demo follows the last-played mode's level (today Endless, the player's)
+  // for this session only and is never written, signed in or not (2026-12-01); Level Preview seeds its sandbox.
   private applyLegacyMenuDemoSessionTo(state: LegacyProgressionState): LegacyProgressionState {
     const resolved = applyLegacyMenuDemoSession(
       state,
       this.menuDemoSession,
-      resolveLegacyMenuDemoSessionUserId(this.authSnapshot, { levelPreview: this.levelPreviewLevel !== null })
+      resolveLegacyMenuDemoSessionUserId(this.authSnapshot, { levelPreview: this.levelPreviewLevel !== null }),
+      readLegacyLastPlayedGameMode(this.resolveLegacyLastPlayedGameModeStorage())
     );
     this.menuDemoSession = resolved.session;
     return resolved.state;
+  }
+
+  // The last-played mode (legacyMenuModeFollow.ts), per account scope like the other per-player keys.
+  private resolveLegacyLastPlayedGameModeStorage(): Pick<Storage, 'getItem' | 'setItem'> | undefined {
+    return createLegacyAuthScopedStorage(
+      this.resolveBrowserLocalStorage(),
+      LEGACY_LAST_PLAYED_GAME_MODE_STORAGE_KEY,
+      this.authSnapshot
+    );
+  }
+
+  // A run starts: record its mode as the last played, so the menu follows it next time. Level Preview never writes.
+  private recordLegacyLastPlayedGameMode(): void {
+    if (this.levelPreviewLevel !== null) {
+      return;
+    }
+    writeLegacyLastPlayedGameMode(this.resolveLegacyLastPlayedGameModeStorage(), this.runGameModeId);
+    notifyLegacyPreferenceChanged(this);
   }
 
   private applyBootstrappedLegacyAccountState(): void {
@@ -15105,7 +16500,9 @@ export class MenuScene extends Phaser.Scene {
       ));
     }
     if (bootstrapped.settings) {
+      const wasReducedMotion = this.prefersLegacyReducedMotion();
       this.settings = bootstrapped.settings;
+      this.settleLegacyReducedMotionChange(wasReducedMotion);
       this.optionFieldDrafts = createLegacyOptionFieldDrafts(bootstrapped.settings);
     }
     this.latestRemoteSyncResult = bootstrapped.remoteSyncResult;
@@ -15229,23 +16626,44 @@ export class MenuScene extends Phaser.Scene {
     if (mode === 'menu') {
       return resolveLegacyMenuDemoMazeGenerationProfileForProgression(track, { fraction, sizeRule });
     }
-    const profile = resolveLegacyMazeGenerationProfileForProgression(track, { fraction, sizeRule });
+    // Level 1 redo, option C (`?level1=bend` or the build default, legacyLevelOneShape.ts): a no-op for every other level.
+    const profile = applyLegacyLevelOneShape(
+      resolveLegacyMazeGenerationProfileForProgression(track, { fraction, sizeRule }),
+      typeof window === 'undefined' ? '' : window.location.search
+    );
     // MAZER-UI-101 full height: grow the played grid until it fills the screen height (legacyBoardFullHeight.ts).
     const geometry = readMazerViewportGeometry();
     const playScale = this.resolveLegacyProgressionScaleForMode(mode);
+    const viewport = {
+      width: geometry.fullBleed.width,
+      height: geometry.fullBleed.height,
+      safeArea: geometry.safeArea,
+      browserMobileParity: this.resolveLegacyBrowserMobileParity(geometry.fullBleed.width, geometry.fullBleed.height)
+    };
+    const aspectRatio = this.resolveLegacyBoardAspectRatioForMode(mode, playScale);
     const gridGrowth = resolveLegacyFullHeightGrowth({
-      viewport: {
-        width: geometry.fullBleed.width,
-        height: geometry.fullBleed.height,
-        safeArea: geometry.safeArea,
-        browserMobileParity: this.resolveLegacyBrowserMobileParity(geometry.fullBleed.width, geometry.fullBleed.height)
-      },
+      viewport,
       scale: playScale,
-      aspectRatio: this.resolveLegacyBoardAspectRatioForMode(mode, playScale),
+      aspectRatio,
       minGridAxis: profile.minGridAxis,
       boardScaleSetting: this.settings.scale
     });
-    return gridGrowth.rows > 0 || gridGrowth.cols > 0 ? { ...profile, gridGrowth } : profile;
+    const grown = gridGrowth.rows > 0 || gridGrowth.cols > 0 ? { ...profile, gridGrowth } : profile;
+    // HUD keep-out: the cells the Menu icon and the key counter cover on THIS screen, for the grid this profile builds, so
+    // the start, the end star and the keys stay out from under them (legacyHudKeepOut.ts). Re-resolved per request, so a
+    // resized window or a new level (key count) gets its own footprint.
+    const level = parseLegacyHazardLevel(track.level);
+    const hudKeepOut = resolveLegacyPlayHudKeepOut({
+      viewport,
+      scale: playScale,
+      boardScaleSetting: this.settings.scale,
+      gridSize: resolveLegacyBuildGridSize(mode, playScale, grown, aspectRatio),
+      keyCount: this.shards !== null && this.hazardGates !== null
+        ? resolveLegacyGatedKeyCount(level, this.resolveLegacyHazardExposureStage(mode, level))
+        : 0,
+      level
+    });
+    return hudKeepOut === undefined ? grown : { ...grown, hudKeepOut };
   }
 
   private resolveLegacyTargetComplexityForMode(mode: RuntimeMode): number {
@@ -15314,16 +16732,19 @@ export class MenuScene extends Phaser.Scene {
       }
     );
     const latestReceipt = this.mazeCycleTelemetryHistory.receipts[0] ?? null;
-    // L4: a signed-in session demo climbs in memory only: no storage write, no account write.
+    // L4: a session demo (signed in or the device guest) climbs in memory only: no progression write, no account
+    // write, and (2026-12-01) no clearing of the player's pinned attempt seed, which belongs to play.
     const menuDemoSession = surface === 'menu-demo' && isLegacyMenuDemoSessionActive(this.menuDemoSession)
       ? this.menuDemoSession
       : null;
     if (latestReceipt && menuDemoSession) {
       this.progressionState = recordLegacyProgressionCycle(undefined, this.progressionState, latestReceipt, this.maze);
-      clearScopedLegacyAttemptSeed(this.resolveBrowserLocalStorage(), this.authSnapshot);
       this.menuDemoSession = advanceLegacyMenuDemoSession(menuDemoSession, this.progressionState);
       this.boardDynamicDirty = true;
-      this.uiDirty = true;
+      // A demo climb behind an open sheet must not rebuild the UI: the rebuild destroys the sheet's objects mid-gesture.
+      if (this.overlay === 'none') {
+        this.uiDirty = true;
+      }
       this.visualDiagnosticsLastPublishedAtMs = Number.NEGATIVE_INFINITY;
     } else if (latestReceipt) {
       const previousProgressionState = this.progressionState;
@@ -15375,7 +16796,13 @@ export class MenuScene extends Phaser.Scene {
           this.publishLegacyRemoteSyncException('progression', error);
         });
       this.boardDynamicDirty = true;
-      this.uiDirty = true;
+      if (surface === 'menu-demo') {
+        if (this.overlay === 'none') {
+          this.uiDirty = true;
+        }
+      } else {
+        this.uiDirty = true;
+      }
       this.visualDiagnosticsLastPublishedAtMs = Number.NEGATIVE_INFINITY;
     }
 
@@ -15508,9 +16935,14 @@ export class MenuScene extends Phaser.Scene {
     if (this.authGateLocked && this.overlay === 'auth') {
       return;
     }
+    // The Delete account confirm card sits on top of the menu Settings sheet: back returns to Settings first.
+    if (this.accountDeletePhase !== null && this.overlay === 'options') {
+      this.stepLegacyAccountDelete('cancel');
+      return;
+    }
     // The Guide sits on top of its Settings sheet: back returns to Settings first.
     if (this.settingsGuideOpen && (this.overlay === 'options' || this.overlay === 'pause')) {
-      this.closeLegacyGuideSheet();
+      this.backFromLegacyGuideSheet();
       return;
     }
     // In a paused run, back (Esc, scrim, browser back) resumes from the dropdown AND from the Settings sheet, like the
@@ -15582,14 +17014,17 @@ export class MenuScene extends Phaser.Scene {
     // The cover is the shared app loader: it fades in (never pops), holds, and fades out over the live scene. While the
     // HTML boot splash is still up the cover starts opaque so the splash fades out over an identical frame.
     // MAZER-PERF-009: the cover also stays up while the direct-to-play start waits for its worker-built maze.
+    const loaderWaiting = this.authGateAwaitingResolution || this.bootPlayMazeHold.waiting;
     const loaderAlpha = this.appLoader?.sync(
-      this.authGateAwaitingResolution || this.bootPlayMazeHold.waiting,
+      loaderWaiting,
       time,
       this.prefersLegacyReducedMotion(),
       this.layout.width,
       this.layout.height,
       isMazerBootSplashPresent()
     ) ?? 0;
+    const coverInUse = loaderWaiting || loaderAlpha > 0;
+    const splashLabel = coverInUse && isMazerBootSplashPresent() ? readMazerBootSplashMessage() : null;
     if (!this.authGateAwaitingResolution) {
       if (this.authGateLoadingBlocker !== null) {
         this.authGateLoadingBlocker.destroy();
@@ -15599,7 +17034,11 @@ export class MenuScene extends Phaser.Scene {
         // MAZER-PERF-009: held for the worker-built maze, auth is already resolved: neutral label, centred under the icon.
         const holdLayout = this.appLoader?.currentLayout;
         this.authGateLoadingText
-          .setText(resolveLegacyAuthLoadingCopy({ awaitingResolution: false, callbackInProgress: false, hasSession: false }))
+          .setText(resolveLatchedLoaderLabel(this.loaderLabelLatch, {
+            coverInUse,
+            splashLabel,
+            freshLabel: resolveLegacyAuthLoadingCopy({ awaitingResolution: false, callbackInProgress: false, hasSession: false })
+          }))
           .setPosition(
             Math.round(holdLayout?.centreX ?? this.layout.width / 2),
             Math.round(holdLayout?.labelCentreY ?? this.layout.height / 2)
@@ -15621,10 +17060,14 @@ export class MenuScene extends Phaser.Scene {
       this.authGateLoadingBlocker.setSize(width, height);
     }
 
-    this.authGateLoadingText.setText(resolveLegacyAuthLoadingCopy({
-      awaitingResolution: this.authGateAwaitingResolution,
-      callbackInProgress: false,
-      hasSession: this.authGateHasSessionEvidence
+    this.authGateLoadingText.setText(resolveLatchedLoaderLabel(this.loaderLabelLatch, {
+      coverInUse,
+      splashLabel,
+      freshLabel: resolveLegacyAuthLoadingCopy({
+        awaitingResolution: this.authGateAwaitingResolution,
+        callbackInProgress: false,
+        hasSession: this.authGateHasSessionEvidence
+      })
     }));
     const loaderLayout = this.appLoader?.currentLayout;
     this.authGateLoadingText.setPosition(
@@ -15932,8 +17375,13 @@ export class MenuScene extends Phaser.Scene {
     const diagnostics: MenuSceneVisualDiagnostics = {
       accessibility: {
         reducedMotion: this.prefersLegacyReducedMotion(),
-        reducedMotionSource: resolveReducedMotionSource(this.legacyReducedMotionEnabled, this.settings.toggleReducedMotion),
-        reducedMotionSettingOn: this.settings.toggleReducedMotion
+        reducedMotionSource: resolveReducedMotionSource(
+          this.legacyReducedMotionEnabled,
+          this.settings.toggleReducedMotion,
+          this.settings.reducedMotionOff
+        ),
+        reducedMotionSettingOn: this.settings.toggleReducedMotion,
+        reducedMotionSettingOff: this.settings.reducedMotionOff
       },
       materialSystem: {
         ...materialSystem,

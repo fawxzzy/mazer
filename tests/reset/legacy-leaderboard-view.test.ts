@@ -1,6 +1,11 @@
 import { describe, expect, test } from 'vitest';
 import type { LegacyLeaderboardEntry, LegacyLeaderboardSelfRank } from '../../src/legacy-runtime/legacyLeaderboard';
 import {
+  LEGACY_MIN_AGE_RULE,
+  LEGACY_NOT_PUBLIC_LINE,
+  LEGACY_PUBLIC_NAME_LINE
+} from '../../src/legacy-runtime/legacyMinAgeCopy';
+import {
   LEGACY_LEADERBOARD_COPY,
   LEGACY_LEADERBOARD_SKELETON_ROWS,
   LEGACY_LEADERBOARD_TOP_N,
@@ -141,8 +146,11 @@ describe('leaderboard view-model: the pinned You row', () => {
 
   test('MAZER-ACCT-047: the You row carries a plain pointer to Profile and no edit action', () => {
     const ranked = buildLegacyLeaderboardViewModel(state({ entries: entries(50), selfRank: self('57', '68') }));
-    expect(ranked.selfNameHint).toBe('To change your name, open the menu and tap Profile.');
-    expect(ranked.selfNameHint!.length).toBeLessThanOrEqual(90);
+    // Min-age lane 2026-12-20: the hint is the one public line, the same sentence as the Help row and the sign-up. Kept no
+    // longer than 51 chars so it stays one line under the You row at 320 px.
+    expect(ranked.selfNameHint).toBe(LEGACY_PUBLIC_NAME_LINE);
+    expect(ranked.selfNameHint).toBe('Only your username and level are public.');
+    expect(ranked.selfNameHint!.length).toBeLessThanOrEqual(51);
     expect(JSON.stringify(ranked)).not.toMatch(/edit-username|Edit name/);
     // No You row (signed out, gate, empty, loading) means no hint.
     for (const s of [
@@ -219,7 +227,7 @@ describe('leaderboard view-model: designed states (no raw error text)', () => {
     expect(buildLegacyLeaderboardViewModel(state({ usernameGate: 'unavailable' })).state)
       .toMatchObject({ action: { id: 'retry-username' }, kind: 'profile-unavailable' });
     expect(buildLegacyLeaderboardViewModel(state({ usernameGate: 'needs-username' })).state)
-      .toMatchObject({ action: null, text: 'Choose it on the account site: open the menu and tap Profile.', kind: 'needs-username' });
+      .toMatchObject({ action: null, text: `${LEGACY_PUBLIC_NAME_LINE} ${LEGACY_NOT_PUBLIC_LINE} ${LEGACY_MIN_AGE_RULE} Choose it on the account site: open the menu and tap Profile.`, kind: 'needs-username' });
     expect(buildLegacyLeaderboardViewModel(state({ usernameGate: 'needs-username' })).phase).toBe('gate');
   });
 

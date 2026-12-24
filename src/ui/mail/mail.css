@@ -1,0 +1,388 @@
+/*
+ * Mail sheet (MAZER-MSG-003). Same recipe as Help: shared tokens and the kit primitives only (src/ui/dom/primitives.css),
+ * the rating popup's scrim (.mazer-feedback-scrim). Since 2026-12-20 (Zac: "match the other dropdown menus") the card is
+ * the shared leaderboard / Settings / Guide / Help sheet: a hairline mint card with the centred sheet title, no neon glow
+ * and no kicker line (--mazer-neon-accent is the brand mint; the cards keep hairline edges only), hung from the header
+ * row with a back arrow on the main menu (the --shell rules below). Font sizes are on the type scale. Never red: a
+ * problem is the kit's calm in-flow banner. Reduced motion removes every transition.
+ */
+.mazer-mail,
+.mazer-mail * {
+  box-sizing: border-box;
+}
+
+.mazer-mail:focus {
+  outline: none;
+}
+
+.mazer-mail[hidden],
+.mazer-mail [hidden] {
+  display: none !important;
+}
+
+.mazer-mail {
+  --mazer-neon-accent: var(--mazer-token-color-brand-mint);
+  --mazer-control-notch-background: var(--mazer-token-color-bg-canvas);
+  background: var(--mazer-token-color-bg-canvas);
+  border: var(--mazer-token-stroke-hairline, 1px) solid color-mix(in srgb, var(--mazer-neon-accent) 32%, transparent);
+  border-radius: var(--mazer-token-radius-sheet, 16px);
+  color: var(--mazer-token-color-text-primary);
+  display: flex;
+  flex-direction: column;
+  font-family: var(--mazer-token-font-ui, "Space Grotesk", ui-sans-serif, system-ui, sans-serif);
+  gap: var(--mazer-token-spacing-16, 16px);
+  max-height: 100%;
+  max-width: 380px;
+  padding: var(--mazer-token-spacing-20, 20px);
+  width: 100%;
+}
+
+/*
+ * Shared sheet shell (main menu): the card hangs from the header row like Settings, the Guide and Help (legacySheetShell.ts
+ * hands the frame in as --mazer-sheet-* variables, css px of the game's layout) and the back arrow sits where the header
+ * Menu button was. The scrim stays a full-screen dim; only the card and the arrow are placed.
+ */
+.mazer-mail-scrim--shell {
+  /* Opaque, like the canvas sheets: the wordmark and the Mail envelope must not show beside the back arrow. */
+  background: var(--mazer-token-color-overlay-scrim);
+  align-items: flex-start;
+  justify-content: flex-start;
+  padding: 0;
+}
+
+.mazer-mail-scrim--shell .mazer-mail {
+  left: var(--mazer-sheet-left, 16px);
+  max-height: var(--mazer-sheet-max-height, 100%);
+  max-width: none;
+  position: absolute;
+  top: var(--mazer-sheet-top, 72px);
+  width: var(--mazer-sheet-width, calc(100% - 32px));
+}
+
+.mazer-mail-scrim--shell .mazer-mail:has(.mazer-mail__tabs) {
+  height: min(var(--mazer-sheet-max-height, 100%), 520px);
+}
+
+.mazer-mail__sheet-back {
+  -webkit-tap-highlight-color: transparent;
+  appearance: none;
+  background: transparent;
+  border: 0;
+  cursor: pointer;
+  display: block;
+  height: var(--mazer-sheet-exit-size, 44px);
+  left: var(--mazer-sheet-exit-left, 0);
+  margin: 0;
+  padding: 0;
+  position: fixed;
+  top: var(--mazer-sheet-exit-top, 0);
+  width: var(--mazer-sheet-exit-size, 44px);
+  z-index: 1;
+}
+
+.mazer-mail__sheet-back:focus-visible {
+  outline: 2px solid var(--mazer-token-color-text-primary);
+  outline-offset: 2px;
+}
+
+.mazer-mail__sheet-back svg {
+  display: block;
+  overflow: visible;
+}
+
+/* With the Updates / Help tabs drawn, both lists share one sheet height so the head does not jump between them. */
+.mazer-mail:has(.mazer-mail__tabs) {
+  height: min(100%, 520px);
+}
+
+.mazer-mail > * {
+  flex: none;
+  min-width: 0;
+}
+
+/* The title look is the shared .mazer-sheet-title (primitives.css): centred, brand mint, like Settings and the Guide. */
+.mazer-mail__head {
+  display: grid;
+  justify-items: center;
+}
+
+.mazer-mail__heading {
+  display: grid;
+  gap: var(--mazer-token-spacing-4, 4px);
+  min-width: 0;
+}
+
+.mazer-mail__title {
+  margin: 0;
+  min-width: 0;
+  text-align: center;
+}
+
+/* Close sits in a foot, and only off the shell (the header back arrow is the exit on the main menu). */
+.mazer-mail__foot {
+  display: flex;
+  justify-content: center;
+}
+
+.mazer-mail__close {
+  flex: none;
+}
+
+/* The body scrolls on a short screen; the head, the actions and the notice stay put. */
+.mazer-mail > .mazer-mail__body {
+  align-content: start;
+  display: grid;
+  flex: 1 1 auto;
+  gap: var(--mazer-token-spacing-12, 12px);
+  margin: -3px;
+  min-height: 0;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  -webkit-overflow-scrolling: touch;
+  padding: 3px;
+}
+
+.mazer-mail__body > * {
+  min-width: 0;
+}
+
+.mazer-mail__footer {
+  display: grid;
+  gap: var(--mazer-token-spacing-8, 8px);
+  position: relative;
+}
+
+.mazer-mail__footer[hidden] {
+  display: none;
+}
+
+/* A faint edge above the fixed action row while more content is below the fold. */
+.mazer-mail__footer::before {
+  background: linear-gradient(to bottom, transparent, var(--mazer-token-color-bg-canvas));
+  content: "";
+  height: 18px;
+  left: 0;
+  opacity: 0;
+  pointer-events: none;
+  position: absolute;
+  right: 0;
+  top: -22px;
+  transition: opacity 160ms ease;
+}
+
+.mazer-mail[data-more="1"] .mazer-mail__footer::before {
+  opacity: 1;
+}
+
+.mazer-mail__notice-slot {
+  display: grid;
+}
+
+.mazer-mail__notice-slot:empty {
+  display: none;
+}
+
+.mazer-mail__list {
+  display: grid;
+  gap: var(--mazer-token-spacing-8, 8px);
+}
+
+.mazer-mail__empty,
+.mazer-mail__confirm-text,
+.mazer-mail__preview {
+  color: var(--mazer-token-color-text-muted);
+  font: 400 0.875rem/1.36 var(--mazer-token-font-ui);
+  margin: 0;
+}
+
+/* ---- inbox cards: the two-line hairline card + dotted ring round an unread dot. */
+.mazer-mail__item {
+  appearance: none;
+  background: var(--mazer-token-color-bg-canvas);
+  border: 0;
+  border-radius: 12px;
+  box-shadow: 0 0 0 1px color-mix(in srgb, var(--mazer-neon-accent) 32%, transparent);
+  color: inherit;
+  cursor: pointer;
+  display: grid;
+  font: inherit;
+  gap: 2px 10px;
+  grid-template-columns: 22px minmax(0, 1fr);
+  min-height: var(--mazer-token-touch-target-min, 44px);
+  padding: 10px 12px;
+  position: relative;
+  text-align: left;
+  width: 100%;
+}
+
+.mazer-mail__item[data-unread="true"] {
+  box-shadow: 0 0 0 1.5px color-mix(in srgb, var(--mazer-neon-accent) 70%, transparent);
+}
+
+.mazer-mail__item:focus-visible {
+  outline: var(--mazer-token-stroke-focus, 3px) solid var(--mazer-token-color-semantic-info);
+  outline-offset: 2px;
+}
+
+.mazer-mail__mark {
+  border: 2px dotted color-mix(in srgb, var(--mazer-neon-accent) 55%, transparent);
+  border-radius: 50%;
+  grid-column: 1;
+  grid-row: 1 / span 3;
+  height: 22px;
+  place-self: center;
+  position: relative;
+  width: 22px;
+}
+
+.mazer-mail__item[data-unread="true"] .mazer-mail__mark {
+  border-color: var(--mazer-neon-accent);
+}
+
+.mazer-mail__item[data-unread="true"] .mazer-mail__mark::after {
+  background: var(--mazer-neon-accent);
+  border-radius: 50%;
+  content: "";
+  height: 8px;
+  left: 5px;
+  position: absolute;
+  top: 5px;
+  width: 8px;
+}
+
+.mazer-mail__item-top {
+  align-items: center;
+  display: flex;
+  gap: 8px;
+  grid-column: 2;
+  grid-row: 1;
+}
+
+.mazer-mail__chip,
+.mazer-mail__news-kicker {
+  color: var(--mazer-neon-accent);
+  font: 600 0.75rem/1 "Oxanium", var(--mazer-token-font-ui);
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+}
+
+.mazer-mail__day {
+  color: var(--mazer-token-color-text-muted);
+  font: 400 0.75rem/1 var(--mazer-token-font-ui);
+}
+
+.mazer-mail__new {
+  background: var(--mazer-neon-accent);
+  border-radius: 999px;
+  color: var(--mazer-token-color-bg-canvas);
+  font: 700 0.75rem/1 var(--mazer-token-font-ui);
+  padding: 3px 7px;
+}
+
+.mazer-mail__item-heading {
+  color: var(--mazer-token-color-text-primary);
+  font: 700 1rem/1.15 "Oxanium", var(--mazer-token-font-ui);
+  grid-column: 2;
+  grid-row: 2;
+  letter-spacing: 0.04em;
+  overflow-wrap: anywhere;
+}
+
+.mazer-mail__item[data-unread="false"] .mazer-mail__item-heading {
+  color: var(--mazer-token-color-text-muted);
+}
+
+.mazer-mail__preview {
+  display: -webkit-box;
+  grid-column: 2;
+  grid-row: 3;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  line-clamp: 2;
+  overflow: hidden;
+}
+
+/* ---- the "What's new" card (a hairline card, like the Help answers) */
+.mazer-mail__news {
+  background: var(--mazer-token-color-bg-canvas);
+  border-radius: 12px;
+  box-shadow: 0 0 0 1.5px color-mix(in srgb, var(--mazer-neon-accent) 70%, transparent);
+  display: grid;
+  gap: var(--mazer-token-spacing-8, 8px);
+  padding: var(--mazer-token-spacing-16, 16px);
+}
+
+.mazer-mail__news-title {
+  font: 700 1.25rem/1.1 "Oxanium", var(--mazer-token-font-ui);
+  letter-spacing: 0.04em;
+  margin: 0;
+}
+
+.mazer-mail__news-lines {
+  display: grid;
+  gap: var(--mazer-token-spacing-8, 8px);
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+
+.mazer-mail__news-line {
+  color: var(--mazer-token-color-text-primary);
+  font: 400 0.875rem/1.36 var(--mazer-token-font-ui);
+  padding-left: 18px;
+  position: relative;
+}
+
+.mazer-mail__news-line::before {
+  background: var(--mazer-neon-accent);
+  clip-path: polygon(50% 0, 62% 38%, 100% 50%, 62% 62%, 50% 100%, 38% 62%, 0 50%, 38% 38%);
+  content: "";
+  height: 10px;
+  left: 1px;
+  position: absolute;
+  top: 0.32em;
+  width: 10px;
+}
+
+/* ---- actions and the in-flow clear-all confirm (calm, never red) */
+.mazer-mail__actions {
+  display: grid;
+  gap: var(--mazer-token-spacing-8, 8px);
+}
+
+.mazer-mail__actions--row {
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+}
+
+.mazer-mail__confirm {
+  background: color-mix(in srgb, var(--mazer-neon-accent) 8%, var(--mazer-token-color-bg-canvas));
+  border-radius: 12px;
+  box-shadow: 0 0 0 1px color-mix(in srgb, var(--mazer-neon-accent) 55%, transparent);
+  display: grid;
+  gap: var(--mazer-token-spacing-8, 8px);
+  padding: var(--mazer-token-spacing-12, 12px);
+}
+
+.mazer-mail__tabs {
+  border: 0;
+  margin: 0;
+  min-inline-size: 0;
+  padding: 0;
+}
+
+.mazer-mail__banner {
+  margin: 0;
+}
+
+/* Short frames: inbox rows keep one preview line so more of them fit whole. */
+@media (max-height: 560px) {
+  .mazer-mail .mazer-mail__preview {
+    -webkit-line-clamp: 1;
+    line-clamp: 1;
+  }
+}
+
+/* Reduced motion: the one effective value on the root (device + Settings > Reduce Motion; src/render/reducedMotionDom.ts). */
+:root[data-mazer-motion='reduced'] .mazer-mail__footer::before {
+  transition: none;
+}

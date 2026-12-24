@@ -85,6 +85,8 @@ export const createFeedbackPopup = (
   root.setAttribute('role', 'dialog');
   root.setAttribute('aria-modal', 'true');
   root.setAttribute('aria-labelledby', `${prefix}-title`);
+  // Focusable by script only (the mount focuses it on open; dispatch refocuses it once a send is saved).
+  root.tabIndex = -1;
 
   const title = el(doc, 'h2', 'mazer-feedback__title mazer-sheet-title', FEEDBACK_COPY.title);
   title.id = `${prefix}-title`;
@@ -218,8 +220,19 @@ export const createFeedbackPopup = (
   };
 
   function dispatch(event: FeedbackEvent): void {
+    const before = draft.phase;
     draft = reduceFeedbackDraft(draft, event);
     render();
+    // Same class as MAZER-FB-003 in the Help sheet: a saved answer hides the actions row, and Submit held focus, so the
+    // browser would park focus on <body> and Escape / Tab (they live on the scrim) would stop working until the auto
+    // close. The card itself takes focus; the success banner (role status) carries the words.
+    if (before !== 'sent' && draft.phase === 'sent') {
+      try {
+        root.focus({ preventScroll: true });
+      } catch {
+        // A card already removed has nothing to focus.
+      }
+    }
   }
 
   if (layout === 'sheet' && draft.comment.length === 0) {

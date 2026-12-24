@@ -1,0 +1,11 @@
+{
+  "id": "2026-12-24-c",
+  "releasedOn": "2026-12-24",
+  "headline": "Streak and Coins on the Leaderboard",
+  "lines": [
+    "The Leaderboard now has Level, Streak and Coins tabs, each showing once it is ready.",
+    "Streak ranks your best-ever streak, in days. Coins ranks every coin you have earned.",
+    "Spending coins never lowers your Coins rank."
+  ],
+  "notable": false
+}

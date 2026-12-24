@@ -466,6 +466,8 @@ export interface BoardTileLayerFrame {
   goal?: BoardCell;
   /** MAZER-VIS-063: bleed gate tiles (darker floor; idle corner brackets baked in until the gate is lit). */
   gates?: readonly BoardTileGate[];
+  /** Tiles redesign 2026-12-12: the player level the board is for (the keyline tone follows its difficulty band). */
+  level?: number;
   /** Layout-px position of board cell (0,0)'s top-left corner. */
   boardLeft: number;
   boardTop: number;
@@ -576,7 +578,8 @@ export class BoardTileLayer {
       docks: frame.docks,
       start: frame.start,
       goal: frame.goal,
-      gates: frame.gates
+      gates: frame.gates,
+      level: frame.level
     };
     const t0 = performance.now();
     const { result, rebuilt } = this.cache.bake(input, createDocumentSurface);
@@ -662,6 +665,11 @@ export class BoardTileLayer {
     }
     fill(this.softCellExtent);
     return this.softCellExtent;
+  }
+
+  /** CSS-px tile size of the current bake (null before the first bake). Read by the text card placement. */
+  get tileSize(): number | null {
+    return this.layout?.tileSize ?? null;
   }
 
   /** Layout-px origin the layer last snapped the board to (so markers line up with the bake). */

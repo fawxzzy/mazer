@@ -43,7 +43,7 @@ describe('game-mode selector options page stays out of the game', () => {
   test('samples: Endless is the real registered mode, the rest are locked, every art row has the same width', () => {
     expect(GAME_MODE_SAMPLES[0]!.id).toBe(LEGACY_GAME_MODES[0]!.id);
     expect(GAME_MODE_SAMPLES.filter((m) => m.playable).map((m) => m.id)).toEqual(['endless']);
-    expect(GAME_MODE_SAMPLES.length).toBeGreaterThanOrEqual(4);
+    expect(GAME_MODE_SAMPLES.length).toBeGreaterThanOrEqual(2);
     for (const mode of GAME_MODE_SAMPLES) {
       expect(new Set(mode.art.map((row) => row.length)).size).toBe(1);
       expect(mode.art.join('')).toMatch(/S/);

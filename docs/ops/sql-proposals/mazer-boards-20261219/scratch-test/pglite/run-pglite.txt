@@ -1,0 +1,35 @@
+PASS  roles
+PASS  auth stand-ins (harness template)
+PASS  app stub (mazer schema)
+PASS  stub-super (role memberships)
+PASS  coin ledger migration (real, live file)
+PASS  streak-claim apply.sql (real proposal, prerequisite)
+PASS  daily-maze apply.sql (real proposal, prerequisite)
+PASS  seed
+PASS  boards apply.sql (unchanged file)
+PASS  check.sql
+  CHECK_PASS catalog: 3 functions, authenticated-only execute, no public grant, stable security definer, search_path empty
+  CHECK_PASS anon: all three boards refused with 42501
+  CHECK_PASS coins: 20 > 12 = 12 = 12 (ranks 2,2,2; alpha, bravo, golf) > 7 (rank 5); own row flagged; self rank 2
+  CHECK_PASS coins: every listed total = grants + daily (finish+streak+rank) + claimed_coins_total (alpha 5+4+3, golf 0+12+0)
+  CHECK_PASS streak: 5 > 3 = 3 (ranks 2,2; bravo reached it first) > 1 (rank 4); self rank 1 value 5
+  CHECK_PASS streak: client streak rows (hotel 50, bravo 7) and a rejected attempt (charlie 9) never count
+  CHECK_PASS level: 40 > 30 = 30 = 30 (ranks 2,2,2; 09:00, 10:00, no time last) > 12 (rank 5); self rank 5
+  CHECK_PASS QA hidden: not listed on any board, own row rank null with its real value
+  CHECK_PASS no username: not listed, own row hasUsername false with its real value
+  CHECK_PASS zero coins, no daily finish, a non-endless level row (80), no profile: not listed, own value 0
+  CHECK_PASS no caller: self null, no row flagged, on all three boards
+  CHECK_PASS answer keys exactly rows/self, rank/username/value/isRequestingUser; no user id or day leaves
+  CHECK_PASS lifetime: a non-grant row (future spend) is not counted
+  CHECK_PASS hiding bravo: ranks recomputed without it on all three boards (coins 1,2,2,4; streak 1,2,3; level 1,2,2,4)
+  CHECK_PASS N: 1000 -> 100, null -> 50, 0 and -5 -> 1; a 120-way tie is cut at row N; self keeps the shared rank beyond N
+  CHECK_PASS read-only: row counts of all five source tables unchanged by the three calls
+CHECK_PASS count=16 CHECK_FAILED count=0
+REFUSED (expected)  second apply is refused by its own preflight: MAZER_BOARDS_PREIMAGE_FUNCTION_EXISTS
+PASS  rollback.sql
+readback-after-rollback (expect functions 0 and all four source tables true): {"functions":0,"coin_ledger":true,"streak_table":true,"daily_table":true,"progression_table":true}
+PASS  clean re-apply after rollback
+postimage-readback: [{"f":"mazer_leaderboard_coins_v1","md5":"07d7f9a972ef4fb8b270ab2f8aa3f969","def":true,"vol":"s","auth":true,"anon":false,"svc":false,"pub":false},{"f":"mazer_leaderboard_streak_v1","md5":"667fe75d13acf24bf6de8eb89fc6ac9c","def":true,"vol":"s","auth":true,"anon":false,"svc":false,"pub":false},{"f":"mazer_leaderboard_level_v1","md5":"2a2e2381e224c2ca500e0195ec34ce6b","def":true,"vol":"s","auth":true,"anon":false,"svc":false,"pub":false}]
+md5(prosrc) in pglite catalog: 07d7f9a972ef4fb8b270ab2f8aa3f969 667fe75d13acf24bf6de8eb89fc6ac9c 2a2e2381e224c2ca500e0195ec34ce6b
+md5 of the apply.sql bodies (LF): 07d7f9a972ef4fb8b270ab2f8aa3f969 667fe75d13acf24bf6de8eb89fc6ac9c 2a2e2381e224c2ca500e0195ec34ce6b
+PGLITE RESULT: PASS

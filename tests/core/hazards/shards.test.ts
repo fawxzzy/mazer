@@ -5,12 +5,13 @@ import { readdirSync, readFileSync, statSync } from 'node:fs';
 import { join } from 'node:path';
 import { describe, expect, test } from 'vitest';
 import {
-  HAZARD_SHARD_GROWTH_LEVELS,
+  resolveShardCountForLevel,
   SHARD_ROUTE_BASE,
   SHARD_ROUTE_STEP,
   SHARD_ROUTE_BAND,
   advanceShardProgress,
   allocateHazardUnits,
+  computeShardLayer,
   createHazardTimeline,
   createShardSolvableQuery,
   findShardInputProblem,
@@ -28,7 +29,8 @@ import {
   verifyShardWitness,
   type HazardCellId,
   type HazardGraph,
-  type HazardSpec
+  type HazardSpec,
+  resolveShardPlacementProfile
 } from '../../../src/mazer-core/hazards';
 import { createLegacyMaze } from '../../../src/legacy-runtime/legacyMaze';
 import { createLegacyMazeHazardGraph } from '../../../src/legacy-runtime/legacyHazardGraphAdapter';
@@ -277,11 +279,63 @@ describe('placement', () => {
     expect(other.placed).toBe(true);
   });
 
+  test('excludedCells: no key takes an excluded cell; an empty list leaves the placement unchanged', () => {
+    const options = { start, goal, count: 3, min: base + 40, max: base + 41, seed: 99 };
+    const first = placeShards(graph, options);
+    if (!first.placed) throw new Error(`expected placement, got ${first.reason}`);
+    expect(placeShards(graph, { ...options, excludedCells: [] })).toEqual(first);
+    const without = placeShards(graph, { ...options, excludedCells: first.shards });
+    if (!without.placed) throw new Error(`expected placement, got ${without.reason}`);
+    for (const cell of first.shards) expect(without.shards).not.toContain(cell);
+    const layer = computeShardLayer(graph, { start, goal, mazeSeed: 4242, level: 120, saturationLevel: 288, specs: [] });
+    const avoided = computeShardLayer(graph, { start, goal, mazeSeed: 4242, level: 120, saturationLevel: 288, specs: [], excludedCells: layer.shards });
+    expect(layer.shards.length).toBeGreaterThan(0);
+    for (const cell of layer.shards) expect(avoided.shards).not.toContain(cell);
+  });
+
   test('an unreachable band fails strictly and degrades to the closest route when not strict', () => {
     const strict = placeShards(graph, { start, goal, count: 1, min: 10_000, max: 10_001, seed: 1 });
     expect(strict).toMatchObject({ placed: false, reason: 'band-missed' });
     const loose = placeShards(graph, { start, goal, count: 1, min: 10_000, max: 10_001, seed: 1, strict: false });
     expect(loose).toMatchObject({ placed: true, inBand: false });
+  });
+
+  test('the strict band is anchored at the maze start -> star distance (a detour target, any board size)', () => {
+    const plan = resolveShardRoutePlan(300, { saturationLevel: 288 });
+    const target = SHARD_ROUTE_BASE + (SHARD_ROUTE_STEP * 12);
+    expect(plan.target).toBe(target);
+    // A 59x131 play board's own route (~560 ticks) is far above the bare target: the band sits above it.
+    expect(resolveShardRouteBand(plan, 560)).toEqual({ min: 560 + target, max: 560 + target + SHARD_ROUTE_BAND });
+    const layer = computeShardLayer(graph, { start, goal, mazeSeed: 4242, level: 300, saturationLevel: 288, specs: [] });
+    expect(layer.band).toEqual({ min: base + target, max: base + target + SHARD_ROUTE_BAND });
+  });
+
+  test('a strict miss is failed by default; onStrictMiss nearest ships the nearest verified route', () => {
+    // L288 on a 31x31 maze: a 160-tick detour is more than its deepest branch adds, so no attempt can hit the band.
+    // One key (the count this case was written for; schedule C would give four at L288).
+    const profile = { ...resolveShardPlacementProfile('play', graph), maxCount: 1 };
+    const options = { start, goal, mazeSeed: 4242, level: 288, saturationLevel: 288, specs: [] as HazardSpec[], profile };
+    const strict = computeShardLayer(graph, options);
+    expect(strict).toMatchObject({ status: 'failed', inBand: false, shards: [], routeTicks: null, digest: '' });
+    const nearest = computeShardLayer(graph, { ...options, onStrictMiss: 'nearest' });
+    expect(nearest).toMatchObject({ status: 'placed', inBand: false });
+    expect(nearest.shards).toHaveLength(1);
+    expect(nearest.verdict?.pass).toBe(true);
+    expect(nearest.routeTicks).toBe(nearest.verdict?.witness?.ticks);
+    expect(nearest.routeTicks!).toBeLessThan(nearest.band!.min);
+    expect(nearest.rejections[0]).toBe(strict.rejections[0]);
+    expect(computeShardLayer(graph, { ...options, onStrictMiss: 'nearest' })).toEqual(nearest);
+  });
+
+  test('a strict hit lands in the band whether or not the fallback is allowed', () => {
+    const big = createLegacyMaze(61, 61, 7, undefined, null);
+    const read = createLegacyMazeHazardGraph(big);
+    const options = { start: read.start, goal: read.goal, mazeSeed: 7, level: 288, saturationLevel: 288, specs: [] as HazardSpec[] };
+    const strict = computeShardLayer(read.graph, options);
+    expect(strict).toMatchObject({ status: 'placed', inBand: true });
+    expect(strict.routeTicks!).toBeGreaterThanOrEqual(strict.band!.min);
+    expect(strict.routeTicks!).toBeLessThanOrEqual(strict.band!.max);
+    expect(computeShardLayer(read.graph, { ...options, onStrictMiss: 'nearest' })).toEqual(strict);
   });
 });
 
@@ -295,8 +349,14 @@ describe('tail route-target schedule', () => {
         expect(plan.target === null).toBe(level < saturationLevel);
       }
     }
-    expect(resolveShardRoutePlan(60, { saturationLevel: 288 }).count).toBe(1);
-    expect(resolveShardRoutePlan(59, { saturationLevel: 288 }).count).toBe(0);
+    // Manifest v4: shards from the entry level 10 (always a lock), open levels in between, every level from 30, a
+    // second key from 80 (schedule C).
+    expect(resolveShardRoutePlan(10, { saturationLevel: 288 }).count).toBe(1);
+    expect(resolveShardRoutePlan(13, { saturationLevel: 288 }).count).toBe(0);
+    expect(resolveShardRoutePlan(31, { saturationLevel: 288 }).count).toBe(1);
+    expect(resolveShardRoutePlan(79, { saturationLevel: 288 }).count).toBe(1);
+    expect(resolveShardRoutePlan(101, { saturationLevel: 288 }).count).toBe(2);
+    expect(resolveShardRoutePlan(170, { saturationLevel: 288 }).count).toBe(3);
   });
 
   test('strict per-level rise with disjoint bands from saturation to L2000', () => {
@@ -315,13 +375,15 @@ describe('tail route-target schedule', () => {
         previousCount = plan.count;
       }
       const tail = resolveShardRoutePlan(2000, { saturationLevel });
-      expect(tail.count).toBe(1 + Math.floor((2000 - saturationLevel) / HAZARD_SHARD_GROWTH_LEVELS));
+      // Schedule C (manifest v4): seven keys from level 820, whatever the saturation level.
+      expect(tail.count).toBe(resolveShardCountForLevel(2000));
+      expect(tail.count).toBe(7);
     }
   });
 });
 
-describe('dormant: nothing outside the hazards barrel imports the shard modules', () => {
-  test('no src file outside src/mazer-core/hazards references shards or shardSolvability', () => {
+describe('shard modules are reached only through the H8 run state', () => {
+  test('outside src/mazer-core/hazards only legacyShardRun.ts (H8 shards UI v1, flag-gated) references the shard placement', () => {
     const offenders: string[] = [];
     const walk = (dir: string): void => {
       for (const name of readdirSync(dir)) {
@@ -338,6 +400,6 @@ describe('dormant: nothing outside the hazards barrel imports the shard modules'
       }
     };
     walk(join(process.cwd(), 'src'));
-    expect(offenders).toEqual([]);
+    expect(offenders.map((path) => path.split(/[\\/]/).pop())).toEqual(['legacyShardRun.ts']);
   });
 });

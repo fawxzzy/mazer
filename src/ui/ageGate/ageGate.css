@@ -1,0 +1,132 @@
+/*
+ * Age check sheet (README decision 6 = option A, a neutral screen). The same hairline mint card as Help, Settings and the
+ * Guide (no glow, no kicker), shared tokens and the kit primitives only. The scrim is the rating popup's
+ * (.mazer-feedback-scrim) so key isolation and the z-index are shared. Every font size is on the type scale
+ * (docs/ui/MAZER-TYPE-SCALE.md).
+ */
+
+.mazer-age,
+.mazer-age * {
+  box-sizing: border-box;
+}
+
+.mazer-age:focus {
+  outline: none;
+}
+
+.mazer-age[hidden],
+.mazer-age [hidden] {
+  display: none !important;
+}
+
+.mazer-age {
+  /* The kit field label sits in a notch cut from the card fill. */
+  --mazer-control-notch-background: var(--mazer-token-color-bg-canvas);
+  background: var(--mazer-token-color-bg-canvas);
+  border: var(--mazer-token-stroke-hairline, 1px) solid color-mix(in srgb, var(--mazer-token-color-brand-mint) 32%, transparent);
+  border-radius: var(--mazer-token-radius-sheet, 16px);
+  color: var(--mazer-token-color-text-primary);
+  display: grid;
+  font-family: var(--mazer-token-font-ui, "Space Grotesk", ui-sans-serif, system-ui, sans-serif);
+  gap: var(--mazer-token-spacing-16, 16px);
+  max-height: 100%;
+  max-width: 380px;
+  overflow-y: auto;
+  padding: var(--mazer-token-spacing-20, 20px);
+  width: 100%;
+}
+
+.mazer-age > *,
+.mazer-age__form > *,
+.mazer-age__under > * {
+  min-width: 0;
+}
+
+.mazer-age__form,
+.mazer-age__under {
+  display: grid;
+  gap: var(--mazer-token-spacing-16, 16px);
+}
+
+.mazer-age__title {
+  margin: 0;
+  text-align: center;
+}
+
+.mazer-age__rule,
+.mazer-age__question,
+.mazer-age__keeps {
+  font: 400 1rem/1.4 var(--mazer-token-font-ui, "Space Grotesk", ui-sans-serif, system-ui, sans-serif);
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+
+.mazer-age__rule {
+  color: var(--mazer-token-color-text-primary);
+  text-align: center;
+}
+
+.mazer-age__question {
+  color: var(--mazer-token-color-text-primary);
+}
+
+.mazer-age__keeps {
+  color: var(--mazer-token-color-text-muted);
+  font-size: 0.875rem;
+}
+
+.mazer-age__fields {
+  display: grid;
+  gap: var(--mazer-token-spacing-12, 12px);
+  grid-template-columns: minmax(0, 1.4fr) minmax(0, 1fr);
+  padding-top: var(--mazer-token-spacing-4, 4px);
+}
+
+.mazer-age__field {
+  position: relative;
+}
+
+/* The list arrow: a hairline chevron drawn from the field's own text colour, no image. */
+.mazer-age__field::after {
+  border-bottom: 2px solid var(--mazer-token-color-text-muted);
+  border-right: 2px solid var(--mazer-token-color-text-muted);
+  content: "";
+  height: 8px;
+  pointer-events: none;
+  position: absolute;
+  right: var(--mazer-token-spacing-12, 12px);
+  top: 50%;
+  transform: translateY(-70%) rotate(45deg);
+  width: 8px;
+}
+
+.mazer-age__select {
+  cursor: pointer;
+  padding-right: calc(var(--mazer-token-spacing-12, 12px) + 20px);
+  text-overflow: ellipsis;
+}
+
+.mazer-age__select option {
+  background: var(--mazer-token-color-bg-panel);
+  color: var(--mazer-token-color-text-primary);
+}
+
+.mazer-age__select:focus-visible {
+  outline: 2px solid var(--mazer-token-color-brand-mint);
+  outline-offset: 2px;
+}
+
+.mazer-age__actions {
+  display: grid;
+  gap: var(--mazer-token-spacing-8, 8px);
+}
+
+.mazer-age__confirm,
+.mazer-age__later {
+  width: 100%;
+}
+
+.mazer-age__confirm[disabled] {
+  cursor: not-allowed;
+  opacity: 0.5;
+}

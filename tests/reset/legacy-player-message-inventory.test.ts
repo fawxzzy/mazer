@@ -11,6 +11,7 @@ import {
   LEGACY_OVERLAY_MESSAGE_COPY,
   LEGACY_REMOTE_MESSAGE_COPY
 } from '../../src/legacy-runtime/legacyPlayerMessage';
+import { LEGACY_SOUND_TOGGLE_MESSAGE_COPY } from '../../src/legacy-runtime/legacySoundToggleMessage';
 
 /**
  * Source-contract guard for the player-facing message inventory
@@ -64,6 +65,7 @@ interface InventoryEntry {
 }
 
 const MENU = 'src/scenes/MenuScene.ts';
+const HELP = 'src/ui/help/helpState.ts';
 
 /**
  * The pinned inventory. `literal` is the exact string value; `{}` stands for a
@@ -75,6 +77,50 @@ const MENU = 'src/scenes/MenuScene.ts';
 // cards read every visible line from src/brand/authSurfaceCopy.ts (the approved copy matrix, outside the scan dirs),
 // so they have no rows here; tests/reset/auth-surface-copy-lint.test.ts fails on any of their text outside it.
 const PINNED_INVENTORY: readonly InventoryEntry[] = [
+  // Browser-tab tutorial card (build default ON since 2026-12-20; `?lab=off` turns it off): static pre-game copy before the Install gate.
+  { file: 'src/legacy-runtime/legacyLevelStars.ts', literal: 'Level {}: {}. {} stars in total.', kind: 'static', route: 'pause-line aria label (formatLevelStarsPauseLine); static a11y label, inline OK; shown only while ?stars=on' },
+  { file: 'src/legacy-runtime/legacyBrowserTutorialLab.ts', literal: 'That is Mazer.', kind: 'static', route: 'tutorial card title (TUTORIAL_CARD_COPY); shown only while the tutorial lab is on' },
+  { file: 'src/legacy-runtime/legacyBrowserTutorialLab.ts', literal: 'Every maze after this one is new, and each one asks a little more of you.', kind: 'static', route: 'tutorial card lead (TUTORIAL_CARD_COPY); shown only while the tutorial lab is on' },
+  // Help sheet (MAZER-ONB-001 family, `?lab=help`, build default on in browsers): the HELP_COPY table and the short answers.
+  { file: HELP, literal: 'See every Guide tip, even the ones you have not met yet.', kind: 'static', route: 'Help "All tips" lede (the button moved from the Guide foot); shown only while the first-time Guide hides tips and the Help flag is on' },
+  { file: HELP, literal: 'What do you need?', kind: 'static', route: 'Help home lede above the four topic tiles (redesign 1B); shown only while the Help flag is on' },
+  { file: HELP, literal: "We'll reply to your account email.", kind: 'static', route: 'Help form line under the message for everyone, signed in or not (2026-12-08: no email box, because an account always has an email and the server uses it); shown only while the Help flag is on' },
+  { file: HELP, literal: 'We reply to your account email. Quote the reference if you write again.', kind: 'static', route: 'Help receipt line after a saved send whose answer carried a reference code (2026-12-08: always the account email; the reference is the server ref code); shown only while the Help flag is on' },
+  { file: HELP, literal: 'We reply to your account email.', kind: 'static', route: 'Help receipt line after a saved send whose answer carried no reference code (2026-12-08: always the account email); shown only while the Help flag is on' },
+  { file: HELP, literal: "We'll reply in Mail.", kind: 'static', route: 'MAZER-FB-003 dormant: Help form line for the mail reply channel (HELP_REPLY_COPY.mail); not shown while HELP_REPLY_CHANNEL_LIVE is account-email, which holds until signed-in sends move to mazer_mail_submit_case_v1 (SQL #782)' },
+  { file: HELP, literal: 'Our reply will show up in Mail, under Help, with this reference.', kind: 'static', route: 'MAZER-FB-003 dormant: Help receipt line (with a reference) for the mail reply channel; not shown until HELP_REPLY_CHANNEL_LIVE flips to mail (SQL #782)' },
+  { file: HELP, literal: 'Our reply will show up in Mail, under Help.', kind: 'static', route: 'MAZER-FB-003 dormant: Help receipt line (no reference) for the mail reply channel; not shown until HELP_REPLY_CHANNEL_LIVE flips to mail (SQL #782)' },
+  { file: HELP, literal: 'We could not use your account email. Your message is still here.', kind: 'raw-status', route: 'Help form notice (HELP_COPY, in-flow banner tone info, never red error text) when mazer_submit_help_request_v2 answers MAZER_HELP_BAD_EMAIL (no usable account email); the Contact us address shows with it and the message is kept; shown only while the Help flag is on' },
+  { file: HELP, literal: 'Write a message first.', kind: 'raw-status', route: 'Help form notice (HELP_COPY, in-flow banner tone info/success, never red error text); mapped from the mazer_submit_help_request_v2 result by resolveHelpResultNotice; shown only while the Help flag is on' },
+  { file: HELP, literal: 'Your message is too long. Keep it under 2000 characters.', kind: 'raw-status', route: 'Help form notice (HELP_COPY, in-flow banner tone info/success, never red error text); mapped from the mazer_submit_help_request_v2 result by resolveHelpResultNotice; shown only while the Help flag is on (the textarea also caps at 2000)' },
+  { file: HELP, literal: 'Could not send. Check your connection and try again.', kind: 'raw-status', route: 'Help form notice (HELP_COPY, in-flow banner tone info/success, never red error text); mapped from the mazer_submit_help_request_v2 result by resolveHelpResultNotice; shown only while the Help flag is on (offline and failed; failed also shows the Contact us email)' },
+  { file: HELP, literal: 'You have sent a few messages already. Try again in {}.', kind: 'raw-status', route: 'Help form notice (HELP_COPY, in-flow banner tone info/success, never red error text); mapped from the mazer_submit_help_request_v2 result by resolveHelpResultNotice; shown only while the Help flag is on (rate_limited; the Contact us email line is always shown with it)' },
+  { file: HELP, literal: 'Progress saves to this device. Sign in from Profile to keep it across devices.', kind: 'static', route: 'Help sheet short answer (view A; options page copy, owner may replace); shown only while the Help flag is on (?lab=help, build default on in browsers)' },
+  { file: HELP, literal: 'Take every key in order. The next one pulses; the star opens when all are taken.', kind: 'static', route: 'Help sheet short answer (view A; options page copy, owner may replace); shown only while the Help flag is on (?lab=help, build default on in browsers) (only while shards can appear, the hazard layer)' },
+  { file: HELP, literal: 'Open the menu and set Sound to On. Your phone silent switch can also mute the game.', kind: 'static', route: 'Help sheet short answer (view A; options page copy, owner may replace); shown only while the Help flag is on (?lab=help, build default on in browsers)' },
+  { file: HELP, literal: 'Who can see my name?', kind: 'static', route: 'Help sheet short-answer question (privacy lane 2026-12-18, restates the Mazer Privacy "Leaderboard and your name" section); shown only while the Help flag is on (?lab=help, build default on in browsers)' },
+  { file: HELP, literal: 'How old must I be?', kind: 'static', route: 'Help sheet short-answer question (privacy lane 2026-12-18, restates the Mazer Privacy "Children" section); shown only while the Help flag is on (?lab=help, build default on in browsers)' },
+  { file: 'src/legacy-runtime/legacyMinAgeCopy.ts', literal: 'You must be at least 13 years old to have a Mazer account.', kind: 'static', route: 'the one minimum-age sentence (min-age lane 2026-12-20, minimum age 13 decided by Zac 2026-12-18, restates the Mazer Privacy "Children" section; change both together); shown by the Help age row, the leaderboard username gate and the age sheet' },
+  { file: 'src/legacy-runtime/legacyMinAgeCopy.ts', literal: 'Only your username and level are public.', kind: 'static', route: 'the one public line (min-age lane 2026-12-20, restates the Mazer Privacy "Leaderboard and your name" section; change both together); shown by the Help name row, the Leaderboard You-row hint, the username gate and the age sheet' },
+  { file: 'src/legacy-runtime/legacyMinAgeCopy.ts', literal: 'Your email address and age stay private.', kind: 'static', route: 'the leaderboard username gate second line (min-age lane 2026-12-20); says what is not public' },
+  { file: 'src/legacy-runtime/legacyMinAgeCopy.ts', literal: 'When were you born?', kind: 'static', route: 'age sheet question (min-age lane 2026-12-20); neutral month and year picker, shown once per session after the first leaderboard open while the age flag is on and the server can store the answer' },
+  { file: 'src/legacy-runtime/legacyMinAgeCopy.ts', literal: 'Mazer keeps only a yes. Your birth date is never saved.', kind: 'static', route: 'age sheet privacy line (min-age lane 2026-12-20); the server stores only a confirmed flag' },
+  { file: 'src/legacy-runtime/legacyMinAgeCopy.ts', literal: 'Saving...', kind: 'static', route: 'age sheet Continue button while the answer is sent (min-age lane 2026-12-20)' },
+  { file: 'src/legacy-runtime/legacyMinAgeCopy.ts', literal: 'Nothing was saved. To remove this account, open Profile and choose Delete account.', kind: 'static', route: 'age sheet answer under 13 (min-age lane 2026-12-20); calm, nothing is sent; points to the existing delete entry' },
+  { file: 'src/legacy-runtime/legacyMinAgeCopy.ts', literal: 'That did not save. Check your connection and try again.', kind: 'static', route: 'age sheet save failure (min-age lane 2026-12-20); shown as an info-tone in-flow notice, never red text' },
+  { file: 'src/legacy-runtime/legacyMinAgeCopy.ts', literal: 'This name is not allowed. Pick another in Profile.', kind: 'static', route: 'Leaderboard You-row hint when the saved name hits the blocked-term rule (min-age lane 2026-12-20); 51 characters at most' },
+  { file: 'src/legacy-runtime/legacyMinAgeCopy.ts', literal: 'Use 2-15 letters or numbers. Change it in Profile.', kind: 'static', route: 'Leaderboard You-row hint for a saved name outside the character rule or length (min-age lane 2026-12-20); used for two reasons' },
+  { file: 'src/legacy-runtime/legacyMinAgeCopy.ts', literal: 'Add a letter to your name. Change it in Profile.', kind: 'static', route: 'Leaderboard You-row hint for a saved name with no letter (min-age lane 2026-12-20)' },
+  { file: 'src/legacy-runtime/legacyMinAgeCopy.ts', literal: 'Name kept for the team. Pick another in Profile.', kind: 'static', route: 'Leaderboard You-row hint for a saved name that is reserved (min-age lane 2026-12-20)' },
+  { file: 'src/legacy-runtime/legacyMinAgeCopy.ts', literal: 'Use 2-15 letters or numbers. Some words and team names are not allowed.', kind: 'static', route: 'Help sheet short answer to "Which names are okay?" (min-age lane 2026-12-20); same rule as the name refusal copy' },
+  { file: HELP, literal: 'Which names are okay?', kind: 'static', route: 'Help sheet short-answer question (min-age lane 2026-12-20); shown only while the Help flag is on (?lab=help, build default on in browsers)' },
+  { file: 'src/legacy-runtime/legacyAccountDelete.ts', literal: "Delete your account?", kind: 'static', route: "Account delete confirm card copy (ACCOUNT_DELETE_COPY, privacy lane 2026-12-18; Zac picked option A): painted by MenuScene as a sub-view of the main-menu Settings sheet; the whole entry is default on since 2026-12-24 (ACCOUNT_DELETE_ENTRY_BUILD_DEFAULT true, signed in only); it only hands off to the account page, where the password check and typed confirmation run" },
+  { file: 'src/legacy-runtime/legacyAccountDelete.ts', literal: "You will finish on your account page, where you confirm with your password.", kind: 'static', route: "Account delete confirm card copy (ACCOUNT_DELETE_COPY, privacy lane 2026-12-18; Zac picked option A): painted by MenuScene as a sub-view of the main-menu Settings sheet; the whole entry is default on since 2026-12-24 (ACCOUNT_DELETE_ENTRY_BUILD_DEFAULT true, signed in only); it only hands off to the account page, where the password check and typed confirmation run" },
+  { file: 'src/legacy-runtime/legacyAccountDelete.ts', literal: "Opens your account page to delete your account. Asks you to confirm first.", kind: 'static', route: "Settings sheet description under the Delete account row (MAZER-UI-026; ACCOUNT_DELETE_COPY.rowDescription, privacy lane 2026-12-18 option A); the row is default on since 2026-12-24 (ACCOUNT_DELETE_ENTRY_BUILD_DEFAULT true, signed-in main-menu sheet only) and only opens the confirm card that hands off to the account page" },
+  { file: 'src/legacy-runtime/legacyNameRules.ts', literal: "That name is not allowed on the leaderboard. Please pick a different one.", kind: 'static', route: "Leaderboard name refusal reasons (LEGACY_NAME_REJECTION_COPY, minage-names lane 2026-12-19); pure module, flag default off and not wired into rename or signup until the SQL proposal is applied and Zac picks the flow" },
+  { file: 'src/legacy-runtime/legacyNameRules.ts', literal: "Use 2-15 letters, numbers, periods, underscores, or hyphens.", kind: 'static', route: "Leaderboard name refusal reasons (LEGACY_NAME_REJECTION_COPY, minage-names lane 2026-12-19); pure module, flag default off and not wired into rename or signup until the SQL proposal is applied and Zac picks the flow" },
+  { file: 'src/legacy-runtime/legacyNameRules.ts', literal: "Add at least one letter to your name.", kind: 'static', route: "Leaderboard name refusal reasons (LEGACY_NAME_REJECTION_COPY, minage-names lane 2026-12-19); pure module, flag default off and not wired into rename or signup until the SQL proposal is applied and Zac picks the flow" },
+  { file: 'src/legacy-runtime/legacyNameRules.ts', literal: "That name is kept for the Mazer team. Please pick a different one.", kind: 'static', route: "Leaderboard name refusal reasons (LEGACY_NAME_REJECTION_COPY, minage-names lane 2026-12-19); pure module, flag default off and not wired into rename or signup until the SQL proposal is applied and Zac picks the flow" },
   { file: MENU, literal: 'Progression reset.', kind: 'routed-inline', route: 'move copy into LEGACY_PROGRESSION_MESSAGE_COPY; id progression.player.reset already routed' },
   { file: MENU, literal: 'Runtime diagnostics authenticated fixture.', kind: 'fixture', route: 'none (QA fixture)' },
   { file: 'src/boot/accessibilitySurface.ts', literal: 'Touch and drag anywhere to move through the maze. With a keyboard, use Arrow keys or WASD to move, Enter to start, O for settings, P to pause or resume, and Escape to close a dialog.', kind: 'static', route: 'none (static a11y description)' },
@@ -88,29 +134,45 @@ const PINNED_INVENTORY: readonly InventoryEntry[] = [
   { file: 'src/ui/dom/MazerSwitch.ts', literal: 'Off', kind: 'static', route: 'primitive state label' },
   { file: 'src/ui/dom/StatusBanner.ts', literal: 'Info', kind: 'static', route: 'primitive tone label' },
   { file: 'src/ui/dom/StatusBanner.ts', literal: 'Error', kind: 'static', route: 'primitive tone label' },
-  { file: 'src/legacy-runtime/legacyGuideContent.ts', literal: 'The same menu pauses the run. Reset level restarts the maze, Main menu leaves it.', kind: 'static', route: 'Guide row copy (the In a maze row, pinned to the Guide data module)' },
-  { file: 'src/legacy-runtime/legacyGuideContent.ts', literal: 'Reach the spinning twin stars to clear the maze.', kind: 'static', route: 'Guide (How to play) sheet row copy; unrendered until the Settings wiring lane; updated with the game per docs/ops/MAZER-GUIDE-UPDATE-RULE-2026-11-06.md' },
+  { file: 'src/legacy-runtime/legacyGuideContent.ts', literal: 'News from us lands in Mail, near the top of the Menu. An envelope marks it.', kind: 'static', route: 'Guide (How to play) sheet row copy (Mail row, MAZER-MSG-003); updated with the game per docs/ops/MAZER-GUIDE-UPDATE-RULE-2026-11-06.md' },
+  { file: 'src/legacy-runtime/legacyGuideContent.ts', literal: 'The same menu pauses the run: Share last level, Reset level restarts, Main menu leaves.', kind: 'static', route: 'Guide row copy (the In a maze row, pinned to the Guide data module)' },
+  { file: 'src/legacy-runtime/legacyGuideContent.ts', literal: 'Reach the spinning twin stars to clear the maze. Colour-blind mode rings them in white.', kind: 'static', route: 'Guide (How to play) sheet row copy; unrendered until the Settings wiring lane; updated with the game per docs/ops/MAZER-GUIDE-UPDATE-RULE-2026-11-06.md' },
   { file: 'src/legacy-runtime/legacyGuideContent.ts', literal: 'The spinning pinwheel on the first tile is where you set off.', kind: 'static', route: 'Guide (How to play) sheet row copy (Start row, added with the Chip board wiring; pinwheel wording MAZER-VIS-065); updated with the game per docs/ops/MAZER-GUIDE-UPDATE-RULE-2026-11-06.md' },
   { file: 'src/legacy-runtime/legacyGuideContent.ts', literal: 'You are the colour-shifting spark. It points the way you move.', kind: 'static', route: 'Guide (How to play) sheet row copy; unrendered until the Settings wiring lane; updated with the game per docs/ops/MAZER-GUIDE-UPDATE-RULE-2026-11-06.md' },
   { file: 'src/legacy-runtime/legacyGuideContent.ts', literal: 'Touch and drag anywhere to move. With a mouse, click and drag. Let go to stop.', kind: 'static', route: 'Guide (How to play) sheet row copy; unrendered until the Settings wiring lane; updated with the game per docs/ops/MAZER-GUIDE-UPDATE-RULE-2026-11-06.md' },
-  { file: 'src/legacy-runtime/legacyGuideContent.ts', literal: 'Star dust marks your route; step back to wipe it. {} in Settings calms it.', kind: 'static', route: 'Guide (How to play) sheet row copy; unrendered until the Settings wiring lane; updated with the game per docs/ops/MAZER-GUIDE-UPDATE-RULE-2026-11-06.md' },
-  { file: 'src/legacy-runtime/legacyGuideContent.ts', literal: 'Some mazes wrap around open edges. Edge stars fill with your colour as beams hit.', kind: 'static', route: 'Guide (How to play) sheet row copy; unrendered until the Settings wiring lane; updated with the game per docs/ops/MAZER-GUIDE-UPDATE-RULE-2026-11-06.md' },
-  { file: 'src/legacy-runtime/legacyGuideContent.ts', literal: 'Later mazes hide a wrap behind a pale tile with a dashed ring. Walk onto it to open it.', kind: 'static', route: 'Guide (How to play) Wrap gate row copy (MAZER-L10 bleed gate); updated with the game per docs/ops/MAZER-GUIDE-UPDATE-RULE-2026-11-06.md' },
-  { file: 'src/legacy-runtime/legacyGuideContent.ts', literal: 'The dot and number at the top left show how many players are online right now.', kind: 'static', route: 'Guide (How to play) sheet row copy for the menu online counter (MAZER-UI-024; no longer beside an icon since L6); updated with the game per docs/ops/MAZER-GUIDE-UPDATE-RULE-2026-11-06.md' },
-  { file: 'src/legacy-runtime/legacyGuideContent.ts', literal: 'Top right: Settings (Dark mode), Guide, Sound, Profile, Leaderboard.', kind: 'static', route: 'Guide (How to play) sheet row copy for the main-menu dropdown button (L6; no Feedback row since 2026-11-25, the rating offers itself on main-menu entry); updated with the game per docs/ops/MAZER-GUIDE-UPDATE-RULE-2026-11-06.md' },
-  { file: 'src/legacy-runtime/legacyGuideContent.ts', literal: 'Endless mode: clears show your time and level. Harder mazes add shortcuts and loops.', kind: 'static', route: 'Guide (How to play) sheet row copy; unrendered until the Settings wiring lane; updated with the game per docs/ops/MAZER-GUIDE-UPDATE-RULE-2026-11-06.md' },
+  { file: 'src/legacy-runtime/legacyGuideContent.ts', literal: 'Star dust marks your last steps, back-steps too. {} in Settings calms it.', kind: 'static', route: 'Guide (How to play) sheet row copy; unrendered until the Settings wiring lane; updated with the game per docs/ops/MAZER-GUIDE-UPDATE-RULE-2026-11-06.md' },
+  { file: 'src/legacy-runtime/legacyGuideContent.ts', literal: 'Open edges wrap: walk off one to come back on the far side.', kind: 'static', route: 'Guide (How to play) Wrap row copy, also the first-time wrap card body (read from the row, spec R2; once per account in the in-flow notice behind ?lab=firsttime, default off); updated with the game per docs/ops/MAZER-GUIDE-UPDATE-RULE-2026-11-06.md' },
+  { file: 'src/legacy-runtime/legacyGuideContent.ts', literal: 'The dark tile with cyan arrows. Step on it to open a hidden wrap. A key may wait past it.', kind: 'static', route: 'Guide (How to play) Switch row copy (MAZER-L10 bleed gate; a key may sit behind its wrap from manifest v4, heading "Switch" per first-time cards D1), also the first-time Switch card body (read from the row; once per account in the in-flow notice behind ?lab=firsttime, default off); updated with the game per docs/ops/MAZER-GUIDE-UPDATE-RULE-2026-11-06.md' },
+  { file: 'src/legacy-runtime/legacyGuideContent.ts', literal: 'The glowing dot on the Leaderboard shows how many players are online right now.', kind: 'static', route: 'Guide (How to play) sheet row copy for the online count, now on the Leaderboard sheet header (Zac 2026-12-08; the Menu row of 2026-12-03 is gone); updated with the game per docs/ops/MAZER-GUIDE-UPDATE-RULE-2026-11-06.md' },
+  { file: 'src/legacy-runtime/legacyGuideContent.ts', literal: 'A padlock sits on the twin stars until you take every key. Then they open.', kind: 'static', route: 'Guide (How to play) Locked star row copy (the locked gate: padlock over the twin stars until every key is taken), hidden until the locked-gate first-time card is met behind ?lab=firsttime; agrees with the Key row and that card; updated with the game per docs/ops/MAZER-GUIDE-UPDATE-RULE-2026-11-06.md' },
+  { file: 'src/legacy-runtime/legacyGuideContent.ts', literal: 'Top right: Guide and Sound icons, Profile, Leaderboard, Settings (Purple theme), Help.', kind: 'static', route: 'Guide Menu row copy while the Help flag is on (?lab=help, build default on in browsers; LEGACY_GUIDE_HELP_MENU_ROW replaces the Menu row); updated with the game per docs/ops/MAZER-GUIDE-UPDATE-RULE-2026-11-06.md' },
+  { file: 'src/legacy-runtime/legacyGuideContent.ts', literal: 'Help in the Menu: tap a topic to write to us, or open Quick fixes for short answers.', kind: 'static', route: 'Guide Help row copy while the Help flag is on (?lab=help, build default on in browsers; LEGACY_GUIDE_HELP_ROW); updated with the game per docs/ops/MAZER-GUIDE-UPDATE-RULE-2026-11-06.md' },
+  { file: 'src/legacy-runtime/legacyGuideContent.ts', literal: 'Top right: Guide and Sound icons, Profile, Leaderboard, Settings (Purple theme) last.', kind: 'static', route: 'Guide (How to play) sheet row copy for the main-menu dropdown button (L6; no Feedback row since 2026-11-25, the rating offers itself on main-menu entry); updated with the game per docs/ops/MAZER-GUIDE-UPDATE-RULE-2026-11-06.md' },
+  { file: 'src/legacy-runtime/legacyGuideContent.ts', literal: 'New version? Update ready tops the Menu and a ! marks it. Tap to restart. Never mid-run.', kind: 'static', route: 'Guide (How to play) Update row copy (MAZER-PWA-009): the main-menu "Update ready" row (id update) and the Menu button badge, only while a new version waits, never in a run; updated with the game per docs/ops/MAZER-GUIDE-UPDATE-RULE-2026-11-06.md' },
+  { file: 'src/legacy-runtime/legacyGuideContent.ts', literal: 'Play opens the maze picker. Endless is ready to enter; the rest are coming soon.', kind: 'static', route: 'Guide (How to play) sheet row copy; unrendered until the Settings wiring lane; updated with the game per docs/ops/MAZER-GUIDE-UPDATE-RULE-2026-11-06.md' },
   { file: 'src/legacy-runtime/legacyControlHint.ts', literal: 'Touch and drag anywhere to move.', kind: 'static', route: 'level-1 control hint (MAZER-FLOW-001); one-time, per device, non-blocking DOM line; copy follows the input actually used (touch, mouse, keys) and starts neutral on a computer; same wording as the Guide controls rows' },
   { file: 'src/legacy-runtime/legacyControlHint.ts', literal: 'Click and drag, or use arrows / WASD.', kind: 'static', route: 'level-1 control hint (MAZER-FLOW-001); one-time, per device, non-blocking DOM line; copy follows the input actually used (touch, mouse, keys) and starts neutral on a computer; same wording as the Guide controls rows' },
   { file: 'src/legacy-runtime/legacyControlHint.ts', literal: 'Arrow keys or WASD to move.', kind: 'static', route: 'level-1 control hint (MAZER-FLOW-001); one-time, per device, non-blocking DOM line; copy follows the input actually used (touch, mouse, keys) and starts neutral on a computer; same wording as the Guide controls rows' },
+  { file: 'src/legacy-runtime/legacyControlHint.ts', literal: 'Reach the twin stars to clear the maze.', kind: 'static', route: 'First-time level-1 hint card goal line (first-time cards spec slice 9, section 8 item 1); behind ?lab=firsttime (default off) only, where the hint is a two-line card with Got it; flag off the hint keeps the star line above; delete that line when the flag ships' },
   { file: 'src/legacy-runtime/legacyControlHint.ts', literal: 'Drag anywhere, or use arrows / WASD.', kind: 'static', route: 'level-1 control hint (MAZER-FLOW-001); one-time, per device, non-blocking DOM line; copy follows the input actually used (touch, mouse, keys) and starts neutral on a computer; same wording as the Guide controls rows' },
   { file: 'src/legacy-runtime/legacyControlHint.ts', literal: 'Reach the star to clear the maze.', kind: 'static', route: 'level-1 control hint (MAZER-FLOW-001); one-time, per device, non-blocking DOM line; copy follows the input actually used (touch, mouse, keys) and starts neutral on a computer; same wording as the Guide controls rows' },
-  { file: 'src/legacy-runtime/legacyFloatingAnchorPreference.ts', literal: 'When you drag far, your touch point follows your finger, so turning back is short. This device only.', kind: 'static', route: 'Settings sheet description under the Floating anchor row (MAZER-L9); device-local, default on (CTRL-003 option B); every setting row must carry one' },
+  { file: 'src/legacy-runtime/legacyFloatingAnchorPreference.ts', literal: 'When you drag far, your touch point follows your finger, so turning back is short. Follows your account.', kind: 'static', route: 'Settings sheet description under the Floating anchor row (MAZER-L9); device-local, default on (CTRL-003 option B); every setting row must carry one' },
   { file: 'src/legacy-runtime/legacyGuideContent.ts', literal: 'Sound is on by default: soft ticks on steps, bumps and wins. Turn it off from the Menu.', kind: 'static', route: 'Guide row copy for the Sound effects setting (MAZER-AUDIO-003); instructions, guide-synced' },
-  { file: 'src/legacy-runtime/legacyDarkModePreference.ts', literal: 'Dark look with neon purple accents. Your skins keep their colours. Reloads the game.', kind: 'static', route: 'Settings sheet description under the Dark mode row (MAZER-UI-102); device-local, default off; every setting row must carry one' },
-  { file: 'src/legacy-runtime/legacyGuideContent.ts', literal: 'Gates open and shut on a beat. Wait for the gap, then go through.', kind: 'static', route: 'Guide hazard row copy (slice H6), also the HAZ-008 intro card text; shown only while the hazard layer is on; guide-synced, claims pinned to the hazard manifest' },
+  { file: 'src/legacy-runtime/legacyColourBlindPreference.ts', literal: 'Colours that stay apart for colour-blind players. Every meaning also has its own shape. Reloads the game.', kind: 'static', route: 'Settings sheet description under the Colour-blind row (MAZER-A11Y-001); lab-gated (?lab=colourblind), default off; every setting row must carry one' },
+  { file: 'src/legacy-runtime/legacyDarkModePreference.ts', literal: 'Darker look with purple accents. Your skins keep their colours. Reloads the game.', kind: 'static', route: 'Settings sheet description under the Purple theme row (MAZER-UI-102; the row read Dark mode until design batch A F8, 2026-12-19); follows the account (MAZER-DATA-012), default off; every setting row must carry one' },
+  // F9 (design batch A, 2026-12-19): the Sound toast. Its copy table sits outside legacyPlayerMessage.ts (integrator-wave-mix),
+  // so the scanner reads every *_MESSAGE_COPY table value as player-facing (see scanFile) and each one must be pinned here.
+  { file: 'src/legacy-runtime/legacySoundToggleMessage.ts', literal: 'Sound on.', kind: 'routed-inline', route: 'toast (createLegacyPlayerMessage, id overlay.toggle.sound, tone success) from LEGACY_SOUND_TOGGLE_MESSAGE_COPY after the Sound row of the main-menu dropdown or the in-game dropdown turns sound on; fold the table into legacyPlayerMessage.ts in a Wave 3B change' },
+  { file: 'src/legacy-runtime/legacySoundToggleMessage.ts', literal: 'Sound off.', kind: 'routed-inline', route: 'toast (createLegacyPlayerMessage, id overlay.toggle.sound, tone success) from LEGACY_SOUND_TOGGLE_MESSAGE_COPY after the Sound row of the main-menu dropdown or the in-game dropdown turns sound off; fold the table into legacyPlayerMessage.ts in a Wave 3B change' },
+  { file: 'src/legacy-runtime/legacyGuideContent.ts', literal: 'Gates open and shut on a beat. Wait for the gap, then go through.', kind: 'static', route: 'Guide hazard row copy (slice H6), also the HAZ-008 intro card text; with ?lab=firsttime too it is the first-time Pulse Gate card body instead (read from the row, spec slice 8; once per account, HAZ-008 card suppressed); shown only while the hazard layer is on; guide-synced, claims pinned to the hazard manifest' },
   { file: 'src/legacy-runtime/legacyGuideContent.ts', literal: 'Sentries pace a short route. A touch sends you back to your last junction.', kind: 'static', route: 'Guide hazard row copy (slice H6), also the HAZ-008 intro card text; shown only while the hazard layer is on; guide-synced, claims pinned to the hazard manifest' },
   { file: 'src/legacy-runtime/legacyGuideContent.ts', literal: 'A Hunter chases you, slower than you move. It gives up after three catches.', kind: 'static', route: 'Guide hazard row copy (slice H6), also the HAZ-008 intro card text; shown only while the hazard layer is on; guide-synced, claims pinned to the hazard manifest' },
-  { file: 'src/legacy-runtime/legacyGuideContent.ts', literal: 'Collect the shard first. The star stays locked until you do.', kind: 'static', route: 'Guide hazard row copy (slice H6), also the HAZ-008 intro card text; shown only while the hazard layer is on; guide-synced, claims pinned to the hazard manifest' },
+  { file: 'src/legacy-runtime/legacyShardHint.ts', literal: 'Take the {} keys in order. The star stays locked until you do.', kind: 'static', route: 'First-time shard hint (H8 shards UI v1), shown in the reusable in-flow notice only while the hazard layer is on; once per player via the exposure record (introsShown); never shown with ?lab=firsttime too (absorbed by the first-time Shard card, spec R5)' },
+  { file: 'src/legacy-runtime/legacyShardHint.ts', literal: 'Take the key first. The star stays locked until you do.', kind: 'static', route: 'First-time shard hint (H8 shards UI v1), shown in the reusable in-flow notice only while the hazard layer is on; once per player via the exposure record (introsShown); never shown with ?lab=firsttime too (absorbed by the first-time Shard card, spec R5)' },
+  { file: 'src/legacy-runtime/legacyShardHint.ts', literal: 'Star unlocked. Head for the end.', kind: 'static', route: 'Shard unlock notice (H8 shards UI v1), shown in the reusable in-flow notice after the unlock burst only while the hazard layer is on; dismisses itself' },
+  { file: 'src/legacy-runtime/legacyFirstTimeCards.ts', literal: 'Stepping back lays star dust too, so your trail always shows your last steps.', kind: 'static', route: 'First-time trail tip card body (first-time cards spec slices 1 and 9, MAZER-FIRST-TIME-CARDS-SPEC-2026-11-26 sections 4 and 8); live for every player (first-time cards are on by default since 2026-11-28; ?lab=off turns them off for one load); fires on the first step back, once per account, in the in-flow notice; shares the one-card-per-level cap' },
+  { file: 'src/legacy-runtime/legacyGuideContent.ts', literal: 'Take the keys in order. The star stays locked until you do.', kind: 'static', route: 'Guide hazard row copy (slice H6), also the HAZ-008 intro card text; with ?lab=firsttime too it is the first-time Shard card body (read from the row, spec slice 7; once per account on the first shard pickup or locked-star step); shown only while the hazard layer is on; guide-synced, claims pinned to the hazard manifest' },
+  { file: 'src/legacy-runtime/legacyGuideContent.ts', literal: 'Coins glint in the maze. Collect them if you like: the higher you go, the more there are.', kind: 'static', route: 'Coin Guide row copy (MAZER-ECON-002; coins are on for every player), also the first-time Coin card body (read from the row); appended to the Guide only while coins are on; guide-synced' },
   { file: 'src/legacy-runtime/legacySettingsSheetPlan.ts', literal: 'Buzzes on steps, wall bumps and wins. Silent with Reduce motion, and on iPhone.', kind: 'static', route: 'Settings sheet description under the Haptics row (MAZER-UI-026); every setting row must carry one' },
   { file: 'src/legacy-runtime/legacySettingsSheetPlan.ts', literal: 'Sets your level back to 1. Asks you to confirm first.', kind: 'static', route: 'Settings sheet description under the Reset progress row (MAZER-UI-026); every setting row must carry one' },
   { file: 'src/legacy-runtime/legacySettingsSheetPlan.ts', literal: 'Signs this device out. Your progress stays on your account.', kind: 'static', route: 'Settings sheet description under the Sign out row (MAZER-UI-026); every setting row must carry one' },
@@ -126,13 +188,15 @@ const PINNED_INVENTORY: readonly InventoryEntry[] = [
   { file: 'src/legacy-runtime/legacyLeaderboardView.ts', literal: 'The leaderboard is not set up yet.', kind: 'technical', route: 'source error string matched (never shown) so the leaderboard view-model can choose its designed state; the designed copy replaces it' },
   { file: 'src/legacy-runtime/legacyLeaderboardView.ts', literal: 'Clear a maze to put your name on the board.', kind: 'raw-static', route: 'Leaderboard empty state body; rendered by the MenuScene leaderboard sheet; fold into the message module later' },
   { file: 'src/legacy-runtime/legacyLeaderboardView.ts', literal: 'You have no position yet.', kind: 'raw-static', route: 'Pinned self row accessibility label (not painted); fold into the message module later' },
-  { file: 'src/legacy-runtime/legacyLeaderboardView.ts', literal: 'You are at position {}, level {}.', kind: 'raw-static', route: 'Pinned self row accessibility label (not painted); fold into the message module later' },
+  { file: 'src/legacy-runtime/legacyLeaderboardView.ts', literal: 'You are at position {}, {}.', kind: 'raw-static', route: 'Pinned self row accessibility label (not painted); the value is spoken per board (boards lab 2026-12-19); fold into the message module later' },
+  { file: 'src/legacy-runtime/legacyLeaderboardBoards.ts', literal: 'Finish a daily maze to start a streak.', kind: 'raw-static', route: 'Boards (live behind a capability probe since 2026-12-20) Streak board empty state body; rendered by the MenuScene leaderboard sheet; fold into the message module later' },
+  { file: 'src/legacy-runtime/legacyLeaderboardBoards.ts', literal: 'Your longest run of daily mazes finished on back-to-back days, shown in days.', kind: 'raw-static', route: 'Boards (live behind a capability probe since 2026-12-20) Streak tab note under the meaning line, and the Help row answer (one sentence, pinned equal by legacyLeaderboardBoardsWording.test.ts); fold into the message module later' },
+  { file: 'src/legacy-runtime/legacyLeaderboardBoards.ts', literal: 'Counts every coin you have ever earned. Spending coins never lowers it.', kind: 'raw-static', route: 'Boards (live behind a capability probe since 2026-12-20) Coins tab note under the meaning line, and the Help row answer (one sentence, pinned equal by legacyLeaderboardBoardsWording.test.ts); fold into the message module later' },
+  { file: 'src/legacy-runtime/legacyLeaderboardBoards.ts', literal: 'Collect a coin in a maze to get on the board.', kind: 'raw-static', route: 'Boards (live behind a capability probe since 2026-12-20) Coins board empty state body; rendered by the MenuScene leaderboard sheet; fold into the message module later' },
+  { file: 'src/legacy-runtime/legacyLeaderboardBoards.ts', literal: "Be the first to finish today's maze.", kind: 'raw-static', route: 'Boards Daily board empty state body (the Daily tab shows once mazer_daily_leaderboard_v1 answers the capability probe); rendered by the MenuScene leaderboard sheet; fold into the message module later' },
   { file: 'src/legacy-runtime/legacyGameModes.ts', literal: 'Highest level reached on the generated ladder.', kind: 'technical', route: 'registry metadata, never rendered (the Endless tab label is the registry label, painted by the leaderboard sheet); documented in docs/architecture/MAZER-GAME-MODES-PRODUCT-CONTRACT.md' },
-  { file: 'src/legacy-runtime/legacyGameModes.ts', literal: 'Obstacles and enemies. Stay out of Endless; a separate mode with its own ladder and leaderboard tab. Nothing is built.', kind: 'technical', route: 'reserved future-mode slot note, never rendered; documented in docs/architecture/MAZER-GAME-MODES-PRODUCT-CONTRACT.md' },
   { file: 'src/legacy-runtime/legacyLeaderboardView.ts', literal: 'Something went wrong on our side. Try again in a moment.', kind: 'raw-static', route: 'Leaderboard failure state body (generic); rendered by the MenuScene leaderboard sheet; fold into the message module later' },
   { file: 'src/legacy-runtime/legacyLeaderboardView.ts', literal: 'Loading the leaderboard…', kind: 'raw-static', route: 'Leaderboard loading status line; rendered by the MenuScene leaderboard sheet; fold into the message module later' },
-  { file: 'src/legacy-runtime/legacyLeaderboardView.ts', literal: 'Choose it on the account site: open the menu and tap Profile.', kind: 'raw-static', route: 'Leaderboard username-gate body (MAZER-ACCT-047: names change on the account site); rendered by the MenuScene leaderboard sheet; fold into the message module later' },
-  { file: 'src/legacy-runtime/legacyLeaderboardView.ts', literal: 'To change your name, open the menu and tap Profile.', kind: 'raw-static', route: 'Leaderboard You-row hint (MAZER-ACCT-047); rendered by the MenuScene leaderboard sheet; fold into the message module later' },
   { file: 'src/legacy-runtime/legacyLeaderboardView.ts', literal: 'It isn’t available yet. Check back soon.', kind: 'raw-static', route: 'Leaderboard not-set-up state body; rendered by the MenuScene leaderboard sheet; fold into the message module later' },
   { file: 'src/legacy-runtime/legacyLeaderboardView.ts', literal: 'Reconnect to see the leaderboard. Your progress is saved on this device.', kind: 'raw-static', route: 'Leaderboard offline state body; rendered by the MenuScene leaderboard sheet; fold into the message module later' },
   { file: 'src/legacy-runtime/legacyLeaderboardView.ts', literal: 'Loading your profile…', kind: 'raw-static', route: 'Leaderboard username-gate loading status line; rendered by the MenuScene leaderboard sheet; fold into the message module later' },
@@ -169,10 +233,12 @@ const UNSCANNED_FILES: readonly string[] = [
   'src/legacy-runtime/legacyEndlessProgression.ts'
 ];
 
-const SCAN_DIRS: readonly string[] = ['src/boot', 'src/legacy-runtime', 'src/ui/dom'];
+// src/ui/help (MAZER-ONB-001 family): the Help sheet's copy table (helpState.ts HELP_COPY) is player-facing, so it is pinned.
+const SCAN_DIRS: readonly string[] = ['src/boot', 'src/legacy-runtime', 'src/ui/dom', 'src/ui/help'];
 const SINK_CALLS: ReadonlySet<string> = new Set(['createAuthInfoText', 'createAuthAccountSummaryCard', 'setText']);
 const MESSAGE_PROPERTY_NAMES: ReadonlySet<string> = new Set(['error', 'info', 'copy', 'helper', 'message']);
 const TEXT_SINK_MEMBERS: ReadonlySet<string> = new Set(['textContent', 'innerText']);
+const MESSAGE_COPY_TABLE = /^[A-Z0-9_]+_MESSAGE_COPY$/;
 const SENTENCE = /^[A-Z][^\n]*\s[^\n]*\s[^\n]*[A-Za-z0-9}][.!?…]$/;
 
 const root = process.cwd();
@@ -270,6 +336,18 @@ const scanFile = (file: string): FoundLiteral[] => {
         && TEXT_SINK_MEMBERS.has(assignment.left.name.text)
       ) {
         context = 'text-sink';
+      }
+      // A message copy table (`*_MESSAGE_COPY = { key: '...' }`) outside the message module holds toast copy short enough
+      // to slip past the sentence heuristic ('Sound on.' has one space): every value counts as player-facing.
+      const tableDeclaration = findAncestor(node, ts.isVariableDeclaration) as ts.VariableDeclaration | null;
+      if (
+        !context
+        && property
+        && tableDeclaration
+        && ts.isIdentifier(tableDeclaration.name)
+        && MESSAGE_COPY_TABLE.test(tableDeclaration.name.text)
+      ) {
+        context = `copy-table:${tableDeclaration.name.text}`;
       }
 
       const looksLikeText = /[A-Za-z]/.test(value)
@@ -396,6 +474,21 @@ describe('player-facing message inventory (source contract)', { timeout: GUARD_T
     ).toEqual([]);
   });
 
+  test('every message copy table outside the message module is scanned, pinned and in the doc (F9 Sound toast)', () => {
+    const tableFiles = SCAN_FILES.filter((file) => /export const [A-Z0-9_]+_MESSAGE_COPY\b/.test(srcText(file)));
+    expect(tableFiles, 'The Sound toast table must be found by the table scan.').toContain('src/legacy-runtime/legacySoundToggleMessage.ts');
+    const doc = readSource('docs/ops/MAZER-PLAYER-MESSAGE-INVENTORY-2026-11-05.md');
+    for (const copy of Object.values(LEGACY_SOUND_TOGGLE_MESSAGE_COPY)) {
+      expect(
+        nonTechnical.some((entry) => entry.file === 'src/legacy-runtime/legacySoundToggleMessage.ts' && entry.literal === copy),
+        `${JSON.stringify(copy)} was not picked up by the scanner`
+      ).toBe(true);
+      expect(pinnedKeys.has(keyOf('src/legacy-runtime/legacySoundToggleMessage.ts', copy)), `${JSON.stringify(copy)} is not pinned`).toBe(true);
+      expect(doc, `${JSON.stringify(copy)} is not in the inventory doc`).toContain(`\`${copy}\``);
+    }
+    expect(doc).toContain('`overlay.toggle.sound`');
+  });
+
   test('MAZER-UI-030: only the offline cache warning is routed from the service worker to the toast', () => {
     const doc = readSource('docs/ops/MAZER-PLAYER-MESSAGE-INVENTORY-2026-11-05.md');
     expect(doc).toContain('`boot.service-worker-error`');
@@ -417,7 +510,8 @@ describe('player-facing message inventory (source contract)', { timeout: GUARD_T
       LEGACY_OAUTH_FAILURE_MESSAGE_COPY,
       LEGACY_OFFLINE_MESSAGE_COPY,
       LEGACY_OVERLAY_MESSAGE_COPY,
-      LEGACY_REMOTE_MESSAGE_COPY
+      LEGACY_REMOTE_MESSAGE_COPY,
+      LEGACY_SOUND_TOGGLE_MESSAGE_COPY
     } as const;
     const technical = /\b(failed to fetch|supabase|rpc|jwt|oauth|http|https|exception|stack|undefined|null|nan)\b/i;
     for (const [tableName, table] of Object.entries(tables)) {
@@ -545,8 +639,8 @@ describe('message-system structure the inventory depends on', { timeout: GUARD_T
       { name: 'resolveLegacyOverlayToggleMessage', excluded: [MESSAGE_MODULE] },
       { name: 'resolveLegacyOverlayMovementSpeedMessage', excluded: [MESSAGE_MODULE] },
       { name: 'resolveLegacyOverlayFieldCommitMessage', excluded: [MESSAGE_MODULE] },
-      { name: 'LEGACY_OVERLAY_MESSAGE_COPY', excluded: [MESSAGE_MODULE] },
-      { name: 'createStatusBanner', excluded: ['src/ui/dom/StatusBanner.ts', 'src/ui/dom/index.ts', 'src/ui/feedback/feedbackPopup.ts', 'src/ui/feedback/feedbackOptionsMain.ts', 'src/ui/helpOptions/helpOptionsMain.ts', 'src/ui/optionsPages/optionsKit.ts', 'src/ui/shardOptions/shardOptionsMain.ts'] }
+      { name: 'LEGACY_OVERLAY_MESSAGE_COPY', excluded: [MESSAGE_MODULE] }
+      // createStatusBanner left this pin in H8 shards UI v1: the in-flow notice (src/ui/notice/inFlowNotice.ts) mounts it.
     ];
     for (const { name, excluded } of dormant) {
       expect(

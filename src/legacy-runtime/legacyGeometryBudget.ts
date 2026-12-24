@@ -90,7 +90,8 @@ export const resolveGeometryBudgetSchedule = (level: number): number => {
 };
 
 // Style bands: the MOST wrap-corridor rungs the base profile of a level owns.
-// Rung 1 = vertical wrap corridor, rung 2 = horizontal as well. A wrap corridor is a
+// Rung 1 = one wrap corridor (the profile lists the vertical one; a maze that owns exactly one puts it on a seeded
+// axis, resolveGeometryBudgetLoneWrapAxis), rung 2 = both axes. A wrap corridor is a
 // free shortcut for a player who knows the map, so it costs felt headroom (measured: at
 // the top of the ladder a base with both wraps reaches a given target on roughly 0.3
 // fewer of the base mazes than a plain one) and, since the wrap saving is priced like a
@@ -101,6 +102,13 @@ export const resolveGeometryBudgetSchedule = (level: number): number => {
 // falls by a seeded roll (resolveGeometryBudgetWrapRungs) to none at
 // GEOMETRY_BUDGET_WRAP_FADE_TO_LEVEL, so no held-out gauge steps. Feeders and extra
 // checkpoint branches are not used: they only consume floor that deceptive branches need.
+//
+// Wrap ladder (2026-12-09, Zac's pick 11B): production mazes no longer read these bands or the fade. Their wraps come
+// from legacyWrapLadder.ts (1 wrap from level 10, 2 from 30, 3 from 100, 4 from 200, shaped by the board), and the felt
+// ceiling grows by GEOMETRY_BUDGET_WRAP_CEILING_ALLOWANCE_PER_WRAP per wrap so the top of the ladder can carry them.
+// The bands and the profile's required axes stay for the level profile (labels, diagnostics) and cap a forced
+// wrapRungs selection option (calibration, tests); the fade roll stays for the calibration scripts. The fade history
+// below is kept as the record.
 //
 // The band of the fade is measured, not guessed (docs/research/MAZER_PROGRESSION_GAUGES_2026-11-10.md,
 // fade candidates 100->130/140/150/160 dumped at 40 seeds per level and board). It starts at
@@ -247,7 +255,7 @@ export const measureGeometryBudgetProxy = (
 // would hand adjacent levels near-identical candidate sets.
 // ---------------------------------------------------------------------------
 
-const mix32 = (a: number, b: number): number => {
+export const mix32 = (a: number, b: number): number => {
   let h = (a ^ Math.imul((b + 0x9e3779b9) | 0, 0x85ebca6b)) >>> 0;
   h = Math.imul(h ^ (h >>> 16), 0x45d9f3b) >>> 0;
   h = Math.imul(h ^ (h >>> 16), 0x45d9f3b) >>> 0;
@@ -420,7 +428,7 @@ export const resolveGeometryBudgetRungCount = (level: number): number => {
 // Up to the fade start it is the band's count; from the fade end it is none; in between the
 // EXPECTED count falls linearly from the band's count to zero and a roll on (seed, level)
 // decides which side of the fraction this maze lands on, so level 120 owns exactly one
-// rung (the vertical corridor, which is also the last to go), level 110 one or two with
+// rung (on the axis resolveGeometryBudgetLoneWrapAxis rolls), level 110 one or two with
 // equal chances, level 130 none or one. Integer arithmetic, a pure function of
 // (level, seed): the same level and seed always give the same maze.
 export const resolveGeometryBudgetWrapRungs = (level: number, seed: number): number => {
@@ -435,17 +443,43 @@ export const resolveGeometryBudgetWrapRungs = (level: number, seed: number): num
   return Math.min(owned, whole + (roll < (expectedPermille % 1000) ? 1 : 0));
 };
 
+// The axis of a maze that owns exactly ONE wrap rung. The tape lists the vertical corridor first, so a lone rung
+// used to be the vertical column on every maze: levels 10-29, the last survivor of the fade (level 120) and every
+// gate level past it never had a horizontal wrap, and so never a horizontal gate (the gate guards the wrap it was
+// placed on). A lone rung now lands on either axis by a seeded roll on (level, seed), even odds, independent of the
+// rung roll above. Two rungs own both axes, so only the lone case needs a pick. Rung counts, the fade and the felt
+// pricing are unchanged: the pricing reads the placed wrap's saving, whichever axis it sits on. Pure, like the roll.
+export type GeometryBudgetWrapAxis = 'vertical' | 'horizontal';
+export const resolveGeometryBudgetLoneWrapAxis = (level: number, seed: number): GeometryBudgetWrapAxis => {
+  const bounded = resolveGeometryBudgetFeltLevel(level);
+  return mix32(seed >>> 0, Math.imul(bounded, 41) + 23) % 1000 < 500 ? 'horizontal' : 'vertical';
+};
+
 // MAZER-GEN-031: a gate level keeps a wrap to guard. The fade above takes every wrap away by level 140, and a
-// gate hides a wrap, so the gate puzzle would end there. From the fade start up to the felt saturation level a gate
-// level owns at least the vertical corridor (the rung that is last to go anyway). From the felt saturation level on
-// the felt ceiling leaves a gate about one step of saving (measured: gated saving 1), so a wrap would cost the level
-// its plain reverse floor for a gate that guards nothing: those levels stay as they were. The cadence (which levels
-// are gate levels) is unchanged and every other level keeps its roll. `gateLevel` is isBleedGateLevel(level), passed
-// in so this module stays free of the gate module.
+// gate hides a wrap, so the gate puzzle would end there. From the fade start a gate level owns at least one wrap
+// corridor, on the seeded axis of resolveGeometryBudgetLoneWrapAxis. The cadence (which levels are gate levels) is
+// unchanged and every other level keeps its roll. `gateLevel` is isBleedGateLevel(level), passed in so this module
+// stays free of the gate module.
+// Wrap ladder (2026-12-09, Zac's pick 11B): this floor used to stop at the felt saturation level (283), because there
+// the felt ceiling left a gate about one step of saving (measured: gated saving 1), so a gate there guarded nothing.
+// The ceiling now grows with the wraps a maze carries (resolveGeometryBudgetWrapCeilingAllowance), so the floor runs
+// to the end of the ladder. Production mazes no longer read this floor (the wrap ladder decides their wraps,
+// legacyWrapLadder.ts); the gate search of a forced wrapRungs selection option still does (resolveGeometryBudgetGateSearch).
 export const resolveGeometryBudgetGateWrapFloor = (level: number, gateLevel: boolean): number => {
   const felt = resolveGeometryBudgetFeltLevel(level);
-  return gateLevel && felt >= GEOMETRY_BUDGET_WRAP_FADE_FROM_LEVEL && felt < GEOMETRY_BUDGET_FELT_SATURATION_LEVEL ? 1 : 0;
+  return gateLevel && felt >= GEOMETRY_BUDGET_WRAP_FADE_FROM_LEVEL ? 1 : 0;
 };
+
+// Wrap ladder: felt steps the felt ceiling (GEOMETRY_BUDGET_CEILING) grows by per wrap a maze carries. A wrap gives
+// steps back to a player who knows the map, and the tuner prices that saving into the felt target (it adds the
+// priced saving to the raw target), so a ceiling that ignored it would mark every wrapped maze near the top of the
+// ladder as over the ceiling and fall back to a plain base: the reason wraps could not survive past level 283. With
+// the allowance the explorer's number net of the wrap saving stays under the same ceiling. Sized on the real
+// generator: see the wrap ladder PR's device table.
+export const GEOMETRY_BUDGET_WRAP_CEILING_ALLOWANCE_PER_WRAP = 60;
+export const resolveGeometryBudgetWrapCeilingAllowance = (wraps: number): number => (
+  Math.max(0, Math.trunc(wraps)) * GEOMETRY_BUDGET_WRAP_CEILING_ALLOWANCE_PER_WRAP
+);
 
 // MAZER-GEN-033: whether the base search of a gate level keeps going until a base lands with a gate (wrapped bases for
 // most of the budget, a gateless landing ranked below a gated one). From the fade start it is the levels with the wrap
@@ -535,14 +569,16 @@ export const resolveGeometryBudgetBoardFillFloor = (fillFloor: number, boardCell
   return Math.floor((fillFloor * boardCells) / GEOMETRY_BUDGET_FILL_REFERENCE_CELLS);
 };
 
-// MAZER-UI-098: BOARD FELT (size rule 2 only, profile.feltScalesWithBoard). The schedule, ceiling and floors above
-// were measured on boards of scale 35 to 40 (about 1,225 to 1,600 cells). Rule 2 grows the play board to scale 88
-// (about 7,700 cells) by level 250, and a maze tuned to the old felt number covers only a corner of it: the density
+// MAZER-UI-098: BOARD FELT (size rules 2 and 3, profile.feltScalesWithBoard). The schedule, ceiling and floors above
+// were measured on boards of scale 35 to 40 (about 1,225 to 1,600 cells). Rule 2 grew the play board to scale 88
+// (about 7,700 cells) by level 250; rule 3 (since 2026-12-09) grows it to 112 (about 12,500 cells) by level 600 and
+// passes the reference scale near level 176. The measurements below are rule 2's.
+// A maze tuned to the old felt number covers only a corner of a big board: the density
 // fill can only add branches the explorer does not pay for (one vision length past the walked maze), so floor
 // share fell from 31-40 percent to 22 at level 200 and 15 at level 250 (390x844, seed 777). So past the reference
 // scale the felt targets of a level (target, route target, ceiling, reverse floor) grow with the board's cell count,
 // (scale / reference)^2 in permille, which holds floor share where the rule-1 boards have it. Below the reference it
-// is exactly 1000: every early rule-2 level and every rule-1 board keep their targets. The factor is a pure,
+// is exactly 1000: every early rule-2 or rule-3 level and every rule-1 board keep their targets. The factor is a pure,
 // nondecreasing function of the board scale, which is nondecreasing in the level, and the schedule rises by at least
 // GEOMETRY_BUDGET_MIN_STEP per level, so scaled targets of adjacent levels still differ by at least that step
 // (floor(a) - floor(b) > a - b - 1 >= 1 for a - b >= 2): the ladder stays strictly rising.

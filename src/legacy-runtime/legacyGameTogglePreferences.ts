@@ -58,6 +58,8 @@ export interface LegacyGameTogglePreferences {
   soundEnabled: boolean;
   movementSpeed: number;
   toggleReducedMotion: boolean;
+  /** Reduce Motion "Off" (full motion on a reduced-motion device). An older build ignores it and reads "System". */
+  reducedMotionOff: boolean;
 }
 
 const isControlMode = (value: unknown): value is LegacyControlMode => (
@@ -110,7 +112,8 @@ const isMigratableLegacyGameTogglePreferences = (value: unknown): value is Parti
     'hapticsEnabled',
     'soundEnabled',
     'movementSpeed',
-    'toggleReducedMotion'
+    'toggleReducedMotion',
+    'reducedMotionOff'
   ] satisfies Array<keyof LegacyGameTogglePreferences>;
 
   if (!presentKeys.some(hasOwn)) {
@@ -136,25 +139,37 @@ export const pickLegacyGameTogglePreferences = (
   hapticsEnabled: settings.hapticsEnabled,
   soundEnabled: settings.soundEnabled,
   movementSpeed: normalizeLegacyMovementSpeed(settings.movementSpeed),
-  toggleReducedMotion: settings.toggleReducedMotion
+  toggleReducedMotion: settings.toggleReducedMotion,
+  reducedMotionOff: settings.reducedMotionOff && !settings.toggleReducedMotion
 });
 
 export const normalizeLegacyGameTogglePreferences = (
   value?: Partial<LegacyGameTogglePreferences> | null,
   fallback: LegacySettings = LEGACY_DEFAULTS
-): LegacyGameTogglePreferences => ({
-  controlMode: isControlMode(value?.controlMode) ? value.controlMode : fallback.controlMode,
-  darkMode: normalizeBoolean(value?.darkMode, fallback.darkMode),
-  hapticsEnabled: normalizeBoolean(value?.hapticsEnabled, fallback.hapticsEnabled),
-  soundEnabled: normalizeBoolean(value?.soundEnabled, fallback.soundEnabled),
-  movementSpeed: normalizeLegacyMovementSpeed(
-    typeof value?.movementSpeed === 'number'
-      ? value.movementSpeed
-      : Number(value?.movementSpeed),
-    clampNumber(fallback.movementSpeed, LEGACY_MOVEMENT_SPEED_MIN, LEGACY_MOVEMENT_SPEED_MAX)
-  ),
-  toggleReducedMotion: normalizeBoolean(value?.toggleReducedMotion, fallback.toggleReducedMotion)
-});
+): LegacyGameTogglePreferences => {
+  const toggleReducedMotion = normalizeBoolean(value?.toggleReducedMotion, fallback.toggleReducedMotion);
+  // A record that carries toggleReducedMotion but no reducedMotionOff was written by a build without the Off choice
+  // (or by an older build that just changed the switch): it means On or System, never the fallback's Off.
+  const offFallback = value !== null && value !== undefined
+    && Object.prototype.hasOwnProperty.call(value, 'toggleReducedMotion')
+    ? false
+    : (fallback.reducedMotionOff ?? false);
+  return {
+    controlMode: isControlMode(value?.controlMode) ? value.controlMode : fallback.controlMode,
+    darkMode: normalizeBoolean(value?.darkMode, fallback.darkMode),
+    hapticsEnabled: normalizeBoolean(value?.hapticsEnabled, fallback.hapticsEnabled),
+    soundEnabled: normalizeBoolean(value?.soundEnabled, fallback.soundEnabled),
+    movementSpeed: normalizeLegacyMovementSpeed(
+      typeof value?.movementSpeed === 'number'
+        ? value.movementSpeed
+        : Number(value?.movementSpeed),
+      clampNumber(fallback.movementSpeed, LEGACY_MOVEMENT_SPEED_MIN, LEGACY_MOVEMENT_SPEED_MAX)
+    ),
+    toggleReducedMotion,
+    // On wins: the pair never means both.
+    reducedMotionOff: !toggleReducedMotion && normalizeBoolean(value?.reducedMotionOff, offFallback)
+  };
+};
 
 export const mergeLegacyGameTogglePreferences = (
   settings: LegacySettings,
@@ -327,10 +342,17 @@ export const canonicalizeGameToggleFingerprint = (fingerprint: string): string =
     // "off" value; the migrated local settings read as ON, so rewrite it the same way (once) or the first load would
     // see a phantom local edit and overwrite the account settings with this device's.
     const missingMarker = hasOwn('hapticsEnabled') && !hasOwn(LEGACY_SOUND_DEFAULT_ON_MARKER_KEY);
-    if (!hasRetired && !missingSound && !missingMarker) {
+    // A fingerprint stored before the Reduce Motion "Off" choice has no reducedMotionOff; that build could only mean
+    // On or System, so add `false` right after toggleReducedMotion (the picked key position).
+    const missingMotionOff = hasOwn('toggleReducedMotion') && !hasOwn('reducedMotionOff');
+    if (!hasRetired && !missingSound && !missingMarker && !missingMotionOff) {
       return fingerprint;
     }
     const entries = Object.entries(record).filter(([key]) => !RETIRED_GAME_TOGGLE_KEYS.includes(key));
+    if (missingMotionOff) {
+      const motionAt = entries.findIndex(([key]) => key === 'toggleReducedMotion');
+      entries.splice(motionAt + 1, 0, ['reducedMotionOff', false]);
+    }
     if (missingSound) {
       const at = entries.findIndex(([key]) => key === 'hapticsEnabled');
       entries.splice(at + 1, 0, ['soundEnabled', LEGACY_DEFAULTS.soundEnabled]);

@@ -1,4 +1,5 @@
 import { createMazerButton } from '../dom/MazerButton';
+import { createModeSelectEmblem, createModeSelectLock } from './modeSelectEmblem';
 import {
   INITIAL_MODE_SELECT_WHEEL_STATE,
   MODE_SELECT_DRAG_THRESHOLD_PX,
@@ -15,10 +16,11 @@ import {
 } from './modeSelectRailMath';
 
 /**
- * The game-mode selector, look D "Depth and parallax" (owner pick 2026-11-25 from game-mode-options.html). Real DOM on
- * the shipping tokens, fonts and kit button; the maze pictures are Chip tiles as DOM boxes. No container: the cards
- * float over the dimmed menu canvas, neighbours peek in from both edges and turn on a perspective as they pass, the
- * star field behind moves slower than the rail.
+ * The game-mode selector rail: the swipe style of look D "Depth and parallax" (owner pick 2026-11-25), with the 2026-12-08
+ * redesign (owner picks from mode-select-redesign-options.html). Real DOM on the shipping tokens, fonts and kit button;
+ * each mode is one big Chip tile with an emblem (modeSelectEmblem.ts) and its name, no card frame. No container: the
+ * modes float over the starfield (modeSelectBackdrop.ts), neighbours peek in from both edges and turn on a perspective
+ * as they pass.
  *
  * Input: native touch scroll with snap (touch swipe), mouse drag, vertical wheel (one mode per notch), arrow keys /
  * Home / End, a tap on a neighbour centres it, a tap on the centred playable card plays it. Every listener is removed
@@ -32,7 +34,8 @@ export interface ModeSelectRailItem {
   readonly playable: boolean;
   readonly tagline: string;
   readonly stats: readonly { readonly label: string; readonly value: string }[];
-  readonly art: readonly string[];
+  /** The plan's maze sketch rows (legacyModeSelectPlan.ts); the selector draws an emblem per mode id instead. */
+  readonly art?: readonly string[];
 }
 
 export interface ModeSelectRailOptions {
@@ -53,7 +56,7 @@ export interface ModeSelectRailOptions {
   readonly onBack: (pressAgeMs: number) => void;
   /** The centred entry changed. */
   readonly onSelect?: (index: number) => void;
-  /** After every measure: the rail's scroll position in css px (drives the far layer's parallax). */
+  /** After every measure: the rail's scroll position in css px. */
   readonly onScroll?: (scrollLeft: number) => void;
   readonly doc?: Document;
   readonly now?: () => number;
@@ -80,8 +83,9 @@ export interface ModeSelectRailHandle {
   destroy: () => void;
 }
 
-const TILE_KIND: Readonly<Record<string, string>> = {
-  '#': 'wall', S: 'start', E: 'end', t: 'trail', g: 'gate', x: 'hazard', '.': 'path'
+/** Sets a custom property only when its value changed, so an unchanged scroll position makes no style write. */
+const setStyleOnChange = (node: HTMLElement, name: string, value: string): void => {
+  if (node.style.getPropertyValue(name) !== value) node.style.setProperty(name, value);
 };
 
 const make = <K extends keyof HTMLElementTagNameMap>(
@@ -94,17 +98,6 @@ const make = <K extends keyof HTMLElementTagNameMap>(
   node.className = className;
   if (text !== undefined) node.textContent = text;
   return node;
-};
-
-/** The maze picture: a CSS grid of Chip tiles (corridor fill, lit rim), never an image, SVG or canvas. */
-export const createModeSelectArt = (doc: Document, rows: readonly string[]): HTMLElement => {
-  const art = make(doc, 'span', 'mms-art');
-  art.style.setProperty('--mms-cols', String(rows[0]?.length ?? 1));
-  art.setAttribute('aria-hidden', 'true');
-  for (const row of rows) {
-    for (const cell of row) art.append(make(doc, 'i', `mms-tile mms-tile--${TILE_KIND[cell] ?? 'path'}`));
-  }
-  return art;
 };
 
 export const createModeSelectRail = (options: ModeSelectRailOptions): ModeSelectRailHandle => {
@@ -144,11 +137,21 @@ export const createModeSelectRail = (options: ModeSelectRailOptions): ModeSelect
     item.setAttribute('role', 'option');
     item.setAttribute('aria-selected', 'false');
     item.setAttribute('aria-disabled', String(!mode.playable));
-    item.append(createModeSelectArt(doc, mode.art), make(doc, 'span', 'mms-name', mode.label));
+    const emblem = createModeSelectEmblem(doc, mode.id);
+    // A locked mode wears a padlock on its tile; "Coming soon" stays in the option's accessible name (visually hidden).
+    if (!mode.playable) emblem.append(createModeSelectLock(doc));
+    item.append(emblem, make(doc, 'span', 'mms-name', mode.label));
     if (!mode.playable) item.append(make(doc, 'span', 'mms-sub', options.comingSoonLabel));
-    return item;
+    // The scroll-snap target is the slot, never the card: a card is turned and pushed back by transforms that follow the
+    // scroll position (--d / --ad below), and a snap target that moves with the scroll position is a feedback loop (the rail
+    // re-snaps, the card turns, the target moves). The slot is plain layout and never transformed.
+    const slot = make(doc, 'div', 'mms-slot');
+    slot.setAttribute('role', 'presentation');
+    slot.append(item);
+    return { item, slot };
   });
-  track.append(...items);
+  const slots = items.map((entry) => entry.slot);
+  track.append(...slots);
   rail.append(track);
   actions.append(play, back);
   root.append(kicker, rail, tagline, chips, actions);
@@ -156,11 +159,13 @@ export const createModeSelectRail = (options: ModeSelectRailOptions): ModeSelect
   let current = -1;
   let destroyed = false;
 
+  const cards = items.map((entry) => entry.item);
+
   const apply = (index: number): void => {
     if (index === current || modes.length === 0) return;
     current = index;
     const mode = modes[index]!;
-    items.forEach((item, i) => {
+    cards.forEach((item, i) => {
       item.setAttribute('aria-selected', String(i === index));
       item.classList.toggle('is-active', i === index);
     });
@@ -169,32 +174,39 @@ export const createModeSelectRail = (options: ModeSelectRailOptions): ModeSelect
     const action = options.resolvePlay(mode);
     play.textContent = action.label;
     play.disabled = action.disabled;
-    rail.setAttribute('aria-activedescendant', items[index]!.id);
+    rail.setAttribute('aria-activedescendant', cards[index]!.id);
     options.onSelect?.(index);
   };
 
-  const boxes = () => items.map((item) => ({ left: item.offsetLeft, width: item.offsetWidth }));
+  // A slot's exact box inside the scrolled track (fractional css px, the same geometry the browser snaps to). offsetLeft and
+  // offsetWidth round to whole px, so a scroll target built from them could miss the snap point by up to a pixel.
+  const slotBox = (slot: HTMLElement): { left: number; width: number } => {
+    const box = slot.getBoundingClientRect();
+    return { left: box.left - rail.getBoundingClientRect().left + rail.scrollLeft, width: box.width };
+  };
+  const boxes = () => slots.map(slotBox);
 
   const measure = (): void => {
     if (destroyed || items.length === 0) return;
     const railWidth = rail.clientWidth;
-    const first = items[0]!;
+    const first = slots[0]!;
     const margin = Number.parseFloat(win.getComputedStyle(first).marginLeft) || 0;
     track.style.setProperty('--mms-pad', `${resolveModeSelectRailEdgePad(railWidth, first.offsetWidth, margin)}px`);
     const scrollLeft = rail.scrollLeft;
-    items.forEach((item) => {
-      const depth = resolveModeSelectRailDepth({ left: item.offsetLeft, width: item.offsetWidth }, scrollLeft, railWidth);
-      item.style.setProperty('--d', depth.toFixed(3));
-      item.style.setProperty('--ad', Math.min(2, Math.abs(depth)).toFixed(3));
+    const placed = boxes();
+    cards.forEach((card, i) => {
+      const depth = resolveModeSelectRailDepth(placed[i]!, scrollLeft, railWidth);
+      setStyleOnChange(card, '--d', depth.toFixed(3));
+      setStyleOnChange(card, '--ad', Math.min(2, Math.abs(depth)).toFixed(3));
     });
     options.onScroll?.(scrollLeft);
-    apply(resolveModeSelectRailNearestIndex(boxes(), scrollLeft, railWidth));
+    apply(resolveModeSelectRailNearestIndex(placed, scrollLeft, railWidth));
   };
 
   const scrollToIndex = (index: number, instant = false): void => {
     if (items.length === 0) return;
-    const item = items[clampModeSelectIndex(index, items.length)]!;
-    const left = resolveModeSelectRailScrollFor({ left: item.offsetLeft, width: item.offsetWidth }, rail.clientWidth);
+    const slot = slots[clampModeSelectIndex(index, items.length)]!;
+    const left = resolveModeSelectRailScrollFor(slotBox(slot), rail.clientWidth);
     rail.scrollTo({ behavior: instant || reducedMotion ? 'auto' : 'smooth', left });
   };
 

@@ -148,7 +148,7 @@ describe('resolveLegacyMenuPathRenderFrame', () => {
     expect(menuSceneSource).not.toContain("'GUIDE',");
     expect(guideSource).toContain('buildLegacyGuideSheetModel(context,');
     // Guide option C (2026-11-23): the scene hands the model to the glossary painter, which plans the sheet.
-    expect(guideSource).toContain('paintGuideGlossarySheet(this, model)');
+    expect(guideSource).toContain('paintGuideGlossarySheet(this, model, ');
     expect(readFileSync(resolve(process.cwd(), 'src/legacy-runtime/legacyGuideGlossaryPainter.ts'), 'utf8')).toContain('buildLegacyGuideSheetPlan({');
     expect(guideSource).not.toContain('includeCompassRow');
     expect(guideSource).not.toContain("'begin at gold'");
@@ -720,9 +720,14 @@ describe('resolveLegacyMenuPathRenderFrame', () => {
     expect(menuSceneSource).not.toContain('LEGACY_BOARD_SIGIL_CORNER_FACET_SIZE_RATIO');
     expect(menuSceneSource).not.toContain('LEGACY_BOARD_SIGIL_CORNER_FACET_SHIMMER_MS');
     expect(menuSceneSource).not.toContain('LEGACY_BOARD_SIGIL_CORNER_FACET_FRAME_MS');
-    expect(menuSceneSource).toContain('const LEGACY_BOARD_MAZE_SAFE_INSET_RATIO = 0.018;');
-    expect(menuSceneSource).toContain('const LEGACY_BOARD_MAZE_SAFE_INSET_MIN = 4;');
-    expect(menuSceneSource).toContain('const LEGACY_BOARD_MAZE_SAFE_INSET_MAX = 7;');
+    // The safe-inset maths moved out of MenuScene into legacyMazeRenderFrame.ts (the HUD keep-out maps HUD pixels to cells
+    // with the same frame); same constants, and MenuScene must keep delegating to it.
+    const mazeRenderFrameSource = readFileSync(resolve(process.cwd(), 'src/legacy-runtime/legacyMazeRenderFrame.ts'), 'utf8');
+    expect(mazeRenderFrameSource).toContain('export const LEGACY_BOARD_MAZE_SAFE_INSET_RATIO = 0.018;');
+    expect(mazeRenderFrameSource).toContain('export const LEGACY_BOARD_MAZE_SAFE_INSET_MIN = 4;');
+    expect(mazeRenderFrameSource).toContain('export const LEGACY_BOARD_MAZE_SAFE_INSET_MAX = 7;');
+    expect(menuSceneSource).toContain('resolveLegacyMazeRenderFrameFor(');
+    expect(menuSceneSource).not.toContain('const LEGACY_BOARD_MAZE_SAFE_INSET_');
     expect(menuSceneSource).toContain('if (isMenuMode && LEGACY_BOARD_GRID_ALPHA > 0) {');
     expect(menuSceneSource).toContain('Keep the board top-down: no pseudo bevel/highlight pass over the maze.');
     // Play mode no longer gets a slab backdrop/edge frame/glass tint either
@@ -1100,8 +1105,18 @@ describe('resolveLegacyMenuPathRenderFrame', () => {
     expect(menuSceneSource).toContain('this.hasLegacyBleedOffGlowPendingFrame() && this.isLegacyColourRedrawDue(time)');
     expect(menuSceneSource).toContain('this.resolveLegacyPlayPerfectPathTrail()');
     expect(menuSceneSource).not.toContain('private resolveLegacyPointPathSource(');
-    expect(menuSceneSource).toContain("this.fillPlayDynamicMarkerTile(this.maze.start, mazeLeft, mazeTop, mazeTileSize, 0.9 * markerDeconstructAlpha * markerRevealAlpha, 'start', time);");
-    expect(menuSceneSource).toContain("this.fillPlayDynamicMarkerTile(this.maze.goal, mazeLeft, mazeTop, mazeTileSize, 0.95 * markerDeconstructAlpha * markerRevealAlpha, 'goal', time);");
+    expect(menuSceneSource).toContain("this.fillPlayDynamicMarkerTile(this.maze.start, mazeLeft, mazeTop, mazeTileSize, 0.9 * markerDeconstructAlpha * markerRevealAlpha * this.iconReveal.alpha('start'), 'start', time);");
+    expect(menuSceneSource).toContain("this.fillPlayDynamicMarkerTile(this.maze.goal, mazeLeft, mazeTop, mazeTileSize, 0.95 * markerDeconstructAlpha * markerRevealAlpha * this.iconReveal.alpha('goal'), 'goal', time);");
+    // The icon reveal (mazeIconReveal.ts): nothing shows before its OWN beam lands, and nothing allocates per frame.
+    expect(menuSceneSource).toContain('.filter((gate) => !this.iconReveal.plateHidden(gate.x, gate.y)),');
+    expect(menuSceneSource).toContain('alphaAt: this.iconRevealAlphaAt,');
+    expect(menuSceneSource).toContain('iconAlpha: this.iconRevealAlphaAt');
+    expect(menuSceneSource).toContain("this.recordLegacyHazardGateLayout(mazeLeft, mazeTop, mazeTileSize, markerDeconstructAlpha * markerRevealAlpha);");
+    expect(menuSceneSource).toContain('this.hazardGateLayout.alpha * this.iconReveal.alpha(\'key\')');
+    expect(menuSceneSource).toContain('const iconTick = this.iconReveal.tick(revealClock, time, this.iconRevealSupply);');
+    expect(menuSceneSource).toContain('this.mazeReveal.update(revealClock)');
+    expect(menuSceneSource).toContain('this.iconRevealGraphics, this.iconRevealStations, mazeLeft');
+    expect(menuSceneSource).not.toMatch(/this\.iconReveal\.tick\([^)]*=>/);
     expect(menuSceneSource).toContain('const LEGACY_PLAY_START_MARKER_CORE = cyberArcadeMaterial.signal.start;');
     expect(menuSceneSource).toContain('const LEGACY_PLAY_START_MARKER_EDGE = cyberArcadeMaterial.signal.startEdge;');
     expect(menuSceneSource).toContain('const LEGACY_PLAY_GOAL_MARKER_CORE = cyberArcadeMaterial.signal.goal;');
@@ -1125,7 +1140,7 @@ describe('resolveLegacyMenuPathRenderFrame', () => {
     expect(menuSceneSource).toContain('trailHeadColor: resolveLegacyIridescentTrailColor(trailHeadIndex, trailLength, time, palette.trailColor)');
     expect(menuSceneSource).toContain('trailPulsePeriodMs: LEGACY_PLAY_DYNAMIC_TRAIL_PULSE_PERIOD_MS');
     expect(menuSceneSource).toContain('trailPulseEnabled: this.isLegacyTrailShineVisible()');
-    expect(menuSceneSource).toContain('resolveReducedMotion(this.legacyReducedMotionEnabled, this.settings.toggleReducedMotion)');
+    expect(menuSceneSource).toMatch(/resolveReducedMotion\(\s*this\.legacyReducedMotionEnabled,\s*this\.settings\.toggleReducedMotion,\s*this\.settings\.reducedMotionOff\s*\)/);
     expect(menuSceneSource).toContain('private isLegacyTrailShineVisible(): boolean');
     expect(menuSceneSource).toContain('playerCoreRadius: playerMarkerMetrics.coreRadius');
     expect(menuSceneSource).toContain('playerBeaconColor: LEGACY_PLAY_PLAYER_BEACON_COLOR');
@@ -1458,7 +1473,7 @@ describe('resolveLegacyMenuPathRenderFrame', () => {
     expect(toggleFieldSource).toContain("return settings.controlMode === 'stick';");
     // The three toggle rows now come from the shared plan (settingKey per row) and one painter resolves
     // each switch position through the canonical resolver.
-    expect(menuSceneSource).toContain('const checked = resolveLegacyOverlayToggleSwitchIsOn(fieldId, this.settings);');
+    expect(menuSceneSource).toContain('const display = resolveLegacyOverlayToggleDisplayState(fieldId, this.settings, this.legacyReducedMotionEnabled);');
     const planSource = readFileSync(resolve(process.cwd(), 'src/legacy-runtime/legacySettingsSheetPlan.ts'), 'utf8');
     expect(planSource).toContain("settingKey: 'toggleReducedMotion'");
     expect(planSource).toContain("settingKey: 'hapticsEnabled'");
@@ -1556,7 +1571,7 @@ describe('resolveLegacyMenuPathRenderFrame', () => {
     expect(preferenceSource).toContain('this.backdropDirty = true;');
     expect(preferenceSource).toContain('this.boardDynamicDirty = true;');
     expect(preferenceSource).toContain('this.hudDirty = true;');
-    expect(preferenceSource).toContain('resolveReducedMotion(this.legacyReducedMotionEnabled, this.settings.toggleReducedMotion)');
+    expect(preferenceSource).toMatch(/resolveReducedMotion\(\s*this\.legacyReducedMotionEnabled,\s*this\.settings\.toggleReducedMotion,\s*this\.settings\.reducedMotionOff\s*\)/);
     expect(preferenceSource).not.toContain('tryMovePlayerFromInput');
     expect(preferenceSource).not.toContain('legacyWorldTurnHost');
   });
@@ -1584,7 +1599,7 @@ describe('resolveLegacyMenuPathRenderFrame', () => {
     expect(menuSceneSource).not.toContain('drawLegacySettingsCogControl');
     expect(menuSceneSource).not.toContain('touchSettingsCogIconImage');
     expect(menuSceneSource).toContain('private drawLegacyPlayMenuControl(');
-    expect(menuSceneSource).toMatch(/drawLegacyPlayMenuControl\([\s\S]*?drawMenuBurgerGlyph\(\s*this\.hudGraphics,/);
+    expect(menuSceneSource).toMatch(/drawLegacyPlayMenuControl\([\s\S]*?drawMenuToggle\(\s*this\.hudGraphics,/);
     // L6: the menu cog is gone (the dropdown button blinks on its own per-frame update); the flag below still drives
     // the menu board redraw.
     expect(menuSceneSource).not.toContain('drawLegacyMenuSettingsCog');
@@ -2108,14 +2123,19 @@ describe('resolveLegacyMenuPathRenderFrame', () => {
       menuSceneSource.indexOf('private buildLeaderboardOverlay(): void'),
       menuSceneSource.indexOf('private buildProgressionResetConfirmationOverlay(): void')
     );
-    expect(overlaySource).toContain('buildLegacyLeaderboardViewModel(this.resolveLegacyLeaderboardViewState())');
+    expect(overlaySource).toContain('buildLegacyLeaderboardViewModel(this.resolveLegacyLeaderboardViewState(), {');
     expect(overlaySource).toContain('buildLegacyLeaderboardOverlayPlan(');
     expect(overlaySource).not.toContain('drawLegacyLeaderboardTitleGlyph');
-    // Same exit language as Settings: no chevron / X; the primary Back to menu row, Escape (handleBackAction)
-    // and the scrim tap close the sheet. Rows scroll under the shared mask and rail; the You row is painted outside it.
+    // Layout C (2026-12-19), exit swapped to the shared back arrow: the header Menu button turns into the arrow (createLegacyLeaderboardExitX, 'back'), and Escape
+    // (handleBackAction) and the scrim tap close the sheet too. No Back to menu row. Rows scroll under the shared mask and
+    // rail; the You row is painted outside it.
     expect(overlaySource).not.toContain('createOverlayBackChevronButton');
-    expect(overlaySource).toContain('plan.exitLabel,');
-    expect(overlaySource).toContain('() => this.handleBackAction(),');
+    expect(overlaySource).toContain("LEGACY_SHEET_SHELL_EXIT_LABELS.back, 'back', () => this.backFromLegacyMenuSheet()");
+    // Design A (2026-12-19): the exit control takes an onActivate callback (Settings passes the back-to-dropdown route);
+    // the Leaderboard passes the same back-to-dropdown route (2026-12-19, X replaced by the back arrow).
+    expect(menuSceneSource).toContain('onActivate: () => void = () => this.handleBackAction()');
+    expect(menuSceneSource).toContain("background.on('pointerdown', onActivate);");
+    expect(overlaySource).toContain('headerControl,');
     expect(overlaySource).toContain('this.overlayScrimCloseBounds = createVisualRect(plan.card.left');
     expect(overlaySource).toContain('this.applyLegacySheetScroll(');
     expect(overlaySource).toContain('this.paintLegacyLeaderboardSelfRow(plan.selfRow)');
@@ -2141,7 +2161,7 @@ describe('resolveLegacyMenuPathRenderFrame', () => {
     // Slice H6 adds the met hazard kinds (always [] while the hazard layer is off, so the rows are unchanged).
     expect(menuSceneSource.replace(/\r\n/g, '\n')).toContain('const model = buildLegacyGuideSheetModel(context, {\n      hasKeyboard: this.resolveLegacyGuideHasKeyboard(),');
     expect(menuSceneSource).toContain('hazardKinds: this.resolveHazardOnboarding()?.guideKinds() ?? []');
-    expect(menuSceneSource).toContain('paintGuideGlossarySheet(this, model)');
+    expect(menuSceneSource).toContain('paintGuideGlossarySheet(this, model, ');
     expect(readFileSync(resolve(process.cwd(), 'src/legacy-runtime/legacyGuideGlossaryPainter.ts'), 'utf8')).toContain('model.closeLabel,');
     expect(menuSceneSource).toContain('private closeLegacyGuideSheet(): void {');
     expect(menuSceneSource).not.toContain("drawLegendRow(legendRowIndex, 'start', 'Start'");
@@ -2571,10 +2591,12 @@ const createFrameHarness = (overrides: Record<string, unknown> = {}) => {
     resolveLegacyPlayerSpawnBurstState: () => ({ active: false }),
     resolveLegacyPlayerTransferState: () => ({ active: false }),
     playerLocatorState: { needsRedraw: () => false },
+    // Freeze while a dropdown is open: the harness has no dropdown, so sim and real clocks are the same.
+    stepMenuFreeze: (time: number, delta: number) => ({ frozen: false, realDelta: delta, realNow: time, simDelta: delta, simNow: time }),
     ...overrides
   };
   const noops = [
-    'syncLegacyAuthGateLoadingScreen', 'syncLegacyAuthOpeningTimeout', 'recordRuntimeFrame', 'consumePendingMazerAccountAction', 'syncLegacyRatingPrompt',
+    'syncLegacyAuthGateLoadingScreen', 'syncLegacyAuthOpeningTimeout', 'recordRuntimeFrame', 'consumePendingMazerAccountAction', 'syncLegacyRatingPrompt', 'syncLegacyColourBlindPrompt', 'syncLegacyPreferences',
     'expireLegacyPlayerMessages', 'drawLegacyPlayerMessageToast', 'updateStars', 'advanceLegacyOverlayScrollMomentum',
     'holdLegacyPlayMazeLifecycleDuringPause', 'updateLegacyFlowFeedback', 'advanceLegacyMenuStaticDrawStage',
     'releaseLegacyGenerationInputLockIfStuck', 'isLegacyMenuBuildPrerollActive', 'hasLegacyPlayTrailPulsePendingFrame',
@@ -2583,7 +2605,7 @@ const createFrameHarness = (overrides: Record<string, unknown> = {}) => {
     'hasLegacyMenuTitleAnimationPendingFrame', 'drawBackdrop', 'drawStaticBoard',
     'drawBoardPaths', 'drawDynamicBoard', 'drawHud', 'rebuildUi',
     'publishVisualDiagnostics', 'publishRuntimeDiagnostics', 'tickLegacyPresence', 'updateHazardWorldClock',
-    'updateHazardMoments'
+    'updateHazardMoments', 'drawLegacyCoinLayer'
   ];
   for (const name of noops) scene[name] = vi.fn();
   const demo = vi.fn();

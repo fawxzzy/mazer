@@ -19,21 +19,22 @@ import { braidedMazeGrid, contrast, inputFor, wrapDockMaze } from '../render/sup
 const MENU_SCENE = readFileSync(resolve(process.cwd(), 'src/scenes/MenuScene.ts'), 'utf8').replace(/\r\n?/g, '\n');
 
 describe('board tile style flag resolver', () => {
-  test('defaults to Starlit (MAZER-VIS-064); ?tileStyle=chip and ?tileStyle=trace select the alternates', () => {
-    expect(DEFAULT_BOARD_TILE_STYLE).toBe('starlit');
+  test('defaults to Keyline (tiles redesign 2026-12-12); ?tileStyle=starlit (the rollback), chip and trace select the alternates', () => {
+    expect(DEFAULT_BOARD_TILE_STYLE).toBe('keyline');
     expect(BOARD_TILE_STYLE_PARAM).toBe('tileStyle');
-    expect(resolveBoardTileStyleFromSearch('')).toBe('starlit');
-    expect(resolveBoardTileStyleFromSearch(null)).toBe('starlit');
+    expect(resolveBoardTileStyleFromSearch('')).toBe('keyline');
+    expect(resolveBoardTileStyleFromSearch(null)).toBe('keyline');
+    expect(resolveBoardTileStyleFromSearch('?tileStyle=keyline')).toBe('keyline');
     expect(resolveBoardTileStyleFromSearch('?tileStyle=starlit')).toBe('starlit');
     expect(resolveBoardTileStyleFromSearch('?tileStyle=chip')).toBe('chip');
     expect(resolveBoardTileStyleFromSearch('?tileStyle=trace')).toBe('trace');
     expect(resolveBoardTileStyleFromSearch('?a=1&tileStyle=trace&b=2')).toBe('trace');
   });
 
-  test('anything unrecognised falls back to Starlit, never throws', () => {
-    expect(resolveBoardTileStyleFromSearch('?tileStyle=legacy')).toBe('starlit');
-    expect(resolveBoardTileStyleFromSearch('?tileStyle=')).toBe('starlit');
-    expect(resolveBoardTileStyleFromSearch('?tileStyle=TRACE')).toBe('starlit');
+  test('anything unrecognised falls back to Keyline, never throws', () => {
+    expect(resolveBoardTileStyleFromSearch('?tileStyle=legacy')).toBe('keyline');
+    expect(resolveBoardTileStyleFromSearch('?tileStyle=')).toBe('keyline');
+    expect(resolveBoardTileStyleFromSearch('?tileStyle=TRACE')).toBe('keyline');
   });
 });
 

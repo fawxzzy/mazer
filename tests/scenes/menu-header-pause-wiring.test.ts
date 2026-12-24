@@ -23,10 +23,12 @@ describe('MenuScene wiring: the header identity label is retired (MAZER-UI-024)'
     expect(scene).not.toContain('createLegacyAuthenticatedWelcomeIdentity');
   });
 
-  test('the username label is no longer built in the menu front door; the online counter is drawn instead', () => {
+  test('the username label is no longer built in the menu front door, and the header counter is gone too (the count is on the Leaderboard sheet header)', () => {
     expect(scene).not.toContain('createLegacyHeaderIdentityLabel');
     expect(scene).not.toContain('resolveLegacyHeaderIdentityPlacement');
-    expect(scene).toContain('this.drawLegacyMenuPresenceCounter(time);');
+    expect(scene).not.toContain('this.drawLegacyMenuPresenceCounter(time);');
+    expect(scene).not.toContain('onlineText: this.onlineRowText,');
+    expect(scene).toContain('LeaderboardOnlineCounterView.create(');
   });
 
   test('L6: one menu button in the trailing slot replaces the leaderboard / profile / settings corner icons', () => {
@@ -158,6 +160,24 @@ describe('MenuScene wiring: pause card', () => {
     expect(buildLegacySettingsSheetPlan({ context: 'menu', height: 844, signedIn: true, width: 390 }).items[0]?.model)
       .toMatchObject({ command: { type: 'CLOSE_OVERLAY' }, emphasis: 'primary', id: 'back-to-menu', label: 'Back to menu' });
     expect(commands).toContain("case 'CLOSE_OVERLAY':\n        this.handleBackAction();");
+  });
+
+  // Design batch A review P3 (2026-12-19): on the live menu sheet (it hangs from the header control) the Back to menu
+  // row is gone and the header back arrow is the exit; the arrow alone reopens the Menu dropdown. Escape and a scrim tap
+  // keep dismissing to the bare menu through handleBackAction, the same rule as Esc in a paused run (batch D).
+  test('menu Settings: the back arrow reopens the dropdown; Escape and the scrim tap dismiss to the bare menu', () => {
+    const headerControl = { height: 40, left: 334, top: 12, width: 40 };
+    const live = buildLegacySettingsSheetPlan({ context: 'menu', headerControl, height: 844, signedIn: true, width: 390 });
+    expect(live.items.some((item) => item.model.id === 'back-to-menu')).toBe(false);
+    expect(live.exit).not.toBeNull();
+    expect(sheet).toContain("LEGACY_SHEET_SHELL_EXIT_LABELS.back, 'back', () => this.backFromLegacyMenuSheet()");
+    const back = methodSource('private backFromLegacyMenuSheet(): void');
+    expect(back).toContain('this.closeOverlay();');
+    expect(back).toContain('this.reopenLegacyMenuDropdownAfterSheet();'); // shared helper opens the dropdown (Design A part 2)
+    expect(methodSource('private handleBackAction(): void')).not.toContain('backFromLegacyMenuSheet');
+    expect(methodSource('private handleOverlayScrimPointerDown(pointer: Phaser.Input.Pointer, objectsUnderPointer: number): boolean'))
+      .not.toContain('backFromLegacyMenuSheet');
+    expect(resolveLegacyOverlayBackAction({ mode: 'menu', overlay: 'options', overlayReturn: 'none' })).toEqual({ kind: 'close-overlay' });
   });
 });
 

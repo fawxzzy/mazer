@@ -1,3 +1,4 @@
+import { LEVEL_STARS_STORAGE_PREFIX, levelStarsStorageKey, serializeLevelStarsMap } from '../../src/legacy-runtime/legacyLevelStarsStore';
 import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { describe, expect, test } from 'vitest';
@@ -25,6 +26,10 @@ import {
 } from '../../src/legacy-runtime/legacyProgression';
 import { MAZE_CYCLE_TELEMETRY_STORAGE_KEY } from '../../src/legacy-runtime/mazeCycleTelemetry';
 import { LEGACY_REMOTE_COMPLETION_OUTBOX_STORAGE_KEY } from '../../src/legacy-runtime/legacyRemoteProgression';
+import { FIRST_TIME_SEEN_STORAGE_KEY_BASE, resolveFirstTimeSeenStorageKey } from '../../src/legacy-runtime/legacyFirstTimeStore';
+import { FIRST_TIME_REPLAY_KEY_BASE, resolveFirstTimeReplayKey } from '../../src/legacy-runtime/legacyFirstTimeSync';
+import { LEGACY_CONTROL_HINT_DEVICE_ID } from '../../src/legacy-runtime/legacyControlHint';
+import { buildTutorialAckStorageKey } from '../../src/tutorial/tutorialAckStore';
 
 const NOW = '2026-11-06T12:00:00.000Z';
 
@@ -100,11 +105,52 @@ describe('local effects plan', () => {
     expect(LEGACY_PROGRESSION_RESET_LOCAL_EFFECTS.map((e) => e.keyBase)).toEqual([
       LEGACY_PROGRESSION_STORAGE_KEY,
       LEGACY_REMOTE_COMPLETION_OUTBOX_STORAGE_KEY,
-      MAZE_CYCLE_TELEMETRY_STORAGE_KEY
+      MAZE_CYCLE_TELEMETRY_STORAGE_KEY,
+      FIRST_TIME_SEEN_STORAGE_KEY_BASE,
+      FIRST_TIME_REPLAY_KEY_BASE
     ]);
     for (const effect of LEGACY_PROGRESSION_RESET_LOCAL_EFFECTS) {
       expect(effect.keyBase).not.toMatch(/game-toggles|auth|account-sync|tutorial/);
+      // Coins survive a reset on the device and on the account (server reset touches progression only).
+      expect(effect.keyBase).not.toMatch(/coins/);
+      // Star ratings survive a reset too (Zac 2026-12-18): same rule, same pin.
+      expect(effect.keyBase).not.toMatch(/stars/);
+      expect(`${effect.keyBase}:`).not.toBe(LEVEL_STARS_STORAGE_PREFIX);
     }
+  });
+
+  test('stars are kept: a reset leaves the account and guest star records byte for byte', () => {
+    const accountKey = levelStarsStorageKey('user:abc');
+    const guestKey = levelStarsStorageKey('guest');
+    const accountText = serializeLevelStarsMap(new Map([[4, { stars: 3, bestMoves: 20, par: 19 }]]));
+    const guestText = serializeLevelStarsMap(new Map([[2, { stars: 1, bestMoves: 40, par: 10 }]]));
+    const store = new Map<string, string>([[accountKey, accountText], [guestKey, guestText]]);
+    const storage = {
+      removeItem: (key: string) => { store.delete(key); },
+      setItem: (key: string, value: string) => { store.set(key, value); }
+    };
+    expect(applyLegacyProgressionResetLocalEffects(storage, (base) => `${base}:user:abc`, NOW).ok).toBe(true);
+    // Same again for a guest reset (scope `guest`).
+    expect(applyLegacyProgressionResetLocalEffects(storage, (base) => `${base}:guest`, NOW).ok).toBe(true);
+    expect(store.get(accountKey)).toBe(accountText);
+    expect(store.get(guestKey)).toBe(guestText);
+  });
+
+  test('account sync (MAZER-ECON-002): a reset writes the replay time and leaves the coin ledger, coin sync record and seen-sync meta alone', () => {
+    const store = new Map<string, string>([
+      ['mazer.coins.v1:user:abc', 'COINS'],
+      ['mazer.coins.sync.v1:user:abc', 'COIN-SYNC'],
+      ['mazer.firsttime.sync.v1:user:abc', 'SEEN-META']
+    ]);
+    const storage = {
+      removeItem: (key: string) => { store.delete(key); },
+      setItem: (key: string, value: string) => { store.set(key, value); }
+    };
+    expect(applyLegacyProgressionResetLocalEffects(storage, (base) => `${base}:user:abc`, NOW).ok).toBe(true);
+    expect(store.get(resolveFirstTimeReplayKey('user:abc'))).toBe(NOW);
+    expect(store.get('mazer.coins.v1:user:abc')).toBe('COINS');
+    expect(store.get('mazer.coins.sync.v1:user:abc')).toBe('COIN-SYNC');
+    expect(store.get('mazer.firsttime.sync.v1:user:abc')).toBe('SEEN-META');
   });
 
   test('applies only to the scoped progression/outbox/telemetry keys and leaves every other key untouched', () => {
@@ -135,6 +181,26 @@ describe('local effects plan', () => {
     });
     expect(read.tracks.player.level).toBe('1');
     expect(read).toEqual(result.state);
+  });
+
+  test('first-time cards (spec D7): a reset removes the seen record of this account only; the device control hint and other scopes stay', () => {
+    const deviceHintKey = buildTutorialAckStorageKey(LEGACY_CONTROL_HINT_DEVICE_ID);
+    expect(deviceHintKey).toBe('mazer.tutorial.acks:device');
+    const store = new Map<string, string>([
+      [resolveFirstTimeSeenStorageKey('user:abc'), '{"version":1,"acks":{}}'],
+      [resolveFirstTimeSeenStorageKey('user:other'), 'KEEP-OTHER'],
+      [resolveFirstTimeSeenStorageKey('guest'), 'KEEP-GUEST'],
+      [deviceHintKey, 'KEEP-DEVICE']
+    ]);
+    const storage = {
+      removeItem: (key: string) => { store.delete(key); },
+      setItem: (key: string, value: string) => { store.set(key, value); }
+    };
+    expect(applyLegacyProgressionResetLocalEffects(storage, (base) => `${base}:user:abc`, NOW).ok).toBe(true);
+    expect(store.has('mazer.firsttime.seen.v1:user:abc')).toBe(false);
+    expect(store.get(resolveFirstTimeSeenStorageKey('user:other'))).toBe('KEEP-OTHER');
+    expect(store.get(resolveFirstTimeSeenStorageKey('guest'))).toBe('KEEP-GUEST');
+    expect(store.get(deviceHintKey)).toBe('KEEP-DEVICE');
   });
 
   test('reports ok:false instead of throwing when storage fails', () => {

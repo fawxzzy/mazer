@@ -10,6 +10,7 @@ import {
   MAZER_BOOT_LOADER_ICON_WEBP_SHA256
 } from '../../src/brand/bootLoaderIconData';
 import { MAZER_ICON_CACHE_VERSION, MAZER_ICON_SOURCE_SHA256 } from '../../src/brand/mazerIconQualityTarget';
+import { IOS_LAUNCH_ART_DEVICES } from '../../scripts/brand/ios-launch-art-devices.mjs';
 
 // MAZER-VIS-039: ONE app image everywhere. The source is the FawxzzyWeb site's Mazer icon (public/apps/mazer/icon.png),
 // copied byte for byte into src/brand/source-art/mazer-app-icon-master.png. Every delivered icon, the link-preview image,
@@ -62,7 +63,6 @@ describe('the site image is the one source (MAZER-VIS-039)', () => {
   test('the deterministic generators reproduce every checked-in derivative from the master', () => {
     for (const script of [
       ['scripts/brand/generate-mazer-icons.mjs', '--check'],
-      ['scripts/brand/generate-share-preview.mjs', '--check'],
       ['scripts/brand/generate-ios-launch-art.mjs', '--check'],
       ['scripts/brand/generate-boot-loader-icon.mjs', '--check']
     ]) {
@@ -120,12 +120,12 @@ describe('every referenced icon exists with the declared size', () => {
     }
   });
 
-  test('iOS apple-touch icon has no transparency (iOS paints it black) and the launch art is the same image', async () => {
+  test('iOS apple-touch icon has no transparency (iOS paints it black) and the launch art is the flat page colour (no icon)', async () => {
     const meta = await sharp(resolve(root, 'public/icons/apple-touch-icon.png')).metadata();
     expect(meta.hasAlpha).toBe(false);
     expect([meta.width, meta.height]).toEqual([180, 180]);
-    expect(indexHtml.match(/rel="apple-touch-startup-image"/g)?.length).toBe(9);
-    expect(indexHtml).toContain('?v=mazer-launch-v2');
+    expect(indexHtml.match(/rel="apple-touch-startup-image"/g)?.length).toBe(IOS_LAUNCH_ART_DEVICES.length);
+    expect(indexHtml).toContain('?v=mazer-launch-v3');
   });
 
   test.each([192, 512])('maskable %i: every visible pixel is inside the guaranteed 80%% safe circle', async (size) => {
@@ -153,7 +153,7 @@ describe('link previews use the same image', () => {
     new RegExp(`<meta ${attr}="${key}" content="([^"]*)"`).exec(indexHtml)?.[1]
   );
 
-  test('og:image and twitter:image are one absolute mazer.fawxzzy.com URL for a 1200x630 PNG built from the master', async () => {
+  test('og:image and twitter:image are one absolute mazer.fawxzzy.com URL for the 1200x630 hero PNG (Zac 2026-12-17: one level-7 frame, not the app icon)', async () => {
     const url = new URL(metaContent('property', 'og:image') as string);
     expect(url.origin).toBe('https://mazer.fawxzzy.com');
     expect(metaContent('name', 'twitter:image')).toBe(metaContent('property', 'og:image'));
@@ -162,8 +162,9 @@ describe('link previews use the same image', () => {
     const meta = await sharp(resolve(root, file)).metadata();
     expect([meta.width, meta.height, meta.format]).toEqual([1200, 630, 'png']);
     expect(statSync(resolve(root, file)).size).toBeLessThan(300_000);
-    expect(url.search).toBe('?v=share-v2');
-    expect(metaContent('property', 'og:image:alt')).toMatch(/Mazer app icon/);
+    expect(url.pathname).toBe('/share/mazer-share-hero.png');
+    expect(url.search).toBe('?v=share-v3');
+    expect(metaContent('property', 'og:image:alt')).toMatch(/level/i);
   });
 
   test('the theme colour is one value across the page, the manifest and the loader', () => {

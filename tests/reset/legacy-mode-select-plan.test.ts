@@ -16,12 +16,12 @@ import {
 } from '../../src/legacy-runtime/legacyModeSelectPlan';
 
 const progress = { level: 37 };
-const ART_CELLS = new Set(['S', 'E', 't', '.', '#', 'g', 'x']);
+const ART_CELLS = new Set(['S', 'E', 't', '.', '#']);
 
 describe('mode-select items (MAZER-MODE-002, look D)', () => {
-  it('lists every registered mode in registry order, then Hazards, Sprint and Daily locked', () => {
+  it('lists every registered mode in registry order, then Daily locked (Hazards and Sprint were removed 2026-12-19)', () => {
     const items = buildLegacyModeSelectItems(progress);
-    expect(items.map((item) => item.id)).toEqual([...LEGACY_GAME_MODES.map((mode) => mode.id), 'hazards', 'sprint', 'daily']);
+    expect(items.map((item) => item.id)).toEqual([...LEGACY_GAME_MODES.map((mode) => mode.id), 'daily']);
     expect(items.slice(LEGACY_GAME_MODES.length)).toEqual([...LEGACY_MODE_SELECT_LOCKED_ITEMS]);
     for (const locked of LEGACY_MODE_SELECT_LOCKED_ITEMS) {
       expect(locked.playable).toBe(false);
@@ -62,20 +62,20 @@ describe('mode-select items (MAZER-MODE-002, look D)', () => {
     const items = buildLegacyModeSelectItems(progress);
     expect(resolveLegacyModeSelectInitialIndex(items)).toBe(0);
     expect(resolveLegacyModeSelectInitialIndex(items, 'endless')).toBe(0);
-    expect(resolveLegacyModeSelectInitialIndex([...LEGACY_MODE_SELECT_LOCKED_ITEMS, ...items])).toBe(3);
+    expect(resolveLegacyModeSelectInitialIndex([...LEGACY_MODE_SELECT_LOCKED_ITEMS, ...items])).toBe(1);
     expect(resolveLegacyModeSelectInitialIndex([...LEGACY_MODE_SELECT_LOCKED_ITEMS])).toBe(0);
   });
 
   it('Play reads "Play <mode>" for a playable entry and a disabled "Coming soon" for a locked one', () => {
     const items = buildLegacyModeSelectItems(progress);
-    expect(resolveLegacyModeSelectPlayAction(items[0])).toEqual({ disabled: false, label: 'Play Endless' });
+    expect(resolveLegacyModeSelectPlayAction(items[0])).toEqual({ disabled: false, label: 'Enter Endless' });
     for (const locked of LEGACY_MODE_SELECT_LOCKED_ITEMS) {
       expect(resolveLegacyModeSelectPlayAction(locked)).toEqual({ disabled: true, label: 'Coming soon' });
     }
     expect(resolveLegacyModeSelectPlayAction(undefined).disabled).toBe(true);
     expect(LEGACY_MODE_SELECT_COMING_SOON_LABEL).toBe('Coming soon');
     expect(LEGACY_MODE_SELECT_BACK_LABEL).toBe('Back to menu');
-    expect(LEGACY_MODE_SELECT_TITLE).toBe('Choose a mode');
+    expect(LEGACY_MODE_SELECT_TITLE).toBe('Choose a maze');
   });
 });
 

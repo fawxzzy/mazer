@@ -3,7 +3,10 @@
  *
  * Pure rules only (no DOM, no Phaser): what the line says, when a new player sees it, and which input counts as
  * "the first move". The DOM presenter is src/render/legacyControlHintOverlay.ts. The hint is a one-time tutorial
- * token kept per DEVICE (the tutorial ack store, scoped to the fixed id `device`), never in the account database.
+ * token. Since 2026-12-18 it is ACCOUNT-wide, one seen marker per input class (`level-1.controls.touch` / `.keys`) in the
+ * first-time record (legacyControlHintAccountRecord.ts); the old per-device ack (the tutorial ack store, scoped to the
+ * fixed id `device`) stays the record only where the first-time system is off or unavailable (`?lab=off`, no storage),
+ * and is adopted once into the account record.
  */
 import type { TutorialRegistry, TutorialToken } from '../tutorial/tutorialRegistry.ts';
 
@@ -42,6 +45,17 @@ export const LEGACY_CONTROL_HINT_COPY_TOUCH = `${LEGACY_CONTROL_HINT_MOVE_TOUCH}
 export const LEGACY_CONTROL_HINT_COPY_MOUSE = `${LEGACY_CONTROL_HINT_MOVE_MOUSE}\n${LEGACY_CONTROL_HINT_GOAL_LINE}`;
 export const LEGACY_CONTROL_HINT_COPY_KEYS = `${LEGACY_CONTROL_HINT_MOVE_KEYS}\n${LEGACY_CONTROL_HINT_GOAL_LINE}`;
 export const LEGACY_CONTROL_HINT_COPY_NEUTRAL = `${LEGACY_CONTROL_HINT_MOVE_NEUTRAL}\n${LEGACY_CONTROL_HINT_GOAL_LINE}`;
+
+/**
+ * First-time cards slice 9 (spec section 8 item 1, `?lab=firsttime` only): the hint as a card names the goal the way
+ * the board draws it and the Guide Goal row says it ("twin stars"). The flag-off line above is unchanged until the flag
+ * ships for players; then the old line goes.
+ */
+export const LEGACY_CONTROL_HINT_CARD_GOAL_LINE = 'Reach the twin stars to clear the maze.';
+export const LEGACY_CONTROL_HINT_CARD_COPY_TOUCH = `${LEGACY_CONTROL_HINT_MOVE_TOUCH}\n${LEGACY_CONTROL_HINT_CARD_GOAL_LINE}`;
+export const LEGACY_CONTROL_HINT_CARD_COPY_MOUSE = `${LEGACY_CONTROL_HINT_MOVE_MOUSE}\n${LEGACY_CONTROL_HINT_CARD_GOAL_LINE}`;
+export const LEGACY_CONTROL_HINT_CARD_COPY_KEYS = `${LEGACY_CONTROL_HINT_MOVE_KEYS}\n${LEGACY_CONTROL_HINT_CARD_GOAL_LINE}`;
+export const LEGACY_CONTROL_HINT_CARD_COPY_NEUTRAL = `${LEGACY_CONTROL_HINT_MOVE_NEUTRAL}\n${LEGACY_CONTROL_HINT_CARD_GOAL_LINE}`;
 
 /** Auto-fade if the player never moves, so the line cannot linger. The hint is then considered seen. */
 export const LEGACY_CONTROL_HINT_MAX_VISIBLE_MS = 12000;
@@ -99,12 +113,39 @@ export const resolveLegacyControlHintInput = (facts: LegacyControlHintDeviceFact
   return facts.finePointer === true && facts.hoverCapable === true ? 'neutral' : 'touch';
 };
 
+/**
+ * The input class the account-wide "seen" marker is kept for (2026-12-18, Zac: first-time tips follow the account). The
+ * hint's words depend on the input, so a player who acked the touch hint on one phone is not shown it on another phone,
+ * but still sees the keys hint once on a computer. `touch` = touch and pen; `keys` = everything else (mouse, keys and the
+ * neutral computer line all teach the same desktop moves).
+ */
+export type LegacyControlHintClass = 'touch' | 'keys';
+
+export const LEGACY_CONTROL_HINT_CLASSES: readonly LegacyControlHintClass[] = Object.freeze(['touch', 'keys'] as const);
+
+export const resolveLegacyControlHintClass = (input: LegacyControlHintInput): LegacyControlHintClass => (
+  input === 'touch' ? 'touch' : 'keys'
+);
+
+/** The seen-marker id of one class in the account's first-time record (`level-1.controls.touch` / `.keys`). */
+export const resolveLegacyControlHintMarkerId = (cls: LegacyControlHintClass): string => `${LEGACY_CONTROL_HINT_TOKEN.id}.${cls}`;
+
 export const resolveLegacyControlHintCopy = (input: LegacyControlHintInput): string => {
   switch (input) {
     case 'keys': return LEGACY_CONTROL_HINT_COPY_KEYS;
     case 'mouse': return LEGACY_CONTROL_HINT_COPY_MOUSE;
     case 'neutral': return LEGACY_CONTROL_HINT_COPY_NEUTRAL;
     default: return LEGACY_CONTROL_HINT_COPY_TOUCH;
+  }
+};
+
+/** The card's body (flag on): the same move line, then the twin-stars goal line. */
+export const resolveLegacyControlHintCardCopy = (input: LegacyControlHintInput): string => {
+  switch (input) {
+    case 'keys': return LEGACY_CONTROL_HINT_CARD_COPY_KEYS;
+    case 'mouse': return LEGACY_CONTROL_HINT_CARD_COPY_MOUSE;
+    case 'neutral': return LEGACY_CONTROL_HINT_CARD_COPY_NEUTRAL;
+    default: return LEGACY_CONTROL_HINT_CARD_COPY_TOUCH;
   }
 };
 

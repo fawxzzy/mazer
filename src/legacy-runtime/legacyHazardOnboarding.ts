@@ -16,6 +16,7 @@
 
 import {
   HAZARD_EXPOSURE_KIND_ORDER,
+  HAZARD_LIVE_UNIT_KINDS,
   HAZARD_TAIL,
   advanceHazardExposureOnClear,
   allocateHazardUnitsForRecord,
@@ -34,15 +35,25 @@ import {
   type LegacyGuideHazardKind,
   type LegacyGuideHazardRowId
 } from './legacyGuideContent';
+import { readLegacyStorageItem } from './legacyStorageRead';
+
+/**
+ * The hazard kind type, re-exported so the first-time cards (slices 7 and 8) can name a kind without importing the
+ * hazard graph themselves (tests/core/hazards/source-boundary.test.ts keeps that list to the hazard lane's own files).
+ */
+export type { HazardUnitKind };
 
 /** Local storage key (auth-scoped by the scene like the game toggles). Never part of the account settings JSON. */
 export const HAZARD_EXPOSURE_STORAGE_KEY = 'mazer.hazard-exposure.v1';
 
 /**
- * Kinds drawn in play today. H3 wires the Pulse Gate; H4/H5/H8 append theirs. Order does not matter
- * (everything below re-sorts by the schedule).
+ * Kinds drawn in play today AND live in the schedule (HAZARD_LIVE_UNIT_KINDS: the shard alone since manifest v3). H3 wired
+ * the Pulse Gate (gated off, dormant); H4/H5 are not drawn; H8 wired the shard. Order does not matter (everything below
+ * re-sorts by the schedule).
  */
-export const HAZARD_ONBOARDING_LIVE_KINDS: readonly HazardUnitKind[] = Object.freeze(['pulseGate']);
+export const HAZARD_ONBOARDING_LIVE_KINDS: readonly HazardUnitKind[] = Object.freeze(
+  HAZARD_LIVE_UNIT_KINDS.filter((kind) => kind === 'pulseGate' || kind === 'shard')
+);
 
 /** How long a card / pip stays up if the player does not move first (the first move dismisses the card). */
 export const HAZARD_INTRO_CARD_SHOW_MS = 4500;
@@ -115,12 +126,19 @@ export interface ResolveHazardLevelMomentsOptions {
   readonly record: HazardExposureRecord;
   readonly saturationLevel: number;
   readonly liveKinds?: readonly HazardUnitKind[];
+  /**
+   * Kinds whose first-time moment belongs to the first-time card registry (R5 of
+   * docs/design/MAZER-FIRST-TIME-CARDS-SPEC-2026-11-26.md; legacyFirstTimeHost.ts fires them on first touch). Their intro
+   * card is never returned, so it is neither shown nor marked in `introsShown`. Empty or absent = today's behaviour.
+   */
+  readonly registryOwnedKinds?: readonly HazardUnitKind[];
 }
 
 /**
  * What a level start shows. Show-once: a card only for a first encounter whose card was never shown,
  * a pip only for a tail step above the last pip shown. Flag off = nothing. Pure and allocation-light
- * (one allocator call), so the card model is ready in the same frame the level starts.
+ * (one allocator call), so the card model is ready in the same frame the level starts. A registry-owned kind's
+ * first encounter shows no intro card (and still no pip: the level is a first-encounter level either way).
  */
 export const resolveHazardLevelMoments = (options: ResolveHazardLevelMomentsOptions): HazardLevelMoments => {
   const level = toHazardScheduleLevel(options.level);
@@ -130,7 +148,10 @@ export const resolveHazardLevelMoments = (options: ResolveHazardLevelMomentsOpti
   const liveKinds = options.liveKinds ?? HAZARD_ONBOARDING_LIVE_KINDS;
   const allocation = allocateHazardUnitsForRecord(options.record, level, options.saturationLevel);
   const intro = allocation.firstEncounter;
-  const introCard = intro !== null && isLive(intro, liveKinds) && !options.record.introsShown.includes(intro)
+  const introCard = intro !== null
+    && isLive(intro, liveKinds)
+    && !options.record.introsShown.includes(intro)
+    && options.registryOwnedKinds?.includes(intro) !== true
     ? buildHazardIntroCard(intro)
     : null;
   let tierPip: HazardTierPipModel | null = null;
@@ -191,17 +212,26 @@ export const resolveHazardGuideKinds = (
 
 export type HazardExposureStorage = Pick<Storage, 'getItem' | 'setItem'>;
 
-/** Guarded read: no storage, a throwing storage or a bad value all give the empty record. */
-export const readHazardExposureRecord = (storage: HazardExposureStorage | null | undefined): HazardExposureRecord => {
+/**
+ * Guarded read that also says when storage threw (`readFailed`): the stored record is then unknown, not empty,
+ * and a caller must not write over it.
+ */
+export const readHazardExposureRecordChecked = (
+  storage: HazardExposureStorage | null | undefined
+): { readonly readFailed: boolean; readonly record: HazardExposureRecord } => {
   if (!storage) {
-    return parseHazardExposureRecord(null);
+    return { readFailed: false, record: parseHazardExposureRecord(null) };
   }
-  try {
-    return parseHazardExposureRecord(storage.getItem(HAZARD_EXPOSURE_STORAGE_KEY));
-  } catch {
-    return parseHazardExposureRecord(null);
-  }
+  const read = readLegacyStorageItem(storage, HAZARD_EXPOSURE_STORAGE_KEY);
+  return read.ok
+    ? { readFailed: false, record: parseHazardExposureRecord(read.raw) }
+    : { readFailed: true, record: parseHazardExposureRecord(null) };
 };
+
+/** Guarded read: no storage, a throwing storage or a bad value all give the empty record. */
+export const readHazardExposureRecord = (storage: HazardExposureStorage | null | undefined): HazardExposureRecord => (
+  readHazardExposureRecordChecked(storage).record
+);
 
 /** Guarded write of the canonical form. Returns false when nothing could be written. */
 export const writeHazardExposureRecord = (
@@ -225,11 +255,17 @@ export interface HazardOnboardingOptions {
   readonly resolveStorage: () => HazardExposureStorage | null | undefined;
   readonly saturationLevel: number;
   readonly liveKinds?: readonly HazardUnitKind[];
+  /** See ResolveHazardLevelMomentsOptions.registryOwnedKinds (the scene passes them while first-time cards are on). */
+  readonly registryOwnedKinds?: readonly HazardUnitKind[];
 }
 
 export interface HazardOnboarding {
-  /** Resolves and marks the level-start moments (writes the record only when something shows). */
-  levelStart(level: unknown): HazardLevelMoments;
+  /**
+   * Resolves and marks the level-start moments (writes the record only when something shows). An intro whose kind is
+   * in `withheldKinds` is neither shown nor marked (e.g. the shard hint on a level whose shards did not place), so it
+   * still shows the first time that kind really appears.
+   */
+  levelStart(level: unknown, options?: { readonly withheldKinds?: readonly HazardUnitKind[] }): HazardLevelMoments;
   /** Advances the stage on a first-encounter clear; never lowers it. */
   levelCleared(level: unknown): void;
   /** The stage to build `level` with (for the overlay's `exposureStage`). */
@@ -248,27 +284,35 @@ export const createHazardOnboarding = (options: HazardOnboardingOptions): Hazard
   const write = (next: HazardExposureRecord): void => {
     writeHazardExposureRecord(options.resolveStorage(), next);
   };
+  // A read that threw leaves the stored record unknown: the moment still shows this time, but nothing is written over it.
+  const readForWrite = (): { readonly record: HazardExposureRecord; readonly save: (next: HazardExposureRecord) => void } => {
+    const { readFailed, record } = readHazardExposureRecordChecked(options.resolveStorage());
+    return { record, save: readFailed ? () => undefined : write };
+  };
   return {
-    levelStart(level) {
-      const record = read();
-      const moments = resolveHazardLevelMoments({
+    levelStart(level, startOptions) {
+      const { record, save } = readForWrite();
+      const resolved = resolveHazardLevelMoments({
         enabled: true,
         level,
         record,
         saturationLevel: options.saturationLevel,
-        liveKinds
+        liveKinds,
+        registryOwnedKinds: options.registryOwnedKinds
       });
+      const withheld = resolved.introCard !== null && startOptions?.withheldKinds?.includes(resolved.introCard.kind) === true;
+      const moments = withheld ? { ...resolved, introCard: null } : resolved;
       const next = markHazardMomentsShown(record, moments);
       if (next !== record) {
-        write(next);
+        save(next);
       }
       return moments;
     },
     levelCleared(level) {
-      const record = read();
+      const { record, save } = readForWrite();
       const next = advanceHazardExposureOnClear(record, { clearedLevel: level, saturationLevel: options.saturationLevel });
       if (next !== record) {
-        write(next);
+        save(next);
       }
     },
     exposureStageFor(level) {

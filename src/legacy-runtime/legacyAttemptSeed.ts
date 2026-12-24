@@ -1,5 +1,7 @@
 import { resolveLegacyAuthScopedStorageKey, type LegacyAuthSessionSnapshot } from './legacyAuth';
 import { LEGACY_BOARD_SIZE_RULE_LATEST, type LegacyBoardSizeRule } from './legacyBoardScale';
+import { isSwitchGuaranteeLevel } from './legacyBleedGates';
+import { resolveGeometryBudgetJourneyLegs } from './legacyGeometryBudget';
 
 // MAZER-FLOW-016: the maze seed of the current play attempt, so quitting or reloading mid-level resumes
 // the same maze instead of re-rolling it. Saved when a play maze is built, restored by the next Start only
@@ -12,6 +14,45 @@ export interface LegacyAttemptSeedStorage {
   removeItem(key: string): void;
   setItem(key: string, value: string): void;
 }
+
+// Maze generation revision a saved attempt was built under. A seed is only the SAME maze under the generator that
+// built it, so a change that re-rolls the maze of an existing seed stamps a new revision here; an attempt saved
+// under an older revision is not restored for the levels that change took (the next Start rolls a new seed instead
+// of showing the old seed as a different maze). An attempt saved before this field existed is revision 1.
+//   2 (2026-12-10): the goal of a 2-leg journey (L4-9) moved to the side opposite the start (planLegacyJourney).
+//   3 (2026-12-17, MAZER-GEN-035): a Switch level (isBleedGateLevel) whose search ended without a Switch tries the Switch
+//     rescue bases, so its gateless mazes may re-roll into one that carries a Switch. Every other level is unchanged.
+//   4 (2026-12-17, MAZER-GEN-036): a Switch level in L22-36 or L70-100 ships its Switch (a ranked search), so a seed saved
+//     under revision 3 may be a gateless maze there. Every other level is unchanged.
+//   5 (2026-12-18, MAZER-GEN-037): every Switch level (isSwitchGuaranteeLevel, L20 on) ships its Switch at every viewport, and
+//     the search became two phases (a board that carries a Switch without the search is untouched), so a seed saved under
+//     revision 4 may be a gateless maze on any Switch level, and in a rare case a revision-4 board differs. Every Switch
+//     level re-rolls once; every other level is unchanged.
+// Add the next revision's level range to `isAttemptGenerationCurrent`; levels a change does not touch keep their attempt.
+export const LEGACY_ATTEMPT_GENERATION_LATEST = 5;
+
+const resolveSavedGeneration = (value: unknown): number => (
+  typeof value === 'number' && Number.isInteger(value) && value >= 1 ? value : 1
+);
+
+// Whether an attempt saved under `savedGeneration` still generates the same maze at `level` today.
+export const isAttemptGenerationCurrent = (savedGeneration: number, level: number | string): boolean => {
+  if (savedGeneration >= LEGACY_ATTEMPT_GENERATION_LATEST) {
+    return true;
+  }
+  const ordinal = Number(level);
+  if (!Number.isFinite(ordinal)) {
+    return true;
+  }
+  // Revision 2 took exactly the two-leg levels (resolveGeometryBudgetJourneyLegs === 2, L4-9).
+  if (savedGeneration < 2 && resolveGeometryBudgetJourneyLegs(ordinal) === 2) {
+    return false;
+  }
+  // Revisions 3, 4 and 5 took the Switch levels (GEN-035 the Switch rescue, GEN-036 the guarantee on L22-36 and L70-100, GEN-037
+  // every Switch level; isSwitchGuaranteeLevel is isBleedGateLevel). A board that had a Switch keeps it, so only a gateless
+  // seed re-rolls, but a saved seed does not say which.
+  return !(savedGeneration < 5 && isSwitchGuaranteeLevel(ordinal));
+};
 
 export interface LegacyAttemptSeedContext {
   readonly aspectRatio: number;
@@ -30,9 +71,11 @@ interface SavedAttempt {
   // same seed under another rule is another maze (another board size), so an attempt is restored only
   // under the rule it was saved with; otherwise the next Start rolls a new maze.
   readonly sizeRule?: LegacyBoardSizeRule;
+  // Maze generation revision (LEGACY_ATTEMPT_GENERATION_LATEST); absent on attempts saved before it existed.
+  readonly generation?: number;
 }
 
-const resolveSavedSizeRule = (value: unknown): LegacyBoardSizeRule => (value === 2 ? 2 : 1);
+const resolveSavedSizeRule = (value: unknown): LegacyBoardSizeRule => (value === 2 || value === 3 ? value : 1);
 
 const roundAspect = (aspectRatio: number): number => Math.round(aspectRatio * 1000) / 1000;
 
@@ -50,7 +93,8 @@ export const writeLegacyAttemptSeed = (
     completedCycles: context.completedCycles,
     level: context.level,
     seed: Math.trunc(seed),
-    sizeRule: context.sizeRule ?? LEGACY_BOARD_SIZE_RULE_LATEST
+    sizeRule: context.sizeRule ?? LEGACY_BOARD_SIZE_RULE_LATEST,
+    generation: LEGACY_ATTEMPT_GENERATION_LATEST
   };
   try {
     storage.setItem(storageKey, JSON.stringify(saved));
@@ -83,6 +127,7 @@ export const readLegacyAttemptSeed = (
       && String(saved.completedCycles) === String(context.completedCycles)
       && saved.aspect === roundAspect(context.aspectRatio)
       && resolveSavedSizeRule(saved.sizeRule) === (context.sizeRule ?? LEGACY_BOARD_SIZE_RULE_LATEST)
+      && isAttemptGenerationCurrent(resolveSavedGeneration(saved.generation), saved.level ?? context.level)
     ) {
       return saved.seed;
     }

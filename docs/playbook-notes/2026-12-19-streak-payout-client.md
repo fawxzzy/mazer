@@ -1,0 +1,8 @@
+# Play streak: pay out on tap, client half (2026-12-19)
+
+- Decision (Zac's pick "Pay out on tap", replaces SQL README decision 3 "claims pay no spendable coins"): the server pays. Once the payout SQL is applied, `mazer_coin_state_v1` / `mazer_coin_sync_v1` answer `balance` = coin ledger sum + the streak row's `claimed_coins_total`. The client never adds the claimed coins itself.
+- Pattern: after a claim answers `claimed` or `already_claimed`, the badge presenter calls `pullCoinsAfterStreakClaim` (src/legacy-runtime/legacyStreakCoinPayout.ts), which runs the page's existing account coin sync (`findLegacyCoinAccountSync(userId)?.sync()`: push the queue, then one state pull). `not_played`, `skipped` and `failed` pull nothing. No coin sync on the page yet = nothing to do: the first maze install's refresh always syncs.
+- Decision: no optimistic "+N" on the balance. The client cannot tell a server balance that already includes the claim from one that does not, so any local +N double counts after the SQL or shows an unconfirmed number before it. The coin pill only shows in play, so the pull normally lands first.
+- Rule: this client is safe before the SQL is applied. The pull is the ordinary push-then-pull a maze install runs; until the SQL lands the balance simply does not include claims (no +3, never lower, no new error path, no console).
+- Failure Mode: shipping client "+N" logic together with a server that also adds the coins double counts the moment both are live. When the server owns a total, the client only re-reads it.
+- Not changed: the published update entry 2026-12-19-i (shipped history). The player message that claims now count belongs to the deploy after the SQL is applied.

@@ -1,0 +1,26 @@
+### tested_file=docs/ops/sql-proposals/mazer-boards-20261219/apply.sql sha256=09e997ce1695ec3842f4588648afd67cb3c4a859c470f9c804c91af0c18ee811 (LF-normalised)
+### tested_file=docs/ops/sql-proposals/mazer-boards-20261219/scratch-test/pg17/seed.sql sha256=032dc92e25dd170413780833dee5ef9b5e5ed23fa8adf4ea0144d3acdf4188ae (LF-normalised)
+### tested_file=docs/ops/sql-proposals/mazer-boards-20261219/scratch-test/pg17/check.sql sha256=74f71c6812c710f72ec86618ad8395aa5984917758198008e3d5ed978547a5f9 (LF-normalised)
+### tested_file=docs/ops/sql-proposals/mazer-boards-20261219/scratch-test/pg17/stub-super.sql sha256=a9b300a780592184b4bf5932bf3930c2bbd7dbec2b50993093afb051a077e04b (LF-normalised)
+### tested_file=docs/ops/sql-proposals/mazer-boards-20261219/scratch-test/pg17/app-stub.sql sha256=1b337c9cce38cdb92f0dfa068aff05fc790356e5e169d60239e8093b5e18d5c7 (LF-normalised)
+### tested_file=docs/ops/sql-proposals/mazer-coin-seen-sync-20261211/apply.sql sha256=c44a6c537cc179cea0d3b3c607645829074102b92f2989cd3e19ac2385253542 (LF-normalised)
+### tested_file=docs/ops/sql-proposals/mazer-streak-claim-20261219/apply.sql sha256=b315e9a5815aad59c386ecdf7097889b93aafc91f3c2bb3293aa2d02f5459cae (LF-normalised)
+### tested_file=docs/ops/sql-proposals/mazer-streak-payout-20261219/apply.sql sha256=6a36645d55c14eec47b461f12cf83ef74cd07d052d4229e1bf4b52d40e3acbf8 (LF-normalised)
+### tested_file=docs/ops/sql-proposals/mazer-daily-maze-20261220-v3/apply.sql sha256=cfd96f9bdfb19cee9fd668ec84fcbf3afc87a2248a563669b7980013ed3b0cd1 (LF-normalised)
+### tested_file=docs/ops/sql-proposals/mazer-boards-20261219/scratch-test/pg17/run-pg17.mjs sha256=cb1774be6cbc166102a2d8033c424e1bc40bb634c2190eca15b3382e4a7c5f1b (LF-normalised)
+## each mutant = apply.sql with one edit; seed + mutated apply + check.sql on a fresh clone; check must FAIL
+PASS  check.sql catches mutant: ties split by row_number (coins rank) - CHECK_FAILED coins rows 1:charlie:20:false,2:alpha:12:true,3:bravo:12:false,4:golf:12:false,5:hotel:7:false
+PASS  check.sql catches mutant: ties split by row_number (streak rank) - CHECK_FAILED streak rows 1:charlie:5:true,2:bravo:3:false,3:alpha:3:false,4:golf:1:false
+PASS  check.sql catches mutant: ties split by row_number (level rank) - CHECK_FAILED level rows 1:golf:40:false,2:bravo:30:false,3:alpha:30:false,4:charlie:30:false,5:hotel:12:true
+PASS  check.sql catches mutant: coins: daily-maze store dropped - CHECK_FAILED coins rows 1:charlie:20:false,2:bravo:12:false,3:alpha:8:true,4:hotel:7:false
+PASS  check.sql catches mutant: coins: streak-claim store dropped - CHECK_FAILED coins rows 1:charlie:20:false,2:golf:12:false,3:alpha:9:true,3:bravo:9:false,5:hotel:7:false
+PASS  check.sql catches mutant: coins: non-grant rows counted (spend would count) - CHECK_FAILED spend row changed the lifetime total {"rank": 1, "value": 21, "hasUsername": true}
+PASS  check.sql catches mutant: streak: status filter removed (rejected attempts count) - CHECK_FAILED streak rows 1:charlie:9:true,2:bravo:3:false,2:alpha:3:false,4:golf:1:false
+PASS  check.sql catches mutant: streak: read from the client play streak table - CHECK_FAILED streak rows 1:hotel:50:false,2:bravo:7:false,3:alpha:1:false
+PASS  check.sql catches mutant: streak: secondary order reversed (latest day first) - CHECK_FAILED streak rows 1:charlie:5:true,2:alpha:3:false,2:bravo:3:false,4:golf:1:false
+PASS  check.sql catches mutant: coins: order inside a tie reversed (username desc) - CHECK_FAILED coins rows 1:charlie:20:false,2:golf:12:false,2:bravo:12:false,2:alpha:12:true,5:hotel:7:false
+PASS  check.sql catches mutant: level: no-time rows first inside a tie (nulls first) - CHECK_FAILED level rows 1:golf:40:false,2:charlie:30:false,2:bravo:30:false,2:alpha:30:false,5:hotel:12:true
+PASS  check.sql catches mutant: level: endless mode filter removed - CHECK_FAILED level rows 1:foxtrot:80:false,2:golf:40:false,3:bravo:30:false,3:alpha:30:false,3:charlie:30:false,6:hotel:12:true
+PASS  check.sql catches mutant: row cap removed (rows not cut at N) - CHECK_FAILED upper bound
+PASS  check.sql catches mutant: QA hidden accounts listed - CHECK_FAILED coins rows 1:qa_delta:100:false,2:charlie:20:false,3:alpha:12:true,3:bravo:12:false,3:golf:12:false,6:hotel:7:false
+SECTION mutants: PASS

@@ -26,7 +26,7 @@ const el = <K extends keyof HTMLElementTagNameMap>(tag: K, className: string, te
 };
 
 const TILE_KIND: Readonly<Record<string, string>> = {
-  '#': 'wall', S: 'start', E: 'end', t: 'trail', g: 'gate', x: 'hazard', '.': 'path'
+  '#': 'wall', S: 'start', E: 'end', t: 'trail', '.': 'path'
 };
 
 /** The maze picture is DOM: a CSS grid of Chip tiles (corridor fill, lit rim), not an image, SVG or canvas. */

@@ -1,0 +1,337 @@
+/**
+ * Play streak + daily claim, account sync (Zac 2026-12-19: streaks ON once the S2 proposal is applied). A signed-in
+ * player's streak lives on the server only (docs/ops/sql-proposals/mazer-streak-claim-20261219, a PROPOSAL until Zac's
+ * box): three functions, each answering the same state object.
+ *   mazer_streak_state_v1   read (writes nothing)
+ *   mazer_streak_play_v1    "a level was finished today" (idempotent per UTC day, rolls the streak)
+ *   mazer_streak_claim_v1   the daily claim (once per UTC day, only after a play today); answer adds `status`
+ *
+ * Rules this client keeps:
+ *  - Server truth only. There is no device copy of the streak and nothing is guessed: until a good answer arrives the
+ *    state is null (no badge). Guests never reach this file (legacyAccountSync.ts gate).
+ *  - Fail closed and quiet. 28000 (account), 22023 (payload) and a function that does not exist (PGRST202 / 42883, i.e.
+ *    before the SQL is applied or after a rollback) stop the sync for the session AND drop the state (no badge). Any other
+ *    error backs off and tries again; a play that failed is re-sent (a lost play would break a real streak).
+ *  - One call at a time, in order, so an older answer can never land after a newer one. Within one server day an answer
+ *    never lowers the streak, the best streak or the claimed total, and never turns a play or a claim back.
+ *  - The claim is a tap: it is never retried on its own, and never sent while the state says nothing is claimable.
+ *  - Pay out on tap (Zac 2026-12-19, replaces README decision 3): the server adds the claimed coins to the spendable
+ *    balance (mazer_coin_state_v1 / sync_v1 `balance` includes claimed_coins_total once the payout SQL is applied). Nothing
+ *    here touches the coin store; the badge presenter asks legacyStreakCoinPayout.ts to pull the balance after a claim.
+ */
+import {
+  LEGACY_STREAK_CLAIM_RPC,
+  LEGACY_STREAK_PLAY_RPC,
+  LEGACY_STREAK_STATE_RPC,
+  classifyLegacyAccountSyncError,
+  type LegacyAccountSyncFailure,
+  type LegacyAccountSyncRpcName,
+  type LegacyAccountSyncTransport
+} from './legacyAccountSyncTransport';
+
+/** A state read is skipped when the last good answer is younger than this (menu visits refresh it). */
+export const STREAK_SYNC_REFRESH_MIN_MS = 60_000;
+export const STREAK_SYNC_BACKOFF_MIN_MS = 2_000;
+export const STREAK_SYNC_BACKOFF_MAX_MS = 300_000;
+/** The SQL's own limits (check constraints on mazer_streak_states). */
+export const STREAK_SYNC_MAX_DAYS = 100_000;
+export const STREAK_SYNC_MAX_COINS = 1_000_000_000;
+
+export interface StreakServerState {
+  /** Server UTC date, `YYYY-MM-DD`. */
+  readonly today: string;
+  readonly currentStreak: number;
+  readonly bestStreak: number;
+  readonly lastPlayDay: string | null;
+  readonly lastClaimDay: string | null;
+  readonly playedToday: boolean;
+  readonly claimable: boolean;
+  readonly claimCoins: number;
+  readonly claimedCoinsTotal: number;
+}
+
+export type StreakClaimStatus = 'claimed' | 'already_claimed' | 'not_played';
+/** What a claim tap came back with: a server status, `skipped` (nothing claimable / one already out) or `failed`. */
+export type StreakClaimOutcome = StreakClaimStatus | 'skipped' | 'failed';
+
+const DAY_RE = /^\d{4}-\d{2}-\d{2}$/;
+const isDay = (value: unknown): value is string => typeof value === 'string' && DAY_RE.test(value);
+const isCount = (value: unknown, max: number): value is number => typeof value === 'number' && Number.isInteger(value) && value >= 0 && value <= max;
+
+/** Pure: a server answer as a state, or null when it is not exactly that shape (never half-read, never filled in). */
+export const parseStreakServerState = (value: unknown): StreakServerState | null => {
+  if (value === null || typeof value !== 'object' || Array.isArray(value)) return null;
+  const v = value as Record<string, unknown>;
+  if (!isDay(v.today)) return null;
+  if (!isCount(v.currentStreak, STREAK_SYNC_MAX_DAYS) || !isCount(v.bestStreak, STREAK_SYNC_MAX_DAYS)) return null;
+  if (v.currentStreak > v.bestStreak) return null;
+  if (!(v.lastPlayDay === null || isDay(v.lastPlayDay)) || !(v.lastClaimDay === null || isDay(v.lastClaimDay))) return null;
+  if (typeof v.playedToday !== 'boolean' || typeof v.claimable !== 'boolean') return null;
+  if (!isCount(v.claimCoins, 1000) || v.claimCoins === 0 || !isCount(v.claimedCoinsTotal, STREAK_SYNC_MAX_COINS)) return null;
+  // The server's own invariants: a claim needs a play today; a play today means a running streak.
+  if (v.claimable && !v.playedToday) return null;
+  if (v.playedToday && v.currentStreak < 1) return null;
+  return {
+    bestStreak: v.bestStreak,
+    claimCoins: v.claimCoins,
+    claimable: v.claimable,
+    claimedCoinsTotal: v.claimedCoinsTotal,
+    currentStreak: v.currentStreak,
+    lastClaimDay: v.lastClaimDay,
+    lastPlayDay: v.lastPlayDay,
+    playedToday: v.playedToday,
+    today: v.today
+  };
+};
+
+export const parseStreakClaimStatus = (value: unknown): StreakClaimStatus | null => {
+  const status = (value as { status?: unknown } | null)?.status;
+  return status === 'claimed' || status === 'already_claimed' || status === 'not_played' ? status : null;
+};
+
+/**
+ * Pure: the state to hold after `next` arrives. A new server day replaces the state (the streak may legitimately read 0
+ * after a missed day; the best streak still never drops). The same day never goes backwards: a lower streak, a lost
+ * play or an un-claimed claim from the same day keeps what was held.
+ */
+export const mergeStreakServerState = (held: StreakServerState | null, next: StreakServerState): StreakServerState => {
+  if (held === null) return next;
+  if (next.today < held.today) return held;
+  if (next.today > held.today) return { ...next, bestStreak: Math.max(next.bestStreak, held.bestStreak) };
+  const claimedToday = held.lastClaimDay === held.today || next.lastClaimDay === next.today;
+  const playedToday = held.playedToday || next.playedToday;
+  const currentStreak = Math.max(held.currentStreak, next.currentStreak);
+  return {
+    ...next,
+    bestStreak: Math.max(held.bestStreak, next.bestStreak, currentStreak),
+    claimable: playedToday && !claimedToday && next.claimable,
+    claimedCoinsTotal: Math.max(held.claimedCoinsTotal, next.claimedCoinsTotal),
+    currentStreak,
+    lastClaimDay: claimedToday ? next.today : next.lastClaimDay,
+    lastPlayDay: playedToday ? next.today : next.lastPlayDay,
+    playedToday
+  };
+};
+
+export interface StreakSyncScheduler {
+  setTimeout(callback: () => void, ms: number): unknown;
+  clearTimeout(handle: unknown): void;
+  now(): number;
+}
+
+export interface LegacyStreakAccountSyncOptions {
+  readonly userId: string;
+  readonly transport: LegacyAccountSyncTransport;
+  readonly scheduler?: StreakSyncScheduler;
+  readonly random?: () => number;
+}
+
+export interface LegacyStreakAccountSync {
+  readonly userId: string;
+  /** The last good server answer, or null (none yet, or stopped). */
+  readonly state: StreakServerState | null;
+  readonly stoppedBy: Exclude<LegacyAccountSyncFailure, 'retry'> | 'storage' | null;
+  /** Read the state unless a good answer is younger than STREAK_SYNC_REFRESH_MIN_MS. Never rejects. */
+  refresh(): Promise<void>;
+  /** A level was finished: record today's play (one call per finish; finishes during a call collapse into one more). */
+  recordPlay(): Promise<void>;
+  /** The claim coin was tapped. Never retried on its own; never sent while nothing is claimable. */
+  claim(): Promise<StreakClaimOutcome>;
+  readonly claiming: boolean;
+  /** Called whenever `state` (or stoppedBy) changes. Returns the unsubscribe. */
+  subscribe(listener: () => void): () => void;
+  dispose(): void;
+}
+
+const defaultScheduler: StreakSyncScheduler = {
+  setTimeout: (callback, ms) => globalThis.setTimeout(callback, ms),
+  clearTimeout: (handle) => globalThis.clearTimeout(handle as ReturnType<typeof globalThis.setTimeout>),
+  now: () => Date.now()
+};
+
+type Job = 'state' | 'play' | 'claim';
+const RPC_OF: Record<Job, LegacyAccountSyncRpcName> = {
+  claim: LEGACY_STREAK_CLAIM_RPC,
+  play: LEGACY_STREAK_PLAY_RPC,
+  state: LEGACY_STREAK_STATE_RPC
+};
+
+export const createLegacyStreakAccountSync = (options: LegacyStreakAccountSyncOptions): LegacyStreakAccountSync => {
+  const { userId, transport } = options;
+  const scheduler = options.scheduler ?? defaultScheduler;
+  const random = options.random ?? Math.random;
+  const listeners = new Set<() => void>();
+  let state: StreakServerState | null = null;
+  let stoppedBy: LegacyStreakAccountSync['stoppedBy'] = null;
+  let lastGoodAt = Number.NEGATIVE_INFINITY;
+  let backoffMs = 0;
+  let timer: unknown = null;
+  let disposed = false;
+  /** A play is owed to the server (a finish happened and has not been answered yet). */
+  let playOwed = false;
+  let claiming = false;
+  /** The one call chain: every call waits for the one before it. */
+  let chain: Promise<unknown> = Promise.resolve();
+  let queuedState = false;
+  let queuedPlay = false;
+
+  const notify = (): void => {
+    for (const listener of [...listeners]) {
+      try {
+        listener();
+      } catch {
+        // A listener bug must not break the sync.
+      }
+    }
+  };
+  const clearTimer = (): void => {
+    if (timer !== null) scheduler.clearTimeout(timer);
+    timer = null;
+  };
+  const stop = (reason: NonNullable<LegacyStreakAccountSync['stoppedBy']>): void => {
+    stoppedBy = reason;
+    clearTimer();
+    playOwed = false;
+    // No badge after a stop: a held state could be stale (account changed, function rolled back).
+    state = null;
+    notify();
+  };
+  const retryLater = (): void => {
+    backoffMs = backoffMs === 0 ? STREAK_SYNC_BACKOFF_MIN_MS : Math.min(STREAK_SYNC_BACKOFF_MAX_MS, backoffMs * 2);
+    clearTimer();
+    timer = scheduler.setTimeout(() => {
+      timer = null;
+      if (playOwed) void recordPlayInternal();
+      else void refreshInternal(true);
+    }, Math.round(backoffMs * (0.75 + (0.5 * random()))));
+  };
+  const active = (): boolean => !disposed && stoppedBy === null;
+
+  /** One call; returns the raw answer (null = failed, already handled). */
+  const call = async (job: Job): Promise<unknown | null> => {
+    const response = await transport.rpc(RPC_OF[job], { p_expected_user_id: userId });
+    if (!active()) return null;
+    if (response.error) {
+      const failure = classifyLegacyAccountSyncError(response.error);
+      if (failure === 'retry') {
+        if (job !== 'claim') retryLater();
+      } else {
+        stop(failure);
+      }
+      return null;
+    }
+    const parsed = parseStreakServerState(response.data);
+    if (parsed === null) {
+      // Not the shape the SQL answers: treat like a transient failure, keep what is held.
+      if (job !== 'claim') retryLater();
+      return null;
+    }
+    backoffMs = 0;
+    lastGoodAt = scheduler.now();
+    const merged = mergeStreakServerState(state, parsed);
+    const changed = JSON.stringify(merged) !== JSON.stringify(state);
+    state = merged;
+    if (changed) notify();
+    return response.data;
+  };
+
+  const enqueue = <T>(run: () => Promise<T>): Promise<T> => {
+    const next = chain.then(run, run);
+    chain = next.catch(() => undefined);
+    return next;
+  };
+
+  const guarded = async <T>(run: () => Promise<T>, fallback: T): Promise<T> => {
+    try {
+      return await run();
+    } catch {
+      // The transport never throws by contract; anything that does stops the sync quietly rather than loop.
+      if (active()) stop('storage');
+      return fallback;
+    }
+  };
+
+  const refreshInternal = (force: boolean): Promise<void> => {
+    if (!active()) return Promise.resolve();
+    if (!force && scheduler.now() - lastGoodAt < STREAK_SYNC_REFRESH_MIN_MS) return Promise.resolve();
+    if (queuedState || queuedPlay) return chain.then(() => undefined);
+    queuedState = true;
+    return enqueue(() => guarded(async () => {
+      queuedState = false;
+      // A play answer carries the state too: a play queued behind this read makes it redundant.
+      if (!active() || (playOwed && queuedPlay)) return;
+      await call('state');
+    }, undefined));
+  };
+
+  const recordPlayInternal = (): Promise<void> => {
+    if (!active()) return Promise.resolve();
+    playOwed = true;
+    if (queuedPlay) return chain.then(() => undefined);
+    queuedPlay = true;
+    clearTimer();
+    return enqueue(() => guarded(async () => {
+      queuedPlay = false;
+      if (!active() || !playOwed) return;
+      // Cleared before the call: a finish during the call sets it again and queues one more.
+      playOwed = false;
+      const answer = await call('play');
+      if (answer === null && active() && timer !== null) playOwed = true;
+    }, undefined));
+  };
+
+  const claimInternal = (): Promise<StreakClaimOutcome> => {
+    if (!active() || claiming || state === null || !state.claimable) return Promise.resolve('skipped');
+    claiming = true;
+    notify();
+    return enqueue(() => guarded(async (): Promise<StreakClaimOutcome> => {
+      try {
+        if (!active() || state === null || !state.claimable) return 'skipped';
+        const answer = await call('claim');
+        if (answer === null) return 'failed';
+        return parseStreakClaimStatus(answer) ?? 'failed';
+      } finally {
+        claiming = false;
+        notify();
+      }
+    }, 'failed' as StreakClaimOutcome));
+  };
+
+  return {
+    userId,
+    get state() { return state; },
+    get stoppedBy() { return stoppedBy; },
+    get claiming() { return claiming; },
+    refresh: () => refreshInternal(false),
+    recordPlay: recordPlayInternal,
+    claim: claimInternal,
+    subscribe(listener) {
+      listeners.add(listener);
+      return () => { listeners.delete(listener); };
+    },
+    dispose() {
+      disposed = true;
+      clearTimer();
+      listeners.clear();
+    }
+  };
+};
+
+const syncs = new Map<string, LegacyStreakAccountSync>();
+
+/** The account's streak sync for this page, created on first use (`transport` is only called then). */
+export const getLegacyStreakAccountSync = (userId: string, transport: () => LegacyAccountSyncTransport): LegacyStreakAccountSync => {
+  const existing = syncs.get(userId);
+  if (existing) return existing;
+  const sync = createLegacyStreakAccountSync({ transport: transport(), userId });
+  syncs.set(userId, sync);
+  return sync;
+};
+
+export const listLegacyStreakAccountSyncs = (): LegacyStreakAccountSync[] => [...syncs.values()];
+
+/** Tests only. */
+export const resetLegacyStreakAccountSyncsForTests = (): void => {
+  for (const sync of syncs.values()) sync.dispose();
+  syncs.clear();
+};

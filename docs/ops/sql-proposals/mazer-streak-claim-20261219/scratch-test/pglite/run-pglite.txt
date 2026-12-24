@@ -1,0 +1,31 @@
+# node run-pglite.cjs, 2026-12-19
+PASS  roles
+PASS  auth stand-ins (harness template)
+PASS  app stub (mazer schema)
+PASS  stub-super (role memberships)
+PASS  seed
+PASS  apply.sql (unchanged file)
+PASS  check.sql
+  CHECK_PASS table: no client privilege, service_role select-only, RLS on, no policy, cascade, 8 columns
+  CHECK_PASS functions: authenticated only (helper: nobody), security definer, search_path empty, lock_timeout 3s
+  CHECK_PASS 28000 on mismatched or missing account for all three functions, nothing written
+  CHECK_PASS read with no row: zeros, not claimable, writes nothing
+  CHECK_PASS first play: streak 1, claimable; a second play the same day is a no-op (row untouched)
+  CHECK_PASS consecutive day extends, a gap resets to 1 and keeps best, a dead streak reads 0 without a write, yesterday is alive
+  CHECK_PASS claim: refused before a play today, paid once per UTC day (3 coins), again the next day; no state for an untouched account
+  CHECK_PASS accounts are isolated: B reads zeros, B play does not touch A
+  CHECK_PASS client roles: no direct read/write, no helper; anon cannot execute
+  CHECK_PASS account delete cascades to its streak row
+CHECK_PASS count=10 CHECK_FAILED count=0
+REFUSED (expected)  second apply is refused by its own preflight: MAZER_STREAK_PREIMAGE_TABLE_EXISTS
+PASS  rollback.sql (empty table: dropped)
+after rollback (expect t=false f=0): {"t":false,"f":0}
+PASS  re-apply for the kept-rows rollback
+PASS  one row through the function
+PASS  rollback.sql (rows: table kept)
+readback-after-rollback with a row (expect true,1,0): {"streak_table":true,"streak_rows":1,"functions":0}
+PASS  clean re-apply after rollback
+postimage-readback: [{"f":"mazer_streak_state_build_v1","md5":"7c106af9f8016cc3ea77639f92ca1d76","def":true,"auth":false,"anon":false,"svc":false,"rls":true,"rows":"0"},{"f":"mazer_streak_state_v1","md5":"52363f05a29033185eff0d44da03386d","def":true,"auth":true,"anon":false,"svc":false,"rls":true,"rows":"0"},{"f":"mazer_streak_play_v1","md5":"038e4e7680d96194204d81535eefa06d","def":true,"auth":true,"anon":false,"svc":false,"rls":true,"rows":"0"},{"f":"mazer_streak_claim_v1","md5":"03e81eec77c827f4a94d951bb759f551","def":true,"auth":true,"anon":false,"svc":false,"rls":true,"rows":"0"}]
+md5(prosrc) in pglite catalog: 7c106af9f8016cc3ea77639f92ca1d76 52363f05a29033185eff0d44da03386d 038e4e7680d96194204d81535eefa06d 03e81eec77c827f4a94d951bb759f551
+md5 of the apply.sql bodies (LF): 7c106af9f8016cc3ea77639f92ca1d76 52363f05a29033185eff0d44da03386d 038e4e7680d96194204d81535eefa06d 03e81eec77c827f4a94d951bb759f551
+PGLITE RESULT: PASS

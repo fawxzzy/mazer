@@ -1,0 +1,15 @@
+WHAT changed: Design batch A part 2 (Zac 2026-12-19): on the main menu the Guide and Help sit on the shared sheet shell like Settings (PR #881): the card hangs under the header Menu button, a back arrow replaces `Got it` (Guide) and Close (Help), and back lands on the open Menu dropdown. `src/legacy-runtime/legacyGuideSheetPlan.ts` (plan builds on the shell frame; `hasFooter` false when it hangs from the header), `src/legacy-runtime/legacyGuideGlossaryPainter.ts` (paints the Back exit, footer only with `hasFooter`), `src/scenes/MenuScene.ts` (header control for the menu Guide, `reopenLegacyMenuDropdownAfterSheet`, Help `shell` hooks only when `mode === 'menu'`), `src/legacy-runtime/legacyHelpLauncher.ts` (`shell` hooks, `onBack` only for the back close reason), `src/ui/help/helpMount.ts`, `helpPopup.ts`, `help.css` (shell scrim, positioned card, back button, no Close), `src/ui/help/helpSheetBack.ts` (new: the Beacon plate and arrow numbers as an SVG so DOM Help and the canvas sheets cannot drift), `scripts/analysis/capture-ui-surfaces.mjs` (the Guide exit is Back). Tests: `tests/ui/help-sheet-back.test.ts` (new), `tests/legacy-runtime/legacy-help-launcher.test.ts`, `tests/reset/legacy-guide-sheet-plan.test.ts`, `tests/scenes/menu-settings-sheet-wiring.test.ts`, `tests/reset/legacy-guide-content-drift.test.ts`, `tests/reset/ui-surface-capture-script.test.mjs`.
+
+WHY it changed: one back pattern across Settings, Guide and Help (and the Leaderboard in its own lane). Guide and Help content is untouched.
+
+Rule: a sheet's back path reopens the Menu dropdown it came from through ONE method (`reopenLegacyMenuDropdownAfterSheet`); a new sheet must call it, not toggle the dropdown itself.
+
+Failure Mode: the capture script and two source pins named the old `Got it` exit and the old painter call, so they went red once the footer was removed. Pins now name the header-control argument and `plan.hasFooter`.
+
+Decision: (1) Pause Guide and Pause Help keep `Got it` and Close (no header control there). (2) Zac chose that Help matches the shared sheet style: hairline mint card, centred title, no kicker, no neon glow (help.css); in pause context Close sits in a footer below the content. (3) Inside the Help form the in-sheet Back returns to the Help list, the header arrow leaves Help. (4) Escape, backdrop tap, Done and the arrow all count as back in shell mode; All tips opens the Guide, whose Back lands on the dropdown. (5) No in-app Guide copy changed (the Guide rows do not mention `Got it`).
+
+Evidence: unit and source-contract tests; Chromium and WebKit captures at 390x844 plain and standalone (safe area 47/34) of Settings, Guide, Help and Leaderboard, plus 320x568 and 1280x720 Help and Guide, landscape Help, Help form, Escape, backdrop, All tips; every PNG read. Nothing was checked on a real phone. Playwright WebKit on Windows draws the Oxanium variable font at one weight, so WebKit text looks thinner than on a phone.
+
+Follow-up: Mail, rating, mode select and Account sheets are not on the shell (sweep table in the PR).
+
+Status: source change, live behind no flag; real-phone check pending.

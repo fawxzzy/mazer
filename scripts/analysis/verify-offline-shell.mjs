@@ -38,6 +38,7 @@ import { chromium } from 'playwright';
 import { build, loadConfigFromFile } from 'vite';
 import {
   INSTALL_GATE_SCENARIOS,
+  withTutorialLabOff,
   PROVIDER_UNREACHABLE_MESSAGE,
   diffPrecache,
   evaluateGateRow,
@@ -640,7 +641,7 @@ const runInstallGateMatrix = async ({ browser, server, distA, checks, findings, 
     const page = await context.newPage();
     let observed;
     try {
-      await page.goto(`${base}${scenario.path}`, { waitUntil: 'load' });
+      await page.goto(`${base}${withTutorialLabOff(scenario.path)}`, { waitUntil: 'load' });
       await pollPage(page, () => Boolean(document.getElementById('mazer-install-gate-overlay'))
         || window.__MAZER_BOOT_STATUS__?.gameCreated === true, 'gate overlay or game boot', { timeoutMs: 45_000 });
       if (scenario.event) {
@@ -783,6 +784,25 @@ const main = async () => {
     console.log(`\nInstall gate (current behaviour):\n${evidence.installGateTableMarkdown ?? '(not run)'}`);
   }
   process.exitCode = summary.pass ? 0 : 1;
+};
+
+// Shared with scripts/analysis/verify-update-path.mjs (MAZER-PWA-010), which reuses the same two-build pipeline,
+// Vercel-like static server and standalone-context helpers instead of copying them.
+export {
+  PROOF_HOSTNAME,
+  MENU_PATH,
+  CONTENT_TYPES,
+  buildVersion,
+  startServer,
+  newContext,
+  attachRequestLog,
+  sleep,
+  pollPage,
+  gameReady,
+  playReady,
+  readServiceWorkerState,
+  readCacheStorage,
+  publicOrigin
 };
 
 if (import.meta.url === pathToFileURL(process.argv[1] ?? '').href) {

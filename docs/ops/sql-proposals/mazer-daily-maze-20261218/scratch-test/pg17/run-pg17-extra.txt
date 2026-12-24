@@ -1,0 +1,62 @@
+### tested_file=docs/ops/sql-proposals/mazer-daily-maze-20261218/apply.sql sha256=a6636878422e9a5bda565071eecee31092de3fe56da400ac25ba042acd99b7d2 (LF-normalised)
+### tested_file=docs/ops/sql-proposals/mazer-daily-maze-20261218/rollback.sql sha256=464b9021ccb0c651a41aeda4f0f91d2b961d2142a4b6253496cbd9a33653b87d (LF-normalised)
+### tested_file=docs/ops/sql-proposals/mazer-daily-maze-20261218/scratch-test/pg17/seed.sql sha256=f27689e0eff8700d2b4c1ec4173bc98d5ecdd5a3d8d03278111df39ffecf9048 (LF-normalised)
+### tested_file=docs/ops/sql-proposals/mazer-daily-maze-20261218/scratch-test/pg17/app-stub.sql sha256=8f850853b08f55baaa99e6bfc05c13d0d7d39910a2c8f8dcd9401e3bc38f11f8 (LF-normalised)
+### tested_file=docs/ops/sql-proposals/mazer-daily-maze-20261218/scratch-test/pg17/stub-super.sql sha256=6b38ab8bc77778b425f6dc7bc5f9568bef781b0d1173599d779f731dcbea8aa1 (LF-normalised)
+### tested_file=docs/ops/sql-proposals/mazer-daily-maze-20261218/scratch-test/run-evidence.mjs sha256=ee81566961f987e06938c34047d66456829346c876dd731b76951d108c19ea53 (LF-normalised)
+## extra: rollback keeps a table that holds player rows
+              set_config              | status  
+--------------------------------------+---------
+ 00000000-0000-0000-0000-0000000000a1 | started
+(1 row)
+
+BEGIN
+SET
+SET
+DROP FUNCTION
+DROP FUNCTION
+DROP FUNCTION
+DROP FUNCTION
+DROP FUNCTION
+DROP FUNCTION
+DROP FUNCTION
+DROP FUNCTION
+DROP FUNCTION
+psql:docs/ops/sql-proposals/mazer-daily-maze-20261218/rollback.sql:44: NOTICE:  MAZER_DAILY_ROLLBACK_KEPT_TABLE mazer.mazer_daily_attempts rows=1
+psql:docs/ops/sql-proposals/mazer-daily-maze-20261218/rollback.sql:44: NOTICE:  MAZER_DAILY_ROLLBACK_KEPT_TABLE mazer.mazer_daily_salts rows=1
+DO
+COMMIT
+PASS  rollback with rows kept runs clean
+kept: mazer.mazer_daily_attempts|mazer.mazer_daily_salts|-|0
+PASS  player-row tables kept, empty bad-word table dropped, 0 daily functions left - mazer.mazer_daily_attempts|mazer.mazer_daily_salts|-|0
+## rollback again (idempotent)
+BEGIN
+SET
+SET
+psql:docs/ops/sql-proposals/mazer-daily-maze-20261218/rollback.sql:15: NOTICE:  function mazer.mazer_daily_state_v1(uuid) does not exist, skipping
+DROP FUNCTION
+psql:docs/ops/sql-proposals/mazer-daily-maze-20261218/rollback.sql:16: NOTICE:  function mazer.mazer_daily_leaderboard_v1(date) does not exist, skipping
+DROP FUNCTION
+psql:docs/ops/sql-proposals/mazer-daily-maze-20261218/rollback.sql:17: NOTICE:  function mazer.mazer_daily_record_v1(uuid,date,text,text,pg_catalog.int4,pg_catalog.bool,text,text) does not exist, skipping
+DROP FUNCTION
+psql:docs/ops/sql-proposals/mazer-daily-maze-20261218/rollback.sql:18: NOTICE:  function mazer.mazer_daily_replay_context_v1(uuid,date) does not exist, skipping
+DROP FUNCTION
+psql:docs/ops/sql-proposals/mazer-daily-maze-20261218/rollback.sql:19: NOTICE:  function mazer.mazer_daily_start_v1(uuid,date,pg_catalog.int4) does not exist, skipping
+DROP FUNCTION
+psql:docs/ops/sql-proposals/mazer-daily-maze-20261218/rollback.sql:20: NOTICE:  function mazer.mazer_daily_outcome_v1(uuid,date) does not exist, skipping
+DROP FUNCTION
+psql:docs/ops/sql-proposals/mazer-daily-maze-20261218/rollback.sql:21: NOTICE:  function mazer.mazer_daily_ranked_v1(date) does not exist, skipping
+DROP FUNCTION
+psql:docs/ops/sql-proposals/mazer-daily-maze-20261218/rollback.sql:22: NOTICE:  function mazer.mazer_daily_public_name_v1(uuid,text) does not exist, skipping
+DROP FUNCTION
+psql:docs/ops/sql-proposals/mazer-daily-maze-20261218/rollback.sql:23: NOTICE:  function mazer.mazer_daily_today_v1() does not exist, skipping
+DROP FUNCTION
+psql:docs/ops/sql-proposals/mazer-daily-maze-20261218/rollback.sql:44: NOTICE:  MAZER_DAILY_ROLLBACK_KEPT_TABLE mazer.mazer_daily_attempts rows=1
+psql:docs/ops/sql-proposals/mazer-daily-maze-20261218/rollback.sql:44: NOTICE:  MAZER_DAILY_ROLLBACK_KEPT_TABLE mazer.mazer_daily_salts rows=1
+DO
+COMMIT
+PASS  second rollback runs clean
+## re-apply with kept rows must refuse (no silent merge into old rows)
+psql:docs/ops/sql-proposals/mazer-daily-maze-20261218/apply.sql:115: ERROR:  MAZER_DAILY_PREIMAGE_TABLE_EXISTS
+PASS  re-apply refuses with MAZER_DAILY_PREIMAGE_TABLE_EXISTS
+SECTION extra: PASS

@@ -1,18 +1,25 @@
-/** Real canvas regression for the main-menu online counter and the header icon order (MAZER-UI-024).
+/** Real canvas regression for the online count and the Menu dropdown row order (MAZER-UI-024, reworked 2026-12-03 and
+ * 2026-12-08).
  *
- * Replaces verify-welcome-identity-readability.mjs: the signed-in username label that script measured
- * is gone from the header (the online counter took its spot). For each layout, on the real rendered
- * canvas with the synthetic authenticated QA fixture (no network, no live account):
+ * The online count used to be a header counter left of the title, then (2026-12-03) the last row of the main-menu
+ * dropdown. Zac's 2026-12-08 picks (1B + 2B) moved it to the Leaderboard sheet: ONE "<dot> <n> online" counter in the
+ * sheet's header block with the "ENDLESS" mode eyebrow and "Highest level reached" under it. Layout C (2026-12-19): the tab is left aligned over a hairline,
+ * the description is on its own row under it, and the counter is on the right of that row. For each layout, on the real rendered canvas with the synthetic authenticated QA fixture and the top-3
+ * leaderboard fixture (no network, no live account):
  *   1. no "Welcome" text and no `header-identity` label exists;
- *   2. header controls (L6, Menu A): the one Menu button sits right of the title, and the retired settings,
- *      profile and leaderboard corner icons are not built while the dropdown is closed;
- *   3. with `__MAZER_QA__.setPresenceCount(7)` the counter is PAINTED in the leading slot between the left
- *      edge and the title: a differential measurement (the slot is rendered with the count and again with
- *      the count released, from the same settled scene state) must show counter ink only when the count is
- *      set, the ink must sit inside the slot (left of the title, in the header band) and overlap no header
- *      control;
- *   4. with the count released (null/unknown) nothing is painted in the slot (no "0", no dash).
- * Negative control: released vs released is measured identically and must be exactly 0 ink.
+ *   2. header controls (L6, Menu A): the one Menu button sits right of the title, and the retired settings, profile
+ *      and leaderboard corner icons are not built while the dropdown is closed;
+ *   3. no counter on the main screen: with `__MAZER_QA__.setPresenceCount(7)` and the dropdown closed there is no
+ *      "online" text anywhere;
+ *   4. the dropdown, opened by a real click with the count still set, reads the Guide and Sound header icon buttons
+ *      (left of the toggle), then Mail, Profile, Leaderboard, Settings, (Help) and has NO "online" row; every row is inside
+ *      the viewport;
+ *   5. a real click on Leaderboard opens the sheet: the eyebrow "ENDLESS", the line "Highest level reached" and exactly
+ *      one counter reading "7" + "online"; the eyebrow's glyphs, the caption and the counter group are each centred on the
+ *      sheet centre (within 1 px), the two rules are equal in length (within 1 px) and end 12 px from the glyphs, and the
+ *      counter sits ABOVE the eyebrow (not on its line); nothing leaves the viewport;
+ *   6. a count change repaints the counter IN PLACE ("1.2k" for 1234) on the same text object (no sheet rebuild), still centred;
+ *   7. a released count (undefined) hides the counter and leaves the header block.
  * Run after building, or pass --skip-build. Pass --base-url=http://localhost:PORT for a running dev server.
  */
 import assert from 'node:assert/strict';
@@ -23,20 +30,32 @@ import { chromium } from 'playwright';
 import { REPO_ROOT } from '../visual/common.mjs';
 import { launchPreviewServer, stopPreviewServer } from '../visual/preview-server.mjs';
 import { createCaptureOutputDirectory } from './capture-world-identity-ui-evidence.mjs';
-import { waitForAuthenticatedFixtureReady } from './capture-ui-surfaces.mjs';
-
-// The counter is a mint dot plus muted light text (a copy of the website counter, MAZER-UI-033); count any
-// pixel whose brightest channel clears the floor. The released-vs-shown differential cancels the backdrop.
-const INK_FLOOR = [110, 110, 110];
-const MIN_COUNTER_DELTA_PIXELS = 40;
+import {
+  MENU_DROPDOWN_TOGGLE_ACTION,
+  clickPoint,
+  getVisualButtonPoint,
+  readDiagnostics,
+  waitForAuthenticatedFixtureReady
+} from './capture-ui-surfaces.mjs';
 
 const LAYOUTS = [
   { name: 'phone-390', viewport: { width: 390, height: 844 }, mobile: true },
-  { name: 'phone-360', viewport: { width: 360, height: 740 }, mobile: true },
+  { name: 'phone-320', viewport: { width: 320, height: 568 }, mobile: true },
   { name: 'desktop-1280', viewport: { width: 1280, height: 720 }, mobile: false }
 ];
 
-const overlaps = (a, b) => a.left < b.right && a.right > b.left && a.top < b.bottom && a.bottom > b.top;
+// Guide and Sound are header icon buttons left of the toggle (2026-12-09 picks): they read top to bottom first, Guide then
+// Sound ("Sound: On/Off" folds to "Sound"). Help (flagged on by default since 2026-11-28) sits directly under Settings when
+// it is listed; the order test below accepts it there and nowhere else.
+const EXPECTED_ROWS = ['Guide', 'Sound', 'Mail', 'Profile', 'Leaderboard', 'Settings'];
+const withHelp = (rows) => (rows.includes('Help') ? [...EXPECTED_ROWS, 'Help'] : EXPECTED_ROWS);
+const rowName = (text) => (/^Sound\b/.test(text ?? '') ? 'Sound' : text);
+const COUNTER = 'leaderboard-online-counter';
+const WAIT_MS = 10_000;
+// Every sheet text carries 8 px of padding on each side (padLegacyCompactUiText); glyph edges are inside it.
+const TEXT_PAD_X = 8;
+
+const rectOf = (b) => ({ left: b.left ?? b.x, top: b.top ?? b.y, right: b.right ?? (b.x + b.width), bottom: b.bottom ?? (b.y + b.height) });
 
 const readHeader = (page) => page.evaluate(() => {
   const scene = window.__MAZER_GAME__.scene.getScene('MenuScene');
@@ -50,130 +69,88 @@ const readHeader = (page) => page.evaluate(() => {
     welcome: scene.uiTexts.filter((text) => text.active && text.visible && /welcome/i.test(text.text)).map((text) => text.text),
     identityLabel: scene.uiTexts.some((text) => text.active && text.name === 'header-identity'),
     menu: byAction('Menu'),
+    onlineTexts: scene.uiTexts.filter((text) => text.active && text.visible && /online/i.test(text.text)).map((text) => text.text),
     retired: ['Leaderboard', 'Account', 'Settings'].filter((action) => byAction(action) !== null),
     title: rect(diagnostics.title.bounds)
   };
 });
 
-// Mint-white ink mask of a canvas region, in canvas pixels.
-const measureSlot = (page, slot, floor) => page.evaluate(({ box, colorFloor }) => {
+// The Leaderboard sheet header as drawn: the eyebrow, its caption and the counter's parts (visible ones only).
+const readSheetHeader = (page) => page.evaluate((counter) => {
   const scene = window.__MAZER_GAME__.scene.getScene('MenuScene');
-  const canvas = document.querySelector('canvas');
-  const sx = canvas.width / scene.scale.gameSize.width;
-  const sy = canvas.height / scene.scale.gameSize.height;
-  const x0 = Math.max(0, Math.floor(box.left * sx));
-  const y0 = Math.max(0, Math.floor(box.top * sy));
-  const w = Math.max(1, Math.ceil((box.right - box.left) * sx));
-  const h = Math.max(1, Math.ceil((box.bottom - box.top) * sy));
-  const probe = document.createElement('canvas');
-  probe.width = canvas.width;
-  probe.height = canvas.height;
-  const ctx = probe.getContext('2d');
-  ctx.drawImage(canvas, 0, 0);
-  const data = ctx.getImageData(x0, y0, w, h).data;
-  let ink = 0;
-  let minX = Infinity;
-  let maxX = -Infinity;
-  let minY = Infinity;
-  let maxY = -Infinity;
-  for (let i = 0; i < w * h; i += 1) {
-    const o = i * 4;
-    if (data[o + 3] > 200 && Math.max(data[o], data[o + 1], data[o + 2]) >= colorFloor[0]) {
-      ink += 1;
-      const x = i % w;
-      const y = Math.floor(i / w);
-      minX = Math.min(minX, x); maxX = Math.max(maxX, x); minY = Math.min(minY, y); maxY = Math.max(maxY, y);
-    }
-  }
-  return {
-    ink,
-    // Ink bounding box in css px (game coordinates); null when there is no ink.
-    bounds: ink === 0 ? null : {
-      left: box.left + (minX / sx), right: box.left + ((maxX + 1) / sx), top: box.top + (minY / sy), bottom: box.top + ((maxY + 1) / sy)
-    }
+  const live = (text) => text.active && text.visible && text.alpha > 0;
+  const box = (text) => {
+    const b = text.getBounds();
+    return { left: b.x, top: b.y, right: b.x + b.width, bottom: b.y + b.height, centerY: b.y + (b.height / 2) };
   };
-}, { box: slot, colorFloor: floor });
+  const named = (name) => scene.uiTexts.find((text) => text.name === name && live(text)) ?? null;
+  const read = (text) => (text === null ? null : { text: text.text, box: box(text), tag: text.getData?.('qaTag') ?? null });
+  return {
+    overlay: scene.overlay,
+    eyebrow: read(named('leaderboard-mode-eyebrow')),
+    caption: read(named('leaderboard-mode-caption')),
+    number: read(named(`${counter}-number`)),
+    word: read(named(`${counter}-word`)),
+    onlineWords: scene.uiTexts.filter((text) => live(text) && /online/i.test(text.text)).length,
+    rules: scene.uiGraphics.find((g) => g.name === 'leaderboard-mode-rules' && g.active)?.getData('rules') ?? null
+  };
+}, COUNTER);
 
-// MAZER-QA-010: a single canvas read lands on whatever frame the compositor is on, so two reads taken one
-// settle apart can straddle a backdrop or fade frame (the flake: "control delta must be exactly 0, got 4").
-// Read the slot repeatedly until STABLE_READS consecutive reads agree on the ink count, then use that stable
-// reading. A slot that never stabilises inside the timeout fails loudly with the series instead of flaking.
-const STABLE_READS = 4;
-const STABLE_TIMEOUT_MS = 10_000;
-const measureStable = async (page, slot, floor) => {
-  const series = [];
-  const started = Date.now();
-  let last = null;
-  while (Date.now() - started < STABLE_TIMEOUT_MS) {
-    last = await measureSlot(page, slot, floor);
-    series.push(last.ink);
-    if (series.length >= STABLE_READS && series.slice(-STABLE_READS).every((ink) => ink === last.ink)) {
+// Visible glyph span of a sheet text: its box less the 8 px padding each side; the eyebrow also carries one trailing
+// letter-spacing step (2 px) after its last glyph.
+const glyphs = (text, trailing = 0) => ({ left: text.box.left + TEXT_PAD_X, right: text.box.right - TEXT_PAD_X - trailing });
+const centreOf = (span) => (span.left + span.right) / 2;
+// The counter group is dot (8) + gap (7) + number + gap (4) + word; it starts 15 px left of the number's glyphs.
+const counterSpan = (header) => ({ left: header.number.box.left + TEXT_PAD_X - 15, right: header.word.box.right - TEXT_PAD_X });
+// Layout C (2026-12-19): a left-aligned tab, the meaning line under it on its own row, the counter on the right of that row.
+const assertCentred = (name, header, viewport) => {
+  const hair = header.rules;
+  assert(hair && typeof hair.left === 'number' && typeof hair.right === 'number', `${name}: the tab hairline is missing: ${JSON.stringify(hair)}`);
+  const tab = glyphs(header.eyebrow, 2);
+  const caption = glyphs(header.caption);
+  assert(tab.left >= hair.left - 1 && tab.left <= hair.left + 24, `${name}: the tab is not left aligned on the card (${tab.left} vs ${hair.left})`);
+  assert(caption.left >= hair.left - 1 && caption.left <= hair.left + 24, `${name}: the description is not left aligned on the card`);
+  assert(header.caption.box.centerY > header.eyebrow.box.centerY, `${name}: the description is not on its own row under the tab`);
+  assert(hair.left >= 0 && hair.right <= viewport.width, `${name}: the hairline leaves the viewport`);
+  if (header.number !== null && header.word !== null) {
+    const counter = counterSpan(header);
+    assert(counter.right <= hair.right + 6 && counter.left >= hair.left + ((hair.right - hair.left) / 2), `${name}: the counter is not on the right of the description row ${JSON.stringify({ counter, hair })}`);
+    assert(Math.abs(header.number.box.centerY - header.caption.box.centerY) <= 3, `${name}: the counter is not on the description row`);
+    assert(header.number.box.centerY > header.eyebrow.box.centerY, `${name}: the counter is not under the tab`);
+  }
+};
+
+const tagCounterNumber = (page) => page.evaluate((counter) => {
+  const scene = window.__MAZER_GAME__.scene.getScene('MenuScene');
+  const number = scene.uiTexts.find((text) => text.name === `${counter}-number`);
+  number?.setData('qaTag', 'first-build');
+  return Boolean(number);
+}, COUNTER);
+
+// The dropdown rows as the diagnostics see them, top to bottom (the toggle itself is excluded).
+const readDropdownRows = async (page) => {
+  const buttons = (await readDiagnostics(page)).visual?.buttons ?? [];
+  const names = new Set([...EXPECTED_ROWS, 'Help']);
+  return buttons
+    .filter((button) => button?.active !== false && button?.bounds && (names.has(rowName(button.text)) || /\bonline$/.test(button.text ?? '')))
+    .map((button) => ({ text: rowName(button.text), bounds: rectOf(button.bounds) }))
+    .sort((a, b) => (a.bounds.top - b.bounds.top) || (a.bounds.left - b.bounds.left));
+};
+
+const waitFor = async (read, predicate, what) => {
+  const deadline = Date.now() + WAIT_MS;
+  let last;
+  while (Date.now() < deadline) {
+    last = await read();
+    if (predicate(last)) {
       return last;
     }
-    await page.waitForTimeout(90);
+    await new Promise((done) => setTimeout(done, 100));
   }
-  throw new Error(`slot ink never stabilised in ${STABLE_TIMEOUT_MS} ms: ${JSON.stringify(series)}`);
+  throw new Error(`${what}: never held (last: ${JSON.stringify(last)})`);
 };
 
-// MAZER-QA-010 (root cause): the menu demo loops build -> settled -> deconstruct -> build every few seconds, and the
-// slot sits under the maze backdrop. A measurement series that straddles that cycle reads different backdrop ink
-// ("ink remains in the slot after the count is released (74 vs 0)", "control delta must be exactly 0, got 4"); it
-// is NOT the presence grace window (releasing the count resets the display to hidden immediately). Wait on the real
-// condition: a page-side watcher records whether the lifecycle left 'settled' since it was armed, and a whole
-// measurement series is accepted only when the scene was settled for all of it, otherwise it is re-run.
-const armSettledWatch = (page) => page.evaluate(() => {
-  const scene = window.__MAZER_GAME__.scene.getScene('MenuScene');
-  const phaseOf = () => JSON.parse(document.documentElement.getAttribute('data-mazer-visual-diagnostics'))?.runtime?.generation?.drawStage?.lifecyclePhase;
-  window.__mazerSettledWatch = { left: false, backdropEpoch: scene.menuDemoCycleStartedAtMs };
-  const watch = window.__mazerSettledWatch;
-  const tick = () => {
-    if (phaseOf() !== 'settled' || scene.menuDemoCycleStartedAtMs !== watch.backdropEpoch) { watch.left = true; }
-    if (window.__mazerSettledWatch === watch) { requestAnimationFrame(tick); }
-  };
-  tick();
-});
-const waitSettled = (page) => page.waitForFunction(() => JSON.parse(document.documentElement.getAttribute('data-mazer-visual-diagnostics'))?.runtime?.generation?.drawStage?.lifecyclePhase === 'settled', null, { timeout: 30_000 });
-const stayedSettled = (page) => page.evaluate(() => window.__mazerSettledWatch.left === false);
-const MAX_SERIES_ATTEMPTS = 8;
-const measureSeries = async (page, slot, floor) => {
-  for (let attempt = 1; attempt <= MAX_SERIES_ATTEMPTS; attempt += 1) {
-    await waitSettled(page);
-    await settle(page, 300);
-    await armSettledWatch(page);
-    let series = null;
-    try {
-      await page.evaluate(() => window.__MAZER_QA__.setPresenceCount(undefined));
-      await settle(page, 300);
-      const hiddenA = await measureStable(page, slot, floor);
-      await settle(page, 300);
-      const hiddenB = await measureStable(page, slot, floor);
-      await page.evaluate(() => window.__MAZER_QA__.setPresenceCount(7));
-      await settle(page, 700);
-      const shown = await measureStable(page, slot, floor);
-      await page.evaluate(() => window.__MAZER_QA__.setPresenceCount(undefined));
-      await settle(page, 700);
-      const hiddenAfter = await measureStable(page, slot, floor);
-      series = { hiddenA, hiddenB, shown, hiddenAfter };
-    } catch (error) {
-      // L6: the counter slot now starts at the leading edge, where the demo maze build can pass through the
-      // header band; a read that never stabilises is the same backdrop cycle, so re-run the whole series.
-      if (attempt === MAX_SERIES_ATTEMPTS || !/never stabilised/.test(error.message)) {
-        throw error;
-      }
-      continue;
-    }
-    // L6: the slot now reaches the leading edge, where a faint backdrop sparkle can move a few pixels between two
-    // released reads even inside a settled cycle. Re-run such a series; the last attempt is returned as is, so the
-    // exact-0 control assertion below still fails loudly when the slot never holds still.
-    const controlHeld = series.hiddenB.ink === series.hiddenA.ink;
-    if (await stayedSettled(page) && (controlHeld || attempt === MAX_SERIES_ATTEMPTS)) {
-      return series;
-    }
-  }
-  throw new Error(`the menu demo backdrop never held still for a whole measurement series in ${MAX_SERIES_ATTEMPTS} attempts`);
-};
-
-const settle = (page, ms = 1700) => page.evaluate((wait) => new Promise((done) => setTimeout(() => requestAnimationFrame(() => requestAnimationFrame(done)), wait)), ms);
+const settle = (page, ms = 400) => page.evaluate((wait) => new Promise((done) => setTimeout(() => requestAnimationFrame(() => requestAnimationFrame(done)), wait)), ms);
 
 const main = async () => {
   const baseUrlArg = process.argv.find((arg) => arg.startsWith('--base-url='));
@@ -195,7 +172,7 @@ const main = async () => {
         await context.route('**/*', (route) => new URL(route.request().url()).origin === new URL(preview.baseUrl).origin
           ? route.continue() : route.abort());
         const page = await context.newPage();
-        await page.goto(`${preview.baseUrl}/?content=core-only&runtimeDiagnostics=1&authFixture=authenticated&mazeSeed=3749`, { waitUntil: 'load', timeout: 60_000 });
+        await page.goto(`${preview.baseUrl}/?content=core-only&runtimeDiagnostics=1&authFixture=authenticated&leaderboardFixture=top3&boardsFixture=off&mazeSeed=3749`, { waitUntil: 'load', timeout: 60_000 });
         await waitForAuthenticatedFixtureReady(page);
         await page.waitForFunction(() => {
           const v = JSON.parse(document.documentElement.getAttribute('data-mazer-visual-diagnostics'));
@@ -203,8 +180,9 @@ const main = async () => {
           return (stage?.complete || stage?.lifecyclePhase === 'settled') && v?.title?.progressPercent >= 95;
         }, null, { timeout: 30_000 });
         await settle(page, 300);
-        const header = await readHeader(page);
 
+        // 1-2: no identity label, one Menu button right of the title, no retired corner icons.
+        const header = await readHeader(page);
         assert.deepEqual(header.welcome, [], `${name}: a Welcome label is rendered: ${JSON.stringify(header.welcome)}`);
         assert.equal(header.identityLabel, false, `${name}: the retired header-identity username label is still built`);
         assert(header.menu, `${name}: the Menu button is missing: ${JSON.stringify(header)}`);
@@ -213,30 +191,65 @@ const main = async () => {
         const centre = (r) => (r.left + r.right) / 2;
         assert(centre(header.menu) > header.title.right, `${name}: the Menu button is not right of the title`);
 
-        // The counter is ~85 px wide at the leading edge. Cap the slot at 200 px so a wide desktop slot does not
-        // pull in extra backdrop (a 1280 px slot from the edge to the title read a -5 px control delta once).
-        const slot = { left: 0, right: Math.min(header.title.left, 200), top: 0, bottom: Math.max(header.menu.bottom, 64) };
-        // MAZER-VIS-066: every backdrop star now carries the rainbow sweep, which keeps shifting under Reduce Motion, so
-        // two released reads could differ by a couple of anti-aliased star edge pixels ("control delta must be exactly
-        // 0, got 2"). Hold the sweep for the measurement; it is diagnostics only and does not touch the counter.
-        await page.evaluate(() => window.__MAZER_QA__.holdBackdropColour(true));
-        const { hiddenA, hiddenB, shown, hiddenAfter } = await measureSeries(page, slot, INK_FLOOR);
-        const delta = shown.ink - hiddenA.ink;
-        assert(delta >= MIN_COUNTER_DELTA_PIXELS, `${name}: the counter is not painted (ink ${shown.ink} shown vs ${hiddenA.ink} released, need delta >= ${MIN_COUNTER_DELTA_PIXELS})`);
-        assert(shown.bounds, `${name}: no counter ink bounds`);
-        assert(shown.bounds.left >= 0, `${name}: counter starts off the left edge`);
-        assert(shown.bounds.right <= header.title.left, `${name}: counter runs into the title (${shown.bounds.right} > ${header.title.left})`);
-        assert(shown.bounds.top >= 0 && shown.bounds.bottom <= 64, `${name}: counter is not inside the header band: ${JSON.stringify(shown.bounds)}`);
-        assert(!overlaps(shown.bounds, header.menu), `${name}: counter overlaps the Menu button`);
-        // Unknown again: the slot is empty again (no "0", no dash); measured inside the same settled series.
-        assert(hiddenAfter.ink <= hiddenA.ink + 5, `${name}: ink remains in the slot after the count is released (${hiddenAfter.ink} vs ${hiddenA.ink})`);
-        // Negative control: released vs released is exactly 0 ink difference, and fails the paint assertion.
-        const controlDelta = hiddenB.ink - hiddenA.ink;
-        assert.equal(controlDelta, 0, `${name}: control delta must be exactly 0, got ${controlDelta}`);
-        assert(controlDelta < MIN_COUNTER_DELTA_PIXELS, `${name}: paint assertion would accept an empty slot`);
-        await page.screenshot({ path: join(output, `${name}.png`) });
-        report.checks.push({ name, delta, shownInk: shown.ink, releasedInk: hiddenA.ink, bounds: shown.bounds, passed: true });
-        process.stdout.write(`PASS ${name}: header counter | title | menu button; counter ink delta ${delta} inside the slot, released slot empty, control delta ${controlDelta}\n`);
+        // 3: no counter on the main screen, even with a count and the dropdown closed.
+        await page.evaluate(() => window.__MAZER_QA__.setPresenceCount(7));
+        await settle(page, 700);
+        const closed = await readHeader(page);
+        assert.deepEqual(closed.onlineTexts, [], `${name}: an online counter is on the main screen: ${JSON.stringify(closed.onlineTexts)}`);
+
+        // 4: open the dropdown with a real click; rows in the picked order and no online row.
+        const togglePoint = getVisualButtonPoint((await readDiagnostics(page)).visual, MENU_DROPDOWN_TOGGLE_ACTION);
+        assert(togglePoint, `${name}: no Menu toggle point`);
+        await clickPoint(page, togglePoint, MENU_DROPDOWN_TOGGLE_ACTION);
+        await waitFor(() => readDropdownRows(page), (rows) => rows.some((row) => row.text === 'Settings'), `${name}: the dropdown rows`);
+        await settle(page, 600);
+        const rows = await readDropdownRows(page);
+        // Nothing may hide from the row probe: every active button except Tap to Play, the toggle and the scrim must be one
+        // of the expected rows. The Update ready row never shows in this fixture; if one ever does, add it here on purpose.
+        const everyButton = ((await readDiagnostics(page)).visual?.buttons ?? []).filter((button) => button?.active !== false && button?.bounds);
+        const dropdownTexts = everyButton
+          .map((button) => rowName(button.text))
+          .filter((text) => !/^(TAP TO PLAY|PRESS TO PLAY|Menu|Close menu)$/.test(text ?? ''));
+        assert.deepEqual([...dropdownTexts].sort(), [...withHelp(dropdownTexts)].sort(), `${name}: the active buttons are not exactly the expected rows: ${JSON.stringify(dropdownTexts)}`);
+        const expectedRows = withHelp(rows.map((row) => row.text));
+        assert.deepEqual(rows.map((row) => row.text), expectedRows, `${name}: rows are not ${JSON.stringify(expectedRows)} top to bottom (no online row)`);
+        for (const row of rows) {
+          assert(row.bounds.left >= 0 && row.bounds.right <= viewport.width && row.bounds.top >= 0 && row.bounds.bottom <= viewport.height, `${name}: row "${row.text}" is outside the viewport: ${JSON.stringify(row.bounds)}`);
+        }
+        assert.deepEqual((await readHeader(page)).onlineTexts, [], `${name}: the open dropdown still shows an online text`);
+        await page.screenshot({ path: join(output, `${name}-dropdown.png`) });
+
+        // 5: a real click on Leaderboard opens the sheet with the header block and the one counter.
+        const leaderboardRow = rows.find((row) => row.text === 'Leaderboard');
+        await clickPoint(page, { x: Math.round(centre(leaderboardRow.bounds)), y: Math.round((leaderboardRow.bounds.top + leaderboardRow.bounds.bottom) / 2) }, 'Leaderboard');
+        const sheet = await waitFor(() => readSheetHeader(page), (s) => s.overlay === 'leaderboard' && s.number?.text === '7' && s.word !== null, `${name}: the Leaderboard counter "7 online"`);
+        await settle(page, 400);
+        assert.equal(sheet.eyebrow?.text, 'ENDLESS', `${name}: the mode eyebrow is not ENDLESS: ${JSON.stringify(sheet.eyebrow)}`);
+        assert.equal(sheet.caption?.text, 'Highest level reached', `${name}: the eyebrow's line is wrong: ${JSON.stringify(sheet.caption)}`);
+        assert.equal(sheet.word.text, 'online', `${name}: the counter word is not "online"`);
+        assert.equal(sheet.onlineWords, 1, `${name}: expected exactly one "online" text on the sheet, saw ${sheet.onlineWords}`);
+        assert(sheet.word.box.right - TEXT_PAD_X <= viewport.width, `${name}: the counter ends outside the viewport`);
+        assertCentred(name, sheet, viewport);
+                await page.screenshot({ path: join(output, `${name}-leaderboard-7.png`) });
+
+        // 6: a count change repaints in place (same text object, no rebuild).
+        assert(await tagCounterNumber(page), `${name}: no counter number object to tag`);
+        await page.evaluate(() => window.__MAZER_QA__.setPresenceCount(1234));
+        const changed = await waitFor(() => readSheetHeader(page), (s) => s.number?.text === '1.2k', `${name}: the counter repaint to "1.2k"`);
+        assert.equal(changed.number.tag, 'first-build', `${name}: the counter was rebuilt for a count change (the tagged object is gone)`);
+        assert(changed.word.box.right - TEXT_PAD_X <= viewport.width, `${name}: "1.2k online" ends outside the viewport`);
+        assertCentred(name, changed, viewport);
+        await page.screenshot({ path: join(output, `${name}-leaderboard-1.2k.png`) });
+
+        // 7: released count -> no counter; the header block stays.
+        await page.evaluate(() => window.__MAZER_QA__.setPresenceCount(undefined));
+        const released = await waitFor(() => readSheetHeader(page), (s) => s.number === null && s.word === null, `${name}: the counter hidden after release`);
+        assert.equal(released.eyebrow?.text, 'ENDLESS', `${name}: the eyebrow left with the counter`);
+        assert(typeof released.rules?.left === 'number', `${name}: the tab hairline left with the counter`);
+        assertCentred(name, released, viewport);
+        assert.equal(released.onlineWords, 0, `${name}: an online text is still visible after release`);
+        report.checks.push({ name, rows: rows.map((row) => row.text), counter: `${sheet.number.text} ${sheet.word.text}`, passed: true });
+        process.stdout.write(`PASS ${name}: no counter on the main screen or in the dropdown (${expectedRows.join(' / ')}); Leaderboard header layout C (left ENDLESS tab, description row with one "7 online" at its right), in-place "1.2k", hidden on release\n`);
       } finally { await context.close(); }
     }
     report.passed = true;

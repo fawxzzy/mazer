@@ -19,7 +19,9 @@ describe('legacy full auth gate', () => {
     expect(menuSceneSource).toContain("this.authGateLocked = snapshot.status !== 'authenticated' && !this.guestPlayGranted;");
     expect(menuSceneSource).toContain('const playAccessAllowed = this.hasLegacyPlayAccess();');
     expect(menuSceneSource).toContain('if (!this.hasLegacyPlayAccess()) {');
-    expect(menuSceneSource).toContain('if (this.hasLegacyPlayAccess() && !this.menuDropdown.isShown()) {\n        this.requestLegacyPlayStart();\n      }');
+    // Enter is the keyboard Play button: it needs play access AND the front-door start gate (dropdown, DOM sheets and the
+    // close-release window all keep Start off; src/legacy-runtime/legacyFrontDoorStartGate.ts).
+    expect(menuSceneSource).toContain('if (this.hasLegacyPlayAccess() && !this.isFrontDoorStartBlocked()) {\n        this.requestLegacyPlayStart();\n      }');
     expect(menuSceneSource).not.toContain("if (lowerKey === 'g' && this.mode === 'menu' && this.overlay === 'auth') {");
     expect(menuSceneSource).not.toContain("text: 'Play as guest'");
     expect(menuSceneSource).toContain('startGuestPlayMode: (): LegacyQaOverlayResult => this.handleLegacyQaStartGuestPlayMode()');
@@ -148,7 +150,7 @@ describe('legacy full auth gate', () => {
     expect(menuSceneSource).toContain('this.overlay = \'none\';');
 
     const loadingScreenStart = menuSceneSource.indexOf('private syncLegacyAuthGateLoadingScreen(time: number): void {');
-    const loadingScreenSnippet = menuSceneSource.slice(loadingScreenStart, loadingScreenStart + 900);
+    const loadingScreenSnippet = menuSceneSource.slice(loadingScreenStart, loadingScreenStart + 1200);
     expect(loadingScreenSnippet).toContain('if (!this.authGateAwaitingResolution) {');
     expect(loadingScreenSnippet).toContain('this.authGateLoadingBlocker.destroy();');
     expect(loadingScreenSnippet).toContain('this.authGateLoadingBlocker = null;');

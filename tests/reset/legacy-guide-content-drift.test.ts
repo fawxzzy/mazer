@@ -3,9 +3,15 @@ import { resolve } from 'node:path';
 import { describe, expect, test } from 'vitest';
 import { MAZER_ACCESSIBILITY_SHORTCUTS } from '../../src/boot/accessibilitySurface';
 import { resolveHumanKeyboardActionKind } from '../../src/input-human/keyboard';
+import { FIRST_TIME_GATED_GUIDE_ROWS } from '../../src/legacy-runtime/legacyFirstTimeGuide';
+import { resolveLegacyGuideMechanicIcon } from '../../src/legacy-runtime/legacyGuideIconRoute';
 import {
   LEGACY_GUIDE_CLOSE_LABEL,
+  LEGACY_GUIDE_COIN_ROW,
   LEGACY_GUIDE_HAZARD_ROWS,
+  LEGACY_GUIDE_HELP_MENU_ROW,
+  LEGACY_GUIDE_HELP_ROW,
+  LEGACY_GUIDE_ROWS_WITH_HELP,
   LEGACY_GUIDE_KEY_BINDINGS,
   LEGACY_GUIDE_PENDING_ROWS,
   LEGACY_GUIDE_ROWS,
@@ -14,17 +20,16 @@ import {
   buildLegacyGuideSheetModel,
   type LegacyGuideRow
 } from '../../src/legacy-runtime/legacyGuideContent';
-import {
-  GEOMETRY_BUDGET_WRAP_FADE_FROM_LEVEL,
-  GEOMETRY_BUDGET_WRAP_FADE_TO_LEVEL,
-  resolveGeometryBudgetLoopPlan,
-  resolveGeometryBudgetWrapRungs
-} from '../../src/legacy-runtime/legacyGeometryBudget';
+import { resolveGeometryBudgetLoopPlan } from '../../src/legacy-runtime/legacyGeometryBudget';
+import { resolveWrapLadderCount } from '../../src/legacy-runtime/legacyWrapLadder';
+import { LEGACY_MODE_SELECT_COMING_SOON_LABEL, LEGACY_MODE_SELECT_TITLE } from '../../src/legacy-runtime/legacyModeSelectPlan';
 import { resolveLegacyNavigationTarget } from '../../src/legacy-runtime/legacyMaze';
+import { resolveFirstTimeCard } from '../../src/legacy-runtime/legacyFirstTimeCards';
 import { BLEED_GATE_FIRST_LEVEL, isBleedGateLevel } from '../../src/legacy-runtime/legacyBleedGates';
 import { resetLegacyBleedGates, syncLegacyBleedGatePassOver } from '../../src/legacy-runtime/legacyBleedGateState';
 import { GEOMETRY_BUDGET_WRAP_FADE_TO_LEVEL as GATE_WRAP_FADE_TO_LEVEL } from '../../src/legacy-runtime/legacyGeometryBudget';
 import * as bleedGateRenderer from '../../src/render/bleedGateRenderer';
+import * as lockedPadlock from '../../src/render/lockedPadlock';
 import { legacyLoopPlanSize } from '../../src/legacy-runtime/legacyMazeLoops';
 import {
   incrementLegacyProgressionOrdinal,
@@ -36,10 +41,19 @@ import {
 } from '../../src/legacy-runtime/legacySettingsSheetPlan';
 import * as boardTileBake from '../../src/render/boardTileBake';
 import * as edgeMarkers from '../../src/render/edgeMarkers';
+import * as chipTileGraphics from '../../src/render/chipTileGraphics';
+import * as boardTileStyleModule from '../../src/render/boardTileStyle';
 import * as menuDropdownArt from '../../src/render/menuDropdownArt';
+import * as menuToggleArt from '../../src/render/menuToggleArt';
 import { LEGACY_MENU_DROPDOWN_ITEMS } from '../../src/legacy-runtime/legacyMenuDropdown';
+import { LEGACY_MENU_QUICK_IDS, LEGACY_MENU_ROW_LABELS, buildLegacyMenuRows, resolveLegacyMenuRowIds } from '../../src/legacy-runtime/legacyMenuRows';
+import { HELP_SCREEN_BUILD_DEFAULT } from '../../src/legacy-runtime/legacyHelpFlag';
 import { LEGACY_PLAY_MENU_LABELS, LEGACY_PLAY_MENU_ROW_IDS } from '../../src/legacy-runtime/legacyPlayMenu';
+import * as presenceCounterView from '../../src/render/presenceCounterView';
+import * as updateReadyArt from '../../src/render/updateReadyArt';
+import * as mailArt from '../../src/render/mailArt';
 import * as sparkPlayerSkin from '../../src/render/sparkPlayerSkin';
+import { TRAIL_LIMIT } from '../../src/render/trailLengthLimit';
 
 /**
  * Guide drift guard. Standing rule (Zac, 2026-11-06): any PR that changes
@@ -60,16 +74,23 @@ const sceneMethod = (signature: string): string => {
 };
 const exportsOf = (module: string): Record<string, unknown> | null => {
   if (module === 'src/render/boardTileBake.ts') return boardTileBake as Record<string, unknown>;
+  if (module === 'src/render/chipTileGraphics.ts') return chipTileGraphics as Record<string, unknown>;
+  if (module === 'src/render/boardTileStyle.ts') return boardTileStyleModule as Record<string, unknown>;
   if (module === 'src/render/edgeMarkers.ts') return edgeMarkers as Record<string, unknown>;
   if (module === 'src/render/sparkPlayerSkin.ts') return sparkPlayerSkin as Record<string, unknown>;
   if (module === 'src/render/menuDropdownArt.ts') return menuDropdownArt as Record<string, unknown>;
+  if (module === 'src/render/menuToggleArt.ts') return menuToggleArt as Record<string, unknown>;
+  if (module === 'src/render/presenceCounterView.ts') return presenceCounterView as Record<string, unknown>;
   if (module === 'src/render/bleedGateRenderer.ts') return bleedGateRenderer as Record<string, unknown>;
+  if (module === 'src/render/lockedPadlock.ts') return lockedPadlock as Record<string, unknown>;
+  if (module === 'src/render/updateReadyArt.ts') return updateReadyArt as Record<string, unknown>;
+  if (module === 'src/render/mailArt.ts') return mailArt as Record<string, unknown>;
   return null;
 };
 
 describe('guide structure', () => {
   test('rows are unique, ordered and short enough to wrap in two lines at 14px on 320 wide', () => {
-    expect(LEGACY_GUIDE_ROWS.map((r) => r.id)).toEqual(['goal', 'start', 'you', 'move', 'trail', 'wrap', 'bleed-gate', 'levels', 'online', 'menu', 'menu-play', 'sound']);
+    expect(LEGACY_GUIDE_ROWS.map((r) => r.id)).toEqual(['goal', 'start', 'you', 'move', 'trail', 'wrap', 'bleed-gate', 'locked-gate', 'modes', 'online', 'menu', 'update', 'mail', 'menu-play', 'sound']);
     expect(new Set(LEGACY_GUIDE_ROWS.map((r) => r.id)).size).toBe(LEGACY_GUIDE_ROWS.length);
     for (const r of LEGACY_GUIDE_ROWS) {
       expect(r.heading.length, r.id).toBeLessThanOrEqual(12);
@@ -90,19 +111,22 @@ describe('guide structure', () => {
       const rows = buildLegacySettingsSheetModel(context, { signedIn: true }).sections.flatMap((s) => s.rows);
       expect(rows.some((r) => r.id === 'how-to-play'), context).toBe(false);
     }
-    expect(LEGACY_PLAY_MENU_ROW_IDS).toContain('guide');
-    expect(LEGACY_MENU_DROPDOWN_ITEMS.map((item) => item.id)).toContain('guide');
+    // Zac 2026-12-09: Guide is a header chip left of the open Menu button (not a row) on both screens.
+    expect(LEGACY_MENU_QUICK_IDS).toContain('guide');
+    expect(LEGACY_PLAY_MENU_ROW_IDS).not.toContain('guide');
+    expect(LEGACY_MENU_DROPDOWN_ITEMS.map((item) => item.id)).not.toContain('guide');
     expect(sceneMethod('private selectLegacyPlayMenuRow(')).toMatch(/case 'guide':\n\s+this\.settingsGuideOpen = true;/);
     expect(sceneMethod('private selectLegacyMainMenuRow(')).toMatch(/case 'guide':[\s\S]*?this\.settingsGuideOpen = true;/);
   });
 
-  test('MAZER-UI-095/096: the Menu row names Dark mode under Settings, and the Sound row points at the Menu (both Menus have a Sound row)', () => {
-    expect(row('menu').text).toMatch(/Settings \(Dark mode\)/);
+  test('MAZER-UI-095/096: the Menu row names Dark mode under Settings, and the Sound row points at the Menu (both Menus have a Sound chip)', () => {
+    expect(row('menu').text).toMatch(/Settings \(Purple theme\)/);
     expect(MENU_SCENE).toContain('this.drawLegacyPlayMenuControl(controls.pause, time);');
     expect(row('sound').text).toMatch(/Turn it off from the Menu\.$/);
     // Menu > Sound on both screens; no Settings sheet carries a Sound row any more.
     expect(LEGACY_PLAY_MENU_LABELS.sound).toBe('Sound');
-    expect(LEGACY_MENU_DROPDOWN_ITEMS.find((item) => item.id === 'sound')?.label).toBe('Sound');
+    expect(LEGACY_MENU_ROW_LABELS.sound).toBe('Sound');
+    expect(LEGACY_MENU_QUICK_IDS).toContain('sound');
     expect(LEGACY_SETTINGS_GROUP_ROWS.some((r) => r.id === 'sound')).toBe(false);
   });
 
@@ -119,7 +143,8 @@ describe('guide structure', () => {
       expect(pending.reasonId).toMatch(/^[a-z0-9]+(-[a-z0-9]+){2,}$/);
     }
     // The Start row left the pending list when Chip was wired (the start marker is on the board now).
-    expect(LEGACY_GUIDE_PENDING_ROWS.map((p) => p.id)).toEqual(['first-run-coach', 'auto-pause']);
+    // The first-run coach left it with first-time cards slice 9 (the level-1 hint card and its "Reach these" goal coach).
+    expect(LEGACY_GUIDE_PENDING_ROWS.map((p) => p.id)).toEqual(['auto-pause']);
   });
 });
 
@@ -136,7 +161,7 @@ describe('guide copy only names things that exist', () => {
     // Owner, 2026-11-11: the "Level N" caption above the level numeral and the rank-up caption are removed, so no
     // rank letter is shown anywhere and the Guide must not mention ranks.
     expect(allText).not.toMatch(/rank/i);
-    expect(row('levels').text).not.toMatch(/ranks? flash/);
+    expect(row('modes').text).not.toMatch(/ranks? flash/);
     expect(MENU_SCENE).not.toContain('FlowBeat');
     expect(allText).not.toMatch(/compass/i);
     expect(allText).not.toMatch(/teleport/i);
@@ -156,6 +181,8 @@ describe('guide copy only names things that exist', () => {
     for (const item of LEGACY_MENU_DROPDOWN_ITEMS) {
       expect(row('menu').text, item.id).toContain(item.label);
     }
+    // The header chips (Guide, Sound) are named too, as "icons" (Zac 2026-12-09).
+    expect(row('menu').text).toMatch(/Guide and Sound icons/);
     expect(row('menu').text).toMatch(/top right/i);
     // Zac 2026-11-25: no Feedback row any more (the rating offers itself on main-menu entry), so the Guide names none.
     expect(row('menu').text).not.toMatch(/feedback/i);
@@ -201,15 +228,26 @@ describe('guide copy only names things that exist', () => {
   });
 
   test('Trail row: the copy says the route is twinkling star dust, and the board and legend draw the Star dust skin', () => {
-    expect(row('trail').text).toMatch(/star dust marks your route/i);
+    expect(row('trail').text).toMatch(/star dust marks your last steps/i);
     expect(read('src/render/skinRegistry.ts')).toContain("DEFAULT_TRAIL_SKIN: TrailSkinId = 'star-dust'");
     expect(sceneMethod('private drawTrailCanvasSegments(')).toContain('drawStarDustTrailToCanvasContext(');
     expect(read('src/render/trailPalette.ts')).toMatch(/export const sampleIridescentTrail/);
   });
 
-  test('Trail row: the copy says stepping back wipes the trail, and the scene draws the walked trail (2026-11-25)', () => {
-    expect(row('trail').text).toMatch(/step back to wipe it/);
-    expect(sceneMethod('private computeLegacyPlayPerfectPathTrail(')).toContain('resolveLegacyWalkedTrail(this.trail, this.player)');
+  test('Trail row: the copy says the trail is your LAST steps, and the scene draws only the newest tiles (2026-12-03)', () => {
+    // The drawn trail is the newest TRAIL_LIMIT.defaultTiles tiles (src/render/trailLengthLimit.ts); the row's 90-character
+    // cap leaves no room for the number, so the copy says "last steps". If the limit is ever removed, change the copy.
+    expect(row('trail').text).toMatch(/your last steps/);
+    expect(TRAIL_LIMIT.defaultTiles).toBeGreaterThan(0);
+    expect(MENU_SCENE).toContain('const tailTrim = resolveTrailTailTrim(resampledVertices, geometry.totalLength, tileSize);');
+  });
+
+  test('Trail row: the copy says back-steps are drawn too, and the scene draws the steps trail with nothing un-written (2026-12-03)', () => {
+    // Zac 2026-12-03 picked "last 25 steps": a step back is written like any other step, so the old "step back to wipe it"
+    // would now be false. The route rule itself is pinned in tests/reset/legacy-steps-trail.test.ts.
+    expect(row('trail').text).toMatch(/back-steps too/);
+    expect(row('trail').text).not.toMatch(/wipe/);
+    expect(sceneMethod('private computeLegacyPlayPerfectPathTrail(')).toContain('resolveLegacyStepsTrail(this.trail, this.player)');
   });
 
   test('Trail row names the Settings toggle by its live label, and no Guide row names a removed setting', () => {
@@ -261,18 +299,20 @@ describe('guide copy only names things that exist', () => {
   test('Wrap: the perimeter diamond exists and generation still plans wraps for some levels, none for the tutorial band', () => {
     expect(edgeMarkers.EDGE_STATION_COUNT).toBe(8);
     expect(edgeMarkers.drawEdgeMarker).toBeTypeOf('function');
-    // The guide icon is the REST kite (drawEdgeMarker); the intro/outro orbit moves the ring, never the meaning.
+    // The guide icon is NOT the edge stars (Zac 2026-12-08): it is the board's dock; the intro/outro orbit moves the ring, never the meaning.
     expect(edgeMarkers.resolveOrbitingEdgeStations({ width: 390, height: 844 }, 0)).toEqual(edgeMarkers.resolveEdgeStations({ width: 390, height: 844 }));
     const tutorial = resolveLegacyProgressionDifficultyProfile(1);
     expect(tutorial.band).toBe('tutorial');
     expect(tutorial.expectedEdgeWraps).toEqual({ horizontal: 0, vertical: 0 });
     const late = resolveLegacyProgressionDifficultyProfile(400);
     expect(late.expectedEdgeWraps.horizontal + late.expectedEdgeWraps.vertical).toBeGreaterThan(0);
-    expect(row('wrap').text).toMatch(/^Some mazes wrap /);
-    expect(row('wrap').text).toMatch(/Edge stars fill with your colour as beams hit/);
+    // First-time cards (spec section 7): the row is the wrap card's body, so it describes the step just taken.
+    expect(row('wrap').text).toMatch(/^Open edges wrap: walk off one to come back on the far side\./);
+    expect(row('wrap').text).not.toMatch(/Edge stars/);
+    expect(row('wrap').icon.glyph).toBe('wrap-dock');
   });
 
-  test('Wrap gate (MAZER-L10): later mazes hide a wrap behind a ring you walk over; the board draw is the icon', () => {
+  test('Switch (MAZER-L10 bleed gate, first-time cards D1): later mazes hide a wrap behind a ring you walk over; the board draw is the icon', () => {
     // "Later mazes": no gate before the first gate level, which sits after the first wrapped levels, and some
     // levels between it and the end of the wrap fade ask for one.
     expect(BLEED_GATE_FIRST_LEVEL).toBeGreaterThan(10);
@@ -295,35 +335,65 @@ describe('guide copy only names things that exist', () => {
     expect(resolveLegacyNavigationTarget(maze, { x: 0, y: 1 }, -1, 0)).toEqual({ x: 3, y: 1 });
     resetLegacyBleedGates(maze);
     expect(bleedGateRenderer.drawBleedGatePlan).toBeTypeOf('function');
-    expect(row('bleed-gate').text).toMatch(/dashed ring/);
+    expect(row('bleed-gate').heading).toBe('Switch');
+    expect(row('bleed-gate').text).toBe('The dark tile with cyan arrows. Step on it to open a hidden wrap. A key may wait past it.');
   });
 
-  test('Wrap: the ladder really gives some mazes a wrap corridor (never early, fading out to none, never all of a level while it fades)', () => {
-    // "Some mazes wrap" is a claim about the ladder: wrap corridors from level 10, a seeded
-    // share of every level while they fade out, none once the fade is over.
-    const seeds = Array.from({ length: 200 }, (_, index) => 1337 + (index * 104729));
-    const rungs = (level: number) => seeds.map((seed) => resolveGeometryBudgetWrapRungs(level, seed));
-    expect(rungs(5).every((count) => count === 0)).toBe(true);
-    expect(rungs(60).every((count) => count === 2)).toBe(true);
-    // A quarter of the way into the fade the expected count is a fraction: some mazes of the level
-    // wrap and some do not. (At the midpoint it is exactly one rung, so every maze wraps once.)
-    const quarter = Math.floor((3 * GEOMETRY_BUDGET_WRAP_FADE_FROM_LEVEL + GEOMETRY_BUDGET_WRAP_FADE_TO_LEVEL) / 4);
-    const lateQuarter = Math.floor((GEOMETRY_BUDGET_WRAP_FADE_FROM_LEVEL + (3 * GEOMETRY_BUDGET_WRAP_FADE_TO_LEVEL)) / 4);
-    expect(rungs(quarter).some((count) => count > 0)).toBe(true);
-    expect(rungs(lateQuarter).some((count) => count > 0)).toBe(true);
-    expect(rungs(lateQuarter).some((count) => count === 0)).toBe(true);
-    expect(rungs(GEOMETRY_BUDGET_WRAP_FADE_TO_LEVEL).every((count) => count === 0)).toBe(true);
-    expect(rungs(198).every((count) => count === 0)).toBe(true);
+  test('Shard and Pulse Gate (first-time cards slices 7 and 8): the hazard rows are the card bodies, word for word', () => {
+    // The card reads its body from the Guide hazard row (spec R2), so a Guide edit is a card edit: pin both together.
+    const hazard = (kind: string) => LEGACY_GUIDE_HAZARD_ROWS.find((entry) => entry.kind === kind)!;
+    const shard = resolveFirstTimeCard('mechanic.locked-gate').notice;
+    expect(shard.heading).toBe(hazard('shard').heading);
+    expect(shard.body).toBe(hazard('shard').text);
+    expect(hazard('shard').text).toBe('Take the keys in order. The star stays locked until you do.');
+    const gate = resolveFirstTimeCard('mechanic.pulse-gate').notice;
+    expect(gate.heading).toBe(hazard('pulseGate').heading);
+    expect(gate.body).toBe(hazard('pulseGate').text);
+    expect(hazard('pulseGate').text).toBe('Gates open and shut on a beat. Wait for the gap, then go through.');
+  });
+
+  test('Locked star: the row says what the board and the Key row say, and its icon is the board padlock over the dimmed goal', () => {
+    const locked = row('locked-gate');
+    expect(locked.heading).toBe('Locked star');
+    expect(locked.text).toBe('A padlock sits on the twin stars until you take every key. Then they open.');
+    // Agrees with the Key row and the first-time locked-gate card (both: "Take the keys ... the star stays locked until you do").
+    const key = LEGACY_GUIDE_HAZARD_ROWS.find((entry) => entry.kind === 'shard')!;
+    expect(key.text).toMatch(/keys/);
+    expect(key.text).toMatch(/locked/);
+    expect(locked.text).toMatch(/padlock/);
+    expect(locked.text).toMatch(/every key/);
+    expect(lockedPadlock.drawLockedPadlock).toBeTypeOf('function');
+    expect(locked.icon.glyph).toBe('locked-star');
+    expect(resolveLegacyGuideMechanicIcon('locked-star')).toBe('locked-star');
+    // Hidden until the locked-gate card is met, like Wrap and Switch (legacyFirstTimeGuide.ts).
+    expect(FIRST_TIME_GATED_GUIDE_ROWS['locked-gate']).toBe('mechanic.locked-gate');
+  });
+
+  test('Wrap: the ladder really gives mazes wrap corridors (never early, more as you climb)', () => {
+    // The Wrap row is only true if mazes really have open edges. Wrap ladder (Zac's pick 11B, 2026-12-09): no wrap
+    // before level 10, then 1, 2, 3 and 4 wraps from levels 10, 30, 100 and 200 (the board decides how many fit,
+    // legacyWrapLadder.ts). The fade that took every wrap away by level 140 is gone from production mazes, so the
+    // row's "open edges" stays true at every level from 10 on.
+    expect(resolveWrapLadderCount(5)).toBe(0);
+    expect(resolveWrapLadderCount(9)).toBe(0);
+    for (const level of [10, 30, 60, 100, 140, 198, 283, 400, 1000]) {
+      expect(resolveWrapLadderCount(level), String(level)).toBeGreaterThan(0);
+    }
+    for (let level = 11; level <= 400; level += 1) {
+      expect(resolveWrapLadderCount(level)).toBeGreaterThanOrEqual(resolveWrapLadderCount(level - 1));
+    }
   });
 
   test('Levels: a clear raises the level ordinal by one and later difficulty bands differ from the tutorial', () => {
     expect(incrementLegacyProgressionOrdinal('1')).toBe('2');
     expect(incrementLegacyProgressionOrdinal('9')).toBe('10');
     expect(resolveLegacyProgressionDifficultyProfile(400).band).not.toBe(resolveLegacyProgressionDifficultyProfile(1).band);
-    // The copy says harder mazes can have shortcuts and loops: generation really plans them
-    // (never in the early levels, for some seeds late, and never for every seed).
-    expect(row('levels').text).toMatch(/shortcuts and loops/);
-    expect(row('levels').text).toMatch(/^Endless mode:/);
+    // The Modes row names the picker Play opens, the one playable mode and the locked rest, and promises no dates.
+    expect(row('modes').text).toBe('Play opens the maze picker. Endless is ready to enter; the rest are coming soon.');
+    expect(row('modes').text).not.toMatch(/\d|Hazards|Sprint|Daily/);
+    expect(LEGACY_MODE_SELECT_TITLE).toBe('Choose a maze');
+    expect(LEGACY_MODE_SELECT_COMING_SOON_LABEL.toLowerCase()).toBe('coming soon');
+    // Generation still plans shortcuts and loops for harder mazes (never early, for some seeds late, never for every seed).
     expect(read('src/legacy-runtime/legacyGameModes.ts')).toContain("label: 'Endless'");
     const seeds = Array.from({ length: 200 }, (_, index) => 1337 + (index * 104729));
     const plans = (level: number) => seeds.map((seed) => resolveGeometryBudgetLoopPlan(level, seed, 1275));
@@ -415,9 +485,9 @@ describe('guide icons are tied to the draw functions the board uses', () => {
     }
   });
 
-  test('Chip wiring closed every chip-wiring todo: goal, start, you, trail, wrap, bleed-gate, levels, online and menu share a board draw; move and sound are guide-local', () => {
+  test('Chip wiring closed every chip-wiring todo: goal, start, you, trail, wrap, bleed-gate, locked-gate, modes, online, menu and update share a board draw; move and sound are guide-local', () => {
     const byStatus = (status: string): string[] => LEGACY_GUIDE_ROWS.filter((r) => r.icon.status === status).map((r) => r.id);
-    expect(byStatus('shared-with-board')).toEqual(['goal', 'start', 'you', 'trail', 'wrap', 'bleed-gate', 'levels', 'online', 'menu']);
+    expect(byStatus('shared-with-board')).toEqual(['goal', 'start', 'you', 'trail', 'wrap', 'bleed-gate', 'locked-gate', 'modes', 'online', 'menu', 'update', 'mail']);
     expect(byStatus('guide-local')).toEqual(['move', 'menu-play', 'sound']);
     expect(byStatus('todo-wiring')).toEqual([]);
     expect(LEGACY_GUIDE_ROWS.filter((r) => r.icon.lane === 'chip-wiring').map((r) => r.id)).toEqual([]);
@@ -436,14 +506,15 @@ describe('the scene paints exactly what the guide data declares', () => {
     const drawn = [...icon.matchAll(/case '([a-z-]+)':/g)].map((m) => m[1]).sort();
     // Slice H6: the hazard rows (shown only while the hazard layer is on) are drawn by the same method.
     // Every row has its own glyph (the Menu and In a maze rows no longer share the burger); the set is deduplicated anyway.
-    const declared = [...new Set([...LEGACY_GUIDE_ROWS, ...LEGACY_GUIDE_HAZARD_ROWS].map((r) => r.icon.glyph))].sort();
+    // The Help row (shown only while the Help flag is on) is drawn by the same method.
+    const declared = [...new Set([...LEGACY_GUIDE_ROWS_WITH_HELP, ...LEGACY_GUIDE_HAZARD_ROWS, LEGACY_GUIDE_COIN_ROW].map((r) => r.icon.glyph))].sort();
     expect(drawn).toEqual(declared);
   });
 
   test('icons declared shared-with-board call the board draw function itself, not a copy', () => {
     const icon = method('\n  drawLegacyGuideIcon(');
     const shared = LEGACY_GUIDE_ROWS.filter((r) => r.icon.status === 'shared-with-board');
-    expect(shared.map((r) => r.id)).toEqual(['goal', 'start', 'you', 'trail', 'wrap', 'bleed-gate', 'levels', 'online', 'menu']);
+    expect(shared.map((r) => r.id)).toEqual(['goal', 'start', 'you', 'trail', 'wrap', 'bleed-gate', 'locked-gate', 'modes', 'online', 'menu', 'update', 'mail']);
     // goal and start: one helper that paints a chip tile and then calls drawBoardMarkers itself.
     expect(icon).toContain("this.drawLegacyGuideBoardMarker(graphics, 'goal',");
     expect(icon).toContain("this.drawLegacyGuideBoardMarker(graphics, 'start',");
@@ -455,23 +526,31 @@ describe('the scene paints exactly what the guide data declares', () => {
     expect(method('private drawLegacyOptionsGuideTrailGlyph(')).toContain('drawStarDustToGraphics(graphics, segments, {');
     expect(method('private drawLegacyGuideChipCells(')).toContain('resolveChipGridGeometry(');
     expect(read('src/render/chipTileGraphics.ts')).toContain('computeChipGeometry(');
-    // wrap: the perimeter diamond itself.
-    expect(icon).toContain('drawEdgeMarker(');
-    // wrap gate: the board's own bleed gate draw (MAZER-L10).
-    expect(icon).toContain('drawBleedGatePlan(graphics, resolveBleedGateDrawPlan({');
+    // wrap: the board's dock (a chip tile and the fading chips), drawn by the registry.
+    expect(icon).toContain("drawMechanicIconGlyph(graphics as unknown as IconGraphics, 'wrap',");
+    // wrap gate: the board's own asleep Switch through the registry (MAZER-L10): the gate draw plus the board's halo
+    // painter, one drawing path (2026-12-09 Switch picks).
+    expect(icon).toContain("drawMechanicIconGlyph(graphics as unknown as IconGraphics, 'switch',");
+    const switchGlyph = read('src/render/mechanicIcons.ts');
+    expect(switchGlyph).toContain('drawBleedGatePlan(g, resolveBleedGateDrawPlan({');
+    expect(switchGlyph).toContain('drawSwitchHalo(g, {');
     // levels: the dot-matrix wordmark chip renderer, same as the level announcer.
     expect(icon).toContain('this.drawLegacyGlyphWordTileBlock(graphics, layout, 0, 1, 1, false)');
-    // online: the Guide icon is a chip-word sample; the counter itself is the web-style dot + text (MAZER-UI-033).
-    expect(icon).toContain("this.drawLegacyPresenceGlyphWord(graphics, '12',");
-    expect(method('private drawLegacyMenuPresenceCounter(time: number): void')).toContain('view.draw(this.boardDynamicGraphics');
+    // online (Zac 2026-12-08): the Guide icon is the presence dot the Leaderboard sheet header's "<n> online" counter
+    // draws, from the one shared helper (the Menu row that drew it before is gone).
+    expect(icon).toContain('drawPresenceDot(graphics, LEGACY_PRESENCE_CHIP_FILL,');
+    expect(read('src/render/presenceCounterView.ts')).toContain('export const drawPresenceDot = (');
+    expect(read('src/render/leaderboardSheetHeaderView.ts')).toContain('drawPresenceDot(this.dot, this.dotColor,');
+    expect(read('src/scenes/MenuScene.ts')).toContain('dot: LEGACY_PRESENCE_CHIP_FILL');
+    expect(read('src/scenes/MenuScene.ts')).not.toContain('drawLegacyMenuPresenceCounter');
     // you: the board's own Spark draw (src/render/sparkPlayerSkin.ts: ping, keyline, four facets), frozen for the icon,
     // the same function fillLegacyPlayerMarkerTile calls for the human player and for the menu demo's AI.
     expect(method('private drawLegacyOptionsGuidePlayerGlyph(')).toContain('drawSparkPlayer(graphics, frame, {');
     expect(method('private drawLegacyOptionsGuidePlayerGlyph(')).toContain('resolveSparkFrame(');
     expect(method('private fillLegacyPlayerMarkerTile(')).toContain('drawSparkPlayer(this.boardDynamicGraphics, frame, {');
     // menu (L6): the header menu button's own three-line draw, the same export the toggle paints with.
-    expect(icon).toContain('drawMenuBurgerGlyph(graphics, centerX, centerY,');
-    expect(read('src/render/menuDropdownButtons.ts')).toContain('drawMenuBurgerGlyph(graphics, 0, 0, size, progress,');
+    expect(icon).toContain('drawMenuToggle(graphics, centerX, centerY,');
+    expect(read('src/render/menuDropdownButtons.ts')).toContain('drawMenuToggle(graphics, 0, 0, size, progress,');
     expect(method('private rebuildUi(): void')).toContain('this.uiButtons.push(...this.buildLegacyMenuDropdownButtons());');
     // move mirrors the Halo ring controller (MAZER-CTRL-006): the icon and the board share the look module.
     expect(method('private drawLegacyOptionsGuideMoveGlyph(')).toContain('drawControllerHaloGuideGlyph(graphics, centerX, centerY, size)');
@@ -483,14 +562,15 @@ describe('the scene paints exactly what the guide data declares', () => {
   test('the scene holds no guide copy of its own: rows come from the data, headings and text both', () => {
     const guide = method('private buildLegacyGuideSheetOverlay(context: LegacySettingsContext): void');
     const painter = read('src/legacy-runtime/legacyGuideGlossaryPainter.ts');
-    for (const r of [...LEGACY_GUIDE_ROWS, ...LEGACY_GUIDE_HAZARD_ROWS]) {
+    for (const r of [...LEGACY_GUIDE_ROWS_WITH_HELP, ...LEGACY_GUIDE_HAZARD_ROWS]) {
       expect(MENU_SCENE, r.id).not.toContain(r.text);
       expect(guide).not.toContain(`'${r.heading}'`);
     }
     // The scene hands the data model to the glossary painter, which reads each row's heading and text.
-    expect(guide).toContain('paintGuideGlossarySheet(this, model)');
+    expect(guide).toContain('paintGuideGlossarySheet(this, model, ');
     expect(painter).toContain('row.heading,');
     expect(painter).toContain('row.text,');
+    expect(painter).toContain('host.addLegacySheetWrappedText(row.text,');
     expect(MENU_SCENE).not.toContain(buildLegacyGuideKeyboardLine());
   });
 
@@ -505,6 +585,72 @@ describe('the scene paints exactly what the guide data declares', () => {
     expect(MENU_SCENE).not.toContain('createLegacyOptionsGuideHeaderButton');
     expect(MENU_SCENE).not.toContain('overlayGuideExpanded');
     expect(MENU_SCENE).not.toMatch(/'begin at gold'|'reach the star'|'touch and drag anywhere'/);
+  });
+});
+
+describe('Help rows (MAZER-ONB-001 family, only while the Help flag is on)', () => {
+  const withHelp = buildLegacyGuideSheetModel('menu', { help: true }).rows;
+
+  test('flag off: the sheet is exactly the unchanged rows (the build default is on in browsers, off in node)', () => {
+    expect(HELP_SCREEN_BUILD_DEFAULT).toBe(true);
+    expect(buildLegacyGuideSheetModel('menu').rows).toBe(LEGACY_GUIDE_ROWS);
+    expect(buildLegacyGuideSheetModel('pause', { help: false }).rows).toBe(LEGACY_GUIDE_ROWS);
+    expect(LEGACY_GUIDE_ROWS.some((r) => r.id === 'help')).toBe(false);
+    expect(row('menu').text).not.toMatch(/\bhelp\b/i);
+  });
+
+  test('flag on: the Menu row names Help and a Help row follows "In a maze"; nothing else moves', () => {
+    expect(withHelp.map((r) => r.id)).toEqual(['goal', 'start', 'you', 'move', 'trail', 'wrap', 'bleed-gate', 'locked-gate', 'modes', 'online', 'menu', 'update', 'mail', 'menu-play', 'help', 'sound']);
+    expect(withHelp.find((r) => r.id === 'menu')).toBe(LEGACY_GUIDE_HELP_MENU_ROW);
+    expect(withHelp.find((r) => r.id === 'help')).toBe(LEGACY_GUIDE_HELP_ROW);
+    expect(buildLegacyGuideSheetModel('pause', { help: true }).rows).toBe(withHelp);
+    for (const r of withHelp.filter((r) => r.id !== 'menu' && r.id !== 'help')) {
+      expect(r, r.id).toBe(row(r.id));
+    }
+    // The hazard rows still come last while both layers are on.
+    const both = buildLegacyGuideSheetModel('menu', { hazardKinds: ['shard'], help: true }).rows;
+    expect(both.slice(0, withHelp.length)).toEqual(withHelp);
+    expect(both.at(-1)?.id).toBe('hazard-shard');
+  });
+
+  test('the Help Menu row names every row the main Menu shows with Help on, in the same words, and keeps Dark mode', () => {
+    const items = buildLegacyMenuRows('main', { helpAvailable: true, soundEnabled: true });
+    expect(items.map((item) => item.id)).toContain('help');
+    for (const item of items) {
+      expect(LEGACY_GUIDE_HELP_MENU_ROW.text, item.id).toContain(item.label);
+    }
+    expect(LEGACY_GUIDE_HELP_MENU_ROW.text).toMatch(/Settings \(Purple theme\)/);
+    expect(LEGACY_GUIDE_HELP_MENU_ROW.text).toMatch(/top right/i);
+    // Guide and Sound are the header icons; Help sits right after Settings in the copy, as in the Menu (Zac 2026-12-09).
+    expect(LEGACY_GUIDE_HELP_MENU_ROW.text).toContain('Settings (Purple theme), Help');
+  });
+
+  test('the Help copy keeps the caps and the Guide vocabulary rules (no Close, no rank, no Feedback)', () => {
+    for (const r of [LEGACY_GUIDE_HELP_MENU_ROW, LEGACY_GUIDE_HELP_ROW]) {
+      expect(r.heading.length, r.id).toBeLessThanOrEqual(12);
+      expect(r.text.length, r.id).toBeLessThanOrEqual(90);
+      expect(r.text, r.id).not.toMatch(/close|rank|feedback|teleport|skill|\bexit\b|compass|\bgold\b/i);
+    }
+    // The row says what the sheet really has (redesign 1B, helpState.ts copy): topic tiles that open the form, and the
+    // short answers under "Quick fixes".
+    expect(LEGACY_GUIDE_HELP_ROW.text).toMatch(/Menu/);
+    expect(LEGACY_GUIDE_HELP_ROW.text).toMatch(/topic/);
+    expect(LEGACY_GUIDE_HELP_ROW.text).toMatch(/Quick fixes/);
+    expect(LEGACY_GUIDE_HELP_ROW.text).toMatch(/answers/);
+  });
+
+  test('the Help icon is guide-local and draws the Menu row icon (lifebuoy) through guideHelpGlyph.ts', () => {
+    expect(LEGACY_GUIDE_HELP_ROW.icon.status).toBe('guide-local');
+    expect(LEGACY_GUIDE_HELP_ROW.icon.glyph).toBe('help-lifebuoy');
+    const glyph = read('src/render/guideHelpGlyph.ts');
+    expect(glyph).toContain("drawButtonIconGraphics(graphics, 'lifebuoy',");
+    expect(MENU_SCENE).toMatch(/case 'help-lifebuoy':\n\s+\/\/[^\n]*\n\s+drawGuideHelpGlyph\(/);
+  });
+
+  test('the scene feeds the flag to the Guide model, and "All tips" moves to Help with it', () => {
+    const guide = sceneMethod('private buildLegacyGuideSheetOverlay(context: LegacySettingsContext): void');
+    expect(guide).toContain('help: this.helpLauncher.isEnabled()');
+    expect(guide).toContain('resolveLegacyFirstTimeGuideSheetOptions(this, { allTipsInHelp: this.helpLauncher.isEnabled() })');
   });
 });
 
@@ -526,11 +672,71 @@ describe('guide glossary copy (Guide option C, 2026-11-23)', () => {
     expect(play.length).toBeLessThanOrEqual(90);
   });
 
-  test('the glossary grid is four tiles across: 12 rows fill 3 lines, all 16 (hazards on) fill 4', async () => {
+  test('the Guide is a list of topics: one row per topic opens a detail view, the heading is the row heading, the detail copy is the row text', async () => {
     const painter = await import('../../src/legacy-runtime/legacyGuideGlossaryPainter');
-    expect(painter.GUIDE_GLOSSARY_COLUMNS).toBe(4);
-    const line = painter.GUIDE_GLOSSARY_TILE_HEIGHT + painter.GUIDE_GLOSSARY_TILE_GAP;
-    expect(painter.resolveGuideGlossaryGridHeight(LEGACY_GUIDE_ROWS.length) + painter.GUIDE_GLOSSARY_TILE_GAP).toBe(3 * line);
-    expect(painter.resolveGuideGlossaryGridHeight(LEGACY_GUIDE_ROWS.length + LEGACY_GUIDE_HAZARD_ROWS.length) + painter.GUIDE_GLOSSARY_TILE_GAP).toBe(4 * line);
+    const nav = await import('../../src/legacy-runtime/legacyGuideNavigation');
+    expect(nav.LEGACY_GUIDE_LIST_ROW.height).toBeGreaterThanOrEqual(44);
+    const ids = [...LEGACY_GUIDE_ROWS, ...LEGACY_GUIDE_HAZARD_ROWS].map((r) => r.id);
+    expect(nav.resolveLegacyGuideView(ids, null)).toEqual({ kind: 'list' });
+    for (const id of ids) expect(nav.resolveLegacyGuideView(ids, id)).toEqual({ kind: 'detail', rowId: id });
+    expect(nav.resolveLegacyGuideView(ids, 'gone')).toEqual({ kind: 'list' });
+    expect(typeof painter.stepGuideGlossaryBack).toBe('function');
+    expect(typeof painter.resetGuideGlossarySelection).toBe('function');
+  });
+});
+
+describe('Mail row (MAZER-MSG-003): the Guide names the real Menu row and draws the in-game envelope', () => {
+  test('the Guide row is pinned to the real main-menu row id "mail": near the top, main dropdown only, never in a maze', () => {
+    const mail = row('mail');
+    expect(mail.heading).toBe('Mail');
+    expect(mail.text).toContain(LEGACY_MENU_ROW_LABELS.mail);
+    expect(resolveLegacyMenuRowIds('main', { mailRow: { unread: false }, soundEnabled: true })).toContain('mail');
+    expect(resolveLegacyMenuRowIds('main', { soundEnabled: true })).not.toContain('mail');
+    expect(resolveLegacyMenuRowIds('play', { mailRow: { unread: true }, soundEnabled: true })).not.toContain('mail');
+    expect(sceneMethod('private selectLegacyMainMenuRow(')).toMatch(/case 'mail':[^\n]*\n\s+this\.mailHook\.open\(\);/);
+  });
+
+  test('the icon is the in-game envelope painter itself: the Guide case, the Menu row and the symbol share paintMailEnvelopeGlyph', () => {
+    const mail = row('mail');
+    expect(mail.icon).toMatchObject({ glyph: 'mail-envelope', status: 'shared-with-board' });
+    expect(mail.icon.boardDraw).toEqual({ module: 'src/render/mailArt.ts', symbol: 'paintMailEnvelopeGlyph' });
+    expect(read('src/render/mailArt.ts')).toContain('export const paintMailEnvelopeGlyph');
+    expect(read('src/render/mailArt.ts')).toMatch(/drawMailRowIcon[\s\S]*paintMailEnvelopeGlyph\(graphics/);
+    expect(MENU_SCENE).toMatch(/case 'mail-envelope':\n\s+\/\/[^\n]*\n\s+paintMailEnvelopeGlyph\(graphics, centerX, centerY,/);
+    expect(MENU_SCENE).toContain("case 'mail-envelope': return MAIL_ACCENT;");
+  });
+});
+
+describe('"Update ready" row (MAZER-PWA-009): the Guide names the real Menu row and draws its icon', () => {
+  test('the Guide row is pinned to the real main-menu row id "update": same label, leads the main Menu, never in a maze', () => {
+    const update = row('update');
+    expect(update.heading).toBe('Update');
+    expect(update.text).toContain(LEGACY_MENU_ROW_LABELS.update);
+    expect(LEGACY_MENU_ROW_LABELS.update).toBe('Update ready');
+    // "tops the Menu": the row leads the main dropdown while an update waits, and is absent otherwise.
+    expect(update.text).toMatch(/tops the Menu/);
+    expect(resolveLegacyMenuRowIds('main', { soundEnabled: true, updateReady: true })[0]).toBe('update');
+    expect(resolveLegacyMenuRowIds('main', { soundEnabled: true })).not.toContain('update');
+    // "Never mid-run": the in-game dropdown never carries it.
+    expect(update.text.endsWith('Never mid-run.')).toBe(true);
+    expect(resolveLegacyMenuRowIds('play', { soundEnabled: true, updateReady: true })).not.toContain('update');
+    // "a ! marks it": the Menu button badge draws an exclamation mark; "Tap to restart": the row reloads.
+    expect(update.text).toContain('a ! marks it');
+    expect(read('src/render/updateReadyArt.ts')).toContain('An exclamation mark (bar + dot)');
+    expect(read('src/render/menuDropdownButtons.ts')).toContain('drawUpdateReadyBadge(badgeGraphics, plan);');
+    expect(update.text).toContain('Tap to restart.');
+    expect(sceneMethod('private selectLegacyMainMenuRow(')).toMatch(/case 'update':\s+mazerUpdateReady\.applyUpdate\(\);/);
+  });
+
+  test('the icon is the row refresh painter itself: the Guide case and the Menu row both paint through paintUpdateReadyRefreshGlyph', () => {
+    const update = row('update');
+    expect(update.icon).toMatchObject({ glyph: 'update-refresh', status: 'shared-with-board' });
+    expect(update.icon.boardDraw).toEqual({ module: 'src/render/updateReadyArt.ts', symbol: 'paintUpdateReadyRefreshGlyph' });
+    expect(updateReadyArt.paintUpdateReadyRefreshGlyph).toBeTypeOf('function');
+    // The Menu row draws drawUpdateReadyRefreshIcon, which paints through the same function.
+    expect(read('src/render/menuDropdownButtons.ts')).toContain('drawUpdateReadyRefreshIcon(noticeIconGraphics,');
+    expect(read('src/render/updateReadyArt.ts')).toMatch(/graphics\.setVisible\(true\)\.setAlpha\(alpha\);\n\s+paintUpdateReadyRefreshGlyph\(graphics, centerX, centerY, size\);/);
+    expect(MENU_SCENE).toMatch(/case 'update-refresh':\n\s+\/\/[^\n]*\n\s+paintUpdateReadyRefreshGlyph\(graphics, centerX, centerY,/);
+    expect(MENU_SCENE).toContain("case 'update-refresh': return UPDATE_READY_ACCENT;");
   });
 });

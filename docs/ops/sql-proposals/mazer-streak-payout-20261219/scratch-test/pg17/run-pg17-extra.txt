@@ -1,0 +1,87 @@
+﻿# PG17 lifecycle, refusals, rollback and mutants for mazer-streak-payout-20261219
+# server: PostgreSQL 17.9 on x86_64-windows, compiled by msvc-19.44.35225, 64-bit
+# port 3200 (127.0.0.1 only, throwaway cluster, no env/credential/Supabase involvement)
+### tested_file=docs/ops/sql-proposals/mazer-streak-payout-20261219/apply.sql sha256=6a36645d55c14eec47b461f12cf83ef74cd07d052d4229e1bf4b52d40e3acbf8
+### tested_file=docs/ops/sql-proposals/mazer-streak-payout-20261219/rollback.sql sha256=67e28f3b02ca8f06e54606490c36247fbe8ce1dfed8d6fc198837c974ff0f725
+### tested_file=docs/ops/sql-proposals/mazer-streak-payout-20261219/preimage.sql sha256=2f23429957b5f0057ada4126987f598e0432e85feee1e377250ac1cbf3ba4f18
+### tested_file=docs/ops/sql-proposals/mazer-streak-payout-20261219/postimage-readback.sql sha256=529174c842de70e3bed0d6c3f48b8891e5b943234c42ce8130c7d124e1a70e52
+### tested_file=docs/ops/sql-proposals/mazer-streak-payout-20261219/readback-after-rollback.sql sha256=852e463eafebb5f70da4206a99e0b44fff04b71a2bdfeab20dd736abf88981f5
+### tested_file=docs/ops/sql-proposals/mazer-streak-payout-20261219/scratch-test/pg17/app-stub.sql sha256=09239db14c1ae50170f46880956ecd761dce16ab42ca7f5462566cc2a16611de
+### tested_file=docs/ops/sql-proposals/mazer-streak-payout-20261219/scratch-test/pg17/stub-super.sql sha256=8153d574a85f7a9106b9d7a5f16aaee3dfb569edb6296b14e65d9f11ea8efc3f
+### tested_file=docs/ops/sql-proposals/mazer-streak-payout-20261219/scratch-test/pg17/seed.sql sha256=57dafd1986b96af6597b0f7bbc5eee0ed73ce2d6c19164049f7b914d8e20b37a
+### tested_file=docs/ops/sql-proposals/mazer-streak-payout-20261219/scratch-test/pg17/check.sql sha256=1870bc11e7ee77a8a7acf47302d23b83ecba5eaa34aad90bbb675f67f29a5feb
+### tested_file=docs/ops/sql-proposals/mazer-coin-seen-sync-20261211/apply.sql sha256=c44a6c537cc179cea0d3b3c607645829074102b92f2989cd3e19ac2385253542
+### tested_file=docs/ops/sql-proposals/mazer-streak-claim-20261219/apply.sql sha256=b315e9a5815aad59c386ecdf7097889b93aafc91f3c2bb3293aa2d02f5459cae
+PASS  runner role is a non-superuser
+
+## A. lifecycle as the runner (seed: A ledger 4, B 2, C 0, D 3; no streak rows)
+preimage rows (function|body_md5|cr_count|secdef|volatility|config|owner|auth_exec|anon_exec|svc_exec|coin_ledger|streak_table|streak_columns_ok|comment_spendable|claim_accounts|claim_coins):
+mazer_coin_state_v1|ba14f2c1aefaa2ec70552ef689168b51|0|t|s|{"search_path=\"\""}|postgres|t|f|f|t|t|t|f|0|0
+mazer_coin_sync_v1|aa0722f22f292c156c3f09e04e3dab77|0|t|v|{"search_path=\"\"",lock_timeout=3s}|postgres|t|f|f|t|t|t|f|0|0
+PASS  preimage: old md5 on both, cr 0, secdef, config, authenticated-only, streak table ok, comment f, 0 claims
+PASS  apply.sql runs clean
+postimage rows:
+mazer_coin_state_v1|9057c7abd86dd980f8db257229df6ccc|0|t|s|{"search_path=\"\""}|postgres|t|f|f|t|t|t|t|0|0
+mazer_coin_sync_v1|0858cba14f09780c064bec27e27c7b5f|0|t|v|{"search_path=\"\"",lock_timeout=3s}|postgres|t|f|f|t|t|t|t|0|0
+PASS  postimage: new md5 on both, same attributes and ACL, comment t
+PASS  check.sql: exit 0 and 11 CHECK_PASS - exit=0 passes=11 
+   CHECK_PASS catalog: new md5 on both, security definer, config and volatility as live, authenticated-only ACL, comment
+   CHECK_PASS no streak row: A 4, B 2, C 0, D 3 (ledger only), levels unchanged, balance a JSON number, no write
+   CHECK_PASS played, not claimed: C 0, A 4 (claimed_coins_total 0 adds nothing)
+   CHECK_PASS after a claim: balance 4 + 3 = 7 = ledger + claimed_coins_total; levels stay ledger-only
+   CHECK_PASS same UTC day: second claim already_claimed, play + claim again already_claimed, balance stays 7
+   CHECK_PASS next UTC day: not_played before a play (balance 7), then claimed: balance 10, claimedCoinsTotal 6
+   CHECK_PASS isolation: A claims leave B 2, C 0, D 3; B claims -> B 5, A stays 10
+   CHECK_PASS push answer: [] -> 10, applied -> 11 (ledger 5 + claims 6), duplicate/level_ahead/invalid -> 11, D (no row) 3 -> 4; pull agrees
+   CHECK_PASS all 4 accounts: state balance = count(ledger rows) + coalesce(claimed_coins_total, 0)
+   CHECK_PASS 28000 on mismatched and missing account for both coin functions
+   CHECK_PASS as role authenticated B reads balance 5 (ledger 2 + claim 3), streak table still closed; anon denied
+PASS  second apply refused by its own guard (MAZER_STREAKPAY_ALREADY_APPLIED) - MAZER_STREAKPAY_ALREADY_APPLIED
+PASS  rollback.sql runs clean
+readback-after-rollback rows:
+mazer_coin_state_v1|ba14f2c1aefaa2ec70552ef689168b51|0|t|s|{"search_path=\"\""}|postgres|t|f|f|t|t|t|f|0|0
+mazer_coin_sync_v1|aa0722f22f292c156c3f09e04e3dab77|0|t|v|{"search_path=\"\"",lock_timeout=3s}|postgres|t|f|f|t|t|t|f|0|0
+PASS  readback-after-rollback equals the preimage byte for byte
+PASS  second rollback is a clean no-op (bodies already old)
+PASS  re-apply after the rollback runs clean
+
+## B. balance before apply, after apply, after rollback (claims recorded under the live 2026-12-19 functions)
+PASS  pre-apply claim recorded (status claimed, claimedCoinsTotal 3)
+PASS  pre-apply balance ignores the claim: A 4, push answer 4
+PASS  preimage counts what the apply makes spendable: claim_accounts 1, claim_coins 3 - mazer_coin_state_v1|ba14f2c1aefaa2ec70552ef689168b51|0|t|s|{"search_path=\"\""}|postgres|t|f|f|t|t|t|f|1|3
+PASS  after apply: A 7 on pull and push, B 2, D 3 (no streak row) unchanged
+PASS  after apply: same-day claim already_claimed, balance stays 7
+PASS  rollback: clean; A back to 4 (ledger only) on pull and push; claimed_coins_total still 3 (no row touched)
+PASS  readback-after-rollback: old md5s, comment f, claims still 1 account / 3 coins
+
+## C. preflight refusals (nothing changed after each)
+PASS  apply refused: live state body differs (one character) - MAZER_STREAKPAY_PREIMAGE_BODY_MD5_MISMATCH state=04f194bf00d470c987d5e782e6b121a6 sync=aa0722f22f292c156c3f09e04e3dab77 | md5s 04f194bf00d470c987d5e782e6b121a6|aa0722f22f292c156c3f09e04e3dab77
+PASS  apply refused: live sync body differs (one character) - MAZER_STREAKPAY_PREIMAGE_BODY_MD5_MISMATCH state=ba14f2c1aefaa2ec70552ef689168b51 sync=212375146dd829a249dc657b9689a568 | md5s ba14f2c1aefaa2ec70552ef689168b51|212375146dd829a249dc657b9689a568
+PASS  apply refused: live state body is the same text with CRLF line ends (rule 2 trap) - MAZER_STREAKPAY_PREIMAGE_BODY_MD5_MISMATCH state=384d563eb48b0cd97936f348a6839f1c sync=aa0722f22f292c156c3f09e04e3dab77 | md5s 384d563eb48b0cd97936f348a6839f1c|aa0722f22f292c156c3f09e04e3dab77
+PASS  apply refused: mazer_streak_states missing - MAZER_STREAKPAY_PREIMAGE_MISSING_STREAK_STATES | md5s ba14f2c1aefaa2ec70552ef689168b51|aa0722f22f292c156c3f09e04e3dab77
+PASS  apply refused: mazer_streak_states without its primary key - MAZER_STREAKPAY_PREIMAGE_MISSING_STREAK_STATES | md5s ba14f2c1aefaa2ec70552ef689168b51|aa0722f22f292c156c3f09e04e3dab77
+PASS  apply refused: claimed_coins_total is not integer - MAZER_STREAKPAY_PREIMAGE_MISSING_STREAK_STATES | md5s ba14f2c1aefaa2ec70552ef689168b51|aa0722f22f292c156c3f09e04e3dab77
+PASS  apply refused: coin state function missing - MAZER_STREAKPAY_PREIMAGE_MISSING_FUNCTION | md5s 
+PASS  apply refused: coin ledger missing - MAZER_STREAKPAY_PREIMAGE_MISSING_COIN_LEDGER | md5s ba14f2c1aefaa2ec70552ef689168b51|aa0722f22f292c156c3f09e04e3dab77
+PASS  rollback refused on a third (unknown) body, nothing overwritten - MAZER_STREAKPAY_ROLLBACK_UNEXPECTED_BODY state=e0e6b3b8107f0669ab8a68bc9266c504 sync=0858cba14f09780c064bec27e27c7b5f
+PASS  rollback refused when a function is missing, nothing created - MAZER_STREAKPAY_ROLLBACK_MISSING_FUNCTION
+PASS  rollback refused by its postcondition when service_role can EXECUTE, whole rollback undone - MAZER_STREAKPAY_ROLLBACK_POSTCONDITION_FUNCTION_ACL mazer.mazer_coin_state_v1(uuid)
+
+## D. rollback order with the streak-claim proposal
+PASS  streak-claim rollback run first (empty table) drops mazer_streak_states
+PASS  then every coin pull fails with 42P01 (relation missing): the wrong order breaks coin sync - relation "mazer.mazer_streak_states" does not exist
+PASS  this rollback still runs clean without the streak table and coin pulls work again (A 4)
+
+## E. mutants (each must be caught)
+PASS  mutant file differs from apply.sql
+PASS  M0 apply with an edited state body (claims x2) aborts on its own postcondition, nothing committed - MAZER_STREAKPAY_POSTCONDITION_BODY_MD5
+PASS  M1 state: claims term without coalesce (no-row accounts get null): caught by a behaviour check - CHECK_FAILED balance is not a JSON number: {"levels": {"2": 2, "3": 1, "4": 1}, "balance": null}
+PASS  M2 sync: push answer still ledger-only: caught by a behaviour check - CHECK_FAILED empty push {"levels": {}, "balance": 4, "results": [], "player_level": 10}
+PASS  M3 state: claims counted twice: caught by a behaviour check - CHECK_FAILED balance after claim {"levels": {"2": 2, "3": 1, "4": 1}, "balance": 10}
+PASS  M4 state: reads another account's claims (user filter lost): caught by a behaviour check - CHECK_FAILED A claims leaked into another account
+
+## F. locks held by the apply transaction
+non-catalog relation locks held until commit: mazer_streak_states:ShareUpdateExclusiveLock
+PASS  apply holds no lock on auth.users, mazer_coin_events or any player table except the comment lock on mazer_streak_states - mazer_streak_states:ShareUpdateExclusiveLock
+
+## RESULT: ALL PASS

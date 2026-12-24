@@ -15,6 +15,8 @@ import {
   resolveLegacyModeSelectPlayAction,
   type LegacyModeSelectItem
 } from './legacyModeSelectPlan';
+import { resolveDailyLabStateFromWindow } from './legacyDailyLab';
+import { applyDailyLabToModeSelectItems, bindDailyLabUnlock, DAILY_LAB_MODE_ID, openDailyLab } from './legacyDailyLabHost';
 
 type MountModule = { mountModeSelect: (options: ModeSelectMountOptions) => ModeSelectMountHandle };
 
@@ -87,7 +89,7 @@ export const createLegacyModeSelectLayer = (deps: LegacyModeSelectLayerDeps): Le
     mounted?.close();
   };
 
-  return {
+  const api: LegacyModeSelectLayer = {
     activate: () => {
       destroyed = false;
     },
@@ -119,14 +121,24 @@ export const createLegacyModeSelectLayer = (deps: LegacyModeSelectLayerDeps): Le
       loadOnce().then(({ mountModeSelect }) => {
         if (!open || destroyed || ticket !== generation || current === null) return;
         const opts = current;
+        // Daily maze lab (MAZER-CHAL-001 PR 3, default off): while the switch is on, Daily is playable and opens the
+        // lab screen over the selector; while off, the items are passed through untouched.
+        const dailyLab = resolveDailyLabStateFromWindow();
+        const items = applyDailyLabToModeSelectItems(opts.items, dailyLab);
         handle = mountModeSelect({
           backLabel: LEGACY_MODE_SELECT_BACK_LABEL,
           comingSoonLabel: LEGACY_MODE_SELECT_COMING_SOON_LABEL,
           initialIndex: opts.initialIndex,
-          items: opts.items,
+          items,
           // The latest show() wins: callbacks are read at call time.
           onBack: (pressAgeMs) => current?.onBack(pressAgeMs),
-          onPlay: (index, pressAgeMs) => current?.onPlay(index, pressAgeMs),
+          onPlay: (index, pressAgeMs) => {
+            if (dailyLab.enabled && items[index]?.id === DAILY_LAB_MODE_ID) {
+              void openDailyLab();
+              return;
+            }
+            current?.onPlay(index, pressAgeMs);
+          },
           onSelect: (index) => current?.onSelect(index),
           reducedMotion: opts.reducedMotion,
           resolvePlay: (item) => resolveLegacyModeSelectPlayAction(item as LegacyModeSelectItem | undefined),
@@ -134,6 +146,16 @@ export const createLegacyModeSelectLayer = (deps: LegacyModeSelectLayerDeps): Le
           title: LEGACY_MODE_SELECT_TITLE
         });
         painted = { reducedMotion: opts.reducedMotion, theme: opts.theme };
+        if (!dailyLab.enabled && handle.rail?.rail) {
+          // The installed app cannot take a URL: N taps on the locked Daily card turn the lab on, open the screen, and
+          // rebuild the selector under it so Daily is playable from then on.
+          bindDailyLabUnlock(handle.rail.rail, () => !resolveDailyLabStateFromWindow().enabled, () => {
+            const reopen = current;
+            hide();
+            if (reopen !== null) api.show(reopen);
+            void openDailyLab();
+          });
+        }
       }).catch(() => {
         if (!open || destroyed || ticket !== generation) return;
         hide();
@@ -144,4 +166,5 @@ export const createLegacyModeSelectLayer = (deps: LegacyModeSelectLayerDeps): Le
       if (!visible && open) hide();
     }
   };
+  return api;
 };

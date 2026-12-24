@@ -27,12 +27,14 @@ import { bootstrapLegacyRemoteAccountStateForRoute } from '../legacy-runtime/leg
 import { runMazerAccountSignedOutAtBootInBrowser } from './accountActionBoot';
 import { installMazerAccessibilitySurface } from './accessibilitySurface';
 import { installLegacyControlHint } from '../render/legacyControlHintOverlay';
+import { installDailyLabBoot } from '../legacy-runtime/legacyDailyLabHost';
 import { runBoundedAccountBootstrap } from './bootAccountBootstrap';
 import { MAZER_BOOT_SPLASH_MAX_AFTER_GAME_CREATE_MS } from './bootSplash';
 import { waitForMazerUiFonts } from './fontReadiness';
 import { attachMazerGameToWindow, markMazerBootStatus } from './bootStatus';
 import { showMazerBootErrorScreen } from './bootErrorScreen';
 import { runMazerInstallGate, shouldRunMazerInstallGateForBoot } from './installGate';
+import { bindTutorialLabUnlockOnGate, prepareBrowserTutorialBoot, startBrowserTutorialOverlay } from './browserTutorialBoot';
 import { runMazerSignedOutHandoffAtBoot } from './signedOutHandoffBoot';
 import { runMazerOAuthContinuationAtBoot } from './oauthContinuationBoot';
 import { initializeInstallSurface } from './installSurface';
@@ -47,7 +49,16 @@ import {
   shouldWarnAboutServiceWorkerError,
   watchServiceWorkerInstallFailure
 } from './serviceWorkerCacheWarning';
+import { installMazerLazyChunkPrefetch } from './lazyChunkPrefetch';
+import { MAZER_IDLE_PREFETCH_CHUNKS } from './lazyChunks';
+import { installMazerStaleChunkRecovery, isMazerStaleChunkReloadSafe } from './staleChunkRecovery';
 import { installMazerViewportGeometry, syncMazerGameToViewport } from './viewportGeometry';
+import { publishMazerDeviceMotionAtBoot } from '../render/reducedMotionDom';
+import {
+  bindMazerUpdateReadyReload,
+  mazerUpdateReady,
+  resolveUpdateReadyLabEnabled
+} from '../legacy-runtime/legacyUpdateReady';
 
 const LOCALHOST_SW_RESET_KEY = 'mazer:localhost-sw-reset:v1';
 
@@ -100,6 +111,28 @@ const isGameIdleForUpdate = (): boolean => {
   return scene?.mode === 'menu';
 };
 
+// MAZER-PWA-010: a stale-chunk recovery reload is allowed on the main menu with no overlay or the mode select open,
+// read live at failure time (Options, Account, Leaderboard and the reset confirm never reload).
+const isMenuSafeForStaleChunkReload = (): boolean => {
+  const scene = gameForUpdateIdleCheck?.scene.getScene('MenuScene') as unknown as { mode?: unknown; overlay?: unknown } | null | undefined;
+  return isMazerStaleChunkReloadSafe({ mode: scene?.mode, overlay: scene?.overlay });
+};
+
+// MAZER-PWA-009: set by the service worker lifecycle when a real update starts waiting (null for the lab switch).
+let lifecycleReloadNow: (() => void) | null = null;
+
+const readUpdateReadyLabFromWindow = (): boolean => {
+  let search: string | null = null;
+  let storage: Storage | null = null;
+  try {
+    search = window.location.search;
+    storage = window.localStorage;
+  } catch {
+    // Location or storage blocked: storage is only used to remove the stale remembered value.
+  }
+  return resolveUpdateReadyLabEnabled({ search, storage });
+};
+
 const registerProductionServiceWorker = (): void => {
   installMazerProductionServiceWorker({
     hostname: window.location.hostname,
@@ -116,7 +149,14 @@ const registerProductionServiceWorker = (): void => {
     resumeUpdate: {
       isVisible: () => document.visibilityState === 'visible',
       addVisibilityListener: (listener) => document.addEventListener('visibilitychange', listener),
-      now: () => Date.now()
+      now: () => Date.now(),
+      // MAZER-PWA-010: more chances to see a new build, all visible-only and 60 s apart (serviceWorkerLifecycle.ts).
+      addPageShowListener: (listener) => window.addEventListener('pageshow', listener),
+      addOnlineListener: (listener) => window.addEventListener('online', listener),
+      isOnline: () => navigator.onLine !== false,
+      setRepeatingTimer: (listener, intervalMs) => {
+        window.setInterval(listener, intervalMs);
+      }
     }
   }, (message) => {
     markMazerBootStatus('service-worker-error', message);
@@ -135,6 +175,12 @@ const registerProductionServiceWorker = (): void => {
         isSafeToReload: isGameIdleForUpdate,
         addHiddenListener: (listener) => document.addEventListener('visibilitychange', listener)
       },
+      // MAZER-PWA-009: the waiting update shows as the main menu's gold "Update ready" row and the Menu badge.
+      // The lifecycle's reloadNow marks it applied first, so the row's tap and the deferred hidden reload never both fire.
+      onUpdatePending: (reloadNow) => {
+        lifecycleReloadNow = reloadNow;
+        mazerUpdateReady.markReady('service-worker');
+      },
       warmBootArt: () => {
         // First install: the worker now controls this page, so re-requesting the boot art through it (the browser's
         // HTTP cache answers the network part) fills the offline runtime cache without reloading the page.
@@ -143,6 +189,30 @@ const registerProductionServiceWorker = (): void => {
           void fetch(url).catch(() => undefined);
         }
       }
+    });
+    // MAZER-PWA-010: once a new worker has claimed this page the old build's on-demand chunks are gone; a failed module
+    // fetch reloads onto the new build from the bare main menu instead of leaving a dead tap (staleChunkRecovery.ts).
+    let workerClaimSeen = false;
+    navigator.serviceWorker.addEventListener('controllerchange', () => {
+      workerClaimSeen = true;
+    });
+    installMazerStaleChunkRecovery({
+      addImportFailureListener: (listener) => window.addEventListener('vite:preloadError', (event) => {
+        listener((event as Event & { payload?: unknown }).payload);
+      }),
+      isWorkerInPicture: () => workerClaimSeen || navigator.serviceWorker.controller !== null,
+      isOnline: () => navigator.onLine !== false,
+      isSafeToReload: isMenuSafeForStaleChunkReload,
+      reload: () => (lifecycleReloadNow ?? (() => window.location.reload()))(),
+      markUpdateReady: () => mazerUpdateReady.markReady('stale-chunk'),
+      now: () => Date.now(),
+      storage: (() => {
+        try {
+          return window.sessionStorage;
+        } catch {
+          return null;
+        }
+      })()
     });
   }
 };
@@ -195,6 +265,9 @@ const boot = async (): Promise<void> => {
   // Subscribe to beforeinstallprompt / appinstalled as early as boot allows so
   // the event is captured even when it fires before the gate is evaluated.
   initializeInstallSurface(window);
+  // Seed the one DOM reduced-motion value with the device preference; MenuScene overwrites it with the effective
+  // value (Settings > Reduce Motion System / On / Off) as soon as it has the player's settings.
+  publishMazerDeviceMotionAtBoot(window);
   const viewportGeometry = installMazerViewportGeometry();
 
   if (isLocalhostRuntime()) {
@@ -218,12 +291,23 @@ const boot = async (): Promise<void> => {
   // ?forceInstallGate=1) and the legal / password-recovery routes (which redirected above) skip it. The gate
   // only resolves when the page itself is an installed display context; installed launches resolve at once.
   const forceInstallGate = new URLSearchParams(window.location.search).get('forceInstallGate') === '1';
-  if (shouldRunMazerInstallGateForBoot({
+  const installGateRuns = shouldRunMazerInstallGateForBoot({
     forceInstallGate,
     isLocalhostRuntime: isLocalhostRuntime(),
     legalRouteRequested: legalRoute !== null,
     passwordRecoveryRequested: passwordRecoveryRouteRequested
-  })) {
+  });
+  // Browser-tab tutorial (look B, build default ON since 2026-12-20; browserTutorialBoot.ts): when on, a tab with nothing
+  // account-shaped on the URL plays one sandboxed maze first (Level Preview: no session, no writes) and the gate
+  // comes at its clear. Off (?lab=off, returning player), this is `start: false` and the gate below runs exactly as before.
+  const browserTutorial = prepareBrowserTutorialBoot(window, {
+    gateRuns: installGateRuns,
+    accountReturnPending: oauthCallbackRequested || authReturnNotice !== null || accountAction !== null
+  });
+  if (installGateRuns) {
+    bindTutorialLabUnlockOnGate(window);
+  }
+  if (installGateRuns && !browserTutorial.start) {
     markMazerBootStatus('install-gate-checking');
     // The gate overlay replaces the splash; it is up for as long as this is a
     // browser tab (see installPolicy.ts), and only resolves when standalone.
@@ -270,11 +354,27 @@ const boot = async (): Promise<void> => {
   // Phaser rasterizes Text once, so the face must be ready before the first
   // Text exists. Bounded (MAZER_FONT_READY_TIMEOUT_MS): never throws, never hangs.
   await uiFontReady;
+  // MAZER-PWA-009: the "Update ready" row reloads through here; ?lab=update-ready (this load only, never stored) forces
+  // the ready state so QA and a phone can see the row and badge without a real deploy. Before the game exists, so the
+  // first main menu already shows it.
+  bindMazerUpdateReadyReload(() => (lifecycleReloadNow ?? (() => window.location.reload()))());
+  if (readUpdateReadyLabFromWindow()) {
+    mazerUpdateReady.markReady('lab');
+  }
   markMazerBootStatus('game-creating');
   game = new Phaser.Game(createMazerPhaserConfig(viewportGeometry.getSnapshot().fullBleed));
   attachMazerGameToWindow(game);
   installMazerAccessibilitySurface(document, game.canvas);
-  installLegacyControlHint(window, game);
+  if (browserTutorial.start) {
+    // The ghost finger replaces the level-1 text hint; the install gate shows at the tutorial's clear.
+    void startBrowserTutorialOverlay(window, game, browserTutorial, () => {
+      void runMazerInstallGate(document);
+    });
+  } else {
+    installLegacyControlHint(window, game);
+  }
+  // Daily maze lab (MAZER-CHAL-001 PR 3, default off): remembers ?lab=daily, opens the screen on ?dailyOpen=<state>.
+  installDailyLabBoot();
   viewportGeometry.subscribe((geometry) => {
     if (game) {
       syncMazerGameToViewport(game, geometry);
@@ -282,6 +382,27 @@ const boot = async (): Promise<void> => {
   });
   gameForUpdateIdleCheck = game;
   registerProductionServiceWorker();
+  // PWA-010 follow-up: hold the lazy chunks in memory before a new build can claim the page, so Help from the in-game
+  // pause (and a notice, the rating popup, Mail) still opens after a deploy (lazyChunkPrefetch.ts).
+  installMazerLazyChunkPrefetch({
+    chunks: MAZER_IDLE_PREFETCH_CHUNKS,
+    setTimer: (listener, ms) => {
+      window.setTimeout(listener, ms);
+    },
+    requestIdle: typeof window.requestIdleCallback === 'function'
+      ? (listener) => {
+        window.requestIdleCallback(() => listener(), { timeout: 2_000 });
+      }
+      : null,
+    isOnline: () => navigator.onLine !== false,
+    // Never during a run (no frame cost mid-run): only on the main menu, the deferred update reload's own check.
+    isIdle: isGameIdleForUpdate,
+    addOnlineListener: (listener) => window.addEventListener('online', listener),
+    // Diagnostics only (the update-path proof waits on it); never read by the game.
+    onDone: (result) => {
+      (window as Window & { __MAZER_LAZY_PREFETCH__?: unknown }).__MAZER_LAZY_PREFETCH__ = result;
+    }
+  });
   markMazerBootStatus('game-created');
   // Bounded: if MenuScene never reports in, the splash still comes off so the
   // canvas (or whatever it is showing) is never hidden indefinitely.

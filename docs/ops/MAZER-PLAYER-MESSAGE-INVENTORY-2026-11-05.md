@@ -69,8 +69,9 @@ no feedback. `saveLegacyAccountUsername` also contains a duplicate of
 
 F5. **Dormant message code (no runtime consumer in `src/`).** `resolveLegacyOverlayToggleMessage`,
 `resolveLegacyOverlayMovementSpeedMessage`, `resolveLegacyOverlayFieldCommitMessage`,
-`LEGACY_OVERLAY_MESSAGE_COPY`, and the DOM
-`createStatusBanner` primitive (`src/ui/dom/StatusBanner.ts`, exported, tested, never mounted). The
+and `LEGACY_OVERLAY_MESSAGE_COPY`. (The DOM `createStatusBanner` primitive, `src/ui/dom/StatusBanner.ts`, was
+dormant here until 2026-11-26: H8 shards UI v1 mounts it inside the reusable in-flow notice,
+`src/ui/notice/inFlowNotice.ts`, shown only while the hazard layer is on.) The
 `source: 'overlay'` and `source: 'diagnostics'` members of `LegacyPlayerMessageSource` have no live
 producer except `'overlay'` for `Progression reset.`.
 
@@ -106,6 +107,7 @@ All are typed `LegacyPlayerMessage` (`copy`, `durationMs` default 2400 ms, `id`,
 | `publishLegacyRemoteSyncException` inline | `remote.<ctx>.exception` | progression | warning | MenuScene | no (F3) |
 | `createLegacyPlayerMessage` inline | `progression.player.reset` | progression | success | MenuScene `resetLegacyPlayerProgression` | diagnostics only |
 | `resolveLegacyOverlay*Message` (3 resolvers) | `overlay.*` | overlay | success / info | none | dormant (F5) |
+| `resolveLegacySoundToggleMessage` (`legacySoundToggleMessage.ts`) | `overlay.toggle.sound` | overlay | success | MenuScene `applyOverlayToggleFieldChange('soundEnabled')`, from the Sound row of the main-menu dropdown and of the in-game dropdown | yes: the message toast, `Sound on.` / `Sound off.` (design batch A F9, 2026-12-19); one id, so a quick double tap replaces instead of stacking |
 
 Copy tables in `legacyPlayerMessage.ts`: `LEGACY_AUTH_MESSAGE_COPY` (25 strings),
 `LEGACY_BOOT_MESSAGE_COPY` (2), `LEGACY_REMOTE_MESSAGE_COPY` (5), `LEGACY_OFFLINE_MESSAGE_COPY` (2, MAZER-UI-022),
@@ -114,6 +116,9 @@ The two offline notices (`remote.outbox.offline-saved`, `remote.outbox.synced`) 
 `LEGACY_OFFLINE_MESSAGE_COPY` with `resolveLegacyOfflineSavedMessage` / `resolveLegacyOfflineSyncedMessage` (MAZER-UI-022); copy unchanged.
 Section 5 counts are the audit-base snapshot and are not recomputed.
 Guard: every table value must be a sentence with no provider or internal wording.
+The Sound toast table `LEGACY_SOUND_TOGGLE_MESSAGE_COPY` (2 strings, F9) lives in `legacySoundToggleMessage.ts`, outside the
+message module, because one change set may not span Wave 3B (`legacyPlayerMessage.ts`) and Wave 5C (`MenuScene.ts`). The guard
+scans every `*_MESSAGE_COPY` table outside the module, so each of its values must have a section 4 row and a pin in the test.
 
 Shared-account sign-in failures (2026-11-11): `LEGACY_OAUTH_FAILURE_MESSAGE_COPY` (8 class rows: `timedOut`, `contextLost`,
 `cancelled`, `connection`, `session`, `storage`, `providerUnreachable` (MAZER-ACCT-036, account service down before leaving for sign-in), `generic`) is a sixth routed table, resolved by
@@ -139,7 +144,7 @@ tone and source it would carry under the module (implied for raw strings). Kinds
 | `src/legacy-runtime/legacyLeaderboard.ts:71` | `The leaderboard is not set up yet.` | no | warning / system | parallel-mapper | Fold into the message module |
 | `src/legacy-runtime/legacyOAuthRefresh.ts:45` | `Account session refresh unavailable.` | no | n/a | technical | Synthetic HTTP body for the auth client; never rendered |
 | `src/ui/dom/MazerSwitch.ts:45` | `On` / `Off` | no | n/a | static | Primitive state label |
-| `src/ui/dom/StatusBanner.ts:16` | `Info` | no | n/a | static | Primitive tone label (component dormant, F5) |
+| `src/ui/dom/StatusBanner.ts:16` | `Info` | no | n/a | static | Primitive tone label (mounted by the in-flow notice since H8 shards UI v1; was dormant, F5) |
 | `src/ui/dom/StatusBanner.ts:19` | `Error` | no | n/a | static | Primitive tone label |
 
 `On` and `Off` share one row (the two branches of one ternary), so the table has 39 rows for 40 pinned literals.
@@ -167,11 +172,14 @@ The lane branches that added `legacyAuthScreenView.ts`, `legacyLeaderboardView.t
 | `src/legacy-runtime/legacyLeaderboardView.ts` | `The leaderboard is not set up yet.` | technical | source error string matched (never shown) so the leaderboard view-model can choose its designed state; the designed copy replaces it (2026-11-06 leaderboard redesign) |
 | `src/legacy-runtime/legacyLeaderboardView.ts` | `Clear a maze to put your name on the board.` | raw-static | Leaderboard empty state body; rendered by the MenuScene leaderboard sheet (2026-11-06 redesign); fold into the message module later |
 | `src/legacy-runtime/legacyLeaderboardView.ts` | `You have no position yet.` | raw-static | Pinned self row accessibility label (not painted); fold into the message module later |
-| `src/legacy-runtime/legacyLeaderboardView.ts` | `You are at position {}, level {}.` | raw-static | Pinned self row accessibility label (not painted); fold into the message module later |
+| `src/legacy-runtime/legacyLeaderboardView.ts` | `You are at position {}, {}.` | raw-static | Pinned self row accessibility label (not painted); the value is spoken per board (`level 12`, `5 days`, `40 coins`, boards lab 2026-12-19); fold into the message module later |
+| `src/legacy-runtime/legacyLeaderboardBoards.ts` | `Finish a daily maze to start a streak.` | raw-static | Boards (live behind a capability probe since 2026-12-20) Streak board empty state body; rendered by the MenuScene leaderboard sheet; fold into the message module later |
+| `src/legacy-runtime/legacyLeaderboardBoards.ts` | `Your longest run of daily mazes finished on back-to-back days, shown in days.` | raw-static | Boards (live behind a capability probe since 2026-12-20) Streak tab note under the meaning line, and the Help row answer (one sentence, pinned equal by legacyLeaderboardBoardsWording.test.ts); fold into the message module later |
+| `src/legacy-runtime/legacyLeaderboardBoards.ts` | `Counts every coin you have ever earned. Spending coins never lowers it.` | raw-static | Boards (live behind a capability probe since 2026-12-20) Coins tab note under the meaning line, and the Help row answer (one sentence, pinned equal by legacyLeaderboardBoardsWording.test.ts); fold into the message module later |
+| `src/legacy-runtime/legacyLeaderboardBoards.ts` | `Collect a coin in a maze to get on the board.` | raw-static | Boards (live behind a capability probe since 2026-12-20) Coins board empty state body; rendered by the MenuScene leaderboard sheet; fold into the message module later |
+| `src/legacy-runtime/legacyLeaderboardBoards.ts` | `Be the first to finish today's maze.` | raw-static | Boards Daily board empty state body (the Daily tab shows once mazer_daily_leaderboard_v1 answers the capability probe); rendered by the MenuScene leaderboard sheet; fold into the message module later |
 | `src/legacy-runtime/legacyLeaderboardView.ts` | `Something went wrong on our side. Try again in a moment.` | raw-static | Leaderboard failure state body (generic); rendered by the MenuScene leaderboard sheet (2026-11-06 redesign); fold into the message module later |
 | `src/legacy-runtime/legacyLeaderboardView.ts` | `Loading the leaderboard…` | raw-static | Leaderboard loading status line; rendered by the MenuScene leaderboard sheet (2026-11-06 redesign); fold into the message module later |
-| `src/legacy-runtime/legacyLeaderboardView.ts` | `Choose it on the account site: open the menu and tap Profile.` | raw-static | Leaderboard username-gate body (MAZER-ACCT-047: names change on the account site, the in-game editor is gone); rendered by the MenuScene leaderboard sheet; fold into the message module later |
-| `src/legacy-runtime/legacyLeaderboardView.ts` | `To change your name, open the menu and tap Profile.` | raw-static | Leaderboard You-row hint under the pinned row (MAZER-ACCT-047); rendered by the MenuScene leaderboard sheet; fold into the message module later |
 | `src/legacy-runtime/legacyLeaderboardView.ts` | `It isn’t available yet. Check back soon.` | raw-static | Leaderboard not-set-up state body; rendered by the MenuScene leaderboard sheet (2026-11-06 redesign); fold into the message module later |
 | `src/legacy-runtime/legacyLeaderboardView.ts` | `Reconnect to see the leaderboard. Your progress is saved on this device.` | raw-static | Leaderboard offline state body; rendered by the MenuScene leaderboard sheet (2026-11-06 redesign); fold into the message module later |
 | `src/legacy-runtime/legacyLeaderboardView.ts` | `Loading your profile…` | raw-static | Leaderboard username-gate loading status line; rendered by the MenuScene leaderboard sheet (2026-11-06 redesign); fold into the message module later |
@@ -344,6 +352,133 @@ raw auth error render site now passes the snapshot error through `resolveLegacyA
 status view-model, which maps it onto a matrix line. The toast `Code:` line is removed (the code stays in
 `technicalDetail`). The `legacyPlayerMessage.ts` failure rows are unchanged here (Wave 3B follow-up).
 
+### 4f. Help sheet copy (MAZER-ONB-001 family, 2026-11-28)
+
+The Help sheet (`src/ui/help/`, opened by the Menu's Help row right after Guide, behind `?lab=help`, build default on in browsers)
+keeps every visible line in one table, `HELP_COPY` and `HELP_FAQ_ROWS` in `src/ui/help/helpState.ts`; `src/ui/help` is
+now a scan directory of the guard. Notices use the kit status banner with tone info or success only (no red error
+text). On `rate_limited` the sheet always adds `You can also email us:` with the support address. Short labels
+(`Help`, `Contact us` (the form title), `Message`, `Send`, `Sending`, `Try again`, `Back`, `Close`,
+the three questions) are not sentences and are not pinned one by one; the copy table is the single source. The two
+Guide rows shown while the flag is on are in section 4d.
+
+Redesign (2026-12-07, picks 1B-4B): the Help home leads with four topic tiles (`Report a bug`, `Ask a question`,
+`Share an idea`, `Something else`, each with a short sub line) above `Quick fixes`; the form has topic chips (`Bug`,
+`Question`, `Idea`, `Other`); after a send a receipt (`Sent to the Mazer team`, `Reference`, `Copy`/`Copied`, `Done`)
+replaces the old `Sent. Thank you...` banner, which is removed. The send path is now `mazer_submit_help_request_v2`.
+
+Sent-line and email box removed (2026-12-08, Zac picked D and "no emailbox"): nothing sits above Send, and the form has no email
+field, because nobody can reach Help without an account and every account has an email; the server reads it (`p_email` is
+always null). The line `We'll reply to your account email.` stays under the message, and the receipt names the account email.
+The device facts (`src/ui/help/helpContext.ts`) still travel with the message and are listed on the Privacy page.
+
+| file | String | Kind | Recommended routing |
+| --- | --- | --- | --- |
+| `src/ui/help/helpState.ts` | `See every Guide tip, even the ones you have not met yet.` | static | Help "All tips" lede (the button moved from the Guide foot); shown only while the first-time Guide hides tips and the Help flag is on |
+| `src/ui/help/helpState.ts` | `What do you need?` | static | Help home lede above the four topic tiles (redesign 1B); shown only while the Help flag is on |
+| `src/ui/help/helpState.ts` | `We'll reply to your account email.` | static | Help form line under the message for everyone, signed in or not (2026-12-08: no email box, because an account always has an email and the server uses it); shown only while the Help flag is on |
+| `src/ui/help/helpState.ts` | `We reply to your account email. Quote the reference if you write again.` | static | Help receipt line after a saved send whose answer carried a reference code (2026-12-08: always the account email; the reference is the server ref code); shown only while the Help flag is on |
+| `src/ui/help/helpState.ts` | `We reply to your account email.` | static | Help receipt line after a saved send whose answer carried no reference code (2026-12-08: always the account email); shown only while the Help flag is on |
+| `src/ui/help/helpState.ts` | `We'll reply in Mail.` | static | MAZER-FB-003 dormant: Help form line for the mail reply channel (HELP_REPLY_COPY.mail); not shown while HELP_REPLY_CHANNEL_LIVE is account-email, which holds until signed-in sends move to mazer_mail_submit_case_v1 (SQL #782) |
+| `src/ui/help/helpState.ts` | `Our reply will show up in Mail, under Help, with this reference.` | static | MAZER-FB-003 dormant: Help receipt line (with a reference) for the mail reply channel; not shown until HELP_REPLY_CHANNEL_LIVE flips to mail (SQL #782) |
+| `src/ui/help/helpState.ts` | `Our reply will show up in Mail, under Help.` | static | MAZER-FB-003 dormant: Help receipt line (no reference) for the mail reply channel; not shown until HELP_REPLY_CHANNEL_LIVE flips to mail (SQL #782) |
+| `src/ui/help/helpState.ts` | `We could not use your account email. Your message is still here.` | raw-status | Help form notice (HELP_COPY, in-flow banner tone info, never red error text) when mazer_submit_help_request_v2 answers MAZER_HELP_BAD_EMAIL (no usable account email); the Contact us address shows with it and the message is kept; shown only while the Help flag is on |
+| `src/ui/help/helpState.ts` | `Write a message first.` | raw-status | Help form notice (HELP_COPY, in-flow banner tone info/success, never red error text); mapped from the mazer_submit_help_request_v2 result by resolveHelpResultNotice; shown only while the Help flag is on |
+| `src/ui/help/helpState.ts` | `Your message is too long. Keep it under 2000 characters.` | raw-status | Help form notice (HELP_COPY, in-flow banner tone info/success, never red error text); mapped from the mazer_submit_help_request_v2 result by resolveHelpResultNotice; shown only while the Help flag is on (the textarea also caps at 2000) |
+| `src/ui/help/helpState.ts` | `Could not send. Check your connection and try again.` | raw-status | Help form notice (HELP_COPY, in-flow banner tone info/success, never red error text); mapped from the mazer_submit_help_request_v2 result by resolveHelpResultNotice; shown only while the Help flag is on (offline and failed; failed also shows the Contact us email) |
+| `src/ui/help/helpState.ts` | `You have sent a few messages already. Try again in {}.` | raw-status | Help form notice (HELP_COPY, in-flow banner tone info/success, never red error text); mapped from the mazer_submit_help_request_v2 result by resolveHelpResultNotice; shown only while the Help flag is on (rate_limited; the Contact us email line is always shown with it) |
+| `src/ui/help/helpState.ts` | `Progress saves to this device. Sign in from Profile to keep it across devices.` | static | Help sheet short answer (view A; options page copy, owner may replace); shown only while the Help flag is on (?lab=help, build default on in browsers) |
+| `src/ui/help/helpState.ts` | `Take every key in order. The next one pulses; the star opens when all are taken.` | static | Help sheet short answer (view A; options page copy, owner may replace); shown only while the Help flag is on (?lab=help, build default on in browsers) (only while shards can appear, the hazard layer) |
+| `src/ui/help/helpState.ts` | `Open the menu and set Sound to On. Your phone silent switch can also mute the game.` | static | Help sheet short answer (view A; options page copy, owner may replace); shown only while the Help flag is on (?lab=help, build default on in browsers) |
+| `src/ui/help/helpState.ts` | `Who can see my name?` | static | Help sheet short-answer question (privacy lane 2026-12-18, restates the Mazer Privacy "Leaderboard and your name" section); shown only while the Help flag is on (?lab=help, build default on in browsers) |
+| `src/ui/help/helpState.ts` | `How old must I be?` | static | Help sheet short-answer question (privacy lane 2026-12-18, restates the Mazer Privacy "Children" section); shown only while the Help flag is on |
+| `src/legacy-runtime/legacyMinAgeCopy.ts` | `You must be at least 13 years old to have a Mazer account.` | static | the one minimum-age sentence (min-age lane 2026-12-20, minimum age 13 decided by Zac 2026-12-18, restates the Mazer Privacy "Children" section; change both together); shown by the Help age row, the leaderboard username gate and the age sheet |
+| `src/legacy-runtime/legacyMinAgeCopy.ts` | `Only your username and level are public.` | static | the one public line (min-age lane 2026-12-20, restates the Mazer Privacy "Leaderboard and your name" section; change both together); shown by the Help name row, the Leaderboard You-row hint, the username gate and the age sheet |
+| `src/legacy-runtime/legacyMinAgeCopy.ts` | `Your email address and age stay private.` | static | the leaderboard username gate second line (min-age lane 2026-12-20); says what is not public |
+| `src/legacy-runtime/legacyMinAgeCopy.ts` | `When were you born?` | static | age sheet question (min-age lane 2026-12-20); neutral month and year picker, shown once per session after the first leaderboard open while the age flag is on and the server can store the answer |
+| `src/legacy-runtime/legacyMinAgeCopy.ts` | `Mazer keeps only a yes. Your birth date is never saved.` | static | age sheet privacy line (min-age lane 2026-12-20); the server stores only a confirmed flag |
+| `src/legacy-runtime/legacyMinAgeCopy.ts` | `Saving...` | static | age sheet Continue button while the answer is sent (min-age lane 2026-12-20) |
+| `src/legacy-runtime/legacyMinAgeCopy.ts` | `Nothing was saved. To remove this account, open Profile and choose Delete account.` | static | age sheet answer under 13 (min-age lane 2026-12-20); calm, nothing is sent; points to the existing delete entry |
+| `src/legacy-runtime/legacyMinAgeCopy.ts` | `That did not save. Check your connection and try again.` | static | age sheet save failure (min-age lane 2026-12-20); shown as an info-tone in-flow notice, never red text |
+| `src/legacy-runtime/legacyMinAgeCopy.ts` | `This name is not allowed. Pick another in Profile.` | static | Leaderboard You-row hint when the saved name hits the blocked-term rule (min-age lane 2026-12-20); 51 characters at most |
+| `src/legacy-runtime/legacyMinAgeCopy.ts` | `Use 2-15 letters or numbers. Change it in Profile.` | static | Leaderboard You-row hint for a saved name outside the character rule or length (min-age lane 2026-12-20); used for two reasons |
+| `src/legacy-runtime/legacyMinAgeCopy.ts` | `Add a letter to your name. Change it in Profile.` | static | Leaderboard You-row hint for a saved name with no letter (min-age lane 2026-12-20) |
+| `src/legacy-runtime/legacyMinAgeCopy.ts` | `Name kept for the team. Pick another in Profile.` | static | Leaderboard You-row hint for a saved name that is reserved (min-age lane 2026-12-20) |
+| `src/legacy-runtime/legacyMinAgeCopy.ts` | `Use 2-15 letters or numbers. Some words and team names are not allowed.` | static | Help sheet short answer to "Which names are okay?" (min-age lane 2026-12-20); same rule as the name refusal copy |
+| `src/ui/help/helpState.ts` | `Which names are okay?` | static | Help sheet short-answer question (min-age lane 2026-12-20); shown only while the Help flag is on (?lab=help, build default on in browsers) |
+| `src/legacy-runtime/legacyAccountDelete.ts` | `Delete your account?` | static | Account delete confirm card copy (ACCOUNT_DELETE_COPY, privacy lane 2026-12-18; Zac picked option A): painted by MenuScene as a sub-view of the main-menu Settings sheet; the whole entry is default on since 2026-12-24 (ACCOUNT_DELETE_ENTRY_BUILD_DEFAULT true, signed in only); it only hands off to the account page, where the password check and typed confirmation run |
+| `src/legacy-runtime/legacyAccountDelete.ts` | `You will finish on your account page, where you confirm with your password.` | static | Account delete confirm card copy (ACCOUNT_DELETE_COPY, privacy lane 2026-12-18; Zac picked option A): painted by MenuScene as a sub-view of the main-menu Settings sheet; the whole entry is default on since 2026-12-24 (ACCOUNT_DELETE_ENTRY_BUILD_DEFAULT true, signed in only); it only hands off to the account page, where the password check and typed confirmation run |
+| `src/legacy-runtime/legacyAccountDelete.ts` | `Opens your account page to delete your account. Asks you to confirm first.` | static | Settings sheet description under the Delete account row (MAZER-UI-026; ACCOUNT_DELETE_COPY.rowDescription, privacy lane 2026-12-18 option A); the row is default on since 2026-12-24 (ACCOUNT_DELETE_ENTRY_BUILD_DEFAULT true, signed-in main-menu sheet only) and only opens the confirm card that hands off to the account page |
+| `src/legacy-runtime/legacyNameRules.ts` | `That name is not allowed on the leaderboard. Please pick a different one.` | static | Leaderboard name refusal reasons (LEGACY_NAME_REJECTION_COPY, minage-names lane 2026-12-19); pure module, flag default off and not wired into rename or signup until the SQL proposal is applied and Zac picks the flow |
+| `src/legacy-runtime/legacyNameRules.ts` | `Use 2-15 letters, numbers, periods, underscores, or hyphens.` | static | Leaderboard name refusal reasons (LEGACY_NAME_REJECTION_COPY, minage-names lane 2026-12-19); pure module, flag default off and not wired into rename or signup until the SQL proposal is applied and Zac picks the flow |
+| `src/legacy-runtime/legacyNameRules.ts` | `Add at least one letter to your name.` | static | Leaderboard name refusal reasons (LEGACY_NAME_REJECTION_COPY, minage-names lane 2026-12-19); pure module, flag default off and not wired into rename or signup until the SQL proposal is applied and Zac picks the flow |
+| `src/legacy-runtime/legacyNameRules.ts` | `That name is kept for the Mazer team. Please pick a different one.` | static | Leaderboard name refusal reasons (LEGACY_NAME_REJECTION_COPY, minage-names lane 2026-12-19); pure module, flag default off and not wired into rename or signup until the SQL proposal is applied and Zac picks the flow |
+
+### 4g. Mail sheet copy (MAZER-MSG-003, 2026-12-08)
+
+The Mail sheet (`src/ui/mail/`, opened by the Menu's Mail row and the envelope on the Menu button) keeps every visible line of its own in `MAIL_COPY` in `src/ui/mail/mailCopy.ts`. Notices use the kit status banner with tone info or success only (no red, never the word Delete: Clear hides an update on this device only). The update text itself (headline and 1-3 lines) is not here: it is catalog data under `content/updates/entries/`, validated by `src/ui/mail/mailUpdateValidator.ts` and the release-message tooling (`docs/ops/MAZER-RELEASE-MESSAGES.md`).
+
+| file | String | Via module | Notes |
+| --- | --- | --- | --- |
+| `src/ui/mail/mailCopy.ts` | `Mail` | static | Mail sheet copy key `kicker` (MAZER-MSG-003) |
+| `src/ui/mail/mailCopy.ts` | `Mail` | static | Mail sheet copy key `rowLabel` (MAZER-MSG-003) |
+| `src/ui/mail/mailCopy.ts` | `Close` | static | Mail sheet copy key `close` (MAZER-MSG-003) |
+| `src/ui/mail/mailCopy.ts` | `Back` | static | Mail sheet copy key `back` (MAZER-MSG-003) |
+| `src/ui/mail/mailCopy.ts` | `Your mail` | static | Mail sheet copy key `inboxTitle` (MAZER-MSG-003) |
+| `src/ui/mail/mailCopy.ts` | `Updates` | static | Mail sheet copy key `listUpdates` (MAZER-MSG-003) |
+| `src/ui/mail/mailCopy.ts` | `Help` | static | Mail sheet copy key `listHelp` (MAZER-MSG-003) |
+| `src/ui/mail/mailCopy.ts` | `Mail lists` | static | Mail sheet copy key `listsLabel` (MAZER-MSG-003) |
+| `src/ui/mail/mailCopy.ts` | `Nothing here yet. News about each new version will show up here.` | static | Mail sheet copy key `emptyUpdates` (MAZER-MSG-003) |
+| `src/ui/mail/mailCopy.ts` | `Nothing here yet. Replies to your Help messages will show up here.` | static | Mail sheet copy key `emptyHelp` (MAZER-MSG-003) |
+| `src/ui/mail/mailCopy.ts` | `New in this build` | static | Mail sheet copy key `updateKicker` (MAZER-MSG-003) |
+| `src/ui/mail/mailCopy.ts` | `What's new` | static | Mail sheet copy key `updateTitle` (MAZER-MSG-003) |
+| `src/ui/mail/mailCopy.ts` | `Update` | static | Mail sheet copy key `updateChip` (MAZER-MSG-003) |
+| `src/ui/mail/mailCopy.ts` | `Help` | static | Mail sheet copy key `helpChip` (MAZER-MSG-003) |
+| `src/ui/mail/mailCopy.ts` | `New` | static | Mail sheet copy key `newTag` (MAZER-MSG-003) |
+| `src/ui/mail/mailCopy.ts` | `Clear` | static | Mail sheet copy key `clear` (MAZER-MSG-003) |
+| `src/ui/mail/mailCopy.ts` | `Clear all` | static | Mail sheet copy key `clearAll` (MAZER-MSG-003) |
+| `src/ui/mail/mailCopy.ts` | `Keep them` | static | Mail sheet copy key `keep` (MAZER-MSG-003) |
+| `src/ui/mail/mailCopy.ts` | `Clear every update from this device? They will not come back here.` | static | Mail sheet copy key `confirmUpdates` (MAZER-MSG-003) |
+| `src/ui/mail/mailCopy.ts` | `Clear every Help message from your mail? Anything still open stays open with us.` | static | Mail sheet copy key `confirmHelp` (MAZER-MSG-003) |
+| `src/ui/mail/mailCopy.ts` | `Cleared from this device.` | static | Mail sheet copy key `clearedOne` (MAZER-MSG-003) |
+| `src/ui/mail/mailCopy.ts` | `Cleared from this device.` | static | Mail sheet copy key `clearedAll` (MAZER-MSG-003) |
+| `src/ui/mail/mailCopy.ts` | `Mail could not load just now. Close it and open it again in a moment.` | static | Mail sheet copy key `loadFailed` (MAZER-MSG-003) |
+
+### 4h. Browser-tab tutorial card (build default ON since 2026-12-20; `?lab=off` turns it off, `?lab=tutorial` replays it)
+
+The card shown after the demo maze in a browser tab, right before the Install gate (`TUTORIAL_CARD_COPY` in `src/legacy-runtime/legacyBrowserTutorialLab.ts`). Static pre-game copy like the gate's own, not a status event.
+
+| file | String | Via module | Notes |
+| --- | --- | --- | --- |
+| `src/legacy-runtime/legacyBrowserTutorialLab.ts` | `That is Mazer.` | static | tutorial card title; shown only while the tutorial lab is on |
+| `src/legacy-runtime/legacyBrowserTutorialLab.ts` | `Every maze after this one is new, and each one asks a little more of you.` | static | tutorial card lead; shown only while the tutorial lab is on |
+
+### 4i. Level star ratings (on for everyone since 2026-12-19; `?stars=off` hides them, 2026-12-18)
+
+The pause-line accessible label (`formatLevelStarsPauseLine` in `src/legacy-runtime/legacyLevelStars.ts`). A static a11y label, routed inline; the notice-card copy goes through the in-flow notice host.
+
+| file | String | Via module | Notes |
+| --- | --- | --- | --- |
+| `src/legacy-runtime/legacyLevelStars.ts` | `Level {}: {}. {} stars in total.` | static | pause-line aria label; shown on the pause screen unless `?stars=off` |
+
+### 4j. Daily maze Enter / Try Again (`?lab=daily&dailyServer=on`, build default off, 2026-12-20)
+
+Every line is built in `src/ui/daily/dailyTryCopy.ts` from the retry contract (`src/legacy-runtime/dailyRetryContract.ts`: 5 coins a retry, 3 paid tries a day, 4 tries in all). Notices are calm info/success banners routed through `createStatusBanner`, never red text. Shown only while the daily lab and the `dailyServer` flag are on; the SQL is not applied, so today the screen falls back to the sample results.
+
+| file | String | Via module | Notes |
+| --- | --- | --- | --- |
+| `src/ui/daily/dailyTryCopy.ts` | `Enter` / `Try Again` + `-5` and the coin icon | static | the try button; aria label `Try Again for 5 coins` |
+| `src/ui/daily/dailyTryCopy.ts` | `Your first try today is free. The clock starts when you tap Enter.` | static | before the first try |
+| `src/ui/daily/dailyTryCopy.ts` | `Try {} of 4` / `Time left {}:{}` | static | running try; the time is the server's clock |
+| `src/ui/daily/dailyTryCopy.ts` | `Try Again costs 5 coins. You have {} coins.` | banner (info) | button off: not enough coins |
+| `src/ui/daily/dailyTryCopy.ts` | `You used all 4 tries today. A new maze comes tomorrow.` | banner (info) | button off: cap |
+| `src/ui/daily/dailyTryCopy.ts` | `Your best try is 1st today. A new try only counts if it is faster.` | banner (info) | button stays on |
+| `src/ui/daily/dailyTryCopy.ts` | `Right now you are {} of {}` / `You finished {} of {}` | static | live rank today; finished once a day is settled |
+| `src/ui/daily/dailyTryCopy.ts` | `Today’s board lists players with a username.` | static | no own row on the board |
+| `src/ui/daily/dailyTryCopy.ts` | `New best today` / `Your best try still counts` / `This try ended without a finish` / `+{} coins` | banner (success / info) | after a finish |
+| `src/ui/daily/dailyTryCopy.ts` | `How does Try Again work?` + 5 lines (free first try, 5 coins, 3 paid tries so 4 in all, best finished try counts, coins never refunded) | static | help fold |
+| `src/ui/daily/dailyTryCopy.ts` | `Could not reach the server. Tap again; you are never charged twice for one tap.` and 9 more refusal / failure lines (`dailyNoticeLine`) | banner (info) | one per server refusal or call failure |
+
 ## 9. Not verified (UNKNOWN)
 
 - Whether the legacy password submit path (`handleLegacyAuthSubmit`) is reachable in the shipped
@@ -362,29 +497,43 @@ Pure modules, not rendered until the Settings wiring lane lands (`docs/ui/MAZER-
 | `src/legacy-runtime/legacyAccountStatusState.ts` | `You are signed out.` | raw-status | failure-fallback status line after an explicit sign-out or a return without a session; MAZER-ACCT-043 |
 | `src/legacy-runtime/legacyAccountStatusState.ts` | `Signing you in…` | duplicate-unrendered | gate-cover copy table (the loader label is drawn by MenuScene from `resolveLegacyAuthLoadingCopy`); MAZER-ACCT-043 |
 | `src/legacy-runtime/legacyAccountStatusState.ts` | `Still opening. Try again.` | raw-status | failure-fallback status line once the Opening timeout elapsed; MAZER-ACCT-043 |
-| `src/legacy-runtime/legacyGuideContent.ts` | `The same menu pauses the run. Reset level restarts the maze, Main menu leaves it.` | static | Guide row copy (the In a maze row, Guide data module) |
-| `src/legacy-runtime/legacyGuideContent.ts` | `Reach the spinning twin stars to clear the maze.` | static | Guide row copy; update with the game (`docs/ops/MAZER-GUIDE-UPDATE-RULE-2026-11-06.md`) |
+| `src/legacy-runtime/legacyGuideContent.ts` | `News from us lands in Mail, near the top of the Menu. An envelope marks it.` | static | Guide row copy (the Mail row, MAZER-MSG-003, Guide data module) |
+| `src/legacy-runtime/legacyGuideContent.ts` | `The same menu pauses the run: Share last level, Reset level restarts, Main menu leaves.` | static | Guide row copy (the In a maze row, Guide data module) |
+| `src/legacy-runtime/legacyGuideContent.ts` | `Reach the spinning twin stars to clear the maze. Colour-blind mode rings them in white.` | static | Guide row copy; update with the game (`docs/ops/MAZER-GUIDE-UPDATE-RULE-2026-11-06.md`) |
 | `src/legacy-runtime/legacyGuideContent.ts` | `The spinning pinwheel on the first tile is where you set off.` | static | Guide Start row copy (added with the Chip board wiring; pinwheel wording MAZER-VIS-065); update with the game (`docs/ops/MAZER-GUIDE-UPDATE-RULE-2026-11-06.md`) |
 | `src/legacy-runtime/legacyGuideContent.ts` | `You are the colour-shifting spark. It points the way you move.` | static | Guide row copy; update with the game (`docs/ops/MAZER-GUIDE-UPDATE-RULE-2026-11-06.md`) |
 | `src/legacy-runtime/legacyGuideContent.ts` | `Touch and drag anywhere to move. With a mouse, click and drag. Let go to stop.` | static | Guide row copy; update with the game (`docs/ops/MAZER-GUIDE-UPDATE-RULE-2026-11-06.md`) |
-| `src/legacy-runtime/legacyGuideContent.ts` | `Star dust marks your route; step back to wipe it. {} in Settings calms it.` | static | Guide row copy; update with the game (`docs/ops/MAZER-GUIDE-UPDATE-RULE-2026-11-06.md`) |
-| `src/legacy-runtime/legacyGuideContent.ts` | `Some mazes wrap around open edges. Edge stars fill with your colour as beams hit.` | static | Guide row copy; update with the game (`docs/ops/MAZER-GUIDE-UPDATE-RULE-2026-11-06.md`) |
-| `src/legacy-runtime/legacyGuideContent.ts` | `Later mazes hide a wrap behind a pale tile with a dashed ring. Walk onto it to open it.` | static | Guide Wrap gate row copy (MAZER-L10); update with the game (`docs/ops/MAZER-GUIDE-UPDATE-RULE-2026-11-06.md`) |
-| `src/legacy-runtime/legacyGuideContent.ts` | `The dot and number at the top left show how many players are online right now.` | static | Guide row copy for the menu online counter (MAZER-UI-024; no longer beside an icon since L6); update with the game (`docs/ops/MAZER-GUIDE-UPDATE-RULE-2026-11-06.md`) |
-| `src/legacy-runtime/legacyGuideContent.ts` | `Top right: Settings (Dark mode), Guide, Sound, Profile, Leaderboard.` | static | Guide row copy for the main-menu dropdown button (L6, 2026-11-19; Feedback row named for signed-in players, MAZER-FB-001, 2026-11-24; row removed 2026-11-25, the rating offers itself on main-menu entry from level 50); update with the game (`docs/ops/MAZER-GUIDE-UPDATE-RULE-2026-11-06.md`) |
-| `src/legacy-runtime/legacyGuideContent.ts` | `Endless mode: clears show your time and level. Harder mazes add shortcuts and loops.` | static | Guide row copy; update with the game (`docs/ops/MAZER-GUIDE-UPDATE-RULE-2026-11-06.md`) |
+| `src/legacy-runtime/legacyGuideContent.ts` | `Star dust marks your last steps, back-steps too. {} in Settings calms it.` | static | Guide row copy; update with the game (`docs/ops/MAZER-GUIDE-UPDATE-RULE-2026-11-06.md`) |
+| `src/legacy-runtime/legacyGuideContent.ts` | `Open edges wrap: walk off one to come back on the far side.` | static | Guide (How to play) Wrap row copy, also the first-time wrap card body (read from the row, spec R2; once per account in the in-flow notice behind ?lab=firsttime, default off); updated with the game per docs/ops/MAZER-GUIDE-UPDATE-RULE-2026-11-06.md |
+| `src/legacy-runtime/legacyGuideContent.ts` | `The dark tile with cyan arrows. Step on it to open a hidden wrap. A key may wait past it.` | static | Guide Switch row copy (MAZER-L10 bleed gate; Switch D "Socket" look from 2026-12-12, was "The pale tile with two arrows"; a key may sit behind its wrap from manifest v4, 2026-12-09; heading "Switch" per first-time cards D1), also the first-time Switch card body (behind ?lab=firsttime); update with the game (`docs/ops/MAZER-GUIDE-UPDATE-RULE-2026-11-06.md`) |
+| `src/legacy-runtime/legacyGuideContent.ts` | `The glowing dot on the Leaderboard shows how many players are online right now.` | static | Guide row copy for the online count, now on the Leaderboard sheet header (Zac 2026-12-08; the Menu row of 2026-12-03 is gone); update with the game (`docs/ops/MAZER-GUIDE-UPDATE-RULE-2026-11-06.md`) |
+| `src/legacy-runtime/legacyGuideContent.ts` | `A padlock sits on the twin stars until you take every key. Then they open.` | static | Guide (How to play) Locked star row copy (the locked gate); hidden until the locked-gate first-time card is met (behind ?lab=firsttime); agrees with the Key row and that card; updated with the game per docs/ops/MAZER-GUIDE-UPDATE-RULE-2026-11-06.md |
+| `src/legacy-runtime/legacyGuideContent.ts` | `Top right: Guide and Sound icons, Profile, Leaderboard, Settings (Purple theme), Help.` | static | Guide Menu row copy while the Help flag is on (`?lab=help`, build default on in browsers; LEGACY_GUIDE_HELP_MENU_ROW replaces the Menu row); update with the game (`docs/ops/MAZER-GUIDE-UPDATE-RULE-2026-11-06.md`) |
+| `src/legacy-runtime/legacyGuideContent.ts` | `Help in the Menu: tap a topic to write to us, or open Quick fixes for short answers.` | static | Guide Help row copy while the Help flag is on (`?lab=help`, build default on in browsers; LEGACY_GUIDE_HELP_ROW, after the In a maze row); update with the game (`docs/ops/MAZER-GUIDE-UPDATE-RULE-2026-11-06.md`) |
+| `src/legacy-runtime/legacyGuideContent.ts` | `Top right: Guide and Sound icons, Profile, Leaderboard, Settings (Purple theme) last.` | static | Guide row copy for the main-menu dropdown button (L6, 2026-11-19; Feedback row named for signed-in players, MAZER-FB-001, 2026-11-24; row removed 2026-11-25, the rating offers itself on main-menu entry from level 50); update with the game (`docs/ops/MAZER-GUIDE-UPDATE-RULE-2026-11-06.md`) |
+| `src/legacy-runtime/legacyGuideContent.ts` | `New version? Update ready tops the Menu and a ! marks it. Tap to restart. Never mid-run.` | static | Guide Update row copy (MAZER-PWA-009, 2026-12-04): the main menu's "Update ready" row (id `update`) and the Menu button's "!" badge, shown only when a new version waits, never in a run; update with the game (`docs/ops/MAZER-GUIDE-UPDATE-RULE-2026-11-06.md`) |
+| `src/legacy-runtime/legacyGuideContent.ts` | `Play opens the maze picker. Endless is ready to enter; the rest are coming soon.` | static | Guide row copy; update with the game (`docs/ops/MAZER-GUIDE-UPDATE-RULE-2026-11-06.md`) |
 | `src/legacy-runtime/legacyControlHint.ts` | `Touch and drag anywhere to move.` | static | level-1 control hint (MAZER-FLOW-001); one-time, per device, non-blocking DOM line; copy follows the input actually used (touch, mouse, keys) and starts neutral on a computer; same wording as the Guide controls rows |
 | `src/legacy-runtime/legacyControlHint.ts` | `Click and drag, or use arrows / WASD.` | static | level-1 control hint (MAZER-FLOW-001); one-time, per device, non-blocking DOM line; copy follows the input actually used (touch, mouse, keys) and starts neutral on a computer; same wording as the Guide controls rows |
 | `src/legacy-runtime/legacyControlHint.ts` | `Arrow keys or WASD to move.` | static | level-1 control hint (MAZER-FLOW-001); one-time, per device, non-blocking DOM line; copy follows the input actually used (touch, mouse, keys) and starts neutral on a computer; same wording as the Guide controls rows |
 | `src/legacy-runtime/legacyControlHint.ts` | `Drag anywhere, or use arrows / WASD.` | static | level-1 control hint (MAZER-FLOW-001); one-time, per device, non-blocking DOM line; copy follows the input actually used (touch, mouse, keys) and starts neutral on a computer; same wording as the Guide controls rows |
+| `src/legacy-runtime/legacyControlHint.ts` | `Reach the twin stars to clear the maze.` | static | First-time level-1 hint card goal line (first-time cards spec slice 9, section 8 item 1); behind ?lab=firsttime (default off) only, where the hint is a two-line card with Got it; flag off the hint keeps the star line above; delete that line when the flag ships |
 | `src/legacy-runtime/legacyControlHint.ts` | `Reach the star to clear the maze.` | static | level-1 control hint (MAZER-FLOW-001); one-time, per device, non-blocking DOM line; copy follows the input actually used (touch, mouse, keys) and starts neutral on a computer; same wording as the Guide controls rows |
-| `src/legacy-runtime/legacyFloatingAnchorPreference.ts` | `When you drag far, your touch point follows your finger, so turning back is short. This device only.` | static | Settings sheet description under the Floating anchor row (MAZER-L9); device-local, default on (CTRL-003 option B); every setting row must carry one |
+| `src/legacy-runtime/legacyFloatingAnchorPreference.ts` | `When you drag far, your touch point follows your finger, so turning back is short. Follows your account.` | static | Settings sheet description under the Floating anchor row (MAZER-L9); device-local, default on (CTRL-003 option B); every setting row must carry one |
 | `src/legacy-runtime/legacyGuideContent.ts` | `Sound is on by default: soft ticks on steps, bumps and wins. Turn it off from the Menu.` | static | Guide row copy for the Sound effects setting (MAZER-AUDIO-003, default on since MAZER-AUDIO-004); instructions, guide-synced |
-| `src/legacy-runtime/legacyDarkModePreference.ts` | `Dark look with neon purple accents. Your skins keep their colours. Reloads the game.` | static | Settings sheet description under the Dark mode row (MAZER-UI-102); device-local, default off; every setting row must carry one |
-| `src/legacy-runtime/legacyGuideContent.ts` | `Gates open and shut on a beat. Wait for the gap, then go through.` | static | Guide hazard row copy (slice H6), also the HAZ-008 intro card text; shown only while the hazard layer is on; guide-synced |
+| `src/legacy-runtime/legacyColourBlindPreference.ts` | `Colours that stay apart for colour-blind players. Every meaning also has its own shape. Reloads the game.` | static | Settings sheet description under the Colour-blind row (MAZER-A11Y-001); lab-gated (`?lab=colourblind`), default off; every setting row must carry one |
+| `src/legacy-runtime/legacyDarkModePreference.ts` | `Darker look with purple accents. Your skins keep their colours. Reloads the game.` | static | Settings sheet description under the Purple theme row (MAZER-UI-102; the row read Dark mode until design batch A F8, 2026-12-19); follows the account (MAZER-DATA-012), default off; every setting row must carry one |
+| `src/legacy-runtime/legacySoundToggleMessage.ts` | `Sound on.` | routed-inline | toast (`createLegacyPlayerMessage`, id `overlay.toggle.sound`, tone success) after the Sound row of the main-menu dropdown or the in-game dropdown turns sound on (design batch A F9, 2026-12-19); fold `LEGACY_SOUND_TOGGLE_MESSAGE_COPY` into the message module in a Wave 3B change |
+| `src/legacy-runtime/legacySoundToggleMessage.ts` | `Sound off.` | routed-inline | toast (`createLegacyPlayerMessage`, id `overlay.toggle.sound`, tone success) after the Sound row of the main-menu dropdown or the in-game dropdown turns sound off (design batch A F9, 2026-12-19); fold `LEGACY_SOUND_TOGGLE_MESSAGE_COPY` into the message module in a Wave 3B change |
+| `src/legacy-runtime/legacyGuideContent.ts` | `Gates open and shut on a beat. Wait for the gap, then go through.` | static | Guide hazard row copy (slice H6), also the HAZ-008 intro card text; with ?lab=firsttime too it is the first-time Pulse Gate card body instead (read from the row, spec slice 8; once per account, HAZ-008 card suppressed); shown only while the hazard layer is on; guide-synced |
 | `src/legacy-runtime/legacyGuideContent.ts` | `Sentries pace a short route. A touch sends you back to your last junction.` | static | Guide hazard row copy (slice H6), also the HAZ-008 intro card text; shown only while the hazard layer is on; guide-synced |
 | `src/legacy-runtime/legacyGuideContent.ts` | `A Hunter chases you, slower than you move. It gives up after three catches.` | static | Guide hazard row copy (slice H6), also the HAZ-008 intro card text; shown only while the hazard layer is on; guide-synced |
-| `src/legacy-runtime/legacyGuideContent.ts` | `Collect the shard first. The star stays locked until you do.` | static | Guide hazard row copy (slice H6), also the HAZ-008 intro card text; shown only while the hazard layer is on; guide-synced |
+| `src/legacy-runtime/legacyShardHint.ts` | `Take the {} keys in order. The star stays locked until you do.` | static | First-time shard hint (H8 shards UI v1), shown in the reusable in-flow notice only while the hazard layer is on; once per player via the exposure record (introsShown); never shown with ?lab=firsttime too (absorbed by the first-time Shard card, spec R5) |
+| `src/legacy-runtime/legacyShardHint.ts` | `Take the key first. The star stays locked until you do.` | static | First-time shard hint (H8 shards UI v1), shown in the reusable in-flow notice only while the hazard layer is on; once per player via the exposure record (introsShown); never shown with ?lab=firsttime too (absorbed by the first-time Shard card, spec R5) |
+| `src/legacy-runtime/legacyShardHint.ts` | `Star unlocked. Head for the end.` | static | Shard unlock notice (H8 shards UI v1), shown in the reusable in-flow notice after the unlock burst only while the hazard layer is on; dismisses itself |
+| `src/legacy-runtime/legacyFirstTimeCards.ts` | `Stepping back lays star dust too, so your trail always shows your last steps.` | static | First-time trail tip card body (first-time cards spec slices 1 and 9, MAZER-FIRST-TIME-CARDS-SPEC-2026-11-26 sections 4 and 8); live for every player (first-time cards are on by default since 2026-11-28; ?lab=off turns them off for one load); fires on the first step back, once per account, in the in-flow notice; shares the one-card-per-level cap |
+| `src/legacy-runtime/legacyGuideContent.ts` | `Take the keys in order. The star stays locked until you do.` | static | Guide hazard row copy (slice H6), also the HAZ-008 intro card text; with ?lab=firsttime too it is the first-time Shard card body (read from the row, spec slice 7; once per account on the first shard pickup or locked-star step); shown only while the hazard layer is on; guide-synced |
+| `src/legacy-runtime/legacyGuideContent.ts` | `Coins glint in the maze. Collect them if you like: the higher you go, the more there are.` | static | Coin Guide row copy (MAZER-ECON-002; coins are on for every player), also the first-time Coin card body (read from the row); appended to the Guide only while coins are on; guide-synced |
 | `src/legacy-runtime/legacySettingsSheetPlan.ts` | `Buzzes on steps, wall bumps and wins. Silent with Reduce motion, and on iPhone.` | static | Settings sheet description under the Haptics row (MAZER-UI-026); every setting row must carry one, see docs/ui/MAZER-SETTINGS-SHEET-SPEC-2026-11-06.md |
 | `src/legacy-runtime/legacySettingsSheetPlan.ts` | `Sets your level back to 1. Asks you to confirm first.` | static | Settings sheet description under the Reset progress row (MAZER-UI-026); every setting row must carry one, see docs/ui/MAZER-SETTINGS-SHEET-SPEC-2026-11-06.md |
 | `src/legacy-runtime/legacySettingsSheetPlan.ts` | `Signs this device out. Your progress stays on your account.` | static | Settings sheet description under the Sign out row (MAZER-UI-026); every setting row must carry one, see docs/ui/MAZER-SETTINGS-SHEET-SPEC-2026-11-06.md |
@@ -397,4 +546,3 @@ Pure modules, not rendered until the Settings wiring lane lands (`docs/ui/MAZER-
 | `src/legacy-runtime/legacyProgressionResetFlow.ts` | `Could not reset your progress. Nothing was changed.` | static | Reset progress confirm/status copy; rendered by the shared Settings reset card; fold into the message module later |
 | `src/legacy-runtime/legacyProgressionResetFlow.ts` | `Resetting…` | static | Reset progress working-state button label; rendered by the shared Settings reset card |
 | `src/legacy-runtime/legacyGameModes.ts` | `Highest level reached on the generated ladder.` | technical | registry metadata, never rendered (the Endless tab label is the registry label, painted by the leaderboard sheet); documented in docs/architecture/MAZER-GAME-MODES-PRODUCT-CONTRACT.md |
-| `src/legacy-runtime/legacyGameModes.ts` | `Obstacles and enemies. Stay out of Endless; a separate mode with its own ladder and leaderboard tab. Nothing is built.` | technical | reserved future-mode slot note, never rendered; documented in docs/architecture/MAZER-GAME-MODES-PRODUCT-CONTRACT.md |

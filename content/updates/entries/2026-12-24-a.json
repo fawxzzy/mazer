@@ -1,0 +1,11 @@
+{
+  "id": "2026-12-24-a",
+  "releasedOn": "2026-12-24",
+  "headline": "Delete your account in Settings",
+  "lines": [
+    "Settings now has a Delete account row when you are signed in.",
+    "It asks you twice, then opens your account page to finish with your password.",
+    "Nothing is deleted until you confirm there."
+  ],
+  "notable": false
+}

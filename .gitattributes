@@ -1,6 +1,48 @@
-scripts/** text eol=lf
+# Text normalisation is scoped to real text extensions. A directory glob such as `scripts/** text eol=lf` forces text mode on
+# every file under it and corrupts any binary there (2026-12-11: ~30 PNGs under scripts/ were rewritten). Guarded by
+# tests/config/gitattributes-no-forced-text-binary.test.ts: a forced-text glob must never cover a binary extension.
+scripts/**/*.mjs text eol=lf
+scripts/**/*.cjs text eol=lf
+scripts/**/*.js text eol=lf
+scripts/**/*.ts text eol=lf
+scripts/**/*.mts text eol=lf
+scripts/**/*.json text eol=lf
+scripts/**/*.md text eol=lf
+scripts/**/*.sql text eol=lf
+scripts/**/*.txt text eol=lf
+scripts/**/*.ps1 text eol=lf
+scripts/**/*.cmd text eol=lf
 docs/PLAYBOOK_NOTES.md merge=union
-docs/ops/sql-proposals/** text eol=lf
+docs/ops/sql-proposals/**/*.cjs text eol=lf
+docs/ops/sql-proposals/**/*.json text eol=lf
+docs/ops/sql-proposals/**/*.log text eol=lf
+docs/ops/sql-proposals/**/*.md text eol=lf
+docs/ops/sql-proposals/**/*.mjs text eol=lf
+docs/ops/sql-proposals/**/*.ps1 text eol=lf
+docs/ops/sql-proposals/**/*.sql text eol=lf
+docs/ops/sql-proposals/**/*.ts text eol=lf
+docs/ops/sql-proposals/**/*.txt text eol=lf
 # Generated owner exports are compared byte for byte (npm run project-board:owner-export:check); a CRLF checkout (Windows core.autocrlf=true)
 # made that check report "stale". Keep them LF on every platform. (docs/ops/MAZER-WORK-REPORT.* is already compared CRLF-tolerant.)
-exports/** text eol=lf
+exports/**/*.json text eol=lf
+exports/**/*.md text eol=lf
+
+# Binaries: never text-converted, never diffed as text, anywhere in the tree (listed last so it wins over any rule above).
+*.png binary
+*.jpg binary
+*.jpeg binary
+*.webp binary
+*.gif binary
+*.ico binary
+*.woff binary
+*.woff2 binary
+*.ttf binary
+*.otf binary
+*.mp4 binary
+*.webm binary
+*.mp3 binary
+*.ogg binary
+*.wav binary
+*.zip binary
+*.pdf binary
+*.glb binary

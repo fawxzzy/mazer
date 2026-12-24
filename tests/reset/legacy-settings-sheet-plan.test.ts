@@ -17,6 +17,7 @@ import {
   type LegacySettingsSettingRowModel,
   type LegacySettingsSheetPlan
 } from '../../src/legacy-runtime/legacySettingsSheetPlan';
+import { ACCOUNT_DELETE_COPY } from '../../src/legacy-runtime/legacyAccountDelete';
 import { LEGACY_UI_MIN_TOUCH_TARGET } from '../../src/legacy-runtime/legacyUiStandards';
 import { REDUCED_MOTION_SETTING_NOTE } from '../../src/render/reducedMotion';
 import { designTokens } from '../../src/theme/tokens';
@@ -134,7 +135,7 @@ describe('settings sheet model', () => {
       ['Reduce motion', 'On', 'System'],
       ['Haptics', 'On', 'Off'],
       ['Floating anchor', 'On', 'Off'],
-      ['Dark mode', 'On', 'Off']
+      ['Purple theme', 'On', 'Off']
     ]);
     for (const toggle of toggles) {
       expect(toggle.label).not.toContain(':');
@@ -487,5 +488,79 @@ describe('settings row description rule (MAZER-UI-026)', () => {
       offLabel: null, onLabel: null, role: 'setting', settingKey: null
     };
     expect(missing.description).toBeUndefined();
+  });
+});
+
+describe('Colour-blind mode row (MAZER-A11Y-001, default-off lab)', () => {
+  const ids = (context: 'menu' | 'pause', colourBlindRow?: boolean) => (
+    buildLegacySettingsSheetModel(context, { colourBlindRow }).sections.find((s) => s.id === 'settings')!.rows.map((r) => r.id)
+  );
+  test('absent unless the lab asks for it: the shipping group is untouched in both sheets', () => {
+    for (const context of ['menu', 'pause'] as const) {
+      expect(ids(context)).toEqual(['reduce-motion', 'haptics', 'floating-anchor', 'dark-mode']);
+      expect(ids(context, false)).toEqual(['reduce-motion', 'haptics', 'floating-anchor', 'dark-mode']);
+    }
+  });
+  test('present as the last Settings row in both sheets when asked, with a description inside the limit', () => {
+    for (const context of ['menu', 'pause'] as const) {
+      expect(ids(context, true)).toEqual(['reduce-motion', 'haptics', 'floating-anchor', 'dark-mode', 'colour-blind']);
+    }
+    const row = buildLegacySettingsSheetModel('menu', { colourBlindRow: true }).sections.find((s) => s.id === 'settings')!.rows
+      .find((r) => r.id === 'colour-blind') as LegacySettingsSettingRowModel;
+    expect(row.settingKey).toBe('colourBlind');
+    expect(row.description.length).toBeGreaterThan(0);
+    expect(row.description.length).toBeLessThanOrEqual(LEGACY_SETTINGS_DESCRIPTION_MAX_CHARS);
+  });
+  test('the plan carries the row through and every row still fits the phone viewports', () => {
+    for (const vp of LEGACY_SETTINGS_PLAN_VIEWPORTS) {
+      const plan = buildLegacySettingsSheetPlan({ context: 'menu', width: vp.width, height: vp.height, colourBlindRow: true });
+      expect(plan.items.some((i) => i.model.id === 'colour-blind')).toBe(true);
+    }
+  });
+});
+
+describe('Delete account row (privacy lane 2026-12-18, option A, default on since 2026-12-24)', () => {
+  const sectionIds = (context: 'menu' | 'pause', accountDeleteRow?: boolean): string[] => (
+    buildLegacySettingsSheetModel(context, { accountDeleteRow, buildStamp: 'Build main-x' }).sections.map((s) => s.id)
+  );
+  test('absent unless asked: both shipping sheets are unchanged', () => {
+    expect(sectionIds('menu')).toEqual(['menu-top', 'settings', 'build-stamp']);
+    expect(sectionIds('menu', false)).toEqual(['menu-top', 'settings', 'build-stamp']);
+    expect(sectionIds('pause')).toEqual(['pause-top', 'settings', 'build-stamp']);
+  });
+  test('menu only: the pause sheet never shows it, even when asked through the plan', () => {
+    const p = buildLegacySettingsSheetPlan({ context: 'pause', width: 390, height: 844, accountDeleteRow: true });
+    expect(p.items.some((i) => i.model.id === 'account-delete')).toBe(false);
+  });
+  test('when asked it sits after the settings and before the build stamp, as a described danger-outline hand-off', () => {
+    expect(sectionIds('menu', true)).toEqual(['menu-top', 'settings', 'account', 'build-stamp']);
+    const p = plan('menu', { width: 390, height: 844 }, { accountDeleteRow: true, buildStamp: 'Build main-x' });
+    const ids = p.items.map((i) => i.model.id);
+    expect(ids.slice(-2)).toEqual(['account-delete', 'build-stamp']);
+    const item = p.items.find((i) => i.model.id === 'account-delete')!;
+    const row = item.model as LegacySettingsSettingRowModel;
+    expect(row.role).toBe('setting');
+    expect(row.kind).toBe('action');
+    expect(row.label).toBe(ACCOUNT_DELETE_COPY.rowLabel);
+    expect(row.description).toBe(ACCOUNT_DELETE_COPY.rowDescription);
+    expect(row.description.length).toBeLessThanOrEqual(LEGACY_SETTINGS_DESCRIPTION_MAX_CHARS);
+    expect(row.emphasis).toBe('danger-outline');
+    expect(row.command).toEqual({ type: 'BEGIN_ACCOUNT_DELETE' });
+    // Set apart from the toggles by the danger separation, and never a primary (Back to menu stays the one primary).
+    const previous = p.items[p.items.indexOf(item) - 1]!;
+    const previousBottom = previous.description === null
+      ? previous.rect.top + previous.rect.height
+      : previous.description.rect.top + previous.description.rect.height + LEGACY_SETTINGS_SIZES.descriptionGap;
+    expect(item.rect.top - previousBottom).toBe(LEGACY_SETTINGS_DANGER_SEPARATION);
+    expect(p.items.filter((i) => i.model.emphasis === 'primary').map((i) => i.model.id)).toEqual(['back-to-menu']);
+    expect(item.rect.height).toBeGreaterThanOrEqual(LEGACY_UI_MIN_TOUCH_TARGET);
+  });
+  test('every phone viewport still reaches the row (scrolling where the sheet overflows)', () => {
+    for (const vp of LEGACY_SETTINGS_PLAN_VIEWPORTS) {
+      const p = plan('menu', vp, { accountDeleteRow: true, buildStamp: 'Build main-x' });
+      const item = p.items.find((i) => i.model.id === 'account-delete')!;
+      expect(isLegacySettingsItemFullyVisible(p, item, p.maxScrollOffset) || isLegacySettingsItemFullyVisible(p, item, 0)).toBe(true);
+      expect(item.description!.lines).toBeLessThanOrEqual(LEGACY_SETTINGS_SIZES.descriptionMaxLines);
+    }
   });
 });

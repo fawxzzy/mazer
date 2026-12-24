@@ -1,0 +1,11 @@
+WHAT changed: MAZER-GEN-037 part 1. New `src/legacy-runtime/legacyGuaranteeStubPass.ts` (`cleanFallbackOneTileStubs`) runs in `legacyGenerationLifecycle.ts` right after the Switch-guarantee swap, only on a board the guarantee replaced. It lengthens or pinches a one-tile dead-end stub, or relocates an endpoint nub onto its host cell, and accepts a change only when the felt steps are unchanged (relocation: delta <= 1) and the Switch savings (gated and ungated) are identical. It returns the same maze object when nothing changes. Tests: `tests/legacy-runtime/switchFallbackStubs.test.ts` (phone L152 seed 9 repro, stub-carrying fallbacks, byte-identity pins vs 73d13188); the islands sweep no longer exempts a fallback from the one-tile stub rule. The census (`scripts/analysis/switch-viewport-census.ts`) now reports `stubs` per board.
+
+WHY it changed: a Switch-guarantee fallback lands off its window, where the tuner's stub lever does not finish, so it could keep a one-tile stub (phone L152 seed 9).
+
+Evidence (census L20-200, 9 viewports, 2 seeds = 2088 boards, vs 73d13188): ungated 0 before and after; offWindow 208 before and after; max distance 110 before and after; 51 grids changed, all of them fallbacks (distance > 0), 0 boards with distance 0 changed; 2 fallbacks moved their distance by 1; fallback boards with a stub 36 (lengthen+pinch only) then 7 (with relocation). Slowest board 4366 ms before, 3218 ms after (noise on a busy machine).
+
+Follow-ups: spot | file | same bug? | action. 7 census fallbacks keep an endpoint nub (L53@390, L73@tab768, L76@land844, L109@390, L115@land568, L118@square800, L156@tab768; dense boards) | pass | same bug | needs a pass that reroutes the endpoint. Fringe shortfall on plateau L288+ fallbacks | legacyGenerationLifecycle | related | still exempt via switchGuaranteeFallback helper. Reverse-floor shortfall (~79 boards) | same | related | still exempt. Off-window distance (208 boards) | guarantee search | accepted trade-off | none.
+
+Rule: a post-pass that edits a landed board must prove felt and Switch savings unchanged and leave untouched boards byte-identical (grid hash vs main).
+
+Status: source change; CI pending at time of writing. Not verified on a real phone.

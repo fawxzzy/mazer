@@ -1,0 +1,30 @@
+# node run-pglite.cjs, 2026-12-18
+PASS  roles
+PASS  auth stand-ins (harness template)
+PASS  app stub (mazer schema)
+PASS  stub-super (role memberships)
+PASS  seed
+PASS  apply.sql (unchanged file)
+PASS  check.sql
+  CHECK_PASS table: no client privilege, service_role select-only, RLS on, no policy, cascade, 7 columns
+  CHECK_PASS function: authenticated only, security definer, search_path empty, lock_timeout 3s
+  CHECK_PASS 28000 on mismatched or missing account, nothing written
+  CHECK_PASS [] is a pure pull: {levels:[],total:0}, no row
+  CHECK_PASS better-only merge (stars, then moves, then par), duplicates collapse, answers only the caller, total = star sum
+  CHECK_PASS 22023 on bad shape, ranges, non-integers, rule mismatch, mixed batch, 201 items, >16384 bytes; nothing written
+  CHECK_PASS rule edges at par 1 / 7 / 1000000 and a 200-item batch accepted
+  CHECK_PASS client roles: no direct read/write; anon cannot execute
+  CHECK_PASS account delete cascades to its star rows
+CHECK_PASS count=9 CHECK_FAILED count=0
+REFUSED (expected)  second apply is refused by its own preflight: MAZER_STARS_PREIMAGE_TABLE_EXISTS
+PASS  rollback.sql (empty table: dropped)
+after rollback (expect t=false f=0): {"t":false,"f":0}
+PASS  re-apply for the kept-rows rollback
+PASS  one row through the function
+PASS  rollback.sql (rows: table kept)
+readback-after-rollback with a row (expect true,1,0): {"stars_table":true,"stars_rows":1,"functions":0}
+PASS  clean re-apply after rollback
+postimage-readback: {"function_count":1,"body_md5":"ebfa3e5cef615d644f5ac417e55467e0","security_definer":true,"config":["search_path=\"\"","lock_timeout=3s"],"owner":"postgres","authenticated_exec":true,"anon_exec":false,"service_role_exec":false,"table_rls":true,"policies":0,"client_table_privs":false,"service_role_select":true,"rows":0}
+md5(prosrc) in pglite catalog: ebfa3e5cef615d644f5ac417e55467e0
+md5 of the apply.sql body (LF):    ebfa3e5cef615d644f5ac417e55467e0
+PGLITE RESULT: PASS

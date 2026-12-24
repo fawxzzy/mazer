@@ -22,7 +22,9 @@ export type LegacySoundEffectKind =
   | 'hazardGateClosing'
   | 'hazardContact'
   | 'hazardBurnout'
-  | 'shardCollected';
+  | 'shardCollected'
+  // Coins (MAZER-ECON-002): a two-note bright ding, brighter and shorter than the key.
+  | 'coinCollected';
 
 interface LegacySoundTone {
   /** Start offset from now, seconds. */
@@ -67,7 +69,12 @@ export const LEGACY_SOUND_EFFECT_TONES: Readonly<Record<LegacySoundEffectKind, r
     { at: 0.16, durationSec: 0.12, frequencyHz: 261.63, gain: 0.018, attackSec: 0.015 }
   ]),
   // A shard: one bright, short, quiet note.
-  shardCollected: Object.freeze([{ at: 0, durationSec: 0.12, frequencyHz: 783.99, gain: 0.024, attackSec: 0.012 }])
+  shardCollected: Object.freeze([{ at: 0, durationSec: 0.12, frequencyHz: 783.99, gain: 0.024, attackSec: 0.012 }]),
+  // A coin: two quick bright notes (B5 then E6), quiet.
+  coinCollected: Object.freeze([
+    { at: 0, durationSec: 0.06, frequencyHz: 987.77, gain: 0.03, attackSec: 0.008 },
+    { at: 0.06, durationSec: 0.1, frequencyHz: 1318.51, gain: 0.03, attackSec: 0.008 }
+  ])
 });
 
 /**
@@ -89,7 +96,8 @@ export const LEGACY_SOUND_EFFECT_MIN_GAP_MS: Readonly<Record<LegacySoundEffectKi
   hazardGateClosing: 200,
   hazardContact: 250,
   hazardBurnout: 400,
-  shardCollected: 120
+  shardCollected: 120,
+  coinCollected: 90
 });
 
 export interface LegacyAudioParamLike {

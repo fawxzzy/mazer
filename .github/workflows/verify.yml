@@ -26,7 +26,15 @@ jobs:
     # Pinned: ubuntu-latest moved to 26.04, where `playwright install chromium` is unsupported.
     # Revisit when Playwright supports the newer image.
     runs-on: ubuntu-24.04
-    timeout-minutes: 20
+    # 20 -> 35 (2026-12-19). This job is one serial chain of steps and normally takes 13.5-19 minutes
+    # (median ~16.5 over the 45 runs of 2026-12-18/19), so a 20 minute cap left about one minute of
+    # headroom: 7 of ~100 runs in two days were cancelled at exactly the cap (runs 50269108109,
+    # 50269118755, 50339358965, 50355067449, 50367305658, 50398837902, 50426097625), with every
+    # step before the cut-off green (no hung step: in 50426097625 the cut-off landed 133 s into a
+    # step that took 100 s on a normal run). A slow runner stretches every step, which is what tips
+    # it over. The cap is the backstop for the whole job; a hang in one step is caught sooner by
+    # that step's own `timeout-minutes` below.
+    timeout-minutes: 35
 
     steps:
       - name: Check out source
@@ -58,6 +66,7 @@ jobs:
         run: npm run lint
 
       - name: Verify core, hazard graph, cosmetics, tutorial, and architecture contracts
+        timeout-minutes: 6
         run: >-
           npx --no-install vitest run
           tests/core
@@ -67,71 +76,39 @@ jobs:
           tests/brand
           --maxWorkers=1
 
-      # Listed by file rather than as the tests/render directory so an unrelated
-      # new render test cannot silently change what this step gates.
-      - name: Verify intro timeline, edge markers, tile bake, and lifecycle analyzer contracts
+      # The tests/render files that used to be listed here by name run in the "whole tests/render folder"
+      # step below; only the two non-render entries remain.
+      - name: Verify lifecycle analyzer and MazeV2 adapter contracts
         run: >-
           npx --no-install vitest run
-          tests/render/introTimeline.test.ts
-          tests/render/edgeMarkers.test.ts
-          tests/render/boardTileBake.test.ts
-          tests/render/boardTileStyle.test.ts
-          tests/render/starlitBevelBake.test.ts
-          tests/render/endpointTilePixels.test.ts
-          tests/render/endpointTileSkins.test.ts
-          tests/render/startPinwheel.test.ts
-          tests/reset/start-arrow-direction.test.ts
-          tests/reset/trail-iridescence.test.ts
-          tests/render/palette.test.ts
-          tests/render/trailHeadPath.test.ts
-          tests/render/pixelAlignment.test.ts
-          tests/render/bleedGlow.test.ts
-          tests/render/backdropStars.test.ts
-          tests/render/trail-bloom-clip.test.ts
-          tests/render/starDustTrailCache.test.ts
-          tests/render/starDustTrailVariants.test.ts
-          tests/render/controller-halo-look.test.ts
-          tests/render/menu-play-label-attention.test.ts
-          tests/reset/board-tile-layer.test.ts
           tests/visual/maze-lifecycle-analysis.test.mjs
-          tests/render/type-scale-ratchet.test.ts
           tests/mazeV2/adapters.test.ts
           --maxWorkers=1
 
-      - name: Verify progression, RPC, leaderboard, and UI boundaries
+      # The progression, RPC, leaderboard, message-inventory, work-report and feedback-launch
+      # tests/reset files that used to be listed here run in the "whole tests/reset folder" step below.
+      - name: Verify menu scene and legacy-runtime UI boundaries
+        timeout-minutes: 10
         run: >-
           npx --no-install vitest run
-          tests/reset/legacy-progression.test.ts
-          tests/reset/legacy-player-progression-flow.test.ts
-          tests/reset/legacy-remote-progression.test.ts
-          tests/reset/legacy-remote-progression-proof-fixtures.test.ts
-          tests/reset/legacy-remote-ai-hydration.test.ts
-          tests/reset/legacy-endless-progression.test.ts
-          tests/reset/legacy-leaderboard.test.ts
           tests/scenes/menu-runtime-diagnostics.test.ts
           tests/scenes/menu-render-frame.test.ts
           tests/scenes/menu-intent-runtime.test.ts
-          tests/reset/legacy-player-message-inventory.test.ts
-          tests/reset/work-report.test.ts
           tests/legacy-runtime
-          tests/reset/legacy-feedback-launch.test.ts
           --maxWorkers=1
 
       # The "generated work report is current" check moved to the Owner export workflow (ci.yml): it is a function of the
       # registry, ledger and event archive only, and this workflow is skipped for board-only pull requests, so a check here
       # turned main red after a board-only merge.
 
-      - name: Verify PR 284 maze output parity and search-work diagnostics
-        shell: bash
-        run: |
-          npx --no-install vitest run \
-            tests/reset/legacy-reset.test.ts \
-            tests/reset/legacy-topology-scale-audit.test.ts \
-            --maxWorkers=1 \
-            -t "PR #284"
-          npx --no-install vitest run \
-            tests/reset/legacy-unreal-source-fixture.test.ts \
-            --maxWorkers=1
+      # The PR #284 maze-parity tests in legacy-reset.test.ts and legacy-topology-scale-audit.test.ts used to be run here
+      # by name (-t "PR #284") and again in the whole tests/reset folder step below; the folder step runs them once.
+      # Only the process.chdir fixture, which a worker thread cannot run, still needs its own process.
+      - name: Verify the legacy Unreal source fixture contract (own process, it calls process.chdir)
+        run: >-
+          npx --no-install vitest run
+          tests/reset/legacy-unreal-source-fixture.test.ts
+          --maxWorkers=1
 
       - name: Verify Wave 4D-A Navigation Core v1 required coverage
         run: node ./scripts/verify/run-navigation-core-required-tests.mjs
@@ -148,11 +125,97 @@ jobs:
       - name: Verify Wave 0C measured-baseline required coverage
         run: node ./scripts/verify/run-measured-baseline-required-tests.mjs
 
+      # The whole tests/reset folder (the same directory `npm test` and `npm run verify` run), so a
+      # broken reset test can no longer merge green. Two named exclusions, both still covered:
+      # - legacy-unreal-source-fixture.test.ts calls process.chdir, which a worker thread cannot do;
+      #   it runs in its own process in the "legacy Unreal source fixture" step above.
+      # - legacy-reset.test.ts runs in the second command, minus the four tests that read the
+      #   local-only mazer-legacy-unreal-restore fixture (not in this repo and not on a CI runner;
+      #   they fail with "Missing local mazer-legacy-unreal-restore fixture" here and run locally
+      #   under `npm test` with MAZER_LEGACY_UNREAL_RESTORE_ROOT set).
+      # Thread pool, as in scripts/verify/run-test-verify.mjs: long synchronous generation-ladder
+      # tests outlast the fork pool's RPC heartbeat ("Timeout calling onTaskUpdate").
+      - name: Verify the whole tests/reset folder
+        timeout-minutes: 22
+        shell: bash
+        run: |
+          npx --no-install vitest run tests/reset \
+            --exclude tests/reset/legacy-unreal-source-fixture.test.ts \
+            --exclude tests/reset/legacy-reset.test.ts \
+            --pool=threads \
+            --maxWorkers=4
+          npx --no-install vitest run tests/reset/legacy-reset.test.ts \
+            --maxWorkers=1 \
+            -t '^(?!.*(resumes from the next tile selected during legacy backtracking|defers overlay rebuild travel until closing the options surface|routes pause commands through an explicit legacy pause lifecycle contract|routes menu-time overlay field commits through an explicit legacy flag contract))'
+
+      # The whole tests/render folder, so a new render test is covered without being named and a broken one
+      # can no longer merge green. No named exclusions: all 90 files pass on a clean main under the thread
+      # pool, none calls process.chdir or reads a local-only fixture. Thread pool and 4 workers as in the
+      # tests/reset step above. The Wave 4D-A, 4D-B and 4E required-coverage steps still name some of these
+      # files; the runners now only assert that those files exist and sit inside a whole-folder run, so each file runs once.
+      - name: Verify the whole tests/render folder
+        timeout-minutes: 8
+        run: >-
+          npx --no-install vitest run tests/render
+          --pool=threads
+          --maxWorkers=4
+
+      # The 15 folders that no CI step ran before 2026-11-27 (tests/ai ... tests/visual), whole, so a new test there is
+      # covered without being named. They run in THIS job on purpose: "TypeScript, contracts, and build" is a required
+      # check, so a red test here blocks the merge (a separate job would not, unless the ruleset named it too). About
+      # 30 seconds of test time. Not run here:
+      # - the files named in the steps above (each runs once);
+      # - the files in config/ci-test-exclusions.json (needs the Chromium install: run after it; or cannot run in CI), enforced by check-test-coverage.mjs.
+      - name: Verify the remaining tests folders
+        timeout-minutes: 6
+        run: >-
+          npx --no-install vitest run
+          tests/ai
+          tests/analysis
+          tests/config
+          tests/future-runtime
+          tests/maze
+          tests/mazeV2
+          tests/projections
+          tests/proof-surfaces
+          tests/scenes
+          tests/settings
+          tests/telemetry
+          tests/theme
+          tests/topology-proof
+          tests/ui
+          tests/visual
+          --exclude tests/visual/maze-lifecycle-analysis.test.mjs
+          --exclude tests/mazeV2/adapters.test.ts
+          --exclude tests/scenes/menu-runtime-diagnostics.test.ts
+          --exclude tests/scenes/menu-render-frame.test.ts
+          --exclude tests/scenes/menu-intent-runtime.test.ts
+          --exclude tests/analysis/live-auth-persistence-soak.test.mjs
+          --exclude tests/ui/dom-settings-primitives.test.ts
+          --pool=threads
+          --maxWorkers=4
+
+      # Every test file is run once, or sits in config/ci-test-exclusions.json with a one-line reason. Static check, no test runs.
+      - name: Check every test file is run once or excluded
+        run: node ./scripts/verify/check-test-coverage.mjs
+
       - name: Build production bundle and PWA assets
+        timeout-minutes: 5
         run: npm run build
 
       - name: Install Chromium for the bounded trail-corner raster check
+        timeout-minutes: 5
         run: npx playwright install --with-deps chromium
+
+      # The two tests that launch Playwright Chromium (a loopback server / real layout). They are excluded from the folder run
+      # above and run here, after the browser exists, in the same required job. check-test-coverage.mjs enforces the order.
+      - name: Verify the tests that need Playwright Chromium
+        run: >-
+          npx --no-install vitest run
+          tests/analysis/live-auth-persistence-soak.test.mjs
+          tests/ui/dom-settings-primitives.test.ts
+          --pool=threads
+          --maxWorkers=2
 
       - name: Verify Wave 4D-A trail corner raster (bounded, all four orientations)
         run: node ./scripts/analysis/verify-trail-corner-raster.mjs --skip-build
@@ -161,24 +224,28 @@ jobs:
         run: node ./scripts/analysis/verify-teleport-anchor-preview-lifecycle.mjs --skip-build
 
       - name: Verify Wave 4D-B gameplay transfer (real solver-driven cycle, pause/resume, reduced motion, layouts)
+        timeout-minutes: 8
         run: node ./scripts/analysis/verify-gameplay-teleport-transfer.mjs --skip-build
 
       - name: Verify outro deconstruct is visible on the real clock (real held key, 390x844 + 1280x720, drawn floor falls N -> 0)
+        timeout-minutes: 5
         run: node ./scripts/analysis/verify-outro-deconstruct.mjs --skip-build
 
       - name: Verify Wave 0C ui-surfaces harness failure reporting (real process, negative control)
         run: node ./scripts/analysis/verify-ui-surfaces-failure-reporting.mjs --skip-build
 
       - name: Verify Wave 0C Options/Account real click-through reachability (desktop + compact touch, intercepted portal navigation)
+        timeout-minutes: 5
         run: node ./scripts/analysis/verify-options-account-reachability.mjs --skip-build
 
-      - name: Verify the menu online counter paints in its slot and the leaderboard/profile icons are swapped (390, 360, 1280)
+      - name: Verify the online count is the Menu dropdown's last row (inert, no gap when unknown), the header counter is gone, and the row order is Guide / Sound / Mail / Profile / Leaderboard / Settings / Help (390, 360, 1280)
         run: node ./scripts/analysis/verify-menu-online-counter.mjs --skip-build
 
   ai-navigation-acceptance:
     name: AI navigation acceptance shard ${{ matrix.shard }}
     runs-on: ubuntu-latest
-    timeout-minutes: 20
+    # 20 -> 10: a shard takes 60-110 s, so 20 minutes only delayed noticing a hang (2026-12-19).
+    timeout-minutes: 10
     strategy:
       fail-fast: false
       matrix:
@@ -209,10 +276,11 @@ jobs:
   playbook-clean-environment:
     name: Playbook clean-environment validation
     runs-on: ubuntu-latest
-    timeout-minutes: 20
+    # 20 -> 10: the job takes 20-30 s (2026-12-19).
+    timeout-minutes: 10
     env:
-      PLAYBOOK_OFFICIAL_FALLBACK_SPEC: https://github.com/fawxzzy/playbook/releases/download/v0.76.0/playbook-cli-0.76.0.tgz
-      PLAYBOOK_OFFICIAL_FALLBACK_SHA256: 185eb597d90a485000bea02fc5c7e58171e97cd7ee4308dac2da8b522f963a81
+      PLAYBOOK_OFFICIAL_FALLBACK_SPEC: https://github.com/fawxzzy/playbook/releases/download/v0.82.0/playbook-cli-0.82.0.tgz
+      PLAYBOOK_OFFICIAL_FALLBACK_SHA256: 57b5afe6fa87a1ad5e132644ea61b38c53c976de33485afa5e4e86800fa060df
 
     steps:
       - name: Check out source

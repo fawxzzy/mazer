@@ -1,10 +1,10 @@
 import { readFileSync } from 'node:fs';
 import { beforeEach, describe, expect, test, vi } from 'vitest';
 import { getLegacyAuthClient } from '../../src/legacy-runtime/legacyAuth';
+import * as legacyGameModesModule from '../../src/legacy-runtime/legacyGameModes';
 import {
   LEGACY_DEFAULT_GAME_MODE_ID,
   LEGACY_GAME_MODES,
-  LEGACY_RESERVED_GAME_MODE_SLOTS,
   isLegacyGameModeId,
   resolveLegacyGameMode,
   resolveLegacyScoreMode
@@ -14,13 +14,14 @@ import {
   fetchLegacyLeaderboardSelfRank
 } from '../../src/legacy-runtime/legacyLeaderboard';
 import {
-  LEGACY_LEADERBOARD_MODE_TAB_SIZES,
   buildLegacyLeaderboardModeTabs,
   layoutLegacyLeaderboardModeTabs
 } from '../../src/legacy-runtime/legacyLeaderboardModeTabs';
 import { buildLegacyLeaderboardOverlayPlan } from '../../src/legacy-runtime/legacyLeaderboardOverlayPlan';
 import {
+  LEGACY_LEADERBOARD_MODE_CAPTIONS,
   buildLegacyLeaderboardViewModel,
+  resolveLegacyLeaderboardModeHeader,
   resolveLegacyLeaderboardRequest,
   type LegacyLeaderboardViewState
 } from '../../src/legacy-runtime/legacyLeaderboardView';
@@ -55,16 +56,17 @@ describe('game mode registry', () => {
     expect(Object.isFrozen(LEGACY_GAME_MODES)).toBe(true);
   });
 
-  test('the hazards slot is documented and reserved but not reachable', () => {
-    expect(LEGACY_RESERVED_GAME_MODE_SLOTS.map((slot) => [slot.slot, slot.status])).toEqual([['hazards', 'reserved']]);
-    for (const slot of LEGACY_RESERVED_GAME_MODE_SLOTS) {
-      expect(isLegacyGameModeId(slot.slot)).toBe(false);
-      expect(resolveLegacyGameMode(slot.slot).id).toBe('endless');
-      expect(LEGACY_GAME_MODES.some((mode) => mode.id === slot.slot)).toBe(false);
+  test('Hazards and Sprint are gone (owner 2026-12-19): no reserved slot, and a stray stored id falls back to Endless', () => {
+    expect((legacyGameModesModule as Record<string, unknown>).LEGACY_RESERVED_GAME_MODE_SLOTS).toBeUndefined();
+    for (const removed of ['hazards', 'sprint', 'Hazards', ' SPRINT ']) {
+      expect(isLegacyGameModeId(removed)).toBe(false);
+      expect(resolveLegacyGameMode(removed).id).toBe('endless');
+      expect(resolveLegacyScoreMode(removed)).toBe('endless');
+      expect(LEGACY_GAME_MODES.some((mode) => mode.id === removed)).toBe(false);
+      const tabs = buildLegacyLeaderboardModeTabs(removed);
+      expect(tabs.tabs.map((tab) => tab.id)).toEqual(['endless']);
+      expect(tabs.selectedId).toBe('endless');
     }
-    const tabs = buildLegacyLeaderboardModeTabs('hazards');
-    expect(tabs.tabs.map((tab) => tab.id)).toEqual(['endless']);
-    expect(tabs.selectedId).toBe('endless');
   });
 
   test('unknown, missing and legacy values resolve to Endless', () => {
@@ -91,23 +93,42 @@ describe('leaderboard mode tab shell', () => {
     expect(buildLegacyLeaderboardViewModel(viewState({ usernameGate: 'needs-username' })).modeTabs).toBeNull();
   });
 
-  test('the strip sits between the exit row and the column header, centred, inside the card', () => {
+  test('Zac 2026-12-08: the sheet draws the selected tab as a header block (eyebrow + meaning line), not a chip strip', () => {
+    const view = buildLegacyLeaderboardViewModel(viewState());
+    expect(view.modeHeader).toEqual({
+      accessibilityLabel: 'Endless leaderboard: highest level reached',
+      caption: 'Highest level reached',
+      eyebrow: 'ENDLESS'
+    });
+    // The header follows the selected tab of the (unchanged) tab model.
+    expect(resolveLegacyLeaderboardModeHeader(view.modeTabs)!.eyebrow).toBe(view.modeTabs!.tabs.find((tab) => tab.selected)!.label.toUpperCase());
+    expect(LEGACY_LEADERBOARD_MODE_CAPTIONS.endless).toBe('Highest level reached');
+    expect(resolveLegacyLeaderboardModeHeader(null)).toBeNull();
+    // No chip strip in the plan any more.
+    const plan = buildLegacyLeaderboardOverlayPlan(view, 390, 844);
+    expect('modeTabs' in plan).toBe(false);
+  });
+
+  test('the tab strip and meaning row sit between the title and the column header, inside the card, on whole px', () => {
     for (const [width, height] of [[320, 568], [390, 844], [1280, 720]] as const) {
       const plan = buildLegacyLeaderboardOverlayPlan(buildLegacyLeaderboardViewModel(viewState()), width, height);
-      const tab = plan.modeTabs![0]!;
-      expect(plan.modeTabs).toHaveLength(1);
-      expect(tab.top).toBeGreaterThanOrEqual(plan.exit.top + plan.exit.height);
-      expect(tab.top + tab.height).toBeLessThanOrEqual(plan.columnHeader!.rect.top);
-      expect(tab.left).toBeGreaterThanOrEqual(plan.card.left);
-      expect(tab.left + tab.width).toBeLessThanOrEqual(plan.card.left + plan.card.width);
-      expect(Math.abs((tab.left + (tab.width / 2)) - (plan.card.left + (plan.card.width / 2)))).toBeLessThanOrEqual(1);
-      expect(tab.height).toBe(LEGACY_LEADERBOARD_MODE_TAB_SIZES.height);
+      const header = plan.modeHeader!;
+      expect(header.rect.top).toBeGreaterThanOrEqual(plan.title.centerY);
+      expect(header.rect.top + header.rect.height).toBeLessThanOrEqual(plan.columnHeader!.rect.top);
+      // Layout C: the tab is left aligned inside the card, the meaning line is on its own row under the strip.
+      expect(header.eyebrow.centerX).toBeGreaterThanOrEqual(plan.card.left);
+      expect(header.caption.left).toBeGreaterThanOrEqual(plan.card.left);
+      expect(header.caption.centerY).toBeGreaterThan(header.eyebrow.centerY);
+      for (const value of [header.eyebrow.centerX, header.eyebrow.centerY, header.caption.centerY]) {
+        expect(Number.isInteger(value), `${width}x${height}`).toBe(true);
+      }
     }
   });
 
-  test('no tab strip is planned for the signed-out body', () => {
+  test('no header block is planned for the signed-out body', () => {
     const plan = buildLegacyLeaderboardOverlayPlan(buildLegacyLeaderboardViewModel(viewState({ signedIn: false })), 390, 844);
-    expect(plan.modeTabs).toBeNull();
+    expect(plan.modeHeader).toBeNull();
+    expect(plan.online).toBeNull();
   });
 
   test('layout puts several tabs side by side without overlap (ready for a second mode)', () => {

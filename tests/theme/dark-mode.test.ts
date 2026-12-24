@@ -17,9 +17,11 @@ import {
 } from '../../src/theme/darkThemeCanvasBridge';
 import { DARK_THEME_TOKENS, getActiveMazerThemeId, setActiveMazerThemeId, themeIconColor } from '../../src/theme/themes';
 
+const USER = '00000000-0000-4000-8000-00000000000a';
+
 const memoryStorage = (initial?: string) => {
   const map = new Map<string, string>();
-  if (initial !== undefined) map.set(DARK_MODE_STORAGE_KEY, initial);
+  if (initial !== undefined) map.set(`${DARK_MODE_STORAGE_KEY}:user:${USER}`, initial);
   return {
     getItem: (key: string) => map.get(key) ?? null,
     setItem: (key: string, value: string) => { map.set(key, value); }
@@ -28,33 +30,36 @@ const memoryStorage = (initial?: string) => {
 
 describe('MAZER-UI-102 dark mode preference', () => {
   test('defaults to off: absent, unknown or unreadable storage never turns it on', () => {
-    expect(readDarkModePreference(undefined)).toBe(false);
-    expect(readDarkModePreference(memoryStorage())).toBe(false);
-    expect(readDarkModePreference(memoryStorage('off'))).toBe(false);
-    expect(readDarkModePreference(memoryStorage('true'))).toBe(false);
-    expect(readDarkModePreference({ getItem: () => { throw new Error('blocked'); } })).toBe(false);
+    expect(readDarkModePreference(undefined, USER)).toBe(false);
+    expect(readDarkModePreference(memoryStorage(), USER)).toBe(false);
+    expect(readDarkModePreference(memoryStorage('off'), USER)).toBe(false);
+    expect(readDarkModePreference(memoryStorage('true'), USER)).toBe(false);
+    expect(readDarkModePreference(memoryStorage('on'), USER)).toBe(true);
+    expect(readDarkModePreference(memoryStorage('on'), null)).toBe(false);
+    expect(readDarkModePreference({ getItem: () => { throw new Error('blocked'); } }, USER)).toBe(false);
   });
 
   test('round-trips through storage and reports a failed write', () => {
     const storage = memoryStorage();
-    expect(writeDarkModePreference(storage, true)).toBe(true);
-    expect(readDarkModePreference(storage)).toBe(true);
-    expect(writeDarkModePreference(storage, false)).toBe(true);
-    expect(readDarkModePreference(storage)).toBe(false);
-    expect(writeDarkModePreference(undefined, true)).toBe(false);
-    expect(writeDarkModePreference({ setItem: () => { throw new Error('full'); } }, true)).toBe(false);
+    expect(writeDarkModePreference(storage, USER, true)).toBe(true);
+    expect(readDarkModePreference(storage, USER)).toBe(true);
+    expect(writeDarkModePreference(storage, USER, false)).toBe(true);
+    expect(readDarkModePreference(storage, USER)).toBe(false);
+    expect(writeDarkModePreference(undefined, USER, true)).toBe(false);
+    expect(writeDarkModePreference(storage, null, true)).toBe(false);
+    expect(writeDarkModePreference({ setItem: () => { throw new Error('full'); } }, USER, true)).toBe(false);
   });
 
   test('the Settings sheet carries exactly one new row: a Dark mode toggle that is not a synced game toggle', () => {
     const row = LEGACY_SETTINGS_GROUP_ROWS.find((entry) => entry.id === 'dark-mode');
     expect(row?.kind).toBe('toggle');
-    expect(row?.label).toBe('Dark mode');
+    expect(row?.label).toBe('Purple theme');
     expect(row?.description).toBe(DARK_MODE_SETTING_DESCRIPTION);
     expect(row?.settingKey).toBe('darkMode');
   });
 
   test('the in-app Guide mentions Dark mode inside the 90 character cap', () => {
-    const menuRow = LEGACY_GUIDE_ROWS.find((entry) => entry.text.includes('Dark mode'));
+    const menuRow = LEGACY_GUIDE_ROWS.find((entry) => entry.text.includes('Purple theme'));
     expect(menuRow).toBeDefined();
     expect(menuRow!.text.length).toBeLessThanOrEqual(90);
   });
@@ -145,8 +150,8 @@ describe('MAZER-UI-102 default look stays the identity path', () => {
     expect(getActiveMazerThemeId()).toBe('default');
   });
 
-  test('the theme is installed only when the stored preference is on', () => {
+  test("the theme is installed only when the stored session account's preference is on", () => {
     const source = readFileSync(resolve(__dirname, '../../src/theme/themeBoot.ts'), 'utf8');
-    expect(source).toMatch(/if \(readDarkModePreference\(/);
+    expect(source).toMatch(/if \(bootAccountPreferences\(/);
   });
 });

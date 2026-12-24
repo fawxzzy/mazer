@@ -2,7 +2,9 @@ import { describe, expect, test } from 'vitest';
 import { measureFelt } from '../../src/legacy-runtime/legacyMazeFeltDifficulty';
 import { fillFloorIslands, fillUnreachableCells, findFloorIslands } from '../../src/legacy-runtime/legacyMazeIslands';
 import { collectDeadEndBranches, MIN_DEAD_END_BRANCH_CELLS } from '../../src/legacy-runtime/legacyMazeStubs';
-import { LADDER_BOARDS, LADDER_CALIBRATION_SCALE, generateLadderMaze, hashLadderMaze, seedForIndex } from '../../scripts/analysis/lib/progressionLadderSampling';
+import { createLegacyRuntimeMazeForMode } from '../../src/legacy-runtime/legacyGenerationLifecycle';
+import { resolveLegacyMazeGenerationProfileForProgression } from '../../src/legacy-runtime/legacyProgression';
+import { LADDER_BOARDS, LADDER_CALIBRATION_SCALE, generateLadderMaze, hashLadderMaze, seedForIndex, trackForLevel } from '../../scripts/analysis/lib/progressionLadderSampling';
 
 const gridFrom = (rows: readonly string[]): boolean[][] => rows.map((row) => [...row].map((char) => char !== '#'));
 const boardNamed = (name: string) => LADDER_BOARDS.find((candidate) => candidate.name === name)!;
@@ -98,8 +100,22 @@ describe('no generated ladder maze carries unreachable floor (MAZER-GEN-005)', (
     // base mazes, so level 278 no longer drops a connector: phone level 286 (same seed rule) drops 18 and is
     // the pinned case now (a sweep of levels 240..300 found 272, 286, 296 on phone). MAZER-GEN-030 moved the loop
     // plan (second routes from level 12 up), so the connectors dropped differ again: a sweep of levels 200..300 on
-    // phone now finds 285 (6 cells dropped) and 295 (11), and 295 is pinned.
-    const maze = generateLadderMaze(295, boardNamed('phone'), 20261106 + 295, 'play', LADDER_CALIBRATION_SCALE);
+    // phone now finds 285 (6 cells dropped) and 295 (11), and 295 was pinned. The wrap ladder (2026-12-09) gives
+    // those levels 3 wraps and a felt ceiling 60 steps higher per wrap, so phone levels 100..300 drop no connector at
+    // all now; a sweep of phone 301..360 finds 330 (3 dropped), desktop 200..300 finds 291 (11) and 300 (10). Phone
+    // 330 was pinned. The MAZER-GEN-032 review step-down (a lone wrap on levels without Switches) changed phone 330,
+    // and phone 300..360 drops none now; desktop 200..300 still finds 291 (11 dropped), which is pinned.
+    // MAZER-GEN-037: that board ends gateless in the plain generator, so the Switch guarantee now replaces it (a sweep of
+    // levels 100..360 at this scale finds no dropped connector on either board). The plain generator (phase 1, the
+    // guarantee skipped) still lands it with its dropped cells, so phase 1 is pinned: the tuner path is unchanged.
+    const maze = createLegacyRuntimeMazeForMode(
+      'play',
+      LADDER_CALIBRATION_SCALE,
+      20261106 + 291,
+      resolveLegacyMazeGenerationProfileForProgression(trackForLevel(291)),
+      { skipSwitchGuarantee: true },
+      boardNamed('desktop').aspectRatio
+    );
     expect(maze.islandStats?.dropped ?? 0).toBeGreaterThan(0);
     expect(findFloorIslands(maze).islands).toEqual([]);
   });
@@ -115,7 +131,7 @@ describe('no generated ladder maze carries unreachable floor (MAZER-GEN-005)', (
       expect(report.reachableCells, label).toBe(report.floorCells);
       // The last-resort sweep at the end of the tune is never what saved the maze.
       expect(maze.islandStats?.forced ?? 0, label).toBe(0);
-      // The one-tile stub rule still holds on the cleaned maze.
+      // The one-tile stub rule still holds on the cleaned maze, Switch-guarantee fallback boards included (GEN-037 stub post-pass).
       for (const branch of collectDeadEndBranches(maze)) { expect(branch.length, label).toBeGreaterThanOrEqual(MIN_DEAD_END_BRANCH_CELLS); }
     };
     for (const board of LADDER_BOARDS) {

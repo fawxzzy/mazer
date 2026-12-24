@@ -6,6 +6,7 @@ import {
   type LegacyEndlessLifecycleState,
   type LegacyEndlessLifecycleTransition
 } from './legacyPlayLifecycle';
+import { readLegacyStorageItem } from './legacyStorageRead';
 
 // Pure, versioned Endless checkpoint store (board card
 // mazer-endless-progression-mode-contract). It composes the merged pure
@@ -546,8 +547,13 @@ export interface LegacyEndlessCheckpointLoadResult {
   readonly reason?: string;
   readonly record: LegacyEndlessCheckpointRecord;
   readonly status: LegacyEndlessCheckpointLoadStatus;
-  /** True when the stored payload came from a newer schema and must not be overwritten. */
+  /** True when the stored payload came from a newer schema and must not be overwritten: events are rejected. */
   readonly writeBlocked: boolean;
+  /**
+   * True when the stored payload is unknown or newer (the read threw, or the schema is newer): the store never
+   * writes over it. Unlike `writeBlocked`, a failed read still lets events apply in memory (persisted false).
+   */
+  readonly persistBlocked: boolean;
 }
 
 export interface LegacyEndlessCheckpointLoadOptions {
@@ -567,23 +573,23 @@ export const loadLegacyEndlessCheckpoint = (
     runId: options.fallbackRunId
   });
 
-  let raw: string | null;
-  try {
-    raw = storage.getItem(key);
-  } catch {
-    return { quarantined: false, reason: 'read-failed', record: fresh(), status: 'storage-unavailable', writeBlocked: false };
+  const read = readLegacyStorageItem(storage, key);
+  if (!read.ok) {
+    // The stored record is unknown, not empty: keep playing in memory but never write over it.
+    return { persistBlocked: true, quarantined: false, reason: 'read-failed', record: fresh(), status: 'storage-unavailable', writeBlocked: false };
   }
+  const raw = read.raw;
 
   const parsed = parseLegacyEndlessCheckpointRecord(raw);
   switch (parsed.status) {
     case 'ok':
-      return { quarantined: false, record: parsed.record, status: 'loaded', writeBlocked: false };
+      return { persistBlocked: false, quarantined: false, record: parsed.record, status: 'loaded', writeBlocked: false };
     case 'migrated':
-      return { quarantined: false, record: parsed.record, status: 'migrated', writeBlocked: false };
+      return { persistBlocked: false, quarantined: false, record: parsed.record, status: 'migrated', writeBlocked: false };
     case 'empty':
-      return { quarantined: false, record: fresh(), status: 'empty', writeBlocked: false };
+      return { persistBlocked: false, quarantined: false, record: fresh(), status: 'empty', writeBlocked: false };
     case 'unsupported-version':
-      return { quarantined: false, reason: parsed.reason, record: fresh(), status: 'unsupported-version', writeBlocked: true };
+      return { persistBlocked: true, quarantined: false, reason: parsed.reason, record: fresh(), status: 'unsupported-version', writeBlocked: true };
     case 'corrupt': {
       // Preserve the unreadable payload (single slot, bounded) before it can be overwritten.
       let quarantined = false;
@@ -595,7 +601,7 @@ export const loadLegacyEndlessCheckpoint = (
           quarantined = false;
         }
       }
-      return { quarantined, reason: parsed.reason, record: fresh(), status: 'recovered-corrupt', writeBlocked: false };
+      return { persistBlocked: false, quarantined, reason: parsed.reason, record: fresh(), status: 'recovered-corrupt', writeBlocked: false };
     }
     default:
       return parsed satisfies never;
@@ -632,7 +638,8 @@ export interface LegacyEndlessCheckpointStore {
  * Thin stateful wrapper over the pure functions. Loads once, applies events
  * in memory, and persists the whole record after every applied event (so a
  * failed write is repaired by the next successful one). Duplicates and
- * rejections never write.
+ * rejections never write. A load whose read threw (`persistBlocked`) keeps events in memory and never writes over
+ * the stored record, which is unknown rather than empty.
  */
 export const createLegacyEndlessCheckpointStore = (
   storage: LegacyEndlessCheckpointStorage,
@@ -652,6 +659,10 @@ export const createLegacyEndlessCheckpointStore = (
         return { ...result, persisted: false };
       }
       record = result.record;
+      if (loadResult.persistBlocked) {
+        // The load could not read the stored record: the event applies in memory only, the stored one stays as it was.
+        return { ...result, persisted: false };
+      }
       return { ...result, persisted: persistLegacyEndlessCheckpoint(storage, record, key) };
     },
     getLoadResult: () => loadResult,

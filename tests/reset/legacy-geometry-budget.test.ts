@@ -1,5 +1,6 @@
 import { readFileSync } from 'node:fs';
 import { describe, expect, test } from 'vitest';
+import { expectSwitchGuaranteeFallback } from '../fixtures/switchGuaranteeFallback';
 import { createLegacyRuntimeMazeForMode } from '../../src/legacy-runtime/legacyGenerationLifecycle';
 import {
   GEOMETRY_BUDGET_BASE_CANDIDATES,
@@ -378,6 +379,8 @@ describe('continuous difficulty function D(level)', () => {
           const maze = createLegacyRuntimeMazeForMode('play', 35, seed, profile, {}, aspectRatio);
           const felt = measurePricedFeltSteps(maze);
           const target = resolveGeometryBudgetTarget(level)!;
+          // GEN-037: a bounded Switch-guarantee fallback may land off its window and without the fringe.
+          if (expectSwitchGuaranteeFallback(maze, level, `aspect ${boardIndex}`)) { continue; }
           expect(felt).toBeGreaterThanOrEqual(target);
           expect(felt).toBeLessThanOrEqual(target + GEOMETRY_BUDGET_WINDOW);
           expect((maze as { fringeStats?: { cells: number } }).fringeStats?.cells ?? 0).toBe(resolveGeometryBudgetFringeCells(level));

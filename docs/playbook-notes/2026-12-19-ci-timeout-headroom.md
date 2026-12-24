@@ -1,0 +1,5 @@
+- WHAT changed: `.github/workflows/verify.yml`: the required job "TypeScript, contracts, and build" timeout 20 -> 35 minutes; step-level `timeout-minutes` on the ten long steps (tests/reset 22, menu scene 10, render 8, gameplay transfer 8, and six smaller ones); the AI navigation shards and the Playbook clean-environment job 20 -> 10. New tests in `tests/architecture/test-coverage-check.test.mjs` pin the budget.
+- WHY it changed: the required job is one serial chain that normally takes 13.5-19 minutes. At a 20 minute cap, 7 of ~100 runs on 2026-12-17..19 were cancelled at exactly the cap (1214-1216 s) with every earlier step green; the tests/reset folder step alone takes 410-580 s. It was a thin budget, not a hung step.
+- Rule: a CI job cap is at least 1.5x the slowest normal run; each long step carries its own cap below the job cap so a hang fails fast; a job that normally takes 20-110 s does not get 20 minutes.
+- Evidence: run list and per-step durations of runs 50426097625 (cancelled at the cap) and 50528278882 / 50475468971 (green); the three new tests fail with the old 20 minute cap (checked by reverting it).
+- Status: shipped in this PR.

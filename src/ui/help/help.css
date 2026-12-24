@@ -1,0 +1,469 @@
+/*
+ * Help sheet (MAZER-ONB-001 family; redesign picks 1B-4B, 2026-12-07: topic tiles, message-first form with chips,
+ * receipt, the line naming what is sent). Shared tokens and the kit primitives only (src/ui/dom/primitives.css). Since
+ * design batch A part 2 (Zac 2026-12-19) the card matches the shared leaderboard / Settings / Guide sheet: a hairline mint
+ * card with the centred sheet title, no neon glow and no kicker line (--mazer-neon-accent is now the brand mint, and the
+ * tiles and answers keep hairline edges only). The scrim is the rating popup's (.mazer-feedback-scrim, feedbackPopup.css)
+ * so key isolation and the z-index are shared. Every font size is on the type scale (docs/ui/MAZER-TYPE-SCALE.md).
+ */
+
+.mazer-help,
+.mazer-help * {
+  box-sizing: border-box;
+}
+
+.mazer-help:focus {
+  outline: none;
+}
+
+.mazer-help[hidden],
+.mazer-help [hidden] {
+  display: none !important;
+}
+
+.mazer-help {
+  --mazer-neon-accent: var(--mazer-token-color-brand-mint);
+  /* The kit field label sits in a notch cut from the panel fill. */
+  --mazer-control-notch-background: var(--mazer-token-color-bg-canvas);
+  background: var(--mazer-token-color-bg-canvas);
+  border: var(--mazer-token-stroke-hairline, 1px) solid color-mix(in srgb, var(--mazer-neon-accent) 32%, transparent);
+  border-radius: var(--mazer-token-radius-sheet, 16px);
+  color: var(--mazer-token-color-text-primary);
+  display: grid;
+  font-family: var(--mazer-token-font-ui, "Space Grotesk", ui-sans-serif, system-ui, sans-serif);
+  gap: var(--mazer-token-spacing-16, 16px);
+  /* A short screen (a phone on its side) scrolls the sheet instead of clipping it. */
+  max-height: 100%;
+  max-width: 380px;
+  overflow-y: auto;
+  padding: var(--mazer-token-spacing-20, 20px);
+  width: 100%;
+}
+
+.mazer-help > *,
+.mazer-help__answers > *,
+.mazer-help__form > *,
+.mazer-help__fields > * {
+  min-width: 0;
+}
+
+.mazer-help__head {
+  display: grid;
+  justify-items: center;
+}
+
+.mazer-help__foot {
+  display: flex;
+  justify-content: center;
+}
+
+.mazer-help__heading {
+  display: grid;
+  gap: var(--mazer-token-spacing-4, 4px);
+  min-width: 0;
+}
+
+/*
+ * The title look is the shared .mazer-sheet-title (primitives.css): centred, brand mint, like Settings and the Guide. The
+ * title copy stays short enough for one line at 320 px wide (tests/ui/help-layout-source.test.ts).
+ */
+.mazer-help__heading .mazer-help__title {
+  margin: 0;
+  min-width: 0;
+  text-align: center;
+}
+
+.mazer-help__close {
+  flex: none;
+}
+
+/*
+ * Shared sheet shell (main menu, design batch A part 2): the card hangs from the header row like Settings and the Guide
+ * (legacySheetShell.ts hands the frame in as --mazer-sheet-* variables, css px of the game's layout) and the back arrow
+ * sits where the header Menu button was. The scrim stays a full-screen dim; only the card and the arrow are placed.
+ */
+.mazer-help-scrim--shell {
+  /* Opaque, like the canvas sheets: the wordmark and the Mail envelope must not show beside the back arrow. */
+  background: var(--mazer-token-color-overlay-scrim);
+  align-items: flex-start;
+  justify-content: flex-start;
+  padding: 0;
+}
+
+.mazer-help-scrim--shell .mazer-help {
+  left: var(--mazer-sheet-left, 16px);
+  max-height: var(--mazer-sheet-max-height, 100%);
+  max-width: none;
+  position: absolute;
+  top: var(--mazer-sheet-top, 72px);
+  width: var(--mazer-sheet-width, calc(100% - 32px));
+}
+
+.mazer-help__sheet-back {
+  -webkit-tap-highlight-color: transparent;
+  appearance: none;
+  background: transparent;
+  border: 0;
+  cursor: pointer;
+  display: block;
+  height: var(--mazer-sheet-exit-size, 44px);
+  left: var(--mazer-sheet-exit-left, 0);
+  margin: 0;
+  padding: 0;
+  position: fixed;
+  top: var(--mazer-sheet-exit-top, 0);
+  width: var(--mazer-sheet-exit-size, 44px);
+  z-index: 1;
+}
+
+.mazer-help__sheet-back:focus-visible {
+  outline: 2px solid var(--mazer-token-color-text-primary);
+  outline-offset: 2px;
+}
+
+.mazer-help__sheet-back-art,
+.mazer-help__back-art {
+  display: block;
+  overflow: visible;
+}
+
+.mazer-help__answers,
+.mazer-help__form,
+.mazer-help__fields {
+  display: grid;
+  gap: var(--mazer-token-spacing-16, 16px);
+}
+
+.mazer-help__form {
+  gap: var(--mazer-token-spacing-12, 12px);
+}
+
+.mazer-help__fields {
+  gap: var(--mazer-token-spacing-12, 12px);
+}
+
+/* Small uppercase section lede ("What do you need?", "Quick fixes"), the kicker's look. */
+.mazer-help__lede {
+  color: color-mix(in srgb, var(--mazer-neon-accent) 70%, var(--mazer-token-color-text-muted));
+  font: 600 0.75rem/1.1 "Oxanium", var(--mazer-token-font-ui);
+  letter-spacing: 0.18em;
+  margin: 0;
+  text-transform: uppercase;
+}
+
+.mazer-help__topics,
+.mazer-help__quick-fixes {
+  display: grid;
+  gap: var(--mazer-token-spacing-8, 8px);
+}
+
+/* 1B: four topic tiles, two by two. Each is a hairline card button (well over the 44px tap minimum). */
+.mazer-help__topic-grid {
+  display: grid;
+  gap: var(--mazer-token-spacing-8, 8px);
+  grid-template-columns: 1fr 1fr;
+}
+
+.mazer-help__topic {
+  align-content: center;
+  appearance: none;
+  background: var(--mazer-token-color-bg-canvas);
+  border: 0;
+  border-radius: 12px;
+  box-shadow: 0 0 0 1px color-mix(in srgb, var(--mazer-neon-accent) 45%, transparent);
+  color: var(--mazer-token-color-text-primary);
+  cursor: pointer;
+  display: grid;
+  font-family: inherit;
+  gap: var(--mazer-token-spacing-4, 4px);
+  min-height: 72px;
+  padding: var(--mazer-token-spacing-12, 12px);
+  text-align: left;
+  -webkit-tap-highlight-color: transparent;
+}
+
+.mazer-help__topic:active {
+  transform: scale(0.98);
+}
+
+.mazer-help__topic:focus-visible,
+.mazer-help__chip:focus-visible {
+  outline: var(--mazer-token-stroke-focus, 3px) solid var(--mazer-token-color-semantic-info);
+  outline-offset: 2px;
+}
+
+.mazer-help__topic-title {
+  font: 700 1rem/1.1 "Oxanium", var(--mazer-token-font-ui);
+  letter-spacing: 0.04em;
+}
+
+.mazer-help__topic-sub {
+  color: var(--mazer-token-color-text-muted);
+  font: 400 0.75rem/1.25 var(--mazer-token-font-ui);
+}
+
+/*
+ * 2B: topic chips on top of the form (optional; tap the chosen one again to clear it). A chip grows to share the row but
+ * never shrinks below its own word: equal fixed shares (flex 1 1 0, min-width 0) cut "Question" off at 360 px wide and
+ * below. When the four no longer fit on one row (320 px, or large text) the row wraps and the last chip fills its row.
+ */
+.mazer-help__chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--mazer-token-spacing-8, 8px);
+}
+
+.mazer-help__chip {
+  appearance: none;
+  background: var(--mazer-token-color-bg-canvas);
+  border: 0;
+  border-radius: 999px;
+  box-shadow: 0 0 0 1px color-mix(in srgb, var(--mazer-neon-accent) 55%, transparent);
+  color: var(--mazer-token-color-text-muted);
+  cursor: pointer;
+  flex: 1 1 auto;
+  font: 600 0.875rem/1 var(--mazer-token-font-ui);
+  min-height: var(--mazer-token-touch-target-min, 44px);
+  padding: 0 var(--mazer-token-spacing-8, 8px);
+  white-space: nowrap;
+  -webkit-tap-highlight-color: transparent;
+}
+
+.mazer-help__chip[aria-pressed="true"] {
+  background: color-mix(in srgb, var(--mazer-neon-accent) 22%, var(--mazer-token-color-bg-canvas));
+  box-shadow: 0 0 0 1.5px var(--mazer-neon-accent);
+  color: var(--mazer-token-color-text-primary);
+}
+
+.mazer-help__chip:disabled {
+  cursor: default;
+  opacity: 0.6;
+}
+
+.mazer-help__replying {
+  color: var(--mazer-token-color-text-muted);
+  font: 400 0.875rem/1.36 var(--mazer-token-font-ui);
+  margin: 0;
+}
+
+/* 3B: the receipt, a card with the success rim (the same accent as the kit's success banner). */
+.mazer-help__receipt {
+  --mazer-help-receipt-accent: var(--mazer-token-color-semantic-energy);
+  background: var(--mazer-token-color-bg-canvas);
+  border-radius: 12px;
+  box-shadow:
+    0 0 0 1.5px var(--mazer-help-receipt-accent),
+    0 0 14px color-mix(in srgb, var(--mazer-help-receipt-accent) 26%, transparent),
+    inset 0 0 14px color-mix(in srgb, var(--mazer-help-receipt-accent) 10%, transparent);
+  display: grid;
+  gap: var(--mazer-token-spacing-12, 12px);
+  /* One column that can shrink: an auto track grew to the reference row's width and pushed Copy out of the card at 360 px and below. */
+  grid-template-columns: minmax(0, 1fr);
+  padding: var(--mazer-token-spacing-16, 16px);
+}
+
+.mazer-help__receipt-head {
+  align-items: center;
+  display: flex;
+  gap: var(--mazer-token-spacing-8, 8px);
+}
+
+/* A tick drawn with two borders (no glyph font). */
+.mazer-help__receipt-tick {
+  border-bottom: 3px solid var(--mazer-help-receipt-accent);
+  border-right: 3px solid var(--mazer-help-receipt-accent);
+  flex: none;
+  height: 16px;
+  margin: 0 6px 4px 4px;
+  transform: rotate(45deg);
+  width: 8px;
+}
+
+.mazer-help__receipt-title {
+  font: 700 1rem/1.1 "Oxanium", var(--mazer-token-font-ui);
+  letter-spacing: 0.04em;
+}
+
+.mazer-help__receipt-ref {
+  align-items: center;
+  display: flex;
+  /* Label, code and Copy are about 290 px wide; the card holds 216 px at 320 px wide, so Copy drops to its own line there. */
+  flex-wrap: wrap;
+  gap: var(--mazer-token-spacing-8, 8px);
+}
+
+.mazer-help__receipt-ref-label {
+  color: var(--mazer-token-color-text-muted);
+  font: 500 0.75rem/1 var(--mazer-token-font-ui);
+  text-transform: uppercase;
+}
+
+.mazer-help__receipt-ref-code {
+  /* 1.25rem = the type scale's heading step (tests/render/type-scale-ratchet.test.ts allows no off-scale size here). */
+  font: 700 1.25rem/1 "Oxanium", var(--mazer-token-font-ui);
+  letter-spacing: 0.06em;
+  margin-right: auto;
+  user-select: all;
+  -webkit-user-select: all;
+  white-space: nowrap;
+}
+
+.mazer-help__receipt-copy.mazer-button {
+  border-radius: 999px;
+  flex: none;
+  min-height: var(--mazer-token-touch-target-min, 44px);
+  min-width: 72px;
+}
+
+.mazer-help__receipt-line {
+  color: var(--mazer-token-color-text-muted);
+  font: 400 0.875rem/1.36 var(--mazer-token-font-ui);
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+
+/* With the receipt showing, a "sent" banner would say the same thing twice. */
+.mazer-help--receipt .mazer-help__notice-slot {
+  display: none;
+}
+
+.mazer-help__faq-list {
+  display: grid;
+  gap: var(--mazer-token-spacing-8, 8px);
+}
+
+/* Each answer is a small hairline card: the question is the Oxanium heading, the answer the body line. */
+.mazer-help__faq {
+  background: var(--mazer-token-color-bg-canvas);
+  border-radius: 12px;
+  box-shadow: 0 0 0 1px color-mix(in srgb, var(--mazer-neon-accent) 32%, transparent);
+  padding: 0 var(--mazer-token-spacing-12, 12px);
+}
+
+.mazer-help__faq[open] {
+  box-shadow: 0 0 0 1.5px color-mix(in srgb, var(--mazer-neon-accent) 70%, transparent);
+}
+
+.mazer-help__question {
+  align-items: center;
+  color: var(--mazer-token-color-text-primary);
+  cursor: pointer;
+  display: flex;
+  font: 700 1rem/1.1 "Oxanium", var(--mazer-token-font-ui);
+  gap: var(--mazer-token-spacing-8, 8px);
+  justify-content: space-between;
+  letter-spacing: 0.04em;
+  list-style: none;
+  min-height: var(--mazer-token-touch-target-min, 44px);
+  padding: var(--mazer-token-spacing-8, 8px) 0;
+}
+
+.mazer-help__question::-webkit-details-marker {
+  display: none;
+}
+
+/* A small chevron in the accent colour (no glyph font: two borders). */
+.mazer-help__question::after {
+  border-bottom: 2px solid var(--mazer-neon-accent);
+  border-right: 2px solid var(--mazer-neon-accent);
+  content: "";
+  flex: none;
+  height: 8px;
+  margin-right: 4px;
+  transform: rotate(45deg) translateY(-2px);
+  transition: transform 160ms ease;
+  width: 8px;
+}
+
+.mazer-help__faq[open] > .mazer-help__question::after {
+  transform: rotate(225deg) translateY(-2px);
+}
+
+/* MAZER-FB-003: focus moves to the receipt after a send. A tap shows no ring (plain :focus); a keyboard send gets the
+   kit focus ring in the receipt's own accent. */
+.mazer-help__receipt:focus {
+  outline: none;
+}
+
+.mazer-help__receipt:focus-visible {
+  outline: var(--mazer-token-stroke-focus, 3px) solid var(--mazer-help-receipt-accent);
+  outline-offset: 2px;
+}
+
+.mazer-help__question:focus-visible {
+  outline: var(--mazer-token-stroke-focus, 3px) solid var(--mazer-token-color-semantic-info);
+  outline-offset: 2px;
+}
+
+.mazer-help__answer,
+.mazer-help__all-tips-lede,
+.mazer-help__contact {
+  color: var(--mazer-token-color-text-muted);
+  font: 400 0.875rem/1.36 var(--mazer-token-font-ui);
+  margin: 0;
+}
+
+.mazer-help__answer {
+  padding: 0 0 var(--mazer-token-spacing-12, 12px);
+}
+
+.mazer-help__all-tips {
+  display: grid;
+  gap: var(--mazer-token-spacing-8, 8px);
+}
+
+/* The kit field labels and hints on the type scale inside Help (the kit's own sizes predate the scale). */
+.mazer-help .mazer-field__label {
+  font: 500 0.75rem/1 var(--mazer-token-font-ui);
+}
+
+.mazer-help .mazer-field__description {
+  font: 400 0.75rem/1.35 var(--mazer-token-font-ui);
+}
+
+.mazer-help__textarea {
+  min-height: 112px;
+  resize: vertical;
+}
+
+.mazer-help__counter {
+  color: var(--mazer-token-color-text-muted);
+  font: 400 0.75rem/1 var(--mazer-token-font-ui);
+  justify-self: end;
+  margin-top: calc(-1 * var(--mazer-token-spacing-8, 8px));
+}
+
+.mazer-help__notice-slot {
+  display: grid;
+}
+
+.mazer-help__notice-slot:empty {
+  display: none;
+}
+
+.mazer-help__contact-link {
+  color: var(--mazer-neon-accent);
+  font-weight: 600;
+  overflow-wrap: anywhere;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+
+.mazer-help__contact-link:focus-visible {
+  outline: var(--mazer-token-stroke-focus, 3px) solid var(--mazer-token-color-semantic-info);
+  outline-offset: 2px;
+}
+
+.mazer-help__actions {
+  display: grid;
+  gap: var(--mazer-token-spacing-8, 8px);
+}
+
+/* Reduced motion: the one effective value on the root (device + Settings > Reduce Motion; src/render/reducedMotionDom.ts). */
+:root[data-mazer-motion='reduced'] .mazer-help__question::after {
+  transition: none;
+}
+
+:root[data-mazer-motion='reduced'] .mazer-help__topic:active {
+  transform: none;
+}

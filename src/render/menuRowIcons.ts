@@ -16,9 +16,12 @@ import {
  *   Profile      profile   (baked HUD texture; main menu only)
  *   Leaderboard  leaderboard (baked HUD texture; main menu only)
  *   Guide        guide     (Graphics)
+ *   Help         lifebuoy  (Graphics; both screens, only while the Help flag is on)
  *   Sound        soundOn / soundOff by the current setting (Graphics; Sound off has no spark, per the set)
+ *   Share last level  share (Graphics; in-game only, first row, dim until a level was cleared this session)
  *   Reset level  reset     (Graphics; in-game only)
  *   Main menu    home      (Graphics; in-game only)
+ *   Update ready (gold refresh glyph from updateReadyArt.ts; main menu notice row, only while an update waits)
  *
  * A highlighted (lit) row uses the set's pressed colours, the same as the baked textures' pressed variant.
  * MenuScene only asks this module; for the three 'hud' glyphs it maps the name to BootScene's baked texture and its
@@ -33,12 +36,19 @@ export type MenuRowIconSource =
 
 export const MENU_ROW_ICON_SOURCES: Readonly<Record<LegacyMenuRowId, MenuRowIconSource>> = Object.freeze({
   guide: { iconId: 'guide', kind: 'vector' },
+  help: { iconId: 'lifebuoy', kind: 'vector' },
   leaderboard: { hudIcon: 'leaderboard', kind: 'hud' },
+  // The Mail row paints its own envelope (menuDropdownButtons.ts, from mailArt.ts); this entry only satisfies the Record.
+  mail: { iconId: 'guide', kind: 'vector' },
   'main-menu': { iconId: 'home', kind: 'vector' },
   profile: { hudIcon: 'profile', kind: 'hud' },
   'reset-level': { iconId: 'reset', kind: 'vector' },
   settings: { hudIcon: 'settings', kind: 'hud' },
-  sound: { iconId: 'soundOn', kind: 'vector', offIconId: 'soundOff' }
+  share: { iconId: 'share', kind: 'vector' },
+  sound: { iconId: 'soundOn', kind: 'vector', offIconId: 'soundOff' },
+  // The "Update ready" notice row paints its own gold refresh glyph (menuDropdownButtons.ts, a `notice` row, from
+  // updateReadyArt.ts); this entry only satisfies the Record and is never drawn.
+  update: { iconId: 'reset', kind: 'vector' }
 });
 
 export interface MenuRowIconState {

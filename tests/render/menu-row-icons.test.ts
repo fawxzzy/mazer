@@ -1,6 +1,15 @@
 import { describe, expect, test, vi } from 'vitest';
 
-import { LEGACY_MAIN_MENU_ROW_IDS, LEGACY_PLAY_MENU_ROW_IDS, LEGACY_SHARED_MENU_ROW_IDS } from '../../src/legacy-runtime/legacyMenuRows';
+import {
+  LEGACY_HELP_MENU_ROW_ID,
+  LEGACY_MAIN_MENU_ROW_IDS,
+  LEGACY_MENU_QUICK_IDS,
+  LEGACY_PLAY_MENU_ROW_IDS,
+  LEGACY_SHARED_MENU_ROW_IDS,
+  LEGACY_UPDATE_MENU_ROW_ID,
+  LEGACY_MAIL_MENU_ROW_ID,
+  LEGACY_SHARE_MENU_ROW_ID
+} from '../../src/legacy-runtime/legacyMenuRows';
 import { BUTTON_ICON_HUD_TEXTURE_IDS, isButtonIconId } from '../../src/render/buttonIcons';
 import {
   MENU_ROW_ICON_SOURCES,
@@ -10,14 +19,27 @@ import {
 
 // MAZER-UI-095/096/097: one icon registry for both Menu dropdowns, every glyph from the C Star Dust set.
 describe('menu row icons (menuRowIcons.ts)', () => {
-  const allIds = [...new Set([...LEGACY_MAIN_MENU_ROW_IDS, ...LEGACY_PLAY_MENU_ROW_IDS])];
+  // The flagged Help row (legacyMenuRows.ts) sits on both screens, outside the const lists; the "Update ready" notice
+  // row is main-menu only (MAZER-PWA-009: its `notice` row paints its own gold refresh glyph). No online row any more
+  // (2026-12-08: the count lives on the Leaderboard sheet header).
+  const allIds = [...new Set([
+    ...LEGACY_MAIN_MENU_ROW_IDS,
+    ...LEGACY_PLAY_MENU_ROW_IDS,
+    LEGACY_HELP_MENU_ROW_ID,
+    LEGACY_UPDATE_MENU_ROW_ID,
+    LEGACY_SHARE_MENU_ROW_ID,
+    LEGACY_MAIL_MENU_ROW_ID,
+    // Sound and Guide are header chips now, but they draw the same row icons (host.drawIcon).
+    ...LEGACY_MENU_QUICK_IDS
+  ])];
 
   test('every row of either dropdown has exactly one icon source, and the shared rows draw the same icon on both', () => {
     expect(Object.keys(MENU_ROW_ICON_SOURCES).sort()).toEqual([...allIds].sort());
-    // Shared rows (Settings, Guide, Sound) are looked up by the same id on both screens, so they cannot differ.
-    for (const id of LEGACY_SHARED_MENU_ROW_IDS) {
-      expect(LEGACY_MAIN_MENU_ROW_IDS).toContain(id);
-      expect(LEGACY_PLAY_MENU_ROW_IDS).toContain(id);
+    // Settings is the one shared row; Guide and Sound are header chips on both screens. All are looked up by the same id, so they cannot differ.
+    expect(LEGACY_MAIN_MENU_ROW_IDS).toContain('settings');
+    expect(LEGACY_PLAY_MENU_ROW_IDS).toContain('settings');
+    for (const id of LEGACY_MENU_QUICK_IDS) {
+      expect(LEGACY_SHARED_MENU_ROW_IDS).toContain(id);
     }
   });
 
@@ -41,6 +63,7 @@ describe('menu row icons (menuRowIcons.ts)', () => {
     expect(resolveMenuRowVectorIconId('sound', { soundEnabled: false })).toBe('soundOff');
     expect(resolveMenuRowVectorIconId('reset-level', { soundEnabled: false })).toBe('reset');
     expect(resolveMenuRowVectorIconId('main-menu', { soundEnabled: true })).toBe('home');
+    expect(resolveMenuRowVectorIconId('help', { soundEnabled: true })).toBe('lifebuoy');
     for (const id of ['settings', 'profile', 'leaderboard'] as const) {
       expect(resolveMenuRowVectorIconId(id, { soundEnabled: true }), id).toBeNull();
     }

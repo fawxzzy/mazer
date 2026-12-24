@@ -2,7 +2,7 @@ import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { describe, expect, test } from 'vitest';
 import { LEGACY_ENDLESS_CHECKPOINT_STORAGE_KEY } from '../../src/legacy-runtime/legacyEndlessCheckpointStore';
-import { LEGACY_GAME_MODES, LEGACY_RESERVED_GAME_MODE_SLOTS, isLegacyGameModeId } from '../../src/legacy-runtime/legacyGameModes';
+import { LEGACY_GAME_MODES, isLegacyGameModeId } from '../../src/legacy-runtime/legacyGameModes';
 import { LEGACY_PROGRESSION_STORAGE_KEY } from '../../src/legacy-runtime/legacyProgression';
 import {
   LEGACY_REMOTE_ACCOUNT_SYNC_STORAGE_KEY,
@@ -146,13 +146,14 @@ describe('mode-select flow contract (MAZER-MODE-002, look D)', () => {
     expect(planSource).not.toMatch(/mazer\.[a-z-]+\.v\d/);
   });
 
-  test('the registry is unchanged: Endless is the only mode; Hazards is shown locked but never registered or startable', () => {
+  test('the registry is unchanged: Endless is the only mode; Hazards and Sprint are removed, Daily is a locked name only', () => {
     expect(LEGACY_GAME_MODES.map((mode) => mode.id)).toEqual(['endless']);
-    expect(LEGACY_RESERVED_GAME_MODE_SLOTS.map((slot) => slot.slot)).toEqual(['hazards']);
-    expect(isLegacyGameModeId('hazards')).toBe(false);
-    // Look D shows Hazards, Sprint and Daily as locked "Coming soon" names (owner pick 2026-11-25). The plan names it
-    // only in the locked list; the scene never names it, and the ?lab=hazards flag is not read here.
-    expect(planSource).toMatch(/id: 'hazards',[^}]*playable: false/);
+    for (const removed of ['hazards', 'sprint']) {
+      expect(isLegacyGameModeId(removed)).toBe(false);
+      // the plan does not name them any more (owner pick R6, 2026-12-19); only Daily stays as a locked "Coming soon" name
+      expect(planSource).not.toMatch(new RegExp(`id: '${removed}'`));
+    }
+    expect(planSource).toMatch(/id: 'daily',[^}]*playable: false/);
     expect(planSource).not.toMatch(/URLSearchParams|location\.|isLegacyHazard|legacyHazardLab/);
     expect(sheetRegion().toLowerCase()).not.toContain('hazards');
   });

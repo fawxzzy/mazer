@@ -2,7 +2,6 @@ import { describe, expect, test } from 'vitest';
 import {
   HAZARD_LAB_STORAGE_KEY,
   HAZARD_LAYER_BUILD_DEFAULT,
-  readHazardLabLevelJumpRaw,
   resolveHazardLayerEnabled,
   resolveHazardLayerState
 } from '../../src/legacy-runtime/legacyHazardLayerFlag';
@@ -29,8 +28,8 @@ const throwingStorage = {
 };
 
 describe('resolveHazardLayerEnabled (roadmap slice H1)', () => {
-  test('the build default is a literal false and the bare call is false outside a browser', () => {
-    expect(HAZARD_LAYER_BUILD_DEFAULT).toBe(false);
+  test('the build default is on (H9, 2026-11-28) and the bare call is false outside a browser', () => {
+    expect(HAZARD_LAYER_BUILD_DEFAULT).toBe(true);
     expect(resolveHazardLayerEnabled()).toBe(false);
     expect(resolveHazardLayerEnabled({})).toBe(false);
   });
@@ -71,43 +70,22 @@ describe('resolveHazardLayerEnabled (roadmap slice H1)', () => {
   });
 });
 
-describe('the lab level jump (&level=N) is a no-submit level preview', () => {
-  test('level is honoured only next to lab=hazards in the same URL', () => {
-    expect(readHazardLabLevelJumpRaw('?lab=hazards&level=40')).toBe('40');
-    expect(readHazardLabLevelJumpRaw('?level=40')).toBeNull();
-    expect(readHazardLabLevelJumpRaw('?lab=off&level=40')).toBeNull();
-    expect(readHazardLabLevelJumpRaw('?lab=hazards')).toBeNull();
-  });
-
-  test('it resolves through the Level Preview route (in-memory storage, fixture identity, no remote writes)', () => {
-    expect(resolveLegacyLevelPreviewLevel('?lab=hazards&level=40')).toBe(40);
-    expect(isLegacyLevelPreviewRoute('?lab=hazards&level=40')).toBe(true);
-    expect(resolveLegacyLevelPreviewLevel('?lab=hazards&level=99999')).toBe(999);
-    // Same strict digit validation as previewLevel.
-    for (const bad of ['0', '-3', '2.5', '0x10', '1e3', ' ', 'abc', '']) {
-      expect(isLegacyLevelPreviewRoute(`?lab=hazards&level=${encodeURIComponent(bad)}`)).toBe(false);
+describe('the retired lab level jump (?lab=hazards&level=N) is not a route any more (removed 2026-12-20)', () => {
+  test('level next to lab=hazards, alone or with lab=off is an ordinary route; previewLevel is unchanged', () => {
+    for (const search of ['?lab=hazards&level=40', '?level=40', '?lab=off&level=40', '?lab=hazards']) {
+      expect(isLegacyLevelPreviewRoute(search)).toBe(false);
+      expect(resolveLegacyLevelPreviewLevel(search)).toBeNull();
     }
-  });
-
-  test('level alone, or with the lab switch off, is an ordinary route that submits progress as usual', () => {
-    expect(isLegacyLevelPreviewRoute('?level=40')).toBe(false);
-    expect(isLegacyLevelPreviewRoute('?lab=off&level=40')).toBe(false);
-    expect(isLegacyLevelPreviewRoute('?lab=hazards')).toBe(false);
-  });
-
-  test('previewLevel still wins and the existing route is unchanged', () => {
     expect(resolveLegacyLevelPreviewLevel('?previewLevel=7&lab=hazards&level=40')).toBe(7);
     expect(resolveLegacyLevelPreviewLevel('?previewLevel=7')).toBe(7);
     expect(resolveLegacyLevelPreviewLevel('')).toBeNull();
   });
 
-  test('exit from a lab jump drops level and keeps the lab switch', () => {
-    const exit = new URL(buildLegacyLevelPreviewExitUrl('https://mazer.fawxzzy.com/?lab=hazards&level=40&x=1'));
-    expect(exit.searchParams.get('level')).toBeNull();
+  test('exit from a preview keeps the lab switch and any level param', () => {
+    const exit = new URL(buildLegacyLevelPreviewExitUrl('https://mazer.fawxzzy.com/?lab=hazards&level=40&previewLevel=9&x=1'));
+    expect(exit.searchParams.get('previewLevel')).toBeNull();
+    expect(exit.searchParams.get('level')).toBe('40');
     expect(exit.searchParams.get('lab')).toBe('hazards');
     expect(exit.searchParams.get('x')).toBe('1');
-    const plain = new URL(buildLegacyLevelPreviewExitUrl('https://mazer.fawxzzy.com/?level=3&previewLevel=9'));
-    expect(plain.searchParams.get('level')).toBe('3');
-    expect(plain.searchParams.get('previewLevel')).toBeNull();
   });
 });

@@ -8,6 +8,14 @@ import {
   readLegacyLeaderboardFixtureShape
 } from './legacyLeaderboardFixture';
 import {
+  parseLegacyLeaderboardBoardAnswer,
+  reValueLegacyLeaderboardFixture,
+  resolveLegacyLeaderboardBoard,
+  type LegacyLeaderboardBoardId
+} from './legacyLeaderboardBoards';
+import { buildDailyBoardRpcArgs, parseLegacyLeaderboardDailyAnswer } from './legacyLeaderboardDaily';
+import { isLegacyLeaderboardFunctionAbsent } from './legacyLeaderboardBoardsLive';
+import {
   compareLegacyProgressionOrdinals,
   resolveLegacyProgressionOrdinal,
   type LegacyProgressionOrdinal
@@ -25,6 +33,8 @@ import {
 
 export const LEGACY_LEADERBOARD_PAGE_SIZE = 25;
 export const LEGACY_LEADERBOARD_MAX_PAGE_SIZE = 100;
+/** Top N for the Streak and Coins boards (the server bounds it to 1..100 itself). */
+export const LEGACY_LEADERBOARD_BOARD_LIMIT = 50;
 
 export interface LegacyLeaderboardEntry {
   readonly isRequestingUser: boolean;
@@ -49,7 +59,7 @@ export interface LegacyLeaderboardSelfRankResult {
   readonly selfRank: LegacyLeaderboardSelfRank | null;
 }
 
-const resolveLegacyLeaderboardUnavailableMessage = (): string => (
+export const resolveLegacyLeaderboardUnavailableMessage = (): string => (
   'The leaderboard is not available right now.'
 );
 
@@ -60,7 +70,7 @@ const resolveLegacyLeaderboardUnavailableMessage = (): string => (
 // exist" / PGRST-style codes cover the RPC genuinely not being deployed yet
 // (the actual current state until the leaderboard migrations are applied),
 // which is a distinct, non-alarming case worth its own copy.
-const resolveLegacyLeaderboardFriendlyError = (rawError: string): string => {
+export const resolveLegacyLeaderboardFriendlyError = (rawError: string): string => {
   const normalized = rawError.trim().toLowerCase();
   if (
     normalized.includes('failed to fetch')
@@ -149,6 +159,65 @@ export const fetchLegacyLeaderboardPage = async (
     .filter((entry): entry is LegacyLeaderboardEntry => entry !== null);
 
   return { entries, error: null };
+};
+
+export interface LegacyLeaderboardBoardResult {
+  readonly entries: readonly LegacyLeaderboardEntry[];
+  readonly error: string | null;
+  /** True when the failure says the board's server function is missing (the SQL is not applied): the tab goes away. */
+  readonly functionAbsent?: boolean;
+  readonly selfRank: LegacyLeaderboardSelfRank | null;
+}
+
+/**
+ * One call for a Streak or Coins board (boards, build default ON, tabs gated by the capability probe): `mazer_leaderboard_<board>_v1(p_limit)` answers the
+ * top N and the caller's own row in one jsonb (docs/ops/sql-proposals/mazer-boards-20261219, APPLIED 2026-12-24; on a server without it the
+ * probe finds no function, no tab shows and this is never called; a function that vanishes later sets `functionAbsent`). The Level board keeps its own two calls above.
+ */
+export const fetchLegacyLeaderboardBoard = async (
+  board: Exclude<LegacyLeaderboardBoardId, 'level'>,
+  authSnapshot?: Pick<LegacyAuthSessionSnapshot, 'status' | 'userId'>
+): Promise<LegacyLeaderboardBoardResult> => {
+  if (authSnapshot && isLegacyRuntimeDiagnosticsAuthFixtureSnapshot(authSnapshot)) {
+    const shape = readLegacyLeaderboardFixtureShape();
+    if (shape === 'loading') {
+      return new Promise<LegacyLeaderboardBoardResult>(() => undefined);
+    }
+    if (shape === 'error' || shape === 'offline') {
+      return {
+        entries: [],
+        error: shape === 'offline'
+          ? resolveLegacyLeaderboardFriendlyError('Failed to fetch')
+          : resolveLegacyLeaderboardUnavailableMessage(),
+        selfRank: null
+      };
+    }
+    if (shape === null) return { entries: [], error: null, selfRank: null };
+    return { error: null, ...reValueLegacyLeaderboardFixture(board, buildLegacyLeaderboardFixtureData(shape)) };
+  }
+  const client = await getLegacyAuthClient();
+  if (!client) {
+    return { entries: [], error: resolveLegacyLeaderboardUnavailableMessage(), selfRank: null };
+  }
+  const rpc = resolveLegacyLeaderboardBoard(board).rpc;
+  if (rpc === null) {
+    return { entries: [], error: resolveLegacyLeaderboardUnavailableMessage(), selfRank: null };
+  }
+  // The Daily board is asked for one UTC day (a different function and answer shape, legacyLeaderboardDaily.ts).
+  const isDaily = board === 'daily';
+  const { data, error } = await client.rpc(
+    rpc,
+    isDaily ? buildDailyBoardRpcArgs(Date.now()) : { p_limit: LEGACY_LEADERBOARD_BOARD_LIMIT }
+  );
+  if (error) {
+    return {
+      entries: [],
+      error: resolveLegacyLeaderboardFriendlyError(error.message),
+      functionAbsent: isLegacyLeaderboardFunctionAbsent(error),
+      selfRank: null
+    };
+  }
+  return { error: null, ...(isDaily ? parseLegacyLeaderboardDailyAnswer(data) : parseLegacyLeaderboardBoardAnswer(data)) };
 };
 
 export const fetchLegacyLeaderboardSelfRank = async (

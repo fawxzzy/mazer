@@ -10,7 +10,8 @@ import {
   LEGACY_GUIDE_TITLE
 } from '../../src/legacy-runtime/legacyGuideContent';
 import { buildLegacySettingsSheetModel } from '../../src/legacy-runtime/legacySettingsSheetPlan';
-import { buildLegacyMenuRows } from '../../src/legacy-runtime/legacyMenuRows';
+import { LEGACY_SHEET_SHELL_EXIT_LABELS } from '../../src/legacy-runtime/legacySheetShell';
+import { LEGACY_MENU_QUICK_IDS, LEGACY_MENU_ROW_LABELS, buildLegacyMenuRows } from '../../src/legacy-runtime/legacyMenuRows';
 import {
   collectGuideTextContainmentIssues,
   collectMenuControlSpacingIssues,
@@ -21,8 +22,12 @@ import {
   evaluateSurfaceReadiness,
   hasExpectedTextLabels,
   matchesExpectedTextLabel,
+  OVERLAY_EXIT_BUTTON_LABELS,
+  overlayExitReopensMenuDropdown,
   resolveCaptureTarget,
+  resolveOverlayExit,
   resolveOverlayExitPoint,
+  SHEET_SHELL_EXIT_LABELS,
   waitForAuthenticatedFixtureReady,
   waitForSurface
 } from '../../scripts/analysis/capture-ui-surfaces.mjs';
@@ -836,7 +841,7 @@ describe('UI surface capture script contract', () => {
     expect(source).toContain('expectedLabels: []');
     expect(source).toContain("hasLabels(surfaces.menu, ['Login']) && hasVisualButton(surfaces.menu, 'Settings', { iconOnly: true })");
     expect(source).toContain('const closeOverlayToMenu = async (page, timeoutMs) => {');
-    expect(source).toContain("await clickPoint(page, point, 'Back');");
+    expect(source).toContain("await clickPoint(page, exit.point, exit.label ?? 'Back');");
     expect(source).toContain("const pathStyleSurfaceIds = ['menu', 'options', 'play', 'pause'];");
     expect(source).toContain("resolveRouteWithParams(route, { authFixture: 'authenticated' })");
     expect(source).toContain('const openPauseOverlayViaQa = async (page, timeoutMs) => {');
@@ -1005,6 +1010,9 @@ describe('UI surface capture script contract', () => {
     expect([...source.match(/const PAUSE_MENU_EXPECTED_ROWS = Object\.freeze\(\[([^\]]*)\]\);/)[1].matchAll(/'([^']*)'/g)].map((entry) => entry[1])).toEqual(buildLegacyMenuRows('play', { soundEnabled: true }).map((row) => row.label));
     expect(source).toContain("const PAUSE_SETTINGS_EXPECTED_LABELS = Object.freeze([\n  'Reduce motion',\n  'Haptics'\n]);");
     expect(source).toContain('hasMenuRowButtons(surfaces.pause, PAUSE_MENU_EXPECTED_ROWS)');
+    // Guide and Sound are header chips now (Zac 2026-12-09): the capture checks them by their published names.
+    expect([...source.match(/const PAUSE_MENU_EXPECTED_QUICK = Object\.freeze\(\[([^\]]*)\]\);/)[1].matchAll(/'([^']*)'/g)].map((entry) => entry[1])).toEqual(LEGACY_MENU_QUICK_IDS.map((id) => LEGACY_MENU_ROW_LABELS[id]));
+    expect(source).toContain('hasMenuRowButtons(surfaces.pause, PAUSE_MENU_EXPECTED_QUICK)');
     expect(source).toContain("!hasLabels(surfaces.pause, ['GUIDE'])");
     expect(source).toContain('hasLabels(surfaces.pauseBottom, PAUSE_SETTINGS_EXPECTED_LABELS)');
     expect(source).toContain("getVisualButtonPoint(pause.diagnostics.visual, 'Settings')");
@@ -1138,27 +1146,27 @@ describe('capture label expectations stay tied to the Settings and Guide plan mo
     }
   });
 
-  test('the Guide entry label is the main-menu dropdown Guide row; the Settings sheet no longer opens the Guide', () => {
-    // MAZER-UI-096: Guide moved from the Settings sheet to the Menu dropdown.
-    const guideRow = buildLegacyMenuRows('main', { soundEnabled: true }).find((row) => row.id === 'guide');
-    expect(guideRow).toBeDefined();
-    expect(source).toContain(`const OPTIONS_GUIDE_OPEN_LABEL = '${guideRow.label}';`);
+  test('the Guide entry label is the Menu Guide chip; the Settings sheet no longer opens the Guide', () => {
+    // MAZER-UI-096: Guide moved from the Settings sheet to the Menu dropdown; Zac 2026-12-09 made it a header chip (same published name).
+    expect(LEGACY_MENU_QUICK_IDS).toContain('guide');
+    expect(source).toContain(`const OPTIONS_GUIDE_OPEN_LABEL = '${LEGACY_MENU_ROW_LABELS.guide}';`);
     const sheetGuideRows = buildLegacySettingsSheetModel('menu').sections
       .flatMap((section) => section.rows)
       .filter((row) => row.command?.type === 'OPEN_GUIDE');
     expect(sheetGuideRows).toEqual([]);
   });
 
-  test('OPTIONS_GUIDE_EXPECTED_LABELS are exactly the Guide title, row headings and footer', () => {
+  test('OPTIONS_GUIDE_EXPECTED_LABELS are exactly the Guide title and row headings (the shell back arrow replaces the Got it footer)', () => {
     const labels = readLabels('OPTIONS_GUIDE_EXPECTED_LABELS');
     const model = buildLegacyGuideSheetModel('menu');
     expect(labels).toEqual([
       LEGACY_GUIDE_TITLE,
-      ...LEGACY_GUIDE_ROWS.map((row) => row.heading),
-      LEGACY_GUIDE_CLOSE_LABEL
+      ...LEGACY_GUIDE_ROWS.map((row) => row.heading)
     ]);
+    // The pause Guide keeps its `Got it` footer; the main-menu capture leaves through the shell's Back and must not wait for it.
     expect(model.closeLabel).toBe(LEGACY_GUIDE_CLOSE_LABEL);
-    expect(source).toContain(`const OPTIONS_GUIDE_CLOSE_LABEL = '${LEGACY_GUIDE_CLOSE_LABEL}';`);
+    expect(labels).not.toContain(LEGACY_GUIDE_CLOSE_LABEL);
+    expect(source).not.toContain('OPTIONS_GUIDE_CLOSE_LABEL');
   });
 });
 
@@ -1226,6 +1234,38 @@ describe('overlay exit control resolution', () => {
   test('returns null when the sheet exposes no exit control', () => {
     expect(resolveOverlayExitPoint({ buttons: [], overlayUi: {} })).toBeNull();
     expect(resolveOverlayExitPoint(undefined)).toBeNull();
+  });
+
+  // Design batch A: the menu Settings exit became the sheet shell's `Back` arrow, which the script did not know, so the
+  // Guide capture threw "Missing Back to menu control". The script keeps its own copy of the shell's labels (it is plain
+  // node); this pins the copy to the app so a renamed exit fails here instead of in a capture run.
+  test('the script knows every sheet shell exit label the app ships, and which one reopens the Menu dropdown', () => {
+    expect(SHEET_SHELL_EXIT_LABELS).toEqual(LEGACY_SHEET_SHELL_EXIT_LABELS);
+    for (const label of Object.values(LEGACY_SHEET_SHELL_EXIT_LABELS)) {
+      expect(OVERLAY_EXIT_BUTTON_LABELS).toContain(label);
+    }
+    expect(overlayExitReopensMenuDropdown(LEGACY_SHEET_SHELL_EXIT_LABELS.back)).toBe(true);
+    expect(overlayExitReopensMenuDropdown(LEGACY_SHEET_SHELL_EXIT_LABELS.close)).toBe(false);
+    expect(overlayExitReopensMenuDropdown(null)).toBe(false);
+  });
+
+  test('resolves the menu Settings back arrow by its label and reports which exit it found', () => {
+    const settings = { buttons: [{ bounds: rect(330, 10, 44, 44), text: LEGACY_SHEET_SHELL_EXIT_LABELS.back }], overlayUi: { backChevron: null } };
+    expect(resolveOverlayExit(settings)).toEqual({ label: 'Back', point: { x: 352, y: 32 } });
+    expect(resolveOverlayExitPoint(settings)).toEqual({ x: 352, y: 32 });
+    const leaderboard = { buttons: [{ bounds: rect(330, 10, 44, 44), text: LEGACY_SHEET_SHELL_EXIT_LABELS.close }], overlayUi: {} };
+    expect(resolveOverlayExit(leaderboard)?.label).toBe('Back to menu');
+  });
+
+  test('the Guide step leaves Settings by the back arrow and never toggles the reopened dropdown shut', () => {
+    const source = readFileSync(resolve(process.cwd(), 'scripts/analysis/capture-ui-surfaces.mjs'), 'utf8');
+    const body = source.slice(source.indexOf('const openGuideFromOptions'), source.indexOf('const closeGuideToOptions'));
+    expect(body).toContain('clickVisualButton(page, SHEET_SHELL_EXIT_LABELS.back, timeoutMs)');
+    expect(body).not.toContain("'Back to menu'");
+    expect(body).toContain("? 'never' : 'when-hidden'");
+    const close = source.slice(source.indexOf('const closeOverlayToMenu'), source.indexOf('const createCheck'));
+    expect(close).toContain('overlayExitReopensMenuDropdown(exit.label)');
+    expect(close).toContain("page.keyboard.press('Escape')");
   });
 });
 

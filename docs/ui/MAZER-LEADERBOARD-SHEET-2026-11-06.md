@@ -15,6 +15,9 @@ title slot, 48 px primary `Back to menu` row, masked scroll body and rail in the
 ```
 Leaderboard                      title (shared createOverlayTitle)
 [ Back to menu ]                 primary exit row, pinned (same row as Settings)
+          ● 12 online            header block (corrected 2026-12-09), all centred: the one online counter row on top
+ ------- ENDLESS -------        mode eyebrow centred between two hairlines
+     Highest level reached       meaning line, muted, plain text (not tappable)
  #      PLAYER           LEVEL   column header, pinned
  1      nova              259    top 3: themed accent bar + tint + bold (gold / cyan / mint), not medals
  2      qa-player [YOU]   255    own row in the list: mint tint + keyline + YOU tag
@@ -24,15 +27,23 @@ Leaderboard                      title (shared createOverlayTitle)
 [ 57   YOU / qa-player    68 ]   pinned You row, always visible under the list (even outside the top N)
 ```
 
+- Header block (layout C "Menu X", Zac 2026-12-19; replaces the centred block of 2026-12-09): the title row carries the exit as an X
+  (the header Menu button's Beacon drawn open, hit area at least 44x44, same spot as the Menu button). Under the title: one
+  left-aligned underline tab (the selected mode, mint label with a mint indicator over a 1 px hairline), then the meaning line
+  (`Highest level reached`, muted 12 px) on its OWN row, with the ONE `● N online` counter on the right of that row (global,
+  never 0, repainted in place; hidden on signed-out, gate, loading, empty and failure bodies; see `MAZER-ONLINE-COUNTER-2026-11-13.md`).
+  The sheet always opens on the Level (Endless) tab (registry default; no tab memory). Names of 15+ letters end in `…` so the
+  level stays visible at 320 (`legacyLeaderboardNameFit.ts`). Geometry: `legacyLeaderboardOverlayPlan.ts`,
+  `render/leaderboardSheetHeaderView.ts`.
 - Top N = 50 in one request (`LEGACY_LEADERBOARD_TOP_N`, RPC cap is 100); no pager, no offset state.
 - Vocabulary: columns `#` (position, a plain number), `PLAYER`, `LEVEL` (standing = level); empty state `No scores yet`; row labels `Position N` (2026-11-26: the word rank is gone from this sheet). The letter rank (E..S)
   still has no player surface (see `legacy-rank-vocabulary-guard.test.ts`); the unresolved "Rank vs Place" naming (audit G6) is
   an owner decision, the column follows the brief.
-- Exit: the primary `Back to menu` row, Escape (`handleBackAction`) and a tap on the dimmed scrim outside the card
-  (`handleOverlayScrimPointerDown`, now for `options` and `leaderboard`). No X, no back arrow. Menu context only: the
+- Exit: the X in the header (accessible name `Back to menu`), Escape (`handleBackAction`) and a tap on the dimmed scrim outside the
+  card (`handleOverlayScrimPointerDown`, now for `options` and `leaderboard`). No Back row. Menu context only: the
   leaderboard is still not reachable from pause.
-- Static: no animation anywhere in the sheet (loading is a static skeleton plus a status line), so there is nothing to gate
-  for reduced motion.
+- Static apart from the online counter: loading is a static skeleton plus a status line. The counter's dot pulses and the
+  counter fades in and out; both are steady/instant under Reduce Motion (2026-12-08).
 
 ## States (all designed, none shows raw error text)
 
@@ -46,7 +57,7 @@ Leaderboard                      title (shared createOverlayTitle)
 | error (not set up) | `Leaderboard not ready` / `It isn’t available yet. Check back soon.` | Retry |
 | offline (`navigator.onLine === false` and nothing loaded) | `You’re offline` / `Reconnect to see the leaderboard. Your progress is saved on this device.` | Retry |
 | signed out | `Sign in to see the board` / `Sign in to see where you stand among other players.` | Sign in |
-| username gate | `Choose a username` / `Choose it on the account site: open the menu and tap Profile.`; profile loading is a status line; profile unavailable retries | none (words only, MAZER-ACCT-047) / Retry |
+| username gate | `Choose a username` / `Other players will see it. Choose it on the account site: open the menu and tap Profile.`; profile loading is a status line; profile unavailable retries | none (words only, MAZER-ACCT-047) / Retry |
 
 The source error strings in `legacyLeaderboard.ts` are matched (never displayed) to choose the designed state.
 Already-loaded rows are kept when a device goes offline later.
@@ -73,6 +84,21 @@ route, plus the fixture identity check in the RPC wrappers). Shapes: `top3` (you
 (painting only). Tests: `legacy-leaderboard-view`, `legacy-leaderboard-overlay-plan` (9 shapes x 3 viewports),
 `legacy-leaderboard-fixture`, plus pins in `menu-render-frame` and the message-inventory guard.
 Guide: it does not describe the leaderboard, so no Guide copy changed (drift test unchanged).
+
+## Boards: Level | Streak | Coins (2026-12-19; live behind a capability probe since 2026-12-20)
+
+Build default ON (`BOARDS_BUILD_DEFAULT`; `?lab=off` turns it off for that load). A board gets its tab ONLY when its server
+function answered a one-row probe (`legacyLeaderboardBoardsLive.ts`, kicked at leaderboard open and Help open); until the SQL
+is applied the sheet is the old one with no tabs and no error. When at least one other board answers, the one tab becomes equal
+underline tabs, each a full strip-height hit area (>= 44 px). Every open starts on Level. Streak = best streak ever
+(column DAYS), Coins = lifetime coins earned, never reduced by spending (column COINS); both are account-based and
+load from one RPC each (`fetchLegacyLeaderboardBoard`, top 50 plus the caller's own row). The server side is a
+proposal only: `docs/ops/sql-proposals/mazer-boards-20261219/`. Files: `legacyLeaderboardBoards.ts` (flag, defs,
+parser), the `board` view option, `modeHeader.boardTabs` in the plan, `paintLeaderboardModeHeader`. Tests:
+`legacy-leaderboard-boards-sheet`, `legacy-leaderboard-boards-fetch`, `legacy-leaderboard-boards-live`, `legacyLeaderboardBoards`,
+`legacyLeaderboardBoardsWording`, `mazer-boards-sql`. Streak and Coins show a one-sentence note under the meaning line
+(plan `modeHeader.note`) and a Help row each with the same sentence. Tied rows share a rank (row key `rank:index`). Dev
+fixture: `&boardsFixture=off` plays the unapplied server. Probe off = the live sheet unchanged, so no Guide copy changed.
 
 ## Username editor (MAZER-ACCT-011, 2026-11-12) - REMOVED 2026-11-19 (MAZER-ACCT-047)
 

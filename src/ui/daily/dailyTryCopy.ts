@@ -1,0 +1,95 @@
+/**
+ * Every player-visible line of the daily Enter / Try Again flow (MAZER-CHAL-001, lane DAILY-CLIENT 2026-12-20), in one
+ * place. Each number that depends on the retry cost or the cap is built from src/legacy-runtime/dailyRetryContract.ts,
+ * and tests/ui/dailyTryCopy.test.ts greps every surface (this file's output, the ops doc, the player-message inventory)
+ * for the same cost and cap, so a contract change cannot leave stale words behind.
+ *
+ * Notices are calm in-flow lines (info / success banners), never red text. Pure: no DOM.
+ */
+import {
+  DAILY_ENTER_LABEL,
+  DAILY_MAX_PAID_RETRIES,
+  DAILY_MAX_TRIES_PER_DAY,
+  DAILY_RETRY_COST_COINS,
+  DAILY_RETRY_COST_TAG,
+  DAILY_TRY_AGAIN_LABEL
+} from '../../legacy-runtime/dailyRetryContract';
+import type { DailyTryNoticeKind } from '../../legacy-runtime/dailyTrySession';
+import { ordinal } from './dailyLabModel';
+import { formatDailyTime } from './dailyShare';
+
+const coins = (n: number): string => `${n} ${n === 1 ? 'coin' : 'coins'}`;
+
+export const DAILY_TRY_COPY = {
+  enter: DAILY_ENTER_LABEL,
+  tryAgain: DAILY_TRY_AGAIN_LABEL,
+  costTag: DAILY_RETRY_COST_TAG,
+  tryAgainAria: `${DAILY_TRY_AGAIN_LABEL} for ${coins(DAILY_RETRY_COST_COINS)}`,
+  enterHint: `Your first try today is free. The clock starts when you tap ${DAILY_ENTER_LABEL}.`,
+  loading: 'Checking today’s maze…',
+  playLater: 'The daily play screen comes in a later update.',
+  sampleFinish: 'Sample finish',
+  sampleSlow: 'Sample slow finish',
+  thisTry: 'This try',
+  bestToday: 'Best today',
+  newBest: 'New best today',
+  bestKept: 'Your best try still counts',
+  tryEnded: 'This try ended without a finish',
+  rankHidden: 'Today’s board lists players with a username.',
+  done: 'Done',
+  helpTitle: `How does ${DAILY_TRY_AGAIN_LABEL} work?`,
+  helpLines: [
+    'Your first try each day is free.',
+    `When a try ends, ${DAILY_TRY_AGAIN_LABEL} starts a new try for ${coins(DAILY_RETRY_COST_COINS)}.`,
+    `You get ${DAILY_MAX_PAID_RETRIES} paid tries a day, so ${DAILY_MAX_TRIES_PER_DAY} tries in all.`,
+    'Only your best finished try counts: the fastest time, then the fewest moves.',
+    'Coins spent on a try are never refunded, even when the new try is slower.'
+  ]
+} as const;
+
+export const dailyTryOfLine = (tryNo: number): string => `Try ${tryNo} of ${DAILY_MAX_TRIES_PER_DAY}`;
+export const dailyBalanceLine = (spendable: number): string => `You have ${coins(spendable)}`;
+export const dailyTimeLeftLine = (ms: number): string => {
+  const total = Math.max(0, Math.ceil(ms / 1000));
+  return `Time left ${Math.floor(total / 60)}:${String(total % 60).padStart(2, '0')}`;
+};
+export const dailyRetriesLeftLine = (left: number): string => (
+  left === 1 ? '1 paid try left today' : `${left} paid tries left today`
+);
+export const dailyRunLine = (ms: number, moves: number | null): string => (
+  moves === null ? formatDailyTime(ms) : `${formatDailyTime(ms)} · ${moves} moves`
+);
+export const dailyCoinsEarnedLine = (n: number): string => `+${coins(n)}`;
+/**
+ * Ties share a rank number (the server ranks them alike), so the line is the rank as sent. Today's board is never settled
+ * (the contract freezes only closed days), so today's rank is a live "right now" rank; a settled day says "finished".
+ */
+export const dailyRankLine = (rank: number, finishers: number, settled: boolean): string => (
+  settled
+    ? `You finished ${ordinal(rank)} of ${finishers.toLocaleString('en-US')}`
+    : `Right now you are ${ordinal(rank)} of ${finishers.toLocaleString('en-US')}`
+);
+
+/** Why the Try Again button is off, or the note beside it. */
+export const dailyNotEnoughLine = (have: number): string => `${DAILY_TRY_AGAIN_LABEL} costs ${coins(DAILY_RETRY_COST_COINS)}. You have ${coins(have)}.`;
+export const DAILY_CAP_LINE = `You used all ${DAILY_MAX_TRIES_PER_DAY} tries today. A new maze comes tomorrow.`;
+export const DAILY_ALREADY_BEST_LINE = 'Your best try is 1st today. A new try only counts if it is faster.';
+
+/** The calm line for an action that did not go through. */
+export const dailyNoticeLine = (kind: DailyTryNoticeKind, spendable: number | null): string => {
+  switch (kind) {
+    case 'not-enough-coins': return spendable === null ? `${DAILY_TRY_AGAIN_LABEL} costs ${coins(DAILY_RETRY_COST_COINS)}.` : dailyNotEnoughLine(spendable);
+    case 'retry-cap': return DAILY_CAP_LINE;
+    case 'no-first-try': return 'Play your free try first.';
+    case 'wrong-day': return 'A new day started. This is today’s maze.';
+    case 'maze-version': return 'Update the app to play today’s maze.';
+    case 'network': return 'Could not reach the server. Tap again; you are never charged twice for one tap.';
+    case 'account': return 'Sign in again to play the daily maze.';
+    case 'unavailable': return 'The daily maze is not open yet.';
+    case 'stale': return 'That try already ended. This is your latest try.';
+    case 'kept': return 'That finish could not be checked. Your try is still running.';
+    case 'payload':
+    case 'bad-answer':
+    default: return 'Something went wrong. Please try again in a moment.';
+  }
+};

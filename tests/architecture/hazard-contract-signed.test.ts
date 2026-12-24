@@ -2,7 +2,7 @@ import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { describe, expect, test } from 'vitest';
 import { GEOMETRY_BUDGET_SATURATION_LEVEL } from '../../src/legacy-runtime/legacyGeometryBudget';
-import { resolveLegacyHazardHandoff } from '../../src/legacy-runtime/legacyHazardHandoff';
+import { resolveContinuousDifficulty } from '../../src/legacy-runtime/legacyGeometryBudget';
 import { HAZARD_LAYER_BUILD_DEFAULT, resolveHazardLayerEnabled } from '../../src/legacy-runtime/legacyHazardLayerFlag';
 
 const read = (path: string): string => readFileSync(join(process.cwd(), path), 'utf8').replace(/\r\n/g, '\n');
@@ -31,13 +31,13 @@ describe('MAZER-HAZ-002 hazard contract phase 1 is signed and still enables noth
     expect(contract).not.toContain('P0 DRAFT');
   });
 
-  test('signing enables nothing: the layer is off and level 1 and the plateau edge owe no hazard', () => {
-    expect(HAZARD_LAYER_BUILD_DEFAULT).toBe(false);
+  test('the build default is on (H9, 2026-11-28); node with no window is off, and level 1 and the plateau edge owe no hazard', () => {
+    expect(HAZARD_LAYER_BUILD_DEFAULT).toBe(true);
     expect(resolveHazardLayerEnabled()).toBe(false);
     for (const level of [1, 2, GEOMETRY_BUDGET_SATURATION_LEVEL]) {
-      expect(resolveLegacyHazardHandoff(level)).toMatchObject({ hazardBudgetLevels: 0, hazardsActive: false, obstacles: [], enemies: [] });
+      expect(resolveContinuousDifficulty(level)).toMatchObject({ hazardBudgetLevels: 0 });
     }
-    expect(resolveLegacyHazardHandoff(GEOMETRY_BUDGET_SATURATION_LEVEL + 1).hazardBudgetLevels).toBe(1);
+    expect(resolveContinuousDifficulty(GEOMETRY_BUDGET_SATURATION_LEVEL + 1).hazardBudgetLevels).toBe(1);
   });
 
   test('the decision record addendum and world turn contract point at the signed contract', () => {

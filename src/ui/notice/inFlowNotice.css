@@ -1,0 +1,84 @@
+/*
+ * In-flow notice (reusable): one kit StatusBanner (neon edge text skin, see the kit stylesheet) floating over the play
+ * view, placed clear of the player, goal, active wrap/switch and HUD by the caller. Tokens only (no colour literal). It never blocks the board: only the banner itself takes pointer input.
+ */
+
+.mazer-inflow-notice-host {
+  box-sizing: border-box;
+  display: flex;
+  justify-content: center;
+  left: 0;
+  padding: 0 max(var(--mazer-token-spacing-16), env(safe-area-inset-right, 0px)) 0 max(var(--mazer-token-spacing-16), env(safe-area-inset-left, 0px));
+  pointer-events: none;
+  position: fixed;
+  right: 0;
+  /* Above the game canvas and the accessibility surface (30), below the feedback popup (45) and boot error (50). */
+  z-index: 40;
+}
+
+.mazer-inflow-notice {
+  font: 400 var(--mazer-token-legacy-font-size-body)/1.35 var(--mazer-token-font-ui);
+  max-width: 360px;
+  opacity: 0;
+  pointer-events: auto;
+  transform: translateY(calc(-1 * var(--mazer-token-spacing-8)));
+  transition:
+    opacity var(--mazer-token-motion-duration-base) var(--mazer-token-motion-ease-standard),
+    transform var(--mazer-token-motion-duration-base) var(--mazer-token-motion-ease-standard);
+  width: 100%;
+}
+
+.mazer-inflow-notice--bottom {
+  transform: translateY(var(--mazer-token-spacing-8));
+}
+
+.mazer-inflow-notice--open {
+  opacity: 1;
+  transform: none;
+}
+
+/*
+ * The player walked under the card (or is about to): the card dims so the marker stays visible, still readable and
+ * tappable. Scoped to --open so a closing card still fades to 0. Quicker than the entry fade so it is done before the
+ * marker arrives.
+ */
+.mazer-inflow-notice--open.mazer-inflow-notice--yield {
+  opacity: 0.2;
+  transition-duration: 120ms;
+}
+
+/*
+ * Entry is the opacity/slide transition above and nothing else. A stepped opacity "flicker" used to run on top of it
+ * (five jumps between 0 and 1 over 320 ms, fighting the 200 ms fade); players read it as a glitch (Zac 2026-12-02).
+ */
+
+.mazer-inflow-notice--reduced {
+  transform: none;
+  transition: opacity var(--mazer-token-motion-reduced-crossfade) linear;
+}
+
+/* The level-end stars card (headingStars): three stars before the heading text, filled ones in the reward gold. */
+.mazer-inflow-notice__stars {
+  display: inline-flex;
+  gap: var(--mazer-token-spacing-4, 4px);
+  letter-spacing: 0;
+  margin-right: var(--mazer-token-spacing-8);
+  vertical-align: baseline;
+}
+
+.mazer-inflow-notice__star {
+  -webkit-text-stroke: 1.2px color-mix(in srgb, var(--mazer-token-color-semantic-reward) 70%, transparent);
+  color: transparent;
+  text-shadow: none;
+}
+
+.mazer-inflow-notice__star.is-on {
+  -webkit-text-stroke: 0;
+  color: var(--mazer-token-color-semantic-reward);
+  text-shadow: 0 0 8px color-mix(in srgb, var(--mazer-token-color-semantic-reward) 60%, transparent);
+}
+
+.mazer-inflow-notice__title {
+  font-weight: 600;
+  margin-right: var(--mazer-token-spacing-4);
+}

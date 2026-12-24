@@ -1,0 +1,15 @@
+# PG17 mutants: each line edits one copy of apply.sql and reruns the full pair; KILLED = the pair failed (the test bites).
+# Written by scratch-test/run-evidence.mjs --only mutants
+tested_file apply.sql sha256 3801355722395a16a3323b01791494f21957762c7ca17e01a8200a89865ece0d
+tested_file rollback.sql sha256 a952eaca2cf8f34a0d0a2f80211d4ad6cf56f9a32cbcb428ad04c3d01fda0fb9
+tested_file scratch-test/pg17/seed.sql sha256 f88587b92857d6f3c69911b0f8eb3479de6c540e46ef239d127269a5c553c75f
+tested_file scratch-test/pg17/check.sql sha256 76c196fe02e61e09e5f209c979e74de10d15b4e8c594c4d2bc2cd0b07d3335d8
+KILLED  1 reserved rule returns ok: MAZER_NAMES_POSTCONDITION_SELF_CHECK
+KILLED  2 trigger skips every update: CHECK_FAILED blocked rename saved
+KILLED  3 confirm stores age 12: ERROR:  new row for relation "mazer_age_confirmations" violates check constraint "mazer_age_confirmations_confirmed_minimum_age_check"
+KILLED  4 leet map loses 8->b: CHECK_FAILED fixture cases (122): misses 22:null/blocked
+KILLED  5 generated INSERT skip ignores the handle shape: CHECK_FAILED a generated origin with the wrong shape skipped the check
+KILLED  6 owner bypass ignores the flag: CHECK_FAILED owner reset without the flag saved
+KILLED  7 owner bypass ignores the end-user session: CHECK_FAILED a client used the owner flag (direct update)
+KILLED  8 owner bypass ignores the handle shape: CHECK_FAILED owner reset to a wrong-shape handle saved
+KILLED  9 owner bypass missing (data step refused): ERROR:  MAZER_USERNAME_INVALID

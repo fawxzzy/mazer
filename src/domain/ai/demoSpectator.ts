@@ -6,7 +6,6 @@ export type DemoMechanicKind =
   | 'key-item'
   | 'pressure-plate'
   | 'pressure-door'
-  | 'hazard-tile'
   | 'timed-gate'
   | 'patrol-lane';
 
@@ -59,16 +58,6 @@ export interface DemoDoorPlacement {
   landmarkId: string;
 }
 
-export interface DemoHazardPlacement {
-  id: string;
-  label: string;
-  tileIndex: number;
-  pathCursor: number;
-  landmarkId: string;
-  period: number;
-  activeResidues: readonly number[];
-}
-
 export interface DemoTimedGatePlacement {
   id: string;
   label: string;
@@ -96,7 +85,6 @@ export interface DemoSpectatorPlan {
   keyItem: DemoKeyItemPlacement | null;
   pressurePlate: DemoPressurePlatePlacement | null;
   pressureDoor: DemoDoorPlacement | null;
-  hazardTile: DemoHazardPlacement | null;
   timedGate: DemoTimedGatePlacement | null;
   patrolLane: DemoPatrolPlacement | null;
   riskWindows: readonly DemoRiskWindow[];
@@ -125,7 +113,6 @@ const buildCoreOnlySpectatorPlan = (
   keyItem: null,
   pressurePlate: null,
   pressureDoor: null,
-  hazardTile: null,
   timedGate: null,
   patrolLane: null,
   riskWindows: [],
@@ -150,7 +137,6 @@ const buildLandmarkId = (prefix: string, tileIndex: number): string => `${prefix
 
 const buildRiskWindows = (
   plateCursor: number,
-  hazardCursor: number,
   gateCursor: number,
   patrolCursor: number
 ): DemoRiskWindow[] => [
@@ -164,12 +150,6 @@ const buildRiskWindows = (
     mechanicId: 'patrol-lane',
     segmentIndex: patrolCursor,
     weight: 1.22,
-    cue: 'anticipate'
-  },
-  {
-    mechanicId: 'hazard-tile',
-    segmentIndex: hazardCursor,
-    weight: 1.28,
     cue: 'anticipate'
   },
   {
@@ -208,8 +188,7 @@ export const createDemoSpectatorPlan = (
   const plateCursor = resolveCursor(segmentCount, 0.36, Math.max(2, keyCursor + 1), Math.max(2, segmentCount - 4));
   const doorCursor = clamp(plateCursor + 1, Math.max(2, plateCursor), Math.max(2, segmentCount - 3));
   const patrolCursor = resolveCursor(segmentCount, 0.52, Math.max(3, doorCursor), Math.max(3, segmentCount - 3));
-  const hazardCursor = resolveCursor(segmentCount, 0.68, Math.max(4, patrolCursor), Math.max(4, segmentCount - 2));
-  const gateCursor = resolveCursor(segmentCount, 0.82, Math.max(5, hazardCursor), Math.max(5, segmentCount - 1));
+  const gateCursor = resolveCursor(segmentCount, 0.82, Math.max(5, patrolCursor + 3), Math.max(5, segmentCount - 1));
   const patrolEndCursor = clamp(patrolCursor + 1, patrolCursor, Math.max(patrolCursor, segmentCount - 1));
   const patrolTileIndices = Array.from(path.slice(patrolCursor, patrolEndCursor + 2));
   const doorFromTileIndex = path[doorCursor];
@@ -243,15 +222,6 @@ export const createDemoSpectatorPlan = (
       connectorId: buildConnectorId('plate-door', doorFromTileIndex, doorToTileIndex),
       landmarkId: buildLandmarkId('door-post', doorFromTileIndex)
     },
-    hazardTile: {
-      id: 'hazard-flash',
-      label: 'Hazard tile',
-      tileIndex: path[hazardCursor],
-      pathCursor: hazardCursor,
-      landmarkId: buildLandmarkId('hazard-marker', path[hazardCursor]),
-      period: 4,
-      activeResidues: [1, 2]
-    },
     timedGate: {
       id: 'timed-gate',
       label: 'Gate',
@@ -271,7 +241,7 @@ export const createDemoSpectatorPlan = (
       toTileIndex: patrolTileIndices.at(-1) ?? path[patrolCursor],
       pathCursor: patrolCursor
     },
-    riskWindows: buildRiskWindows(plateCursor, hazardCursor, gateCursor, patrolCursor),
+    riskWindows: buildRiskWindows(plateCursor, gateCursor, patrolCursor),
     failureReasonTitle: 'Timing missed',
     failureReasonSubtitle: 'The gate cycle was readable, but the commit landed inside the live window.'
   };

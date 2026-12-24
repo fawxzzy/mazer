@@ -22,7 +22,7 @@
  * is reached from Menu > Settings, is titled 'Settings', has no Quit row and
  * shows only the Settings group (Reduce Motion, Haptics, the floating-anchor
  * toggle), always open. MAZER-UI-096: the main menu's dropdown got the same
- * Guide and Sound rows (one row model, legacyMenuRows.ts), so the main-menu
+ * Guide and Sound actions (one row model, legacyMenuRows.ts; header icon buttons since 2026-12-09), so the main-menu
  * sheet lost How to play and Sound too: both sheets show the same three
  * settings. MAZER-UI-100 then moved the main menu's Account section (Reset
  * progress, Sign out) to the account page, so the sheets differ only in their
@@ -55,7 +55,9 @@ import {
   REDUCED_MOTION_SETTING_OFF_LABEL,
   REDUCED_MOTION_SETTING_ON_LABEL
 } from '../render/reducedMotion';
+import { ACCOUNT_DELETE_COPY } from './legacyAccountDelete';
 import { DARK_MODE_SETTING_DESCRIPTION, DARK_MODE_SETTING_LABEL } from './legacyDarkModePreference';
+import { COLOUR_BLIND_SETTING_DESCRIPTION, COLOUR_BLIND_SETTING_LABEL } from './legacyColourBlindPreference';
 import { designTokens } from '../theme/tokens';
 import {
   LEGACY_FLOATING_ANCHOR_DESCRIPTION,
@@ -63,9 +65,12 @@ import {
 } from './legacyFloatingAnchorPreference';
 import { LEGACY_ROTATE_PROMPT_LABEL } from './legacyOrientationFlip';
 import {
-  LEGACY_UI_COMPACT_BREAKPOINT,
+  placeLegacySheetShellCard,
+  resolveLegacySheetShellFrame,
+  type LegacySheetShellRect
+} from './legacySheetShell';
+import {
   LEGACY_UI_MIN_TOUCH_TARGET,
-  resolveLegacyOverlayPanelLayout,
   type LegacyOverlayPanelLayout
 } from './legacyUiStandards';
 
@@ -76,10 +81,12 @@ export type LegacySettingsToggleKey =
   | 'toggleReducedMotion'
   | 'hapticsEnabled'
   | 'soundEnabled'
-  // MAZER-L9: device-local (legacyFloatingAnchorPreference), not a LegacySettings key.
+  // MAZER-L9: not a LegacySettings key (legacyFloatingAnchorPreference); follows the account via legacyPreferenceSync (DATA-012).
   | 'floatingAnchorControls'
-  // MAZER-UI-102: device-local (legacyDarkModePreference.ts), not a LegacySettings key; flipping it reloads the game.
-  | 'darkMode';
+  // MAZER-UI-102: device-local (legacyDarkModePreference.ts), not a LegacySettings key; follows the account via legacyPreferenceSync (DATA-012); flipping it reloads the game.
+  | 'darkMode'
+  // MAZER-A11Y-001: account based (per-account cache in legacyColourBlindPreference.ts, synced `cb`); reloads the game. Row for signed-in accounts only, with the lab on or the mode already on.
+  | 'colourBlind';
 
 export type LegacySettingsRowId =
   | 'rotate-notice'
@@ -92,9 +99,12 @@ export type LegacySettingsRowId =
   | 'sound'
   | 'floating-anchor'
   | 'dark-mode'
+  | 'colour-blind'
   | 'account-heading'
   | 'reset-progress'
   | 'sign-out'
+  // Privacy lane 2026-12-18 (option A): hands off to the account page after a two-tap confirm (legacyAccountDelete.ts).
+  | 'account-delete'
   | 'quit-to-menu'
   | 'preview-next'
   | 'preview-prev'
@@ -123,6 +133,8 @@ export type LegacySettingsCommand =
   | { type: 'OPEN_GUIDE' }
   | { type: 'BEGIN_RESET_PROGRESS' }
   | { type: 'SIGN_OUT' }
+  // Opens the account-delete confirm card (a sub-view of the menu Settings overlay); never deletes anything itself.
+  | { type: 'BEGIN_ACCOUNT_DELETE' }
   // Level Preview (dev/QA route ?previewLevel=N) only; never emitted by the default sheet.
   | { type: 'PREVIEW_JUMP'; level: number }
   | { type: 'TOGGLE_PREVIEW_LEVELS' };
@@ -213,6 +225,13 @@ export interface LegacySettingsModelOptions {
    * row (the pure model stays free of DOM and build reads).
    */
   buildStamp?: string;
+  /** MAZER-A11Y-001: add the Colour-blind mode row (only while its lab flag is on). Absent/false = the shipping group, unchanged. */
+  colourBlindRow?: boolean;
+  /**
+   * Menu only: add the Delete account row at the foot of the sheet (option A, Zac 2026-12-18). The scene passes
+   * resolveAccountDeleteEntry().enabled && signed in; the build default is off. Absent/false = the shipping sheet, unchanged.
+   */
+  accountDeleteRow?: boolean;
 }
 
 /* ------------------------------------------------------------------ */
@@ -285,7 +304,7 @@ export const LEGACY_SETTINGS_DESCRIPTIONS = Object.freeze({
  * The Settings group. IDENTICAL object list in both contexts. Labels and
  * state words are today's shipping copy (createFeatureControlRows).
  * MAZER-UI-095/096: How to play and Sound are not here any more; both Menu
- * dropdowns show them as their own Guide and Sound rows (legacyMenuRows.ts).
+ * dropdowns offer them as the Guide and Sound icon buttons left of the open Menu toggle (legacyMenuRows.ts).
  */
 export const LEGACY_SETTINGS_GROUP_ROWS: readonly LegacySettingsSettingRowModel[] = Object.freeze([
   settingRow('reduce-motion', 'toggle', REDUCED_MOTION_SETTING_LABEL, REDUCED_MOTION_SETTING_NOTE, {
@@ -299,13 +318,13 @@ export const LEGACY_SETTINGS_GROUP_ROWS: readonly LegacySettingsSettingRowModel[
     onLabel: 'On',
     settingKey: 'hapticsEnabled'
   }),
-  // MAZER-L9 / CTRL-003 option B: the anchor follows a far finger, default on, this device only (legacyFloatingAnchor.ts).
+  // MAZER-L9 / CTRL-003 option B: the anchor follows a far finger, default on, follows the account (legacyFloatingAnchor.ts).
   settingRow('floating-anchor', 'toggle', LEGACY_FLOATING_ANCHOR_LABEL, LEGACY_FLOATING_ANCHOR_DESCRIPTION, {
     offLabel: 'Off',
     onLabel: 'On',
     settingKey: 'floatingAnchorControls'
   }),
-  // MAZER-UI-102: the one dark-mode switch, default off, this device only (src/legacy-runtime/legacyDarkModePreference.ts).
+  // MAZER-UI-102: the one dark-mode switch, default off, follows the account (src/legacy-runtime/legacyDarkModePreference.ts).
   settingRow('dark-mode', 'toggle', DARK_MODE_SETTING_LABEL, DARK_MODE_SETTING_DESCRIPTION, {
     offLabel: 'Off',
     onLabel: 'On',
@@ -313,13 +332,55 @@ export const LEGACY_SETTINGS_GROUP_ROWS: readonly LegacySettingsSettingRowModel[
   })
 ]);
 
-/** MAZER-UI-095/096: the rows that left both Settings sheets for the Menu dropdowns (Guide and Sound rows there). */
+/** MAZER-A11Y-001: the shipping group plus the Colour-blind mode row (default-off lab), built once. */
+const COLOUR_BLIND_SETTINGS_GROUP_ROWS: readonly LegacySettingsSettingRowModel[] = Object.freeze([
+  ...LEGACY_SETTINGS_GROUP_ROWS,
+  settingRow('colour-blind', 'toggle', COLOUR_BLIND_SETTING_LABEL, COLOUR_BLIND_SETTING_DESCRIPTION, {
+    offLabel: 'Off',
+    onLabel: 'On',
+    settingKey: 'colourBlind'
+  })
+]);
+const settingsGroupRows = (options: LegacySettingsModelOptions): readonly LegacySettingsSettingRowModel[] => (
+  options.colourBlindRow === true ? COLOUR_BLIND_SETTINGS_GROUP_ROWS : LEGACY_SETTINGS_GROUP_ROWS
+);
+
+/** MAZER-UI-095/096: the rows that left both Settings sheets for the Menu dropdowns (the Guide and Sound icon buttons there). */
 export const LEGACY_SETTINGS_MOVED_TO_MENU_ROW_IDS: readonly LegacySettingsRowId[] = Object.freeze(['how-to-play', 'sound']);
 /** The in-game sheet shows the same Settings group object as the main menu. */
 export const LEGACY_PAUSE_SETTINGS_GROUP_ROWS: readonly LegacySettingsSettingRowModel[] = LEGACY_SETTINGS_GROUP_ROWS;
 
 /** Separation between Reset progress and Sign out (spacing token 24). */
 export const LEGACY_SETTINGS_DANGER_SEPARATION = 24;
+
+/**
+ * Privacy lane 2026-12-18 (option A): the Delete account row, a setting row (it has a description) in the danger-outline
+ * look the Account rows used before MAZER-UI-100, set apart from the toggles by the danger separation. It opens a confirm
+ * card; the delete itself only ever runs on the account page.
+ */
+export const LEGACY_SETTINGS_ACCOUNT_DELETE_ROW: LegacySettingsSettingRowModel = settingRow(
+  'account-delete',
+  'action',
+  ACCOUNT_DELETE_COPY.rowLabel,
+  ACCOUNT_DELETE_COPY.rowDescription,
+  {
+    command: { type: 'BEGIN_ACCOUNT_DELETE' },
+    emphasis: 'danger-outline',
+    gapBefore: LEGACY_SETTINGS_DANGER_SEPARATION
+  }
+);
+
+const accountDeleteSections = (options: LegacySettingsModelOptions): LegacySettingsSettingSectionModel[] => (
+  options.accountDeleteRow === true
+    ? [{
+      collapsedByDefault: false,
+      collapsible: false,
+      id: 'account',
+      rows: [LEGACY_SETTINGS_ACCOUNT_DELETE_ROW],
+      title: null
+    }]
+    : []
+);
 
 /** MAZER-FLOW-019: the trailing build stamp section, or nothing when no stamp was given. */
 const buildStampSections = (buildStamp: string | undefined): LegacySettingsChromeSectionModel[] => (
@@ -396,7 +457,7 @@ export const buildLegacySettingsSheetModel = (
           collapsedByDefault: false,
           collapsible: false,
           id: 'settings',
-          rows: LEGACY_PAUSE_SETTINGS_GROUP_ROWS,
+          rows: options.colourBlindRow === true ? settingsGroupRows(options) : LEGACY_PAUSE_SETTINGS_GROUP_ROWS,
           title: null
         },
         ...buildStampSections(options.buildStamp)
@@ -424,11 +485,13 @@ export const buildLegacySettingsSheetModel = (
         collapsedByDefault: false,
         collapsible: false,
         id: 'settings',
-        rows: LEGACY_SETTINGS_GROUP_ROWS,
+        rows: settingsGroupRows(options),
         title: null
       },
+      // MAZER-UI-100: no Account section. Sign out and Reset progress live only on the account page (Profile). The one
+      // exception is the default-off Delete account hand-off row (option A, 2026-12-18), which draws no account screen.
+      ...accountDeleteSections(options),
       ...buildStampSections(options.buildStamp)
-      // MAZER-UI-100: no Account section. Sign out and Reset progress live only on the account page (Profile).
     ],
     title: 'Settings'
   };
@@ -564,6 +627,8 @@ export interface LegacySettingsSheetPlan {
   settingsExpanded: boolean;
   /** Whether the Level Preview jump list is currently laid out. */
   previewLevelsExpanded: boolean;
+  /** The shell's back control hit rect (>= 44 x 44) when the sheet hangs from the header, else null. */
+  exit: LegacySettingsRect | null;
 }
 
 export interface LegacySettingsPlanInput {
@@ -579,8 +644,18 @@ export interface LegacySettingsPlanInput {
   previewLevelsExpanded?: boolean;
   /** Pause only: lead with the "Rotate back" notice (orientation flip + thin corridor). */
   rotatePrompt?: boolean;
+  /** MAZER-A11Y-001: add the Colour-blind mode row (lab flag on). */
+  colourBlindRow?: boolean;
+  /** Menu only: the Delete account row (entry gate on and signed in). Ignored for pause. */
+  accountDeleteRow?: boolean;
   /** Both contexts: the build stamp line (MAZER-FLOW-019). Absent = no row. */
   buildStamp?: string;
+  /**
+   * The header Menu button's frame (design batch A, 2026-12-19): it turns into the sheet's back arrow and the card hangs
+   * under it (the shared sheet shell). In the menu context the "Back to menu" row goes, the arrow replaces it; the pause
+   * sheet keeps Resume. Absent = the card is centred in the panel and keeps every row (pure tests, old callers).
+   */
+  headerControl?: LegacySheetShellRect;
 }
 
 const rectOf = (left: number, top: number, width: number, height: number): LegacySettingsRect => ({
@@ -712,22 +787,29 @@ const flattenRows = (
 
 export const buildLegacySettingsSheetPlan = (input: LegacySettingsPlanInput): LegacySettingsSheetPlan => {
   const s = LEGACY_SETTINGS_SIZES;
-  const model = buildLegacySettingsSheetModel(input.context, {
+  const fullModel = buildLegacySettingsSheetModel(input.context, {
     levelPreview: input.context === 'pause' ? input.levelPreview : undefined,
     rotatePrompt: input.context === 'pause' ? input.rotatePrompt : undefined,
     signedIn: input.signedIn,
-    buildStamp: input.buildStamp
+    buildStamp: input.buildStamp,
+    colourBlindRow: input.colourBlindRow,
+    accountDeleteRow: input.context === 'menu' ? input.accountDeleteRow : undefined
   });
-  const panel = resolveLegacyOverlayPanelLayout(input.width, input.height, input.safeArea ?? {});
-  const compact = panel.width < LEGACY_UI_COMPACT_BREAKPOINT;
+  // Design batch A: on the shell the header back arrow is the way out of the menu sheet, so its Back to menu row goes.
+  const model: LegacySettingsSheetModel = input.headerControl !== undefined && input.context === 'menu'
+    ? { ...fullModel, sections: fullModel.sections.filter((section) => section.id !== 'menu-top') }
+    : fullModel;
+  const shell = resolveLegacySheetShellFrame({
+    headerControl: input.headerControl,
+    height: input.height,
+    safeArea: input.safeArea,
+    width: input.width
+  });
+  const { cardLeft, cardPadding, cardWidth, compact, innerWidth, panel, titleHeight } = shell;
   // MAZER-UI-095: neither context collapses the Settings rows any more (the pause disclosure is gone).
   const settingsExpanded = true;
 
-  const cardPadding = compact ? s.cardPaddingCompact : s.cardPaddingRegular;
-  const titleHeight = compact ? s.titleHeightCompact : s.titleHeightRegular;
   const titleGap = compact ? s.titleGapCompact : s.titleGapRegular;
-  const cardWidth = Math.min(compact ? 360 : 400, Math.max(1, panel.width - (compact ? 16 : 48)));
-  const innerWidth = Math.max(1, cardWidth - (cardPadding * 2));
 
   const previewLevelsExpanded = input.context === 'pause'
     && input.levelPreview !== undefined
@@ -775,15 +857,12 @@ export const buildLegacySettingsSheetPlan = (input: LegacySettingsPlanInput): Le
   const layout = layoutItems(innerWidth);
   const contentHeight = layout.contentHeight;
 
-  // No header reserve: there is no Close pill above the card any more, so the card
-  // gets the whole panel height and is centred in it (the panel already carries the
-  // 8/16 px viewport inset plus the safe area).
-  const availableHeight = Math.max(1, panel.height);
+  // The shared shell: with a header control the card hangs under it (the back arrow stays in reach), else it is centred
+  // in the whole panel (the panel already carries the 8/16 px viewport inset plus the safe area).
+  const availableHeight = shell.availableHeight;
   const chrome = (cardPadding * 2) + titleHeight + titleGap;
   const naturalCardHeight = chrome + contentHeight;
-  const cardHeight = Math.min(naturalCardHeight, availableHeight);
-  const cardTop = Math.round(panel.top + ((availableHeight - cardHeight) / 2));
-  const cardLeft = Math.round(panel.centerX - (cardWidth / 2));
+  const { height: cardHeight, top: cardTop } = placeLegacySheetShellCard(shell, naturalCardHeight);
 
   const bodyTop = cardTop + cardPadding + titleHeight + titleGap;
   const bodyHeight = Math.max(0, cardHeight - chrome);
@@ -806,6 +885,7 @@ export const buildLegacySettingsSheetPlan = (input: LegacySettingsPlanInput): Le
     scrollable,
     previewLevelsExpanded,
     settingsExpanded,
+    exit: shell.exit,
     title: {
       centerX: panel.centerX,
       centerY: cardTop + cardPadding + Math.round(titleHeight / 2),

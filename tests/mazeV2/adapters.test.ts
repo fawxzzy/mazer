@@ -3,6 +3,7 @@ import { createMazeV2LegacyRuntimeAdapter } from '../../src/domain/mazeV2/adapte
 import { createMazeV2DomainMazeAdapter } from '../../src/domain/mazeV2/adapters/domainMazeAdapter';
 import { analyzeMazeV2CanonicalMaze } from '../../src/domain/mazeV2/canonicalAnalyzer';
 import { GEOMETRY_BUDGET_BASE_CANDIDATES } from '../../src/legacy-runtime/legacyGeometryBudget';
+import { GATE_RESCUE_BASES } from '../../src/legacy-runtime/legacyGenerationLifecycle';
 import type { MazeV2ComparisonSampleSpec, MazeV2EngineAdapter } from '../../src/domain/mazeV2/adapters/types';
 
 const sampleSpec: MazeV2ComparisonSampleSpec = {
@@ -125,9 +126,11 @@ describe('legacy-runtime adapter', () => {
     // base lands. The old "exactly one candidate, same seed" pin went stale then (not with MAZER-GEN-030: it fails
     // identically with the quality pass switched off). What the raw lane still guarantees: the count is the
     // ladder's own bounded retry (no review-target candidate search) and the same spec replays the same selection.
+    // MAZER-GEN-035: a Switch level whose budget ended without a Switch then tries the Switch rescue bases; this spec
+    // (measured 2026-12-17) builds all 24 budget bases and all 24 rescue bases, still a bounded retry.
     expect(result.engineNotes.requestedSeed).toBe(sampleSpec.seed);
     expect(result.engineNotes.searchedCandidateCount).toBeGreaterThanOrEqual(1);
-    expect(result.engineNotes.searchedCandidateCount).toBeLessThanOrEqual(GEOMETRY_BUDGET_BASE_CANDIDATES);
+    expect(result.engineNotes.searchedCandidateCount).toBeLessThanOrEqual(GEOMETRY_BUDGET_BASE_CANDIDATES + GATE_RESCUE_BASES);
     const other = adapter.generateSample({ ...sampleSpec, lane: 'raw-carving', targetComplexity: 95 });
     expect(other.engineNotes.selectedSeed).toBe(result.engineNotes.selectedSeed);
   });

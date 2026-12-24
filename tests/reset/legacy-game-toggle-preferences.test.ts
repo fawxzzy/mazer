@@ -45,7 +45,8 @@ describe('legacy game toggle preferences', () => {
       hapticsEnabled: true,
       movementSpeed: 0.04,
       soundEnabled: true,
-      toggleReducedMotion: false
+      toggleReducedMotion: false,
+      reducedMotionOff: false
     });
   });
 
@@ -68,7 +69,8 @@ describe('legacy game toggle preferences', () => {
       movementSpeed: 0.82,
       soundEnabled: true,
       soundDefaultOnV1: true,
-      toggleReducedMotion: true
+      toggleReducedMotion: true,
+      reducedMotionOff: false
     });
   });
 
@@ -96,7 +98,8 @@ describe('legacy game toggle preferences', () => {
       hapticsEnabled: true,
       movementSpeed: 0.33,
       soundEnabled: true,
-      toggleReducedMotion: true
+      toggleReducedMotion: true,
+      reducedMotionOff: false
     });
   });
 
@@ -163,7 +166,7 @@ describe('legacy game toggle preferences', () => {
   test('account sync: the picked preferences (what is pushed to the profile) carry none of the removed keys, and older/newer payloads both read', () => {
     const settings = copyLegacySettings(LEGACY_DEFAULTS);
     expect(Object.keys(pickLegacyGameTogglePreferences(settings)).sort()).toEqual([
-      'controlMode', 'darkMode', 'hapticsEnabled', 'movementSpeed', 'soundEnabled', 'toggleReducedMotion'
+      'controlMode', 'darkMode', 'hapticsEnabled', 'movementSpeed', 'reducedMotionOff', 'soundEnabled', 'toggleReducedMotion'
     ]);
     // an older client's profile JSON (with the removed keys) merges without error and without leaking them
     const merged = mergeLegacyGameTogglePreferences(settings, {
@@ -302,7 +305,8 @@ describe('legacy game toggle preferences', () => {
       hapticsEnabled: true,
       soundEnabled: true,
       movementSpeed: 0.72,
-      toggleReducedMotion: true
+      toggleReducedMotion: true,
+      reducedMotionOff: false
     });
     expect(storage.getItem(LEGACY_GAME_TOGGLE_STORAGE_KEY)).toBeNull();
     expect(storage.getItem(resolveLegacyAuthScopedStorageKey(
@@ -461,7 +465,7 @@ describe('legacy game toggle preferences', () => {
       // a post-migration fingerprint where the player chose off is left alone (no phantom edit, no re-enable)
       const offChoice = JSON.stringify({
         controlMode: 'stick', darkMode: true, hapticsEnabled: true, soundEnabled: false,
-        movementSpeed: 0.04, toggleReducedMotion: false, [LEGACY_SOUND_DEFAULT_ON_MARKER_KEY]: true
+        movementSpeed: 0.04, toggleReducedMotion: false, reducedMotionOff: false, [LEGACY_SOUND_DEFAULT_ON_MARKER_KEY]: true
       });
       expect(canonicalizeGameToggleFingerprint(offChoice)).toBe(offChoice);
     });

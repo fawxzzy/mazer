@@ -30,6 +30,10 @@ const SOURCE_EXTENSIONS = ['.ts', '.tsx', '.css'];
 const OFF_THEME_ALLOWLIST_FILES = [
   'src/render/palette.ts',
   'src/render/trailPalette.ts',
+  // Streak badge (lab): the Star spark tiers, coin and rainbow colours live here; its CSS holds no literal.
+  'src/ui/streak/streakArt.ts',
+  // MAZER-A11Y-001: the colour-blind palettes define the alternate meaning colours.
+  'src/theme/colourBlind/colourBlindPalettes.ts',
   // MAZER-UI-102: the dark theme's token values and source-to-role map define colours.
   'src/theme/themes.ts'
 ] as const;

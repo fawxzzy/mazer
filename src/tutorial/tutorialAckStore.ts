@@ -1,3 +1,4 @@
+import { readLegacyStorageItem } from '../legacy-runtime/legacyStorageRead.ts';
 import { getTutorialsForTrigger } from './tutorialRegistry.ts';
 import type { TutorialRegistry, TutorialToken, TutorialTrigger } from './tutorialRegistry.ts';
 
@@ -62,6 +63,12 @@ export interface TutorialAckStoreOptions {
   readonly accountId: string;
   /** ISO timestamp source; injected for determinism. Defaults to the wall clock. */
   readonly now?: () => string;
+  /**
+   * Optional full storage key, used verbatim instead of `mazer.tutorial.acks:<encoded accountId>`. For stores that
+   * share this JSON shape but live under their own key (the first-time cards record, `mazer.firsttime.seen.v1:<scope>`,
+   * which a progress reset clears without touching the level-1 device hint). Omitted = the default key, unchanged.
+   */
+  readonly storageKey?: string;
 }
 
 /** Account-scoped key. The id is URI-encoded so distinct accounts can never collide on a shared prefix. */
@@ -150,31 +157,42 @@ export const serializeTutorialAcks = (acks: Readonly<Record<string, StoredTutori
 export const createTutorialAckStore = (options: TutorialAckStoreOptions): TutorialAckStore => {
   const { storage, accountId } = options;
   const now = options.now ?? (() => new Date().toISOString());
-  const storageKey = buildTutorialAckStorageKey(accountId);
+  const defaultKey = buildTutorialAckStorageKey(accountId);
+  if (options.storageKey !== undefined && (typeof options.storageKey !== 'string' || options.storageKey.trim().length === 0)) {
+    throw new TypeError('storageKey, when given, must be a non-empty string.');
+  }
+  const storageKey = options.storageKey ?? defaultKey;
   const corruptBackupKey = `${storageKey}.corrupt`;
   // Acknowledgements that could not be persisted this session; merged over whatever storage holds.
   const overlay = new Map<string, StoredTutorialAck>();
   let storageError = false;
 
-  const readRaw = (): string | null => {
-    try {
-      return storage.getItem(storageKey);
-    } catch {
+  const readRaw = (): { raw: string | null; readFailed: boolean } => {
+    const read = readLegacyStorageItem(storage, storageKey);
+    if (!read.ok) {
       storageError = true;
-      return null;
+      return { raw: null, readFailed: true };
     }
+    return { raw: read.raw, readFailed: false };
   };
 
   const load = () => {
-    const raw = readRaw();
+    const { raw, readFailed } = readRaw();
     const parsed = parseStoredTutorialAcks(raw);
     const merged: Record<string, StoredTutorialAck> = { ...parsed.acks };
     for (const [tokenId, ack] of overlay) merged[tokenId] = ack;
-    return { raw, parsed, merged };
+    return { raw, parsed, merged, readFailed };
   };
 
-  const persist = (raw: string | null, status: TutorialAckLoadStatus, merged: Record<string, StoredTutorialAck>): boolean => {
+  const persist = (
+    raw: string | null,
+    status: TutorialAckLoadStatus,
+    merged: Record<string, StoredTutorialAck>,
+    readFailed: boolean
+  ): boolean => {
     if (status === 'future-version') return false;
+    // A read that threw says nothing about what is stored: never write a record over it (the overlay keeps this session).
+    if (readFailed) return false;
     try {
       // Keep unreadable bytes recoverable before they are replaced by a clean value.
       if (status === 'recovered' && raw !== null) storage.setItem(corruptBackupKey, raw);
@@ -201,7 +219,7 @@ export const createTutorialAckStore = (options: TutorialAckStoreOptions): Tutori
     },
 
     acknowledge(token) {
-      const { raw, parsed, merged } = load();
+      const { raw, parsed, merged, readFailed } = load();
       const existing = merged[token.id];
       if (token.repeat === 'once' && existing !== undefined && existing.revision >= token.revision) {
         return { changed: false, persisted: false };
@@ -214,7 +232,7 @@ export const createTutorialAckStore = (options: TutorialAckStoreOptions): Tutori
         lastAckedAt: timestamp
       };
       merged[token.id] = next;
-      const persisted = persist(raw, parsed.status, merged);
+      const persisted = persist(raw, parsed.status, merged, readFailed);
       if (persisted) overlay.clear();
       else overlay.set(token.id, next);
       return { changed: true, persisted };

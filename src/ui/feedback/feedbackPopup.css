@@ -187,12 +187,7 @@
 }
 
 .mazer-feedback__banner {
-  border-color: var(--mazer-token-color-line-normal);
   font: 400 0.875rem/1.3 var(--mazer-token-font-ui, "Space Grotesk", ui-sans-serif, system-ui, sans-serif);
-}
-
-.mazer-feedback__banner.mazer-status-banner--success {
-  border-color: var(--mazer-token-color-semantic-energy);
 }
 
 .mazer-feedback__actions {
@@ -294,12 +289,11 @@
   min-height: 60px;
 }
 
-@media (prefers-reduced-motion: no-preference) {
-  .mazer-feedback__star {
-    transition: color var(--mazer-token-motion-press, 140ms) ease, transform var(--mazer-token-motion-press, 140ms) ease;
-  }
+/* Full motion only: the one effective value on the root (device + Settings > Reduce Motion; src/render/reducedMotionDom.ts). */
+:root:not([data-mazer-motion='reduced']) .mazer-feedback__star {
+  transition: color var(--mazer-token-motion-press, 140ms) ease, transform var(--mazer-token-motion-press, 140ms) ease;
+}
 
-  .mazer-feedback__star:active:not(:disabled) {
-    transform: scale(0.92);
-  }
+:root:not([data-mazer-motion='reduced']) .mazer-feedback__star:active:not(:disabled) {
+  transform: scale(0.92);
 }

@@ -1,0 +1,101 @@
+### tested_file=docs/ops/sql-proposals/mazer-daily-badwords-20261224/apply.sql sha256=ba13c11e12798fb3782bed1fcb2b5e5b8d8ba6f646484d99de70e7159c4f43d3 (LF-normalised)
+### tested_file=docs/ops/sql-proposals/mazer-daily-badwords-20261224/rollback.sql sha256=199204b8ccdd4caf10212609c391d17a7727897da2e3f4df973c26c0db6dcabb (LF-normalised)
+### tested_file=docs/ops/sql-proposals/mazer-daily-badwords-20261224/badwords.txt sha256=1e95e127390e5b911834b294b8751efc3368dc5117293428547367dd4d4065a8 (LF-normalised)
+### tested_file=docs/ops/sql-proposals/mazer-daily-badwords-20261224/scratch-test/make-apply.mjs sha256=0008295130cfb8981b7521cd2054102310073580f50145c2ad660d0d7e390dbd (LF-normalised)
+### tested_file=docs/ops/sql-proposals/mazer-daily-badwords-20261224/scratch-test/run-evidence.mjs sha256=bf5dfb9bf3f74f3c90160b6391140fc6c6dd70363d8bdf893cb8e43d412c1d53 (LF-normalised)
+### tested_file=docs/ops/sql-proposals/mazer-daily-badwords-20261224/scratch-test/pg17/check.sql sha256=48471e58bf6b878a12c93d0cbb56bd4e2c69c60601e813955ce8dd40f79918c9 (LF-normalised)
+### tested_file=docs/ops/sql-proposals/mazer-daily-maze-20261218/scratch-test/pg17/stub-super.sql sha256=6b38ab8bc77778b425f6dc7bc5f9568bef781b0d1173599d779f731dcbea8aa1 (LF-normalised)
+### tested_file=docs/ops/sql-proposals/mazer-daily-maze-20261218/scratch-test/pg17/app-stub.sql sha256=8f850853b08f55baaa99e6bfc05c13d0d7d39910a2c8f8dcd9401e3bc38f11f8 (LF-normalised)
+### tested_file=docs/ops/sql-proposals/mazer-daily-maze-20261218/apply.sql sha256=a6636878422e9a5bda565071eecee31092de3fe56da400ac25ba042acd99b7d2 (LF-normalised)
+## daily maze base + apply.sql as postgres, then check.sql as postgres (psql output, stdout and stderr in order)
+BEGIN
+CREATE FUNCTION
+CREATE FUNCTION
+CREATE FUNCTION
+psql:C:/ATLAS/tmp/worktrees/daily-badwords-20261224/docs/ops/sql-proposals/mazer-daily-badwords-20261224/scratch-test/pg17/check.sql:19: NOTICE:  CHECK_PASS the list is in the table
+ want 
+------
+ 
+(1 row)
+
+psql:C:/ATLAS/tmp/worktrees/daily-badwords-20261224/docs/ops/sql-proposals/mazer-daily-badwords-20261224/scratch-test/pg17/check.sql:21: NOTICE:  CHECK_PASS every entry is the lower-case letter form (digits are folded from the player name, not stored)
+ want 
+------
+ 
+(1 row)
+
+psql:C:/ATLAS/tmp/worktrees/daily-badwords-20261224/docs/ops/sql-proposals/mazer-daily-badwords-20261224/scratch-test/pg17/check.sql:34: NOTICE:  CHECK_PASS no client privilege, service_role select only, no policy, RLS on
+DO
+psql:C:/ATLAS/tmp/worktrees/daily-badwords-20261224/docs/ops/sql-proposals/mazer-daily-badwords-20261224/scratch-test/pg17/check.sql:37: NOTICE:  CHECK_PASS the name helper stays owner-only
+ want 
+------
+ 
+(1 row)
+
+psql:C:/ATLAS/tmp/worktrees/daily-badwords-20261224/docs/ops/sql-proposals/mazer-daily-badwords-20261224/scratch-test/pg17/check.sql:39: NOTICE:  CHECK_PASS the leaderboard still shows names through the helper
+ want 
+------
+ 
+(1 row)
+
+psql:C:/ATLAS/tmp/worktrees/daily-badwords-20261224/docs/ops/sql-proposals/mazer-daily-badwords-20261224/scratch-test/pg17/check.sql:43: NOTICE:  CHECK_PASS every word alone masks the name
+ want 
+------
+ 
+(1 row)
+
+psql:C:/ATLAS/tmp/worktrees/daily-badwords-20261224/docs/ops/sql-proposals/mazer-daily-badwords-20261224/scratch-test/pg17/check.sql:45: NOTICE:  CHECK_PASS every word inside a longer name masks it
+ want 
+------
+ 
+(1 row)
+
+psql:C:/ATLAS/tmp/worktrees/daily-badwords-20261224/docs/ops/sql-proposals/mazer-daily-badwords-20261224/scratch-test/pg17/check.sql:47: NOTICE:  CHECK_PASS upper case masks
+ want 
+------
+ 
+(1 row)
+
+psql:C:/ATLAS/tmp/worktrees/daily-badwords-20261224/docs/ops/sql-proposals/mazer-daily-badwords-20261224/scratch-test/pg17/check.sql:49: NOTICE:  CHECK_PASS separators and a trailing number do not hide a word
+ want 
+------
+ 
+(1 row)
+
+psql:C:/ATLAS/tmp/worktrees/daily-badwords-20261224/docs/ops/sql-proposals/mazer-daily-badwords-20261224/scratch-test/pg17/check.sql:51: NOTICE:  CHECK_PASS the digit spelling (0 1 3 4 5 7 for o i e a s t) masks
+ want 
+------
+ 
+(1 row)
+
+psql:C:/ATLAS/tmp/worktrees/daily-badwords-20261224/docs/ops/sql-proposals/mazer-daily-badwords-20261224/scratch-test/pg17/check.sql:53: NOTICE:  CHECK_PASS a masked name is "Player" plus 4 characters and never carries the typed name
+ want 
+------
+ 
+(1 row)
+
+psql:C:/ATLAS/tmp/worktrees/daily-badwords-20261224/docs/ops/sql-proposals/mazer-daily-badwords-20261224/scratch-test/pg17/check.sql:54: NOTICE:  CHECK_PASS no username is still the neutral name
+ want 
+------
+ 
+(1 row)
+
+CREATE TABLE
+INSERT 0 242
+psql:C:/ATLAS/tmp/worktrees/daily-badwords-20261224/docs/ops/sql-proposals/mazer-daily-badwords-20261224/scratch-test/pg17/check.sql:88: NOTICE:  CHECK_PASS the innocent corpus has at least 200 names
+ want 
+------
+ 
+(1 row)
+
+psql:C:/ATLAS/tmp/worktrees/daily-badwords-20261224/docs/ops/sql-proposals/mazer-daily-badwords-20261224/scratch-test/pg17/check.sql:95: NOTICE:  CHECK_PASS none of 242 ordinary names is masked
+DO
+psql:C:/ATLAS/tmp/worktrees/daily-badwords-20261224/docs/ops/sql-proposals/mazer-daily-badwords-20261224/scratch-test/pg17/check.sql:97: NOTICE:  CHECK_PASS an unmasked name is returned exactly as typed
+ want 
+------
+ 
+(1 row)
+
+ROLLBACK
+PASS  check.sql exits 0 (every CHECK_PASS reached, rolled back at the end)
+SECTION check: PASS

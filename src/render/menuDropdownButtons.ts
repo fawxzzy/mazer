@@ -24,18 +24,48 @@ import {
   MENU_DROPDOWN_ACCENT,
   MENU_DROPDOWN_FOREGROUND,
   MENU_DROPDOWN_PANEL_FILL,
-  drawMenuBurgerGlyph,
   drawMenuDropdownPanel
 } from './menuDropdownArt';
+import { drawMenuQuickButtonPlate, resolveMenuQuickPlatePlan } from './menuQuickButtonArt';
+import { MENU_TOGGLE_PLATE_PX, MENU_TOGGLE_RING_REDUCED_PHASE, drawMenuToggle } from './menuToggleArt';
+import {
+  resolveLegacyMenuQuickAlpha,
+  resolveLegacyMenuQuickLayout,
+  resolveLegacyMenuQuickSlideOffset
+} from '../legacy-runtime/legacyMenuQuickButtons';
 import { toCyberArcadeCssHex } from './cyberArcadeMaterial';
 import { themeIconColor } from '../theme/themes';
 import { resolveButtonIconPressedTextureKey } from './buttonIcons';
+import { drawPresenceDot } from './presenceCounterView';
+import {
+  UPDATE_READY_ACCENT,
+  drawUpdateReadyBadge,
+  drawUpdateReadyRefreshIcon,
+  drawUpdateReadyRowTone,
+  resolveUpdateReadyBadgePlan
+} from './updateReadyArt';
+import {
+  MAIL_ACCENT,
+  MAIL_SYMBOL_LEFT_EXTENT_PX,
+  drawMailRowIcon,
+  drawMailRowTone,
+  drawMailSymbol,
+  resolveMailSymbolPlan
+} from './mailArt';
+import {
+  LEGACY_PRESENCE_DOT_DIAMETER_PX,
+  resolveLegacyPresenceDotAlpha
+} from '../legacy-runtime/legacyPresenceCounterLayout';
 
 /** Invisible hit zones (alpha 0.001 so Phaser still hit-tests them); the colour is a theme token, never seen. */
 const HIT_ZONE_FILL = MENU_DROPDOWN_PANEL_FILL;
 const HIT_ZONE_ALPHA = 0.001;
-/** Gap between the open toggle's X and its optional visible label (in-game "Resume"). */
+/** Slack left of the Mail envelope's ink that still counts as a tap on it. */
+const MAIL_HIT_PAD_PX = 4;
+/** Gap between the open toggle's X and its optional visible label (no screen passes one since 2026-12-09). */
 const OPEN_TOGGLE_LABEL_GAP_PX = 6;
+/** Glyph size inside a header quick button (the touch target stays 44 px). */
+const QUICK_BUTTON_ICON_SIZE_PX = 22;
 
 /**
  * L6 main-menu dropdown wiring (Phaser). MenuScene (Wave 5C guarded) only asks this controller for its buttons while
@@ -48,7 +78,7 @@ const OPEN_TOGGLE_LABEL_GAP_PX = 6;
  * past the object hit test cannot start a run while the panel is open or closing.
  *
  * MAZER-UI-095: the in-game Menu is a second instance of this same controller (same panel, rows, hit zones, timings).
- * It passes options the main menu does not: the open X publishes 'Resume' and shows a visible "Resume" label, a tap on
+ * It passes options the main menu does not: the open X publishes 'Resume' (no visible word since 2026-12-09), a tap on
  * the X or outside the panel calls `dismissed` (the scene resumes the run), and some rows keep the panel open when
  * picked (Sound, the two-tap Reset level / Main menu arm). Rows may carry a state word or be disabled.
  */
@@ -71,15 +101,17 @@ export interface MenuDropdownHost<TId extends string = LegacyMenuDropdownItemId>
   readonly fontFamily: string;
   now(): number;
   reducedMotion(): boolean;
-  /** Header-family blink alpha for the closed toggle (the same pulse the old corner icons used). */
-  blinkAlpha(time: number, active: boolean): number;
+  /** The Beacon ring's phase 0..1 for the closed toggle (resolveMenuToggleRingPhase: one sweep per header blink loop, quantised, held still by Reduced Motion). */
+  ringPhase(time: number): number;
+  /** The closed toggle's whole-control alpha (menuToggleIdleDim.ts: rest strength, half after an idle spell); default 1. `held` = open or pressed. */
+  toggleAlpha?(time: number, held: boolean): number;
   /** Texture for a row's icon image; null = the row has no image (it is painted by `drawIcon`). */
   textureKey(id: TId): string | null;
   /** Optional named frame on that texture (the HUD atlas glyphs). */
   textureFrame?(id: TId): string | undefined;
   /** Crops, sizes and places a HUD icon image exactly like the header icons. */
   placeIcon(image: Phaser.GameObjects.Image, id: TId, centerX: number, centerY: number, size: number, alpha: number): void;
-  /** Optional vector icon painter for rows without an image (Guide, Sound, Reset level, Main menu). `lit` = highlighted row (C pressed colours). */
+  /** Optional vector icon painter for rows without an image (Reset level, Main menu, and the Guide and Sound header chips). `lit` = highlighted row (C pressed colours). */
   drawIcon?(graphics: Phaser.GameObjects.Graphics, id: TId, centerX: number, centerY: number, size: number, alpha: number, lit: boolean): void;
   prepareText(text: Phaser.GameObjects.Text): void;
   /** Runs a row's action (opens Settings, the account surface or the Leaderboard). */
@@ -88,24 +120,60 @@ export interface MenuDropdownHost<TId extends string = LegacyMenuDropdownItemId>
   /** Called every menu frame by the toggle (keeps per-frame menu side effects the retired corner icons owned). */
   tick?(time: number): void;
   /**
+   * The clock the scene hands every button's `updateFrame(time)` each frame (the held sim time while a dropdown is open).
+   * The toggle's build-time first frame reads it, not `now()`, so blink, update badge and the Mail pulse start all share one
+   * clock; `now()` is the real clock the dropdown's own slide, fade and press flash use. Unset: falls back to `now()`.
+   */
+  frameNow?(): number;
+  /**
    * When set, a tap on the X or outside the panel closes it at once and calls this (the in-game menu resumes the run).
    * Unset (main menu): the panel animates closed and nothing else happens.
    */
   dismissed?(): void;
   /** Rows whose pick leaves the panel open (in-game Sound toggle, the first press of a two-tap row). */
   keepOpenOnSelect?(id: TId): boolean;
+  /** Colour of the live dot on an info row (default: the panel accent). */
+  readonly presenceDotColor?: number;
 }
 
 export interface MenuDropdownToggleOptions {
   /** Name the closed toggle publishes (default 'Menu'). */
   readonly closedAction?: string;
-  /** Name the open toggle (the X) publishes; default = closedAction. In game this is 'Resume'. */
+  /** Name the open toggle (the X) publishes; default = closedAction. In game this is 'Resume' (a name for QA, not a label on screen). */
   readonly openAction?: string;
-  /** Visible label drawn to the left of the open X (in game: "Resume"). Its touch area joins the toggle's. */
+  /** Optional visible label drawn to the left of the open X (no screen uses one since 2026-12-09). Its touch area joins the toggle's. */
   readonly openLabel?: string | null;
+  /** MAZER-PWA-009: the gold ring-pulse "!" at the closed toggle's top-right corner (main menu, update waiting). */
+  readonly updateBadge?: boolean;
+  /**
+   * MAZER-MSG-003: the unread envelope at the closed toggle's top-right corner (top LEFT while the update badge holds the right).
+   * `mailPulseStart` is asked (with the frame time) only while the symbol is visible; it returns when the one-time pulse of a
+   * notable update began, or null for none (always null under Reduced Motion).
+   */
+  readonly mailSymbol?: boolean;
+  readonly mailPulseStart?: (timeMs: number) => number | null;
+}
+
+/** One header icon button (Sound, Guide): a row's id, its words for QA, and Sound's on/off (null = no such state). */
+export interface MenuDropdownQuickItem<TId extends string = LegacyMenuDropdownItemId> {
+  readonly id: TId;
+  readonly label: string;
+  readonly semanticAction: string;
+  readonly on?: boolean | null;
+}
+
+/**
+ * Header icon chips that sit LEFT of the toggle while the panel is open (Zac, 2026-12-08 ask, 2026-12-09 picks). `items` are
+ * in display order (left to right). Picking one runs the same host.select / keepOpenOnSelect path a row did, so Sound flips
+ * in place and Guide closes the panel and opens the Guide. `dividerBeforeId` draws a hairline above that row.
+ */
+export interface MenuDropdownQuickInput<TId extends string = LegacyMenuDropdownItemId> {
+  readonly items: readonly MenuDropdownQuickItem<TId>[];
+  readonly dividerBeforeId?: TId;
 }
 
 export interface MenuDropdownBuildInput<TId extends string = LegacyMenuDropdownItemId> {
+  quick?: MenuDropdownQuickInput<TId>;
   toggleFrame: LegacyMenuDropdownRect;
   toggleHit: LegacyHitRect;
   viewport: { width: number; height: number };
@@ -144,9 +212,14 @@ export class LegacyMenuDropdownController<TId extends string = LegacyMenuDropdow
     return this.state.open;
   }
 
+  /** 0 closed .. 1 fully open, eased like the panel (the Menu header uses it to fade what sits behind the buttons). */
+  openProgress(): number {
+    return this.progress();
+  }
+
   /** True while the panel is open or still animating closed (input stays blocked for the whole close). */
-  isShown(time = this.host.now()): boolean {
-    return this.state.open || resolveLegacyMenuDropdownLinearProgress(this.state, time, this.host.reducedMotion()) > 0;
+  isShown(): boolean {
+    return this.state.open || resolveLegacyMenuDropdownLinearProgress(this.state, this.host.now(), this.host.reducedMotion()) > 0;
   }
 
   open(): void {
@@ -204,16 +277,26 @@ export class LegacyMenuDropdownController<TId extends string = LegacyMenuDropdow
       toggleHit: input.toggleHit,
       viewport: input.viewport
     });
-    const buttons: MenuDropdownUiButton[] = [this.createToggle(input, layout)];
+    const toggle = this.createToggle(input, layout);
+    const buttons: MenuDropdownUiButton[] = [toggle];
     if (this.isShown()) {
       buttons.push(this.createScrim(input, layout));
       layout.rows.forEach((_row, index) => buttons.push(this.createRow(layout, index)));
+      if (input.quick !== undefined && input.quick.items.length > 0) {
+        // The toggle's own touch target is the anchor.
+        buttons.push(...this.createQuickButtons(input.quick, toggle.bounds));
+      }
     }
     return buttons;
   }
 
-  private progress(time: number): number {
-    return resolveLegacyMenuDropdownProgress(this.state, time, this.host.reducedMotion());
+  /**
+   * The dropdown animates on the host's clock (the scene's REAL clock), not on the frame `time` the scene hands the
+   * buttons: while the menu is open the scene freezes the game behind it (legacyMenuFreezeClock.ts) and that frame time
+   * holds, but the slide, fade, press flash and dot pulse must keep moving. State is written and read with host.now().
+   */
+  private progress(): number {
+    return resolveLegacyMenuDropdownProgress(this.state, this.host.now(), this.host.reducedMotion());
   }
 
   /** The X or a tap outside: the main menu animates shut; the in-game menu shuts at once and resumes. */
@@ -235,7 +318,7 @@ export class LegacyMenuDropdownController<TId extends string = LegacyMenuDropdow
     const closedAction = input.toggle?.closedAction ?? LEGACY_MENU_DROPDOWN_TOGGLE_ACTION;
     const openAction = input.toggle?.openAction ?? closedAction;
     const openLabelText = input.toggle?.openLabel ?? null;
-    // MAZER-UI-095: the in-game X reads "Resume" in words too (right-aligned against the X, row font, accent colour).
+    // An optional word beside the open X (right-aligned against the X, row font, accent colour); none is passed today.
     const openLabel = openLabelText === null
       ? null
       : scene.add.text(Math.round(frame.left - OPEN_TOGGLE_LABEL_GAP_PX), Math.round(centerY), openLabelText, {
@@ -262,17 +345,36 @@ export class LegacyMenuDropdownController<TId extends string = LegacyMenuDropdow
         }
       }
       : panelLayout;
-    const hit = widen ? hitRect(layout.toggle) : input.toggleHit;
+    // While closed with the Mail envelope showing, the envelope is part of the Menu target too (it used to sit on the toggle's
+    // corner; it now sits left of the Beacon, inside the front door's no-start margin, so an uncovered tap there did nothing).
+    const mailHitLeft = input.toggle?.mailSymbol === true && !this.state.open
+      ? Math.floor(resolveMailSymbolPlan({ centerX, centerY, openProgress: 0, panelOpen: false, plateSize: MENU_TOGGLE_PLATE_PX, size }).x
+        - MAIL_SYMBOL_LEFT_EXTENT_PX) - MAIL_HIT_PAD_PX
+      : null;
+    const baseHit = mailHitLeft !== null && mailHitLeft < input.toggleHit.left
+      ? hitRect({
+        height: input.toggleHit.height,
+        left: mailHitLeft,
+        top: input.toggleHit.top,
+        width: (input.toggleHit.left + input.toggleHit.width) - mailHitLeft
+      })
+      : input.toggleHit;
+    const hit = widen ? hitRect(layout.toggle) : baseHit;
     const background = scene.add.rectangle(hit.centerX, hit.centerY, hit.width, hit.height, HIT_ZONE_FILL, HIT_ZONE_ALPHA);
     background.setInteractive({ useHandCursor: true });
     background.setDepth(MENU_DROPDOWN_TOGGLE_DEPTH);
     // Drawn around (0, 0) and positioned at the frame centre so the blink scale grows from the centre.
     const graphics = scene.add.graphics({ x: centerX, y: centerY }).setDepth(MENU_DROPDOWN_TOGGLE_DEPTH);
+    // MAZER-PWA-009: its own Graphics (world coordinates, never scaled by the blink) so the badge keeps full strength.
+    const badgeGraphics = input.toggle?.updateBadge === true ? scene.add.graphics().setDepth(MENU_DROPDOWN_TOGGLE_DEPTH) : null;
+    const mailGraphics = input.toggle?.mailSymbol === true ? scene.add.graphics().setDepth(MENU_DROPDOWN_TOGGLE_DEPTH) : null;
     const label = scene.add.text(centerX, centerY, '', { fontFamily: this.host.fontFamily, fontSize: '1px' })
       .setOrigin(0.5)
       .setVisible(false);
     let active = false;
     let drawnKey = '';
+    let drawnBadgeKey = '';
+    let drawnMailKey = '';
     // MAZER-UI-097: C's pressed look (soft cyan ring) shows while the pointer is on the toggle and for a beat after a tap.
     let pressedUntil = 0;
     background.on('pointerover', () => { active = true; });
@@ -283,30 +385,73 @@ export class LegacyMenuDropdownController<TId extends string = LegacyMenuDropdow
     });
     const updateFrame = (time: number): void => {
       this.host.tick?.(time);
-      const progress = this.progress(time);
+      const progress = this.progress();
       const open = progress > 0.4;
-      const pressed = active || time < pressedUntil;
-      const key = `${progress.toFixed(3)}|${open}|${pressed}`;
+      const pressed = active || this.host.now() < pressedUntil;
+      // The Beacon's ring sweeps once per header blink loop (the lines never dim), so the ring phase is part of the draw key.
+      // The host hands it already quantised to MENU_TOGGLE_RING_STEPS, so the block and glyph are redrawn about 8 times a
+      // second on a still header (in play the HUD already redraws every frame), not on every frame; open / pressed hold it (the ring is not drawn then), so those states never redraw for it.
+      const ring = this.state.open || pressed ? MENU_TOGGLE_RING_REDUCED_PHASE : this.host.ringPhase(time);
+      // Design batch B: the whole control rests 15% dimmer and halves after an idle spell (menuToggleIdleDim.ts). Alpha on
+      // the Graphics object only, so it never forces a redraw.
+      const toggleAlpha = this.host.toggleAlpha?.(time, this.state.open || pressed) ?? 1;
+      const key = `${progress.toFixed(3)}|${open}|${pressed}|${ring.toFixed(2)}`;
       if (key !== drawnKey) {
         drawnKey = key;
         graphics.clear();
-        // MAZER-UI-097: one ink for the lines in both states, like C (menu / menuOpen); the X is marked by its cyan dust
-        // dot. The ink stays the foreground the Guide's Menu row passes, so the guide and the button remain one draw.
-        drawMenuBurgerGlyph(graphics, 0, 0, size, progress, themeIconColor(MENU_DROPDOWN_FOREGROUND), 1, pressed);
+        // MAZER-UI-097: one ink for the lines in both states, like C (menu / menuOpen); the X is marked by its dust dot. The
+        // block takes the theme's accent, the same one the Guide's Menu row passes, so the guide and the button remain one draw.
+        drawMenuToggle(graphics, 0, 0, size, progress, themeIconColor(MENU_DROPDOWN_ACCENT), { pressed, ring });
       }
-      if (this.state.open) {
-        graphics.setAlpha(1).setScale(1);
-      } else {
-        // MAZER-UI-097: a pressed toggle holds full alpha so C's pressed ring and cyan lines read through the blink.
-        graphics.setAlpha(pressed ? 1 : Math.max(this.host.blinkAlpha(time, active), progress)).setScale(1);
-      }
+      // The header pulse lives in the ring (menuToggleArt.ts), never in a whole-control blink; the only whole-control fade is
+      // the idle dim above, which is driven by input, not by a loop.
+      graphics.setAlpha(toggleAlpha).setScale(1);
       openLabel?.setAlpha(progress).setVisible(this.state.open && progress > 0.01);
-      if (this.closeRebuildPending && !this.isShown(time)) {
+      if (badgeGraphics !== null) {
+        const plan = resolveUpdateReadyBadgePlan({
+          centerX,
+          centerY,
+          openProgress: progress,
+          panelOpen: this.state.open,
+          reducedMotion: this.host.reducedMotion(),
+          size,
+          timeMs: time
+        });
+        // Redraw only on a change (a still Reduced Motion ring or a hidden badge costs nothing per frame).
+        const badgeKey = plan.visible ? `${plan.alpha.toFixed(3)}|${plan.pulsePhase.toFixed(3)}` : 'hidden';
+        if (badgeKey !== drawnBadgeKey) {
+          drawnBadgeKey = badgeKey;
+          badgeGraphics.clear();
+          drawUpdateReadyBadge(badgeGraphics, plan);
+        }
+      }
+      if (mailGraphics !== null) {
+        const base = {
+          centerX,
+          centerY,
+          openProgress: progress,
+          panelOpen: this.state.open,
+          // The envelope always sits left of the Beacon (plateSize), so it never meets the Update-ready badge on the right.
+          plateSize: MENU_TOGGLE_PLATE_PX,
+          size
+        };
+        const visible = resolveMailSymbolPlan(base).visible;
+        const pulseStart = visible ? (input.toggle?.mailPulseStart?.(time) ?? null) : null;
+        const mailPlan = resolveMailSymbolPlan({ ...base, pulseElapsedMs: pulseStart === null ? null : time - pulseStart });
+        const mailKey = mailPlan.visible ? `${mailPlan.alpha.toFixed(3)}|${mailPlan.pulse === null ? '-' : mailPlan.pulse.toFixed(2)}` : 'hidden';
+        if (mailKey !== drawnMailKey) {
+          drawnMailKey = mailKey;
+          mailGraphics.clear();
+          drawMailSymbol(mailGraphics, mailPlan);
+        }
+      }
+      if (this.closeRebuildPending && !this.isShown()) {
         this.closeRebuildPending = false;
         this.host.requestRebuild();
       }
     };
-    updateFrame(this.host.now());
+    // Same clock as the scene's per-frame button loop (MenuDropdownHost.frameNow), never the real clock.
+    updateFrame(this.host.frameNow?.() ?? this.host.now());
     const action = this.state.open ? openAction : closedAction;
     return {
       background,
@@ -319,9 +464,89 @@ export class LegacyMenuDropdownController<TId extends string = LegacyMenuDropdow
       updateFrame,
       destroy: () => {
         graphics.destroy();
+        badgeGraphics?.destroy();
+        mailGraphics?.destroy();
         background.destroy();
         label.destroy();
         openLabel?.destroy();
+      }
+    };
+  }
+
+  /** The header icon buttons (Sound, Guide): one 44 px touch target each, drawn over the scrim like a row. */
+  private createQuickButtons(quick: MenuDropdownQuickInput<TId>, anchor: LegacyHitRect): MenuDropdownUiButton[] {
+    const entries = resolveLegacyMenuQuickLayout<TId>({
+      anchorLeft: anchor.left,
+      ids: quick.items.map((item) => item.id),
+      toggleHit: anchor
+    });
+    return entries.map((entry, index) => this.createQuickButton(quick.items[index]!, entry.rect, index, entries.length));
+  }
+
+  private createQuickButton(
+    item: MenuDropdownQuickItem<TId>,
+    rect: LegacyMenuDropdownRect,
+    index: number,
+    count: number
+  ): MenuDropdownUiButton {
+    const { scene } = this.host;
+    const centerX = rect.left + (rect.width / 2);
+    const centerY = rect.top + (rect.height / 2);
+    const background = scene.add.rectangle(centerX, centerY, rect.width, rect.height, HIT_ZONE_FILL, HIT_ZONE_ALPHA);
+    background.setDepth(MENU_DROPDOWN_ROW_DEPTH);
+    if (this.state.open) {
+      background.setInteractive({ useHandCursor: true });
+    }
+    const plate = scene.add.graphics().setDepth(MENU_DROPDOWN_ROW_DEPTH);
+    const iconGraphics = this.host.drawIcon === undefined ? null : scene.add.graphics().setDepth(MENU_DROPDOWN_ROW_DEPTH);
+    const label = scene.add.text(0, 0, '', { fontFamily: this.host.fontFamily, fontSize: '1px' }).setVisible(false);
+    let active = false;
+    let pressedUntil = 0;
+    background.on('pointerover', () => { active = true; });
+    background.on('pointerout', () => { active = false; });
+    background.on('pointerdown', () => {
+      if (this.state.open) {
+        pressedUntil = this.host.now() + MENU_TOGGLE_PRESS_FLASH_MS;
+        this.pick(item.id);
+      }
+    });
+    let drawnKey = '';
+    const updateFrame = (): void => {
+      if (!this.state.open && background.input?.enabled) {
+        background.disableInteractive();
+      }
+      const progress = this.progress();
+      const alpha = resolveLegacyMenuQuickAlpha(progress, index, count);
+      const slide = resolveLegacyMenuQuickSlideOffset(progress);
+      const lit = this.state.open && (active || this.host.now() < pressedUntil);
+      const key = `${alpha.toFixed(3)}|${slide}|${lit}|${item.on ?? 'x'}`;
+      if (key === drawnKey) {
+        return;
+      }
+      drawnKey = key;
+      plate.clear();
+      drawMenuQuickButtonPlate(plate, rect, slide, lit, item.on ?? null, alpha);
+      if (iconGraphics !== null) {
+        iconGraphics.clear();
+        const glyphAlpha = resolveMenuQuickPlatePlan(lit, item.on ?? null, alpha).glyphAlpha;
+        this.host.drawIcon?.(iconGraphics, item.id, centerX + slide, centerY, QUICK_BUTTON_ICON_SIZE_PX, glyphAlpha, lit);
+      }
+    };
+    updateFrame();
+    return {
+      background,
+      bounds: hitRect(rect),
+      iconOnly: true,
+      label,
+      semanticAction: item.semanticAction,
+      setActive: (value: boolean) => { active = value; },
+      text: item.label,
+      updateFrame,
+      destroy: () => {
+        plate.destroy();
+        iconGraphics?.destroy();
+        background.destroy();
+        label.destroy();
       }
     };
   }
@@ -348,12 +573,15 @@ export class LegacyMenuDropdownController<TId extends string = LegacyMenuDropdow
     });
     const panelGraphics = scene.add.graphics().setDepth(MENU_DROPDOWN_PANEL_DEPTH);
     const label = scene.add.text(0, 0, '', { fontFamily: this.host.fontFamily, fontSize: '1px' }).setVisible(false);
+    // A hairline above one row: between the row groups, never a new row.
+    const dividerId = input.quick?.dividerBeforeId;
+    const dividerIndex = dividerId === undefined ? -1 : layout.rows.findIndex((row) => row.item.id === dividerId);
     let drawnKey = '';
-    const updateFrame = (time: number): void => {
+    const updateFrame = (): void => {
       if (!this.state.open && background.input?.enabled) {
         background.disableInteractive();
       }
-      const progress = this.progress(time);
+      const progress = this.progress();
       const offset = resolveLegacyMenuDropdownSlideOffset(progress);
       const key = `${progress.toFixed(3)}|${offset}|${this.highlightIndex}`;
       if (key === drawnKey) {
@@ -362,8 +590,13 @@ export class LegacyMenuDropdownController<TId extends string = LegacyMenuDropdow
       drawnKey = key;
       panelGraphics.clear();
       drawMenuDropdownPanel(panelGraphics, layout.panel, layout.rows.map((row) => row.rect), progress, offset, this.highlightIndex);
+      if (dividerIndex > 0) {
+        const rowRect = layout.rows[dividerIndex]!.rect;
+        panelGraphics.lineStyle(1, MENU_DROPDOWN_ACCENT, 0.24 * progress);
+        panelGraphics.lineBetween(rowRect.left + 14, rowRect.top + offset + 0.5, rowRect.left + rowRect.width - 14, rowRect.top + offset + 0.5);
+      }
     };
-    updateFrame(this.host.now());
+    updateFrame();
     return {
       background,
       bounds: hitRect({ height, left: 0, top: 0, width }),
@@ -386,6 +619,19 @@ export class LegacyMenuDropdownController<TId extends string = LegacyMenuDropdow
     const row = layout.rows[index]!;
     const rect = row.rect;
     const disabled = row.item.disabled === true;
+    // An info row (a status line; none today, the "<n> online" row moved to the Leaderboard header 2026-12-08) is full
+    // brightness but never interactive; it shows the live dot in the icon slot instead of an icon.
+    const info = row.item.info === true;
+    const inert = disabled || info;
+    const dotGraphics = info ? scene.add.graphics().setDepth(MENU_DROPDOWN_ROW_DEPTH) : null;
+    // MAZER-PWA-009: the "Update ready" notice row (A1 gold look). Its tint is created first so it sits under the glyph
+    // and words at the same depth; it paints its own gold refresh glyph instead of the host's row icon.
+    const notice = row.item.notice === true;
+    // MAZER-MSG-003: the Mail row paints its own tone and envelope the same way.
+    const mailMark = row.item.mail ?? null;
+    const ownArt = notice || mailMark !== null;
+    const toneGraphics = ownArt ? scene.add.graphics().setDepth(MENU_DROPDOWN_ROW_DEPTH) : null;
+    const noticeIconGraphics = ownArt ? scene.add.graphics().setDepth(MENU_DROPDOWN_ROW_DEPTH) : null;
     const background = scene.add.rectangle(
       rect.left + (rect.width / 2),
       rect.top + (rect.height / 2),
@@ -395,10 +641,10 @@ export class LegacyMenuDropdownController<TId extends string = LegacyMenuDropdow
       HIT_ZONE_ALPHA
     );
     background.setDepth(MENU_DROPDOWN_ROW_DEPTH);
-    if (this.state.open && !disabled) {
+    if (this.state.open && !inert) {
       background.setInteractive({ useHandCursor: true });
     }
-    const iconKey = this.host.textureKey(row.item.id);
+    const iconKey = ownArt ? null : this.host.textureKey(row.item.id);
     const iconFrame = this.host.textureFrame?.(row.item.id);
     // MAZER-UI-097: the lit row shows the icon's pressed bake (C: cyan ink), when one exists (whole textures only).
     const litIconKey = iconKey === null || iconFrame !== undefined ? null : resolveButtonIconPressedTextureKey(iconKey);
@@ -408,7 +654,7 @@ export class LegacyMenuDropdownController<TId extends string = LegacyMenuDropdow
         .setOrigin(0.5, 0.5)
         .setDepth(MENU_DROPDOWN_ROW_DEPTH)
         .setVisible(false);
-    const iconGraphics = this.host.drawIcon === undefined ? null : scene.add.graphics().setDepth(MENU_DROPDOWN_ROW_DEPTH);
+    const iconGraphics = this.host.drawIcon === undefined || ownArt ? null : scene.add.graphics().setDepth(MENU_DROPDOWN_ROW_DEPTH);
     const label = scene.add.text(row.labelLeft, row.centerY, row.item.label, {
       color: toCyberArcadeCssHex(MENU_DROPDOWN_FOREGROUND),
       fontFamily: this.host.fontFamily,
@@ -427,7 +673,7 @@ export class LegacyMenuDropdownController<TId extends string = LegacyMenuDropdow
       this.host.prepareText(state);
     }
     const setHighlight = (on: boolean): void => {
-      if (on && this.state.open && !disabled) {
+      if (on && this.state.open && !inert) {
         this.highlightIndex = index;
       } else if (!on && this.highlightIndex === index) {
         this.highlightIndex = null;
@@ -436,26 +682,31 @@ export class LegacyMenuDropdownController<TId extends string = LegacyMenuDropdow
     background.on('pointerover', () => setHighlight(true));
     background.on('pointerout', () => setHighlight(false));
     background.on('pointerdown', () => {
-      if (this.state.open && !disabled) {
+      if (this.state.open && !inert) {
         this.pick(row.item.id);
       }
     });
     let drawnKey = '';
-    const updateFrame = (time: number): void => {
+    const updateFrame = (): void => {
       if (!this.state.open && background.input?.enabled) {
         background.disableInteractive();
       }
-      const progress = this.progress(time);
+      const progress = this.progress();
       const offset = resolveLegacyMenuDropdownSlideOffset(progress);
-      const alpha = resolveLegacyMenuDropdownRowAlpha(progress, index) * (disabled ? LEGACY_MENU_DROPDOWN_DISABLED_ALPHA : 1);
+      const alpha = resolveLegacyMenuDropdownRowAlpha(progress, index, layout.rows.length) * (disabled ? LEGACY_MENU_DROPDOWN_DISABLED_ALPHA : 1);
       const lit = this.highlightIndex === index;
-      const key = `${alpha.toFixed(3)}|${offset}|${lit}`;
+      const dotAlpha = info ? resolveLegacyPresenceDotAlpha(true, this.host.now(), this.host.reducedMotion()) : 1;
+      const key = `${alpha.toFixed(3)}|${offset}|${lit}|${dotAlpha.toFixed(2)}`;
       if (key === drawnKey) {
         return;
       }
       drawnKey = key;
       label.setPosition(row.labelLeft, row.centerY + offset)
-        .setColor(toCyberArcadeCssHex(lit ? MENU_DROPDOWN_ACCENT : MENU_DROPDOWN_FOREGROUND))
+        // An info row is a status line, not a button: the same teal as a state word like "On".
+        // The update notice keeps its gold words lit or not (its tint already marks it).
+        .setColor(toCyberArcadeCssHex(notice
+          ? UPDATE_READY_ACCENT
+          : (lit || info || mailMark?.unread === true ? MENU_DROPDOWN_ACCENT : MENU_DROPDOWN_FOREGROUND)))
         .setAlpha(alpha)
         .setVisible(alpha > 0.01);
       state?.setPosition(row.stateRight, row.centerY + offset).setAlpha(alpha).setVisible(alpha > 0.01);
@@ -468,10 +719,33 @@ export class LegacyMenuDropdownController<TId extends string = LegacyMenuDropdow
       }
       if (iconGraphics !== null) {
         iconGraphics.clear();
-        this.host.drawIcon?.(iconGraphics, row.item.id, row.iconCenterX, row.centerY + offset, LEGACY_MENU_DROPDOWN_ICON_SIZE_PX, alpha, lit);
+        if (!info) {
+          this.host.drawIcon?.(iconGraphics, row.item.id, row.iconCenterX, row.centerY + offset, LEGACY_MENU_DROPDOWN_ICON_SIZE_PX, alpha, lit);
+        }
+      }
+      if (toneGraphics !== null) {
+        if (mailMark !== null) {
+          drawMailRowTone(toneGraphics, rect, offset, mailMark.unread ? alpha : 0);
+        } else {
+          drawUpdateReadyRowTone(toneGraphics, rect, offset, alpha);
+        }
+      }
+      if (noticeIconGraphics !== null) {
+        noticeIconGraphics.clear();
+        if (mailMark !== null) {
+          const ink = (lit || mailMark.unread) ? MAIL_ACCENT : MENU_DROPDOWN_FOREGROUND;
+          drawMailRowIcon(noticeIconGraphics, row.iconCenterX, row.centerY + offset, LEGACY_MENU_DROPDOWN_ICON_SIZE_PX, alpha, themeIconColor(ink), themeIconColor(ink));
+        } else {
+          drawUpdateReadyRefreshIcon(noticeIconGraphics, row.iconCenterX, row.centerY + offset, LEGACY_MENU_DROPDOWN_ICON_SIZE_PX, alpha);
+        }
+      }
+      if (dotGraphics !== null) {
+        dotGraphics.clear();
+        const radius = LEGACY_PRESENCE_DOT_DIAMETER_PX / 2;
+        drawPresenceDot(dotGraphics, this.host.presenceDotColor ?? MENU_DROPDOWN_ACCENT, row.iconCenterX, row.centerY + offset, radius, alpha * dotAlpha, true);
       }
     };
-    updateFrame(this.host.now());
+    updateFrame();
     return {
       background,
       bounds: hitRect(rect),
@@ -483,6 +757,9 @@ export class LegacyMenuDropdownController<TId extends string = LegacyMenuDropdow
       destroy: () => {
         icon?.destroy();
         iconGraphics?.destroy();
+        dotGraphics?.destroy();
+        toneGraphics?.destroy();
+        noticeIconGraphics?.destroy();
         state?.destroy();
         background.destroy();
         label.destroy();

@@ -18,9 +18,12 @@
  *    is at most one offer: an auth change while sitting on the menu is not a new entry.
  *
  * The server keeps no "already rated" flag readable by the client (mazer.mazer_submit_feedback_v1 only inserts), so
- * the submitted flag lives on this device. A second device can offer once more; the RPC's own rate limit still holds.
+ * the submitted flag and the dismissed level are kept in this record and FOLLOW THE ACCOUNT (MAZER-DATA-012: the settings
+ * sync copies them to and from the account's marker set, legacyPreferenceSync.ts; both only ever grow). Until a device has
+ * synced once (offline), it can offer once more; the RPC's own rate limit still holds.
  */
 import { resolveLegacyProgressionOrdinal } from './legacyProgression';
+import { readLegacyStorageItem } from './legacyStorageRead';
 
 export const LEGACY_RATING_PROMPT_STEP_LEVELS = 50;
 /** One record per account: `${prefix}${userId}`. */
@@ -132,20 +135,36 @@ export const mergeLegacyRatingPromptRecords = (
   });
 };
 
+/**
+ * Like readLegacyRatingPromptRecord, but says when the read itself FAILED (storage threw). A failed read is not an
+ * empty record: a caller that writes after it would replace whatever the browser still holds, so it must not write.
+ * An unparseable stored value still counts as readable (it is recovered as a fresh record, as before).
+ */
+export const readLegacyRatingPromptRecordChecked = (
+  storage: LegacyRatingPromptStorage | null | undefined,
+  userId: string | null | undefined
+): { readonly readFailed: boolean; readonly record: LegacyRatingPromptRecord } => {
+  if (!storage || !isUsableUserId(userId)) {
+    return { readFailed: false, record: createLegacyRatingPromptRecord() };
+  }
+  const read = readLegacyStorageItem(storage, storageKey(userId));
+  if (!read.ok) {
+    return { readFailed: true, record: createLegacyRatingPromptRecord() };
+  }
+  if (read.raw === null) {
+    return { readFailed: false, record: createLegacyRatingPromptRecord() };
+  }
+  try {
+    return { readFailed: false, record: normalizeLegacyRatingPromptRecord(JSON.parse(read.raw)) };
+  } catch {
+    return { readFailed: false, record: createLegacyRatingPromptRecord() };
+  }
+};
+
 export const readLegacyRatingPromptRecord = (
   storage: LegacyRatingPromptStorage | null | undefined,
   userId: string | null | undefined
-): LegacyRatingPromptRecord => {
-  if (!storage || !isUsableUserId(userId)) {
-    return createLegacyRatingPromptRecord();
-  }
-  try {
-    const raw = storage.getItem(storageKey(userId));
-    return raw === null ? createLegacyRatingPromptRecord() : normalizeLegacyRatingPromptRecord(JSON.parse(raw));
-  } catch {
-    return createLegacyRatingPromptRecord();
-  }
-};
+): LegacyRatingPromptRecord => readLegacyRatingPromptRecordChecked(storage, userId).record;
 
 /** Returns false when nothing could be written (no storage, no account, quota, private mode). */
 export const writeLegacyRatingPromptRecord = (
@@ -216,14 +235,26 @@ export const createLegacyRatingPromptGate = (deps: {
    */
   const memory = new Map<string, LegacyRatingPromptRecord>();
 
+  /** Accounts whose latest storage read threw: the stored record is unknown, so it is never written over. */
+  const unreadable = new Set<string>();
+
   const load = (userId: string): LegacyRatingPromptRecord => {
-    const stored = readLegacyRatingPromptRecord(deps.storage(), userId);
+    const { readFailed, record: stored } = readLegacyRatingPromptRecordChecked(deps.storage(), userId);
+    if (readFailed) {
+      unreadable.add(userId);
+    } else {
+      unreadable.delete(userId);
+    }
     const kept = memory.get(userId);
     return kept === undefined ? stored : mergeLegacyRatingPromptRecords(stored, kept);
   };
 
   const save = (userId: string, record: LegacyRatingPromptRecord): void => {
     memory.set(userId, record);
+    if (unreadable.has(userId)) {
+      // Memory keeps this session consistent; the stored record is left as the browser has it.
+      return;
+    }
     writeLegacyRatingPromptRecord(deps.storage(), userId, record);
   };
 

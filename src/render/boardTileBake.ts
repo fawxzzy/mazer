@@ -25,6 +25,7 @@ import {
   clampBoardDevicePixelRatio,
   cssRgb,
   cssRgba,
+  planBoardDockSlices,
   resolveBoardTileStyle,
   resolveBoardTileStyleId,
   type BoardTileStyleId,
@@ -61,6 +62,7 @@ import {
   type BleedGateBracketPlan
 } from './bleedGateTileLook';
 import { withCosmeticColours } from '../theme/cosmeticScope';
+import { resolveKeylineTilePalette, type KeylineTilePalette } from './boardKeylineTone';
 
 /** The goal star's border when the caller has no live trail colour (the Guide icon): the player colour at the trail's start, read per call. */
 const resolveStaticEndpointBorderColor = (): number => resolveSharedBorderColor(null, 0, true);
@@ -141,7 +143,7 @@ export interface BoardTileDock {
 }
 
 /**
- * MAZER-VIS-063 / MAZER-VIS-067: a bleed gate's tile. A gate that is not lit yet is the pale plate (painted over
+ * MAZER-VIS-063 / MAZER-VIS-067: a bleed gate's tile. A gate that is not lit yet is the dark Socket plate (painted over
  * the whole tile, no brackets); a lit gate gets the darker gate floor (its brackets breathe, so the scene draws
  * those live).
  */
@@ -165,6 +167,11 @@ export interface BoardTileBakeInput {
   goal?: BoardCell;
   /** MAZER-VIS-063: bleed gate tiles (cells that are not floor are ignored). */
   gates?: readonly BoardTileGate[];
+  /**
+   * Tiles redesign 2026-12-12: the player level the board is for. Only the 'keyline' style reads it (its tone is the
+   * level's place on the colour ramp, boardKeylineTone.ts); omitted = level 1.
+   */
+  level?: number;
   /**
    * Accepted for API symmetry. The bake is static, so reduced motion is a no-op here: it changes
    * neither the draw list nor the hash. (Marker phase is gated by it in drawBoardMarkers.)
@@ -218,6 +225,8 @@ interface NormalizedInput {
   start: BoardCell | null;
   goal: BoardCell | null;
   gates: readonly BoardTileGate[];
+  /** The keyline tone of `input.level` (read only by the 'keyline' style). */
+  keyline: KeylineTilePalette;
 }
 
 const normalizeInput = (input: BoardTileBakeInput): NormalizedInput => {
@@ -246,7 +255,8 @@ const normalizeInput = (input: BoardTileBakeInput): NormalizedInput => {
     docks: input.docks ?? [],
     start: input.start ?? null,
     goal: input.goal ?? null,
-    gates: (input.gates ?? []).filter((gate) => isFloor(input.grid, gate.x, gate.y))
+    gates: (input.gates ?? []).filter((gate) => isFloor(input.grid, gate.x, gate.y)),
+    keyline: resolveKeylineTilePalette(input.level)
   };
 };
 
@@ -308,7 +318,9 @@ export const computeBoardTileBakeHash = (input: BoardTileBakeInput): string => {
     cellSignature(n.start),
     cellSignature(n.goal),
     // Only when there are gates, so every gateless board keeps the hash it had before gates were baked.
-    ...(n.gates.length > 0 ? [gateSignature(n.gates)] : [])
+    ...(n.gates.length > 0 ? [gateSignature(n.gates)] : []),
+    // Only for the keyline style (its tone follows the level's colour ramp), so the other styles keep their hashes.
+    ...(n.style === 'keyline' ? [`k=${n.keyline.floor.toString(16)}`] : [])
   ].join('|'));
 };
 
@@ -938,38 +950,85 @@ const paintStarlitFloor = (
   p.fill();
 };
 
+/**
+ * Tile style C "Keyline" (tiles redesign, owner pick 2026-12-11; ported from the tile lab's monotone treatment): one
+ * hue per difficulty band (boardKeylineTone.ts). The rim box in the band's lighter rim, the face union inside it in the
+ * band's floor, a lit Switch's face in the band's dark gate colour, then the concave rim patches so inside corners are as
+ * clean as outside ones. No glow, no bevel, no wall specks.
+ */
+const paintKeylineFloor = (
+  p: Painter,
+  n: NormalizedInput,
+  style: ResolvedBoardTileStyle,
+  tiles: readonly ChipTileGeometry[],
+  gateTiles: readonly ChipTileGeometry[]
+): void => {
+  if (tiles.length === 0) {
+    return;
+  }
+  const tone = n.keyline;
+  p.fillStyle(cssRgb(tone.rim));
+  p.begin();
+  for (const t of tiles) {
+    p.roundedRect(t.left, t.top, t.width, t.height, t.radii);
+  }
+  p.fill();
+  p.fillStyle(cssRgb(tone.floor));
+  p.begin();
+  for (const t of tiles) {
+    p.roundedRect(t.fill.left, t.fill.top, t.fill.width, t.fill.height, t.fillRadii);
+  }
+  p.fill();
+  if (gateTiles.length > 0) {
+    p.fillStyle(cssRgb(tone.gate));
+    p.begin();
+    for (const t of gateTiles) {
+      p.roundedRect(t.fill.left, t.fill.top, t.fill.width, t.fill.height, t.fillRadii);
+    }
+    p.fill();
+  }
+  const rim = style.rimWidth;
+  p.fillStyle(cssRgb(tone.rim));
+  p.begin();
+  for (const t of tiles) {
+    const right = t.left + t.width - rim;
+    const bottom = t.top + t.height - rim;
+    if (t.concave.tl) p.rect(t.left, t.top, rim, rim);
+    if (t.concave.tr) p.rect(right, t.top, rim, rim);
+    if (t.concave.br) p.rect(right, bottom, rim, rim);
+    if (t.concave.bl) p.rect(t.left, bottom, rim, rim);
+  }
+  p.fill();
+};
+
 const paintChipDocks = (
   p: Painter,
   layout: BoardTileLayout,
-  style: ResolvedBoardTileStyle
+  style: ResolvedBoardTileStyle,
+  keyline: KeylineTilePalette | null = null
 ): void => {
   const m = style.material;
+  // Keyline: the docks take the band's hue too (rim line in the rim colour, the chip in the floor colour).
+  const dockRim = keyline === null ? m.rim : keyline.rim;
+  const dockChip = keyline === null ? m.chip : keyline.floor;
   const { dock: spec } = style;
   const rim = style.rimWidth;
   for (const dock of layout.docks) {
-    let pos = 0;
-    let i = 0;
-    while (pos < dock.length - 2 && i < spec.sliceCount) {
-      const len = Math.min(spec.sliceLength, dock.length - pos);
-      if (len < 3) {
-        break;
-      }
-      const r = dockSliceRect(layout, dock, pos, len);
-      p.alpha(spec.alphas[i] ?? spec.alphas[spec.alphas.length - 1]!);
-      p.fillStyle(cssRgb(m.rim));
+    for (const slice of planBoardDockSlices(spec, dock.length)) {
+      const r = dockSliceRect(layout, dock, slice.offset, slice.length);
+      p.alpha(slice.alpha);
+      p.fillStyle(cssRgb(dockRim));
       p.begin();
       p.uniformRoundedRect(r.x, r.y, r.w, r.h, spec.sliceRadius);
       p.fill();
-      p.fillStyle(cssRgb(m.chip));
+      p.fillStyle(cssRgb(dockChip));
       p.begin();
       p.uniformRoundedRect(r.x + rim, r.y + rim, r.w - 2 * rim, r.h - 2 * rim, Math.max(0, spec.sliceRadius - rim));
       p.fill();
-      pos += len + spec.gap;
-      i += 1;
     }
     p.alpha(1);
     const l = dockLintelRect(layout, dock, spec.lintel);
-    p.fillStyle(cssRgb(m.rim));
+    p.fillStyle(cssRgb(dockRim));
     p.ctx.fillRect(l.x, l.y, l.w, l.h);
     p.stats.paintOps += 1;
   }
@@ -1153,19 +1212,21 @@ export const computeBleedGateBracketPlans = (input: BoardTileBakeInput): Map<str
 };
 
 /**
- * MAZER-VIS-067 (B "Lit cap"): a gate that is not lit yet is a pale plate over its whole tile (rim included),
- * rounded like the corridor chip there. Painted last, over whatever the floor painter drew for that tile; the
- * ring and chevrons are drawn live on top (ink, bleedGateRenderer.ts).
+ * A gate that is not lit yet is a plate over its whole tile (rim included), rounded like the corridor chip there.
+ * Switch D "Socket" (tiles redesign 2026-12-12; was MAZER-VIS-067's pale plate): the plate is a dark hollow, and the
+ * chevrons drawn live on top are the lit cyan (bleedGateRenderer.ts). Painted last, over whatever the floor painter
+ * drew for that tile.
  */
 const paintGatePlates = (
   p: Painter,
-  gates: readonly { gate: BoardTileGate; chip: ChipTileGeometry }[]
+  gates: readonly { gate: BoardTileGate; chip: ChipTileGeometry }[],
+  plate: number = BLEED_GATE_PLATE
 ): void => {
   const idle = gates.filter((entry) => entry.gate.lit !== true);
   if (idle.length === 0) {
     return;
   }
-  p.fillStyle(cssRgb(BLEED_GATE_PLATE));
+  p.fillStyle(cssRgb(plate));
   p.begin();
   for (const { chip } of idle) {
     p.roundedRect(chip.left, chip.top, chip.width, chip.height, chip.radii);
@@ -1199,14 +1260,17 @@ export function bakeBoardTiles<TCanvas = unknown>(
     const chips = base.map((tile) => chipGeometryOf(n, tile, style));
     // Only a LIT gate gets the darker floor; a sleeping gate's plate is painted over the finished floor below.
     const gateChips = gates.filter((entry) => entry.gate.lit === true).map((entry) => entry.chip);
-    if (n.style === 'starlit') {
+    if (n.style === 'keyline') {
+      paintKeylineFloor(p, n, style, chips, gateChips);
+    } else if (n.style === 'starlit') {
       paintStarlitFloor(p, n, layout, style, chips, gateChips);
     } else {
       paintChipFloor(p, style, chips, gateChips);
     }
-    paintChipDocks(p, layout, style);
+    paintChipDocks(p, layout, style, n.style === 'keyline' ? n.keyline : null);
   }
-  paintGatePlates(p, gates);
+  // Switch D "Socket": a sleeping Switch is a dark hollow in the board's own hue (keyline) or the reference hollow.
+  paintGatePlates(p, gates, n.style === 'keyline' ? n.keyline.hollow : BLEED_GATE_PLATE);
 
   p.alpha(1);
   p.transform(1, 0, 0, 1, 0, 0);

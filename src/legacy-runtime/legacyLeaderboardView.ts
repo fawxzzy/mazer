@@ -22,10 +22,25 @@ import type {
   LegacyLeaderboardEntry,
   LegacyLeaderboardSelfRank
 } from './legacyLeaderboard';
+import type { LegacyGameModeId } from './legacyGameModes';
+import {
+  buildLegacyLeaderboardBoardTabs,
+  resolveLegacyLeaderboardBoard,
+  type LegacyLeaderboardBoardDef,
+  type LegacyLeaderboardBoardId,
+  type LegacyLeaderboardBoardTabsModel
+} from './legacyLeaderboardBoards';
 import {
   buildLegacyLeaderboardModeTabs,
   type LegacyLeaderboardModeTabsModel
 } from './legacyLeaderboardModeTabs';
+import {
+  LEGACY_MIN_AGE_RULE,
+  LEGACY_NAME_SELF_HINT_COPY,
+  LEGACY_NOT_PUBLIC_LINE,
+  LEGACY_PUBLIC_NAME_LINE
+} from './legacyMinAgeCopy';
+import { MAZER_NAME_RULES_CLIENT_ENABLED, checkLegacyUsername } from './legacyNameRules';
 import {
   formatLegacyProgressionOrdinal,
   normalizeLegacyProgressionOrdinal
@@ -61,7 +76,8 @@ export const LEGACY_LEADERBOARD_COPY = Object.freeze({
   errorHeading: 'Leaderboard unavailable',
   exit: 'Back to menu',
   loading: 'Loading the leaderboard…',
-  needsUsernameBody: 'Choose it on the account site: open the menu and tap Profile.',
+  /** The name is public (privacy lane 2026-12-18): say so where the player is about to pick it. */
+  needsUsernameBody: `${LEGACY_PUBLIC_NAME_LINE} ${LEGACY_NOT_PUBLIC_LINE} ${LEGACY_MIN_AGE_RULE} Choose it on the account site: open the menu and tap Profile.`,
   needsUsernameHeading: 'Choose a username',
   notSetUpBody: 'It isn’t available yet. Check back soon.',
   notSetUpHeading: 'Leaderboard not ready',
@@ -71,13 +87,22 @@ export const LEGACY_LEADERBOARD_COPY = Object.freeze({
   profileUnavailableBody: 'Check your connection and try again.',
   profileUnavailableHeading: 'Couldn’t load your profile',
   retry: 'Retry',
-  /** One line under the pinned You row: where a rename happens (never on this sheet). */
-  selfNameHint: 'To change your name, open the menu and tap Profile.',
+  /** One line under the pinned You row: the name is public, and where a rename happens (never on this sheet). */
+  selfNameHint: LEGACY_PUBLIC_NAME_LINE,
   signIn: 'Sign in',
   signedOutBody: 'Sign in to see where you stand among other players.',
   signedOutHeading: 'Sign in to see the board',
   unreachableBody: 'Check your connection and try again.',
   unreachableHeading: 'Can’t reach the leaderboard'
+});
+
+/**
+ * Header block under the exit row (Zac's picks 1B + 2B + D's under-text, 2026-12-08): the mode name as a letter-spaced
+ * uppercase eyebrow on the left with one muted line under it that says what the board ranks. One line per registered
+ * mode (the Record makes a new mode name its line). Plain text, never a pill or a tab: the mode is not tappable here.
+ */
+export const LEGACY_LEADERBOARD_MODE_CAPTIONS: Readonly<Record<LegacyGameModeId, string>> = Object.freeze({
+  endless: 'Highest level reached'
 });
 
 /** The failure strings legacyLeaderboard.ts emits, matched (not shown) to choose a designed state. */
@@ -148,7 +173,10 @@ export const resolveLegacyLeaderboardUsernameDisplay = (
 };
 
 export interface LegacyLeaderboardRowModel {
-  /** Stable key: the global rank string. */
+  /**
+   * Stable, UNIQUE key: `<rank>:<index>`. The rank alone is not unique on the Streak and Coins boards (the server ranks
+   * with rank(), so equal values share a rank), so it must never be used as an identity.
+   */
   key: string;
   /** Rank column text (grouped decimal, no '#'). */
   rankText: string;
@@ -161,15 +189,24 @@ export interface LegacyLeaderboardRowModel {
   accessibilityLabel: string;
 }
 
-const buildRow = (entry: LegacyLeaderboardEntry, usernameMaxChars: number): LegacyLeaderboardRowModel => {
+/** Spoken value of one row: `level 12` on the live board, `7 days` / `1,204 coins` on the lab boards. */
+const speakLevel = (valueText: string): string => `level ${valueText}`;
+
+const buildRow = (
+  entry: LegacyLeaderboardEntry,
+  index: number,
+  usernameMaxChars: number,
+  speak: (valueText: string) => string = speakLevel,
+  formatValue: ((valueText: string) => string) | null = null
+): LegacyLeaderboardRowModel => {
   const rankText = formatLegacyProgressionOrdinal(entry.rank);
-  const levelText = formatLegacyProgressionOrdinal(entry.playerLevel);
+  const levelText = formatValue === null ? formatLegacyProgressionOrdinal(entry.playerLevel) : formatValue(entry.playerLevel);
   const tier = resolveLegacyLeaderboardRankTier(entry.rank);
   return {
-    accessibilityLabel: `Position ${rankText}, ${entry.username.trim()}, level ${levelText}${entry.isRequestingUser ? ', you' : ''}`,
+    accessibilityLabel: `Position ${rankText}, ${entry.username.trim()}, ${speak(levelText)}${entry.isRequestingUser ? ', you' : ''}`,
     emphasized: tier !== 'standard',
     isOwn: entry.isRequestingUser,
-    key: normalizeLegacyProgressionOrdinal(entry.rank),
+    key: `${normalizeLegacyProgressionOrdinal(entry.rank)}:${index}`,
     levelText,
     rankText,
     tier,
@@ -183,7 +220,11 @@ export interface LegacyLeaderboardSelfRowModel {
   /** The player's saved username (ellipsis-safe), or null when it is not known. */
   usernameText: string | null;
   levelText: string;
-  /** True when the You row repeats a row that is in the loaded list. */
+  /**
+   * True when the You row repeats a row that is in the loaded list: a loaded row that is flagged as the requesting user
+   * AND sits at the same rank. A shared rank alone is not enough (tied players: the You row can be cut off the list
+   * while another player holds the same rank).
+   */
   inList: boolean;
   /** False for a named player who has no leaderboard rank yet (rank and level show a dash). */
   ranked: boolean;
@@ -196,8 +237,10 @@ export const LEGACY_LEADERBOARD_UNRANKED_TEXT = '–';
 const buildSelfRow = (
   selfRank: LegacyLeaderboardSelfRank | null,
   selfUsername: string,
-  loadedRankKeys: ReadonlySet<string>,
-  usernameMaxChars: number
+  loadedOwnRankKeys: ReadonlySet<string>,
+  usernameMaxChars: number,
+  speak: (valueText: string) => string = speakLevel,
+  formatValue: ((valueText: string) => string) | null = null
 ): LegacyLeaderboardSelfRowModel | null => {
   const name = selfUsername.trim();
   // No usable self-rank: a caller without a username has none (the gate handles that), and a
@@ -218,16 +261,29 @@ const buildSelfRow = (
     };
   }
   const rankText = formatLegacyProgressionOrdinal(selfRank.rank);
-  const levelText = formatLegacyProgressionOrdinal(selfRank.playerLevel);
+  const levelText = formatValue === null ? formatLegacyProgressionOrdinal(selfRank.playerLevel) : formatValue(selfRank.playerLevel);
   return {
-    accessibilityLabel: `You are at position ${rankText}, level ${levelText}.`,
-    inList: loadedRankKeys.has(normalizeLegacyProgressionOrdinal(selfRank.rank)),
+    accessibilityLabel: `You are at position ${rankText}, ${speak(levelText)}.`,
+    inList: loadedOwnRankKeys.has(normalizeLegacyProgressionOrdinal(selfRank.rank)),
     levelText,
     ranked: true,
     rankText,
     tier: resolveLegacyLeaderboardRankTier(selfRank.rank),
     usernameText: name.length > 0 ? resolveLegacyLeaderboardUsernameDisplay(name, usernameMaxChars) : null
   };
+};
+
+/**
+ * The line under the You row: the public line, or (name rules on) a short refusal when the saved name predates the rule and
+ * breaks it. Saved names are never re-checked by the server and never hidden here (README decision 3: off); only the owner of
+ * the name is told. A generated `Mazer-######` handle is the owner's own fallback name and is left alone.
+ */
+const GENERATED_HANDLE = /^Mazer-[0-9]{6}$/;
+export const resolveSelfNameHint = (selfUsername: string): string => {
+  const name = selfUsername.trim();
+  if (!MAZER_NAME_RULES_CLIENT_ENABLED || name.length === 0 || GENERATED_HANDLE.test(name)) return COPY.selfNameHint;
+  const reason = checkLegacyUsername(name);
+  return reason === null ? COPY.selfNameHint : LEGACY_NAME_SELF_HINT_COPY[reason];
 };
 
 /* ------------------------------------------------------------------ */
@@ -250,6 +306,14 @@ export interface LegacyLeaderboardViewState {
 
 export interface LegacyLeaderboardViewOptions {
   usernameMaxChars?: number;
+  /**
+   * Boards (build default ON, `?lab=off` switches off): the selected board. Null/absent = the old Level-only sheet
+   * (ENDLESS eyebrow, no board tabs: the flag is off, or no other board's server function answered the probe). Set = the
+   * Level | Streak | Coins tabs replace the eyebrow.
+   */
+  board?: LegacyLeaderboardBoardId | null;
+  /** The boards whose server function answered (legacyLeaderboardBoardsLive.ts). Absent = every board. Level is always kept. */
+  availableBoards?: readonly LegacyLeaderboardBoardId[];
 }
 
 export type LegacyLeaderboardActionId =
@@ -311,7 +375,47 @@ export interface LegacyLeaderboardViewModel {
   state: LegacyLeaderboardStateModel | null;
   /** Per-mode tab strip (lane L11): one Endless tab today; null for the signed-out and username-gate bodies. */
   modeTabs: LegacyLeaderboardModeTabsModel | null;
+  /**
+   * The header block the sheet paints from the selected tab (2026-12-08): `ENDLESS` eyebrow + "Highest level reached".
+   * Present exactly when `modeTabs` is (every board body, its loading/empty/failure states included).
+   */
+  modeHeader: { accessibilityLabel: string; caption: string; eyebrow: string } | null;
+  /**
+   * Boards lab only: the Level | Streak | Coins tab row that replaces the eyebrow (layout C). Null on the live sheet and
+   * wherever `modeHeader` is null (signed-out and gate bodies).
+   */
+  boardTabs: LegacyLeaderboardBoardTabsModel | null;
+  /**
+   * The one-sentence note under the board caption on the Streak and Coins boards (what the number counts); null on the
+   * Level board and on the old sheet. Shown in every phase of the board (loading, ready, empty, failure).
+   */
+  boardNote: string | null;
+  /**
+   * Whether the sheet shows the ONE "<n> online" counter (global, the same for every mode). Only on a loaded board
+   * (phase `ready`): never on signed-out, gate, loading, empty or failure bodies. The count itself is live scene state
+   * (legacyPresenceDisplay.ts: never 0 or unknown), so this only says where it may appear.
+   */
+  showsOnlineCount: boolean;
 }
+
+/** The header block for the selected mode tab (null without tabs). */
+export const resolveLegacyLeaderboardModeHeader = (
+  modeTabs: LegacyLeaderboardModeTabsModel | null
+): LegacyLeaderboardViewModel['modeHeader'] => {
+  if (modeTabs === null) {
+    return null;
+  }
+  const tab = modeTabs.tabs.find((candidate) => candidate.selected) ?? modeTabs.tabs[0];
+  if (tab === undefined) {
+    return null;
+  }
+  const caption = LEGACY_LEADERBOARD_MODE_CAPTIONS[tab.id];
+  return {
+    accessibilityLabel: `${tab.label} leaderboard: ${caption.toLowerCase()}`,
+    caption,
+    eyebrow: tab.label.toUpperCase()
+  };
+};
 
 const RETRY_USERNAME: LegacyLeaderboardAction = Object.freeze({ id: 'retry-username', label: LEGACY_LEADERBOARD_COPY.retry });
 const RETRY_PAGE: LegacyLeaderboardAction = Object.freeze({ id: 'retry-page', label: LEGACY_LEADERBOARD_COPY.retry });
@@ -321,15 +425,19 @@ const base = (
   phase: LegacyLeaderboardPhase,
   patch: Partial<LegacyLeaderboardViewModel>
 ): LegacyLeaderboardViewModel => ({
+  boardNote: null,
+  boardTabs: null,
   columns: null,
   exit: { label: LEGACY_LEADERBOARD_COPY.exit },
   header: { title: LEGACY_LEADERBOARD_TITLE },
+  modeHeader: null,
   modeTabs: null,
   overlayId: LEGACY_LEADERBOARD_OVERLAY_ID,
   phase,
   rows: [],
   selfRow: null,
   selfNameHint: null,
+  showsOnlineCount: false,
   skeletonRowCount: 0,
   state: null,
   ...patch
@@ -378,13 +486,22 @@ export const buildLegacyLeaderboardViewModel = (
 
   const usernameMaxChars = options.usernameMaxChars ?? LEGACY_LEADERBOARD_USERNAME_MAX_CHARS;
   const modeTabs = buildLegacyLeaderboardModeTabs();
+  const board: LegacyLeaderboardBoardDef | null = options.board == null ? null : resolveLegacyLeaderboardBoard(options.board);
+  const boardTabs = board === null ? null : buildLegacyLeaderboardBoardTabs(board.id, options.availableBoards);
+  const modeHeader = board === null
+    ? resolveLegacyLeaderboardModeHeader(modeTabs)
+    : { accessibilityLabel: `${board.label} leaderboard: ${board.caption.toLowerCase()}`, caption: board.caption, eyebrow: board.label.toUpperCase() };
+  const speak = board === null ? speakLevel : board.speak;
+  const formatValue = board === null ? null : board.formatValue;
   const boardBase = (
     phase: LegacyLeaderboardPhase,
     patch: Partial<LegacyLeaderboardViewModel>
-  ): LegacyLeaderboardViewModel => base(phase, { modeTabs, ...patch });
+  ): LegacyLeaderboardViewModel => base(phase, { boardNote: board?.note ?? null, boardTabs, modeHeader, modeTabs, ...patch });
   const loaded = state.entries.slice(0, LEGACY_LEADERBOARD_TOP_N);
-  const loadedKeys = new Set(loaded.map((entry) => normalizeLegacyProgressionOrdinal(entry.rank)));
-  const selfRow = buildSelfRow(state.selfRank, state.selfUsername, loadedKeys, usernameMaxChars);
+  const loadedOwnKeys = new Set(
+    loaded.filter((entry) => entry.isRequestingUser).map((entry) => normalizeLegacyProgressionOrdinal(entry.rank))
+  );
+  const selfRow = buildSelfRow(state.selfRank, state.selfUsername, loadedOwnKeys, usernameMaxChars, speak, formatValue);
 
   if (state.status === 'idle' || state.status === 'loading') {
     return boardBase('loading', { skeletonRowCount: LEGACY_LEADERBOARD_SKELETON_ROWS });
@@ -405,13 +522,16 @@ export const buildLegacyLeaderboardViewModel = (
   }
 
   if (loaded.length === 0) {
-    return boardBase('empty', { state: STATES.empty });
+    return boardBase('empty', {
+      state: board?.emptyBody == null ? STATES.empty : { ...STATES.empty, text: board.emptyBody }
+    });
   }
 
   return boardBase('ready', {
-    columns: { level: COPY.columnLevel, player: COPY.columnPlayer, rank: COPY.columnRank },
-    rows: loaded.map((entry) => buildRow(entry, usernameMaxChars)),
-    selfNameHint: selfRow === null ? null : COPY.selfNameHint,
-    selfRow
+    columns: { level: board === null ? COPY.columnLevel : board.column, player: COPY.columnPlayer, rank: COPY.columnRank },
+    rows: loaded.map((entry, index) => buildRow(entry, index, usernameMaxChars, speak, formatValue)),
+    selfNameHint: selfRow === null ? null : resolveSelfNameHint(state.selfUsername),
+    selfRow,
+    showsOnlineCount: true
   });
 };

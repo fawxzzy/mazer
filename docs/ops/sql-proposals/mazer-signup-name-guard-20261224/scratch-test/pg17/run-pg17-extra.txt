@@ -1,0 +1,171 @@
+# PG17 extra run (scratch cluster, runner role postgres, clone of template "stub" = #903 applied)
+# written by scratch-test/run-evidence.mjs --only extra
+tested_file ../mazer-minage-names-20261219/apply.sql sha256 3801355722395a16a3323b01791494f21957762c7ca17e01a8200a89865ece0d
+tested_file apply.sql sha256 a3ecfa06f3be1e5dbed74dbe667247c75f9962d8f93ce96f64ac64e6cc4ff46e
+tested_file rollback.sql sha256 a3002b58f72d7c9bd0b6549bea73655335b22c73738d28dabaab5978b85bd9cd
+tested_file scratch-test/pg17/seed.sql sha256 a47c9190176be8c4d61f402b48fe65ff5b226cb587c2543e74d12e8c01d6a84e
+tested_file scratch-test/pg17/before.sql sha256 218eb618d73254fd47ab03dcf1f74ca4af550bed98a128c2cb1247e891cb7dee
+tested_file scratch-test/pg17/check.sql sha256 494c176383485097aec355ca2329960ec6caa164cf401b756203b5ee8e4504cf
+tested_file scratch-test/pg17/check-auth-admin.sql sha256 370107e29e6a2cd000dc5b19f9942f4e63141b0ccfab165d06ad167edb0db198
+tested_file preimage-absence.sql sha256 ae080e994795f73b3723a7df7ecea56a8560abfaf24cfa09dd2e7be666138931
+tested_file postimage-readback.sql sha256 fa2f951fdf6f25fabad145078d8cda88645f9f9be0b82efd193638959a138d83
+tested_file readback-after-rollback.sql sha256 76d0df5bd6ae84e538db0c3f8f6d7392c388f6e5c389b019b87fe80a963df1ca
+tested_file unregistered-blocked-names-count.sql sha256 a29a40c163060ead4f38d1b36288e7142e0ba266b4ee82da7c4c35b4d6562371
+
+## PASS seed: five real sign-ups incl. the half-made control (blocked typed name on the account site, before the guard) (exit 0)
+psql:27: WARNING:  MAZER_REGISTER_NEW_USER_FAILED sqlstate=22023
+
+## PASS preimage-absence.sql before apply (read-only; sync_pinned is false here: the sign-in index trigger is a stand-in on scratch, must be true on production) (exit 0)
+rules_903|t
+new_function|f
+new_trigger|f
+runner_superuser|f
+is_anonymous_column|t
+users_triggers|account_guard_username_claim,mazer_claim_signup_username_after_insert,mazer_register_user_after_insert,sync_username_signin_index
+register_new_user_pinned|t
+register_profile_for_pinned|t
+claim_signup_username_pinned|t
+ensure_profile_pinned|t
+hook_pinned|t
+account_guard_pinned|t
+normalize_pinned|t
+sync_pinned|f
+
+## PASS unregistered-blocked-names-count.sql BEFORE apply (read-only counts): the control is the one half-made account (exit 0)
+no_profile_length|0
+no_profile_charset|0
+no_profile_letter|0
+no_profile_blocked|1
+no_profile_reserved|0
+no_profile_total|1
+failures_22023|1
+failures_users|1
+
+## PASS before.sql: with #903 only, a blocked name on the account site keeps the account, no profile, a 22023 failure row; ensure_profile later raises; a taken name gets a generated handle (exit 0)
+psql:58: WARNING:  MAZER_REGISTER_NEW_USER_FAILED sqlstate=22023
+psql:58: NOTICE:  CHECK_PASS before-1 blocked no-namespace outcome
+psql:58: NOTICE:  CHECK_PASS before-1 blocked no-namespace rows
+psql:60: NOTICE:  CHECK_PASS before-1 failure row is 22023
+psql:77: NOTICE:  CHECK_PASS before-2 ensure_profile raises 22023 for the half-made account
+psql:78: NOTICE:  CHECK_PASS before-2 still no profile
+psql:80: NOTICE:  CHECK_PASS before-3 taken no-namespace outcome
+psql:80: NOTICE:  CHECK_PASS before-3 taken no-namespace rows
+psql:82: NOTICE:  CHECK_PASS before-4 reserved mazer namespace outcome
+psql:82: NOTICE:  CHECK_PASS before-4 reserved mazer namespace rows
+
+## PASS apply.sql (exit 0)
+
+
+## PASS postimage-readback.sql after apply (read-only; compare body_md5 with make-sums.mjs) (exit 0)
+function_name|mazer_signup_name_guard
+body_md5|ade76b8912e400503146fa4eb8feb752
+security_definer|t
+owner|postgres
+config|{"search_path=\"\""}
+anon_exec|f
+authenticated_exec|f
+service_role_exec|f
+auth_admin_exec|t
+trigger_enabled|O
+trigger_type|5
+trigger_function|mazer_signup_name_guard
+first_after_insert_trigger|mazer_check_signup_name_after_insert
+
+## PASS unregistered-blocked-names-count.sql AFTER apply: must equal the BEFORE row (exit 0)
+no_profile_length|0
+no_profile_charset|0
+no_profile_letter|0
+no_profile_blocked|1
+no_profile_reserved|0
+no_profile_total|1
+failures_22023|1
+failures_users|1
+
+## PASS check.sql after apply: blocked sign-ups are refused with nothing left behind, good ones unchanged (real inserts) (exit 0)
+psql:60: NOTICE:  CHECK_PASS 01 blocked, account site outcome
+psql:60: NOTICE:  CHECK_PASS 01 blocked, account site rows
+psql:61: NOTICE:  CHECK_PASS 02 reserved, account site outcome
+psql:61: NOTICE:  CHECK_PASS 02 reserved, account site rows
+psql:62: NOTICE:  CHECK_PASS 03 length 1 outcome
+psql:62: NOTICE:  CHECK_PASS 03 length 1 rows
+psql:63: NOTICE:  CHECK_PASS 04 length 16 outcome
+psql:63: NOTICE:  CHECK_PASS 04 length 16 rows
+psql:64: NOTICE:  CHECK_PASS 05 charset outcome
+psql:64: NOTICE:  CHECK_PASS 05 charset rows
+psql:65: NOTICE:  CHECK_PASS 06 no letter outcome
+psql:65: NOTICE:  CHECK_PASS 06 no letter rows
+psql:66: NOTICE:  CHECK_PASS 07 taken as a Mazer profile name (case-insensitive) outcome
+psql:66: NOTICE:  CHECK_PASS 07 taken as a Mazer profile name (case-insensitive) rows
+psql:67: NOTICE:  CHECK_PASS 08 taken as account metadata: the hook answers 409 first, unchanged outcome
+psql:67: NOTICE:  CHECK_PASS 08 taken as account metadata: the hook answers 409 first, unchanged rows
+psql:68: NOTICE:  CHECK_PASS 09 blocked, Mazer namespace outcome
+psql:68: NOTICE:  CHECK_PASS 09 blocked, Mazer namespace rows
+psql:69: NOTICE:  CHECK_PASS 10 blocked, other namespace outcome
+psql:69: NOTICE:  CHECK_PASS 10 blocked, other namespace rows
+psql:70: NOTICE:  CHECK_PASS 11 blocked with padding (trimmed like the writers do) outcome
+psql:70: NOTICE:  CHECK_PASS 11 blocked with padding (trimmed like the writers do) rows
+psql:71: NOTICE:  CHECK_PASS 12 blocked, display name differs outcome
+psql:71: NOTICE:  CHECK_PASS 12 blocked, display name differs rows
+psql:72: NOTICE:  CHECK_PASS 13 taken, Mazer namespace: the hook says 409 first, unchanged outcome
+psql:72: NOTICE:  CHECK_PASS 13 taken, Mazer namespace: the hook says 409 first, unchanged rows
+psql:75: NOTICE:  CHECK_PASS 21 good name, account site outcome
+psql:75: NOTICE:  CHECK_PASS 21 good name, account site rows
+psql:76: NOTICE:  CHECK_PASS 22 good name with padding outcome
+psql:76: NOTICE:  CHECK_PASS 22 good name with padding rows
+psql:77: NOTICE:  CHECK_PASS 23 no typed name outcome
+psql:77: NOTICE:  CHECK_PASS 23 no typed name rows
+psql:78: NOTICE:  CHECK_PASS 24 empty typed name outcome
+psql:78: NOTICE:  CHECK_PASS 24 empty typed name rows
+psql:79: NOTICE:  CHECK_PASS 25 spaces only outcome
+psql:79: NOTICE:  CHECK_PASS 25 spaces only rows
+psql:80: NOTICE:  CHECK_PASS 26 handle-shaped name Mazer-123456 (never saved as typed) outcome
+psql:80: NOTICE:  CHECK_PASS 26 handle-shaped name Mazer-123456 (never saved as typed) rows
+psql:81: NOTICE:  CHECK_PASS 27 anonymous user with a blocked name outcome
+psql:81: NOTICE:  CHECK_PASS 27 anonymous user with a blocked name rows
+psql:82: NOTICE:  CHECK_PASS 28 good name, Mazer namespace outcome
+psql:82: NOTICE:  CHECK_PASS 28 good name, Mazer namespace rows
+psql:83: NOTICE:  CHECK_PASS 29 no typed name, Mazer namespace outcome
+psql:83: NOTICE:  CHECK_PASS 29 no typed name, Mazer namespace rows
+psql:85: NOTICE:  CHECK_PASS 30 OAuth-like sign-up (provider only)
+psql:86: NOTICE:  CHECK_PASS 30 rows
+psql:89: NOTICE:  CHECK_PASS 41 the half-made control from before the apply is unchanged
+psql:96: NOTICE:  CHECK_PASS 42 a metadata update on an existing user is never judged (INSERT-only trigger)
+psql:98: NOTICE:  CHECK_PASS 43 account delete still cascades (profile gone)
+psql:100: NOTICE:  CHECK_PASS 44 seeded profile names survive
+psql:105: NOTICE:  CHECK_PASS 51 function: definer, owner postgres, empty search_path
+psql:109: NOTICE:  CHECK_PASS 52 ACL: only auth admin may execute
+psql:113: NOTICE:  CHECK_PASS 53 trigger: AFTER INSERT row, enabled, first of its kind by name
+
+## PASS check-auth-admin.sql as supabase_auth_admin (the role Auth uses) (exit 0)
+psql:55: NOTICE:  CHECK_PASS auth-admin identity
+psql:58: NOTICE:  CHECK_PASS aa-1 blocked refused for the auth role
+psql:59: NOTICE:  CHECK_PASS aa-1 no auth row
+psql:60: NOTICE:  CHECK_PASS aa-2 good name signs up for the auth role
+psql:61: NOTICE:  CHECK_PASS aa-2 auth row
+
+## PASS rollback.sql (exit 0)
+
+
+## PASS readback-after-rollback.sql (read-only) (exit 0)
+function_exists|f
+trigger_exists|f
+rules_903_present|t
+users_triggers|account_guard_username_claim,mazer_claim_signup_username_after_insert,mazer_register_user_after_insert,sync_username_signin_index
+
+## PASS re-apply after the rollback works (exit 0)
+
+
+## PASS apply.sql in a second database (for the #903-rolled-back-first case) (exit 0)
+
+
+## PASS #903 rollback.sql (exit 0)
+
+
+## PASS a sign-up with a typed name still succeeds with the guard warning MAZER_SIGNUP_NAME_GUARD_NO_RULES (exit 0)
+INSERT 0 1
+WARNING:  MAZER_SIGNUP_NAME_GUARD_NO_RULES
+
+## PASS this proposal rollback.sql after #903 was rolled back (exit 0)
+
+
+RESULT PASS

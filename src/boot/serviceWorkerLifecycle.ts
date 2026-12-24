@@ -28,6 +28,14 @@ export interface MazerServiceWorkerControllerReloadRuntime {
     isSafeToReload: () => boolean;
     addHiddenListener: (listener: () => void) => void;
   };
+  /**
+   * MAZER-PWA-009: called ONCE when a deferred update starts waiting (an update on an already-controlled page that did
+   * not reload at once), never for the first install and never when `deferReload` is absent (that reloads at once).
+   * Boot/main.ts forwards it to legacyUpdateReady.ts so the main menu can offer "Update ready". A throw here is
+   * swallowed: the deferred reload above keeps working regardless. `reloadNow` is the player's "load it now" path: it
+   * marks the update applied before reloading, so the still-armed hidden listener cannot fire a second reload.
+   */
+  onUpdatePending?: (reloadNow: () => void) => void;
 }
 
 /** Same-origin paths the worker's boot-art runtime cache covers; keep in step with vite.config.ts (a test pins it). */
@@ -97,6 +105,19 @@ export const installMazerServiceWorkerControllerReload = (
     };
     defer.addHiddenListener(tryReload);
     tryReload();
+    if (!reloaded) {
+      try {
+        runtime.onUpdatePending?.(() => {
+          if (reloaded) {
+            return;
+          }
+          reloaded = true;
+          runtime.reload();
+        });
+      } catch {
+        // The notice is extra; the deferred reload must not depend on it.
+      }
+    }
   });
   return runtime.controlledAtBoot;
 };
@@ -116,11 +137,29 @@ export interface MazerServiceWorkerLifecycleRuntime {
     isVisible: () => boolean;
     addVisibilityListener: (listener: () => void) => void;
     now: () => number;
+    /**
+     * MAZER-PWA-010 extra triggers, all through the same visible-only check and the same 60 s throttle:
+     * `pageshow` (a page restored from the back/forward cache fires no visibilitychange on some browsers), `online`
+     * (a resume while offline fails its check; the next one would wait for another app switch) and a slow repeating
+     * timer while visible (an app left open on the menu for an hour never switches away). Each is optional.
+     */
+    addPageShowListener?: (listener: () => void) => void;
+    addOnlineListener?: (listener: () => void) => void;
+    setRepeatingTimer?: (listener: () => void, intervalMs: number) => void;
+    /**
+     * MAZER-PWA-010: when it says offline, a trigger does not check and does not use up the 60 s throttle, so the
+     * `online` trigger right after it still checks. A check that fails (the network dropped mid-check) gives the
+     * throttle back the same way.
+     */
+    isOnline?: () => boolean;
   };
 }
 
 /** Minimum gap between resume-triggered update checks (one small no-cache fetch of the worker script). */
 export const MAZER_SW_RESUME_UPDATE_MIN_INTERVAL_MS = 60_000;
+
+/** MAZER-PWA-010: how often a page that stays visible re-checks (one worker-script fetch; skipped while hidden). */
+export const MAZER_SW_VISIBLE_UPDATE_INTERVAL_MS = 12 * 60_000;
 
 const isLocalhostHostname = (hostname: string): boolean =>
   ['localhost', '127.0.0.1', '::1'].includes(hostname);
@@ -145,14 +184,25 @@ export const installMazerProductionServiceWorker = (
         const resume = runtime.resumeUpdate;
         if (resume) {
           let lastCheck = resume.now();
-          resume.addVisibilityListener(() => {
-            if (!resume.isVisible() || resume.now() - lastCheck < MAZER_SW_RESUME_UPDATE_MIN_INTERVAL_MS) {
+          const checkIfDue = (): void => {
+            if (!resume.isVisible() || resume.isOnline?.() === false || resume.now() - lastCheck < MAZER_SW_RESUME_UPDATE_MIN_INTERVAL_MS) {
               return;
             }
-            lastCheck = resume.now();
-            // A failed resume check (offline, flaky network) is not the cache warning: the next resume retries.
-            void Promise.resolve().then(() => registration.update()).catch(() => undefined);
-          });
+            const previousCheck = lastCheck;
+            const thisCheck = resume.now();
+            lastCheck = thisCheck;
+            // A failed resume check (offline, flaky network) is not the cache warning. It gives the throttle back (unless a
+            // newer check already ran), so the next trigger, typically `online`, retries at once.
+            void Promise.resolve().then(() => registration.update()).catch(() => {
+              if (lastCheck === thisCheck) {
+                lastCheck = previousCheck;
+              }
+            });
+          };
+          resume.addVisibilityListener(checkIfDue);
+          resume.addPageShowListener?.(checkIfDue);
+          resume.addOnlineListener?.(checkIfDue);
+          resume.setRepeatingTimer?.(checkIfDue, MAZER_SW_VISIBLE_UPDATE_INTERVAL_MS);
         }
         return registration;
       })

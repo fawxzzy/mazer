@@ -1,0 +1,29 @@
+### tested_file=pg17/check.sql sha256=dc36aee8480b555354ecb8e4bcc7db96e14f553c7138e8ce089f60849132aa0e
+### runner=run-pglite.cjs sha256=7983883ec56bc7ac62ea877fd50dc18487b01748398db4abe2a7fe80c62be41a apply.sql sha256=956ca520d414b2f19c93ad7d8237d92e0a6da339c8271e4233ed0838965a5d4a
+PASS  roles
+PASS  auth stand-ins (harness template)
+PASS  app stub (mazer schema)
+PASS  stub-super (role memberships)
+PASS  seed
+PASS  apply.sql (unchanged file)
+PASS  check.sql
+  CHECK_PASS table: no client privilege, service_role select-only, RLS on, no policy, owner postgres, cascade, 6 columns
+  CHECK_PASS function: authenticated only, security definer, search_path empty, owner postgres
+  CHECK_PASS account binding: mismatched or missing session refused with 28000, nothing written
+  CHECK_PASS pull / all-null push on a missing row: nulls back, no row created
+  CHECK_PASS merge: later wins per field, never backwards, offsets normalised, pull answers the row
+  CHECK_PASS idempotent: re-send and older send write nothing; a real advance writes
+  CHECK_PASS two devices on one account converge to the per-field maximum; accounts are isolated
+  CHECK_PASS validation: 26 malformed / oversize / future payloads refused with 22023, nothing written
+  CHECK_PASS forward compatible: unknown keys ignored; a one-hour clock skew is accepted
+  CHECK_PASS on delete cascade removes the Mail row with the account
+  CHECK_PASS as authenticated: 5 of 5 direct table operations denied; RPC works for own account only
+  CHECK_PASS anon: table and RPC denied
+CHECK_PASS count=12 CHECK_FAILED count=0
+REFUSED (expected)  second apply is refused by its own preflight: MAZER_MAILSTATE_PREIMAGE_TABLE_EXISTS
+PASS  rollback.sql (empty table: dropped)
+after rollback (expect t=false f=0): {"t":false,"f":0}
+PASS  clean re-apply after rollback
+md5(prosrc) in pglite catalog: 14f2a9b992777f27d3a33eac70953532
+md5 of the apply.sql body (LF):    14f2a9b992777f27d3a33eac70953532
+PGLITE RESULT: PASS

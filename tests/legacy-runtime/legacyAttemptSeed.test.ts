@@ -1,6 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import {
   clearLegacyAttemptSeed,
+  isAttemptGenerationCurrent,
+  LEGACY_ATTEMPT_GENERATION_LATEST,
   LEGACY_ATTEMPT_SEED_STORAGE_KEY as KEY,
   clearScopedLegacyAttemptSeed,
   createLegacyAttemptSeedContext,
@@ -9,6 +11,7 @@ import {
   writeLegacyAttemptSeed,
   writeScopedLegacyAttemptSeed
 } from '../../src/legacy-runtime/legacyAttemptSeed';
+import { isBleedGateLevel, isSwitchGuaranteeLevel } from '../../src/legacy-runtime/legacyBleedGates';
 
 const makeStorage = () => {
   const map = new Map<string, string>();
@@ -37,15 +40,96 @@ describe('legacyAttemptSeed', () => {
   it('MAZER-UI-098: an attempt is restored only under the board size rule it was saved with', () => {
     const storage = makeStorage();
     // Saved before size rules existed (no sizeRule field): built under rule 1, so a rule-2 Start rolls anew.
-    storage.setItem(KEY, JSON.stringify({ aspect: 0.49, completedCycles: 2, level: 5, seed: 777 }));
+    storage.setItem(KEY, JSON.stringify({ aspect: 0.49, completedCycles: 2, level: 5, seed: 777, generation: 2 }));
     expect(readLegacyAttemptSeed(storage, KEY, ctx)).toBeNull();
     expect(readLegacyAttemptSeed(storage, KEY, { ...ctx, sizeRule: 1 })).toBe(777);
-    // A new attempt records the latest rule (2) and restores under it, not under rule 1.
+    // A new attempt records the latest rule (3 since 2026-12-09) and restores under it, not under rules 1 or 2.
     writeLegacyAttemptSeed(storage, KEY, ctx, 4242);
-    expect(JSON.parse(storage.getItem(KEY)!).sizeRule).toBe(2);
+    expect(JSON.parse(storage.getItem(KEY)!).sizeRule).toBe(3);
     expect(readLegacyAttemptSeed(storage, KEY, ctx)).toBe(4242);
-    expect(readLegacyAttemptSeed(storage, KEY, { ...ctx, sizeRule: 2 })).toBe(4242);
+    expect(readLegacyAttemptSeed(storage, KEY, { ...ctx, sizeRule: 3 })).toBe(4242);
+    expect(readLegacyAttemptSeed(storage, KEY, { ...ctx, sizeRule: 2 })).toBeNull();
     expect(readLegacyAttemptSeed(storage, KEY, { ...ctx, sizeRule: 1 })).toBeNull();
+    // An attempt saved under rule 2 (before rule 3 shipped) is a different board: a rule-3 Start rolls anew.
+    storage.setItem(KEY, JSON.stringify({ aspect: 0.49, completedCycles: 2, level: 5, seed: 555, sizeRule: 2, generation: 2 }));
+    expect(readLegacyAttemptSeed(storage, KEY, ctx)).toBeNull();
+    expect(readLegacyAttemptSeed(storage, KEY, { ...ctx, sizeRule: 2 })).toBe(555);
+  });
+  it('generation 2 (2026-12-10): an attempt saved before the 2-leg goal moved is not restored on L4-9, and only there', () => {
+    const storage = makeStorage();
+    // What every attempt saved before this change looks like: no generation field, built under size rule 3.
+    const legacy = (level: number, seed: number) => JSON.stringify({ aspect: 0.49, completedCycles: 2, level, seed, sizeRule: 3 });
+    for (const level of [4, 5, 7, 9]) {
+      storage.setItem(KEY, legacy(level, 111));
+      expect(readLegacyAttemptSeed(storage, KEY, { ...ctx, level }), `L${level}`).toBeNull();
+    }
+    // Levels whose maze did not change keep their attempt: 1-leg (L1-3) and 3-leg (L10+) that are not Switch levels
+    // (revision 3 took those).
+    for (const level of [1, 2, 3, 10, 11, 50, 99]) {
+      storage.setItem(KEY, legacy(level, 222));
+      expect(readLegacyAttemptSeed(storage, KEY, { ...ctx, level }), `L${level}`).toBe(222);
+    }
+    // A string level (the ordinals may be strings) is handled the same way.
+    storage.setItem(KEY, JSON.stringify({ aspect: 0.49, completedCycles: 2, level: '6', seed: 333, sizeRule: 3 }));
+    expect(readLegacyAttemptSeed(storage, KEY, { ...ctx, level: '6' })).toBeNull();
+    // A new attempt records the revision and restores under it, on every level.
+    for (const level of [4, 9, 12]) {
+      writeLegacyAttemptSeed(storage, KEY, { ...ctx, level }, 444);
+      expect(JSON.parse(storage.getItem(KEY)!).generation).toBe(LEGACY_ATTEMPT_GENERATION_LATEST);
+      expect(readLegacyAttemptSeed(storage, KEY, { ...ctx, level })).toBe(444);
+    }
+    expect(isAttemptGenerationCurrent(1, 5)).toBe(false);
+    expect(isAttemptGenerationCurrent(1, 12)).toBe(true);
+    expect(isAttemptGenerationCurrent(2, 5)).toBe(true);
+    expect(isAttemptGenerationCurrent(1, 'not-a-level')).toBe(true);
+  });
+  it('generation 3 (2026-12-17, MAZER-GEN-035): an attempt saved before the Switch rescue is not restored on a Switch level, and only there', () => {
+    expect(LEGACY_ATTEMPT_GENERATION_LATEST).toBeGreaterThanOrEqual(3);
+    expect(isBleedGateLevel(24) && isBleedGateLevel(59) && isBleedGateLevel(600)).toBe(true);
+    expect(isBleedGateLevel(23) || isBleedGateLevel(50) || isBleedGateLevel(99)).toBe(false);
+    const storage = makeStorage();
+    const saved = (level: number, generation: number) => JSON.stringify({ aspect: 0.49, completedCycles: 2, level, seed: 777, sizeRule: 3, generation });
+    // Revision 3 is itself replaced by revision 5 on the Switch levels (see its test below).
+    for (const level of [24, 59, 600]) {
+      storage.setItem(KEY, saved(level, 2));
+      expect(readLegacyAttemptSeed(storage, KEY, { ...ctx, level }), `L${level}`).toBeNull();
+    }
+    for (const level of [5, 23, 50, 99]) {
+      storage.setItem(KEY, saved(level, 2));
+      expect(readLegacyAttemptSeed(storage, KEY, { ...ctx, level }), `L${level}`).toBe(777);
+    }
+    expect(isAttemptGenerationCurrent(2, 24)).toBe(false);
+    expect(isAttemptGenerationCurrent(2, '24')).toBe(false);
+    expect(isAttemptGenerationCurrent(1, 24)).toBe(false);
+    expect(isAttemptGenerationCurrent(2, 23)).toBe(true);
+  });
+  it('generation 5 (2026-12-18, MAZER-GEN-036/037): an attempt saved under revision 4 or older is not restored on any Switch level, and only there', () => {
+    expect(LEGACY_ATTEMPT_GENERATION_LATEST).toBe(5);
+    const storage = makeStorage();
+    const saved = (level: number, generation: number) => JSON.stringify({ aspect: 0.49, completedCycles: 2, level, seed: 777, sizeRule: 3, generation });
+    // Every Switch level carries the guarantee now (GEN-036 took L22-36 and L70-100, GEN-037 the rest) and the search became two
+    // phases, so every Switch level re-rolls a seed saved under revision 4 or older once.
+    for (const level of [22, 24, 36, 42, 59, 69, 70, 86, 100, 103, 600]) {
+      expect(isSwitchGuaranteeLevel(level), `L${level} is guaranteed`).toBe(true);
+      for (const generation of [1, 2, 3, 4]) {
+        storage.setItem(KEY, saved(level, generation));
+        expect(readLegacyAttemptSeed(storage, KEY, { ...ctx, level }), `L${level} rev ${generation}`).toBeNull();
+      }
+      storage.setItem(KEY, saved(level, 5));
+      expect(readLegacyAttemptSeed(storage, KEY, { ...ctx, level }), `L${level} rev 5`).toBe(777);
+    }
+    // Levels without a Switch keep every attempt from revision 2 on.
+    for (const level of [5, 23, 50, 99]) {
+      expect(isSwitchGuaranteeLevel(level), `L${level} has no Switch`).toBe(false);
+      for (const generation of [2, 3, 4]) {
+        storage.setItem(KEY, saved(level, generation));
+        expect(readLegacyAttemptSeed(storage, KEY, { ...ctx, level }), `L${level} rev ${generation}`).toBe(777);
+      }
+    }
+    expect(isAttemptGenerationCurrent(4, 59)).toBe(false);
+    expect(isAttemptGenerationCurrent(4, '59')).toBe(false);
+    expect(isAttemptGenerationCurrent(5, 59)).toBe(true);
+    expect(isAttemptGenerationCurrent(4, 23)).toBe(true);
   });
   it('clear removes the attempt', () => {
     const storage = makeStorage();

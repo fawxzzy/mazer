@@ -1,0 +1,456 @@
+/**
+ * Help screen (MAZER-ONB-001 family): pure state, copy and view model. No DOM, no network.
+ *
+ * First picks (2026-11-26, options page help-options.html from PR #728): a "Help" row right after Guide, short answers
+ * plus a contact form. Redesign picks (2026-12-07, option B on all four):
+ *  1. Help home = four topic tiles (bug / question / idea / something else); a tile opens the form pre-tagged with that
+ *     topic, and the short answers move under a "Quick fixes" list below the tiles.
+ *  2. Form = message first with topic chips on top. There is no email box (2026-12-08, Zac: "u cant have an account without
+ *     one anyway"): one line says the reply goes to the account email, which the server reads from the account.
+ *  3. After send = a receipt: "Sent to the Mazer team", the reference code from the server's answer (never made up here)
+ *     with Copy, who we reply to, and Done (closes the sheet). No second "sent" banner.
+ *  4. Nothing above Send (2026-12-08, Zac picked D): the device facts still ride along (src/ui/help/helpContext.ts) and
+ *     the Privacy page lists them, but the form does not repeat them.
+ *
+ * The send path is mazer.mazer_submit_help_request_v2 (docs/ops/sql-proposals/mazer-help-notify-20261207/apply.sql);
+ * src/legacy-runtime/legacyHelpSubmit.ts maps its answers onto HelpSubmitResult.
+ *
+ * Rules this module pins (tests/ui/help-state.test.ts):
+ *  - every notice is ONE calm in-flow banner (tone info or success), never red text under a field;
+ *  - a rate-limited answer ALWAYS shows the "Contact us" fallback (the address outside the form);
+ *  - Send is disabled until the message has text; the message is capped at the server cap (2000 characters);
+ *  - the form never asks for an email: the account email is read server-side, and when it cannot be used the notice
+ *    points to the "Contact us" address instead of a text box;
+ *  - a failed send keeps every field, so a retry loses nothing.
+ */
+import { LEGACY_LEADERBOARD_COINS_NOTE, LEGACY_LEADERBOARD_STREAK_NOTE } from '../../legacy-runtime/legacyLeaderboardBoards';
+import {
+  LEGACY_MIN_AGE_RULE,
+  LEGACY_NAME_RULES_HELP_ANSWER,
+  LEGACY_PUBLIC_NAME_LINE
+} from '../../legacy-runtime/legacyMinAgeCopy';
+import type { HelpSendContext } from './helpContext';
+
+/** Server cap on the message (characters, after trimming). */
+export const HELP_MESSAGE_MAX = 2000;
+/** The server's reference code: "MZ-" and six characters from an alphabet with no 0/O, 1/I/L. */
+export const HELP_REF_PATTERN = /^MZ-[ABCDEFGHJKMNPQRSTUVWXYZ23456789]{6}$/;
+
+/** The "Contact us" fallback outside the form (Zac approved this address, 2026-11-28). */
+export const HELP_CONTACT_EMAIL = 'fawxzzy@gmail.com';
+export const HELP_CONTACT_HREF = `mailto:${HELP_CONTACT_EMAIL}`;
+
+export type HelpCategory = 'bug' | 'question' | 'idea' | 'other';
+export const HELP_CATEGORIES: readonly HelpCategory[] = Object.freeze(['bug', 'question', 'idea', 'other'] as const);
+
+export interface HelpTopic {
+  readonly id: HelpCategory;
+  /** The big tile on the Help home. */
+  readonly title: string;
+  readonly sub: string;
+  /** The chip on the form. */
+  readonly chip: string;
+}
+
+/** Tiles and chips share one table, so a tile and its chip always send the same p_category. */
+export const HELP_TOPICS: readonly HelpTopic[] = Object.freeze([
+  Object.freeze({ id: 'bug' as const, title: 'Report a bug', sub: 'Something broke', chip: 'Bug' }),
+  Object.freeze({ id: 'question' as const, title: 'Ask a question', sub: 'How does it work', chip: 'Question' }),
+  Object.freeze({ id: 'idea' as const, title: 'Share an idea', sub: 'Make Mazer better', chip: 'Idea' }),
+  Object.freeze({ id: 'other' as const, title: 'Something else', sub: 'Anything else', chip: 'Other' })
+]);
+
+/**
+ * How a reply reaches the player (MAZER-FB-003). The line under the message and the receipt line both come from here, so
+ * the sheet can never promise a channel the server does not use.
+ *  - 'account-email' is what the LIVE server does today: mazer.mazer_submit_help_request_v2 stores the message and the
+ *    owner alert mail carries Reply-To = the account address, so the reply arrives by email.
+ *  - 'mail' is for when a signed-in send moves to the case call mazer.mazer_mail_submit_case_v1 (SQL proposal PR #782,
+ *    NOT applied) and replies land in the Mail Help list. Flip HELP_REPLY_CHANNEL_LIVE in that PR, never before: until the
+ *    case tables exist a "reply in Mail" line would be a promise nothing keeps.
+ * Pinned both ways in tests/ui/help-state.test.ts.
+ */
+export type HelpReplyChannel = 'account-email' | 'mail';
+export const HELP_REPLY_CHANNEL_LIVE: HelpReplyChannel = 'account-email';
+
+export const HELP_REPLY_COPY: Readonly<Record<HelpReplyChannel, {
+  readonly replying: string;
+  readonly receipt: (hasRef: boolean) => string;
+}>> = Object.freeze({
+  'account-email': Object.freeze({
+    replying: "We'll reply to your account email.",
+    receipt: (hasRef: boolean): string => (
+      hasRef
+        ? 'We reply to your account email. Quote the reference if you write again.'
+        : 'We reply to your account email.'
+    )
+  }),
+  mail: Object.freeze({
+    replying: "We'll reply in Mail.",
+    receipt: (hasRef: boolean): string => (
+      hasRef
+        ? 'Our reply will show up in Mail, under Help, with this reference.'
+        : 'Our reply will show up in Mail, under Help.'
+    )
+  })
+});
+
+export const HELP_COPY = Object.freeze({
+  title: 'Help',
+  close: 'Close',
+  topicsLede: 'What do you need?',
+  quickFixes: 'Quick fixes',
+  // Short on purpose: it shares the header row with Close, so it must fit one line at 320 px (tests/ui/help-layout-source.test.ts).
+  formTitle: 'Contact us',
+  topicLabel: 'Topic',
+  back: 'Back',
+  done: 'Done',
+  replyingToAccount: HELP_REPLY_COPY['account-email'].replying,
+  messageLabel: 'Message',
+  messagePlaceholder: 'Tell us what happened',
+  send: 'Send',
+  sending: 'Sending',
+  tryAgain: 'Try again',
+  allTipsLede: 'See every Guide tip, even the ones you have not met yet.',
+  contactFallbackLede: 'You can also email us:',
+  receiptTitle: 'Sent to the Mazer team',
+  receiptRefLabel: 'Reference',
+  copyButton: 'Copy',
+  copiedButton: 'Copied',
+  copyRefLabel: 'Copy the reference',
+  receiptReply: HELP_REPLY_COPY['account-email'].receipt,
+  // The server could not use the account email (no usable address): the notice carries the Contact us address.
+  accountEmailUnusable: 'We could not use your account email. Your message is still here.',
+  messageEmpty: 'Write a message first.',
+  messageTooLong: 'Your message is too long. Keep it under 2000 characters.',
+  failed: 'Could not send. Check your connection and try again.',
+  rateLimited: (retryAfterSeconds: number): string => (
+    `You have sent a few messages already. Try again in ${formatHelpRetryWait(retryAfterSeconds)}.`
+  )
+});
+
+export interface HelpFaqRow {
+  readonly id: 'progress' | 'shards' | 'sound' | 'name' | 'names' | 'streak-board' | 'coins-board' | 'age';
+  readonly question: string;
+  readonly answer: string;
+}
+
+/**
+ * The short answers ("Quick fixes"). The shard row shows only while shards can appear (the hazard layer).
+ *
+ * `name` and `age` (privacy lane, Zac 2026-12-18): plain restatements of the Mazer Privacy Policy on the account site
+ * (FawxzzyWeb `src/config/legal.ts`, sections "Leaderboard and your name" and "Children"). They must say no more than that
+ * policy does: the leaderboard RPC returns only rank, username and level; the minimum age is 13 (decided, not inferred).
+ * Change the policy and these two lines together (tests/ui/help-state.test.ts pins them).
+ *
+ * `streak-board` and `coins-board` (leaderboards live, 2026-12-20) show only while the board's server function answered
+ * the capability probe (resolveHelpFaqRows boards). Their answers are the SAME sentences as the note under the tab
+ * (legacyLeaderboardBoards.ts), pinned across both surfaces and the SQL proposal README in
+ * tests/legacy-runtime/legacyLeaderboardBoardsWording.test.ts.
+ */
+export const HELP_FAQ_ROWS: readonly HelpFaqRow[] = Object.freeze([
+  Object.freeze({
+    id: 'progress' as const,
+    question: 'My progress is missing',
+    answer: 'Progress saves to this device. Sign in from Profile to keep it across devices.'
+  }),
+  Object.freeze({
+    id: 'shards' as const,
+    question: 'The star will not open',
+    answer: 'Take every key in order. The next one pulses; the star opens when all are taken.'
+  }),
+  Object.freeze({
+    id: 'sound' as const,
+    question: 'Sound is off',
+    answer: 'Open the menu and set Sound to On. Your phone silent switch can also mute the game.'
+  }),
+  Object.freeze({
+    id: 'name' as const,
+    question: 'Who can see my name?',
+    answer: `${LEGACY_PUBLIC_NAME_LINE} Change your name in Profile.`
+  }),
+  Object.freeze({
+    id: 'names' as const,
+    question: 'Which names are okay?',
+    answer: LEGACY_NAME_RULES_HELP_ANSWER
+  }),
+  Object.freeze({
+    id: 'streak-board' as const,
+    question: 'Streak board',
+    answer: LEGACY_LEADERBOARD_STREAK_NOTE
+  }),
+  Object.freeze({
+    id: 'coins-board' as const,
+    question: 'Coins board',
+    answer: LEGACY_LEADERBOARD_COINS_NOTE
+  }),
+  Object.freeze({
+    id: 'age' as const,
+    question: 'How old must I be?',
+    answer: LEGACY_MIN_AGE_RULE
+  })
+]);
+
+/** The boards whose Help answer exists: each row is gated on its OWN board answering the probe, never on a board count. */
+export const resolveHelpFaqRows = (options: { includeShards?: boolean; boards?: readonly string[] } = {}): readonly HelpFaqRow[] => {
+  const boards = options.boards ?? [];
+  const hasStreak = boards.includes('streak');
+  const hasCoins = boards.includes('coins');
+  return options.includeShards === true && hasStreak && hasCoins
+    ? HELP_FAQ_ROWS
+    : HELP_FAQ_ROWS.filter((row) => (
+      (row.id !== 'shards' || options.includeShards === true)
+      && (row.id !== 'streak-board' || hasStreak)
+      && (row.id !== 'coins-board' || hasCoins)
+    ));
+};
+
+/** "N minutes" from a wait in seconds: ceil to whole minutes, shown in hours when over 90 minutes. */
+export const formatHelpRetryWait = (retryAfterSeconds: number): string => {
+  const seconds = Number.isFinite(retryAfterSeconds) && retryAfterSeconds > 0 ? retryAfterSeconds : 60;
+  const minutes = Math.max(1, Math.ceil(seconds / 60));
+  if (minutes > 90) {
+    const hours = Math.ceil(minutes / 60);
+    return `${hours} ${hours === 1 ? 'hour' : 'hours'}`;
+  }
+  return `${minutes} ${minutes === 1 ? 'minute' : 'minutes'}`;
+};
+
+/** A reference code exactly as the server makes it, or null. Never invented client side. */
+export const normalizeHelpRef = (value: unknown): string | null => (
+  typeof value === 'string' && HELP_REF_PATTERN.test(value) ? value : null
+);
+
+export type HelpSubmitResult =
+  | { status: 'saved'; ref: string | null }
+  | { status: 'rate_limited'; retryAfterSeconds: number }
+  | { status: 'bad_email' }
+  | { status: 'message_empty' }
+  | { status: 'message_too_long' }
+  | { status: 'offline' }
+  | { status: 'failed' };
+
+export interface HelpNotice {
+  /** Never 'error' or 'warning': a help failure is not an alarm. */
+  readonly tone: 'info' | 'success';
+  readonly message: string;
+  /** The banner carries a "Try again" action (offline / failed). */
+  readonly retry: boolean;
+  /** Show the "Contact us" fallback under the banner (always for rate_limited, and for a generic failure). */
+  readonly contact: boolean;
+}
+
+export type HelpView = 'answers' | 'form';
+
+export interface HelpDraft {
+  readonly view: HelpView;
+  readonly phase: 'editing' | 'sending' | 'sent';
+  /** From the scene's real auth state when the sheet opened (never a URL flag). */
+  readonly signedIn: boolean;
+  readonly category: HelpCategory | null;
+  readonly message: string;
+  readonly notice: HelpNotice | null;
+  /** The server's reference code, set only by a saved answer. */
+  readonly ref: string | null;
+}
+
+export type HelpEvent =
+  | { type: 'open-form'; category?: HelpCategory | null }
+  | { type: 'category'; category: HelpCategory }
+  | { type: 'back' }
+  | { type: 'message'; message: string }
+  | { type: 'submit' }
+  | { type: 'result'; result: HelpSubmitResult };
+
+/** Always starts on the Help home with empty fields: nothing is pre-filled. */
+export const createHelpDraft = (options: { signedIn?: boolean } = {}): HelpDraft => ({
+  view: 'answers',
+  phase: 'editing',
+  signedIn: options.signedIn === true,
+  category: null,
+  message: '',
+  notice: null,
+  ref: null
+});
+
+const clampHelpMessage = (value: string): string => (
+  Array.from(value).length > HELP_MESSAGE_MAX ? Array.from(value).slice(0, HELP_MESSAGE_MAX).join('') : value
+);
+
+export const canSendHelp = (draft: HelpDraft): boolean => (
+  draft.view === 'form' && draft.phase === 'editing' && draft.message.trim().length > 0
+);
+
+const isHelpCategory = (value: unknown): value is HelpCategory => (
+  typeof value === 'string' && (HELP_CATEGORIES as readonly string[]).includes(value)
+);
+
+const notice = (message: string, extra: Partial<Omit<HelpNotice, 'message'>> = {}): HelpNotice => ({
+  tone: extra.tone ?? 'info',
+  message,
+  retry: extra.retry ?? false,
+  contact: extra.contact ?? false
+});
+
+/** One result into one notice. rate_limited always carries the Contact us fallback. */
+export const resolveHelpResultNotice = (result: HelpSubmitResult): HelpNotice => {
+  switch (result.status) {
+    case 'saved': return notice(HELP_COPY.receiptTitle, { tone: 'success' });
+    case 'rate_limited': return notice(HELP_COPY.rateLimited(result.retryAfterSeconds), { contact: true });
+    case 'bad_email': return notice(HELP_COPY.accountEmailUnusable, { contact: true });
+    case 'message_empty': return notice(HELP_COPY.messageEmpty);
+    case 'message_too_long': return notice(HELP_COPY.messageTooLong);
+    case 'offline': return notice(HELP_COPY.failed, { retry: true });
+    case 'failed': return notice(HELP_COPY.failed, { retry: true, contact: true });
+  }
+};
+
+export const reduceHelpDraft = (draft: HelpDraft, event: HelpEvent): HelpDraft => {
+  switch (event.type) {
+    case 'open-form': {
+      if (draft.view === 'form') return draft;
+      // A topic tile pre-tags the form; the message already typed (an earlier Back) is kept.
+      const category = isHelpCategory(event.category) ? event.category : draft.category;
+      return { ...draft, view: 'form', category, notice: draft.phase === 'sent' ? draft.notice : null };
+    }
+    case 'category':
+      if (draft.phase !== 'editing' || !isHelpCategory(event.category)) return draft;
+      // Tapping the chosen chip again clears it: a topic is optional, the server stores NULL.
+      return { ...draft, category: draft.category === event.category ? null : event.category };
+    case 'back':
+      // Back keeps what was typed (an accidental Back must not lose a message); a sent form starts clean next time.
+      if (draft.phase === 'sending') return draft;
+      return draft.phase === 'sent'
+        ? createHelpDraft({ signedIn: draft.signedIn })
+        : { ...draft, view: 'answers', notice: null };
+    case 'message':
+      if (draft.phase !== 'editing') return draft;
+      return { ...draft, message: clampHelpMessage(event.message), notice: null };
+    case 'submit': {
+      // The reply goes to the account email, which the server reads: nothing to check here but the message.
+      if (!canSendHelp(draft)) return draft;
+      return { ...draft, phase: 'sending', notice: null };
+    }
+    case 'result': {
+      if (draft.phase !== 'sending') return draft;
+      const result = event.result;
+      if (result.status === 'saved') {
+        return {
+          ...draft,
+          phase: 'sent',
+          message: '',
+          // The receipt replaces the old green "sent" banner: no notice while it shows.
+          notice: null,
+          ref: normalizeHelpRef(result.ref)
+        };
+      }
+      // bad_email (the account email cannot be used) keeps the message and points to the Contact us address.
+      return { ...draft, phase: 'editing', notice: resolveHelpResultNotice(result) };
+    }
+  }
+};
+
+/**
+ * What the client sends to mazer.mazer_submit_help_request_v2: exactly its nine named parameters (no user id, no IP, no
+ * device id: the server reads auth.uid()). p_email is always null: the form has no email box, and the server accepts a
+ * null address only from a signed-in caller (it then uses the account email; anyone else gets MAZER_HELP_BAD_EMAIL).
+ */
+export interface HelpSubmitPayload {
+  readonly p_email: null;
+  readonly p_message: string;
+  readonly p_category: HelpCategory | null;
+  readonly p_build_id: string | null;
+  readonly p_player_level: number | null;
+  readonly p_game_mode: string | null;
+  readonly p_platform: HelpSendContext['platform'];
+  readonly p_standalone: boolean | null;
+  readonly p_viewport: string | null;
+}
+
+export const buildHelpPayload = (
+  draft: Pick<HelpDraft, 'message' | 'category'>,
+  context: Partial<HelpSendContext>
+): HelpSubmitPayload => {
+  return {
+    p_email: null,
+    p_message: draft.message.trim(),
+    p_category: isHelpCategory(draft.category) ? draft.category : null,
+    p_build_id: context.buildId ?? null,
+    p_player_level: context.playerLevel ?? null,
+    p_game_mode: context.gameMode ?? null,
+    p_platform: context.platform ?? null,
+    p_standalone: context.standalone ?? null,
+    p_viewport: context.viewport ?? null
+  };
+};
+
+/** The view model the popup paints: which blocks show and their state. Pure, so the rules above are testable. */
+export interface HelpViewModel {
+  readonly view: HelpView;
+  readonly title: string;
+  readonly faqRows: readonly HelpFaqRow[];
+  /** "All tips" (first-time cards, moved here from the Guide foot). Null when there is nothing hidden to show. */
+  readonly allTips: { readonly label: string; readonly lede: string } | null;
+  readonly category: HelpCategory | null;
+  /** How the reply reaches the player, from HELP_REPLY_COPY (today "We'll reply to your account email."; there is no email
+   *  box). Null while the notice says the account email
+   *  could not be used, so the form never promises a reply to an address it just said it cannot use. */
+  readonly replyingLine: string | null;
+  readonly sendLabel: string;
+  readonly sendDisabled: boolean;
+  readonly fieldsDisabled: boolean;
+  /** The form fields and Send are hidden once sent (only the receipt and Done stay). */
+  readonly formHidden: boolean;
+  /** The secondary button: Back while writing, Done (closes the sheet) on the receipt. */
+  readonly secondaryLabel: string;
+  readonly receipt: { readonly ref: string | null; readonly line: string } | null;
+  readonly notice: HelpNotice | null;
+  /** The address outside the form. Non-null whenever the notice asks for it (always on rate_limited). */
+  readonly contactFallback: { readonly lede: string; readonly email: string; readonly href: string } | null;
+}
+
+export const resolveHelpViewModel = (
+  draft: HelpDraft,
+  options: { includeShards?: boolean; boards?: readonly string[]; allTipsLabel?: string | null; replyChannel?: HelpReplyChannel } = {}
+): HelpViewModel => {
+  const sent = draft.phase === 'sent';
+  const reply = HELP_REPLY_COPY[options.replyChannel ?? HELP_REPLY_CHANNEL_LIVE];
+  return {
+    view: draft.view,
+    title: draft.view === 'form' ? HELP_COPY.formTitle : HELP_COPY.title,
+    faqRows: resolveHelpFaqRows({ boards: options.boards, includeShards: options.includeShards }),
+    allTips: typeof options.allTipsLabel === 'string' && options.allTipsLabel.length > 0
+      ? { label: options.allTipsLabel, lede: HELP_COPY.allTipsLede }
+      : null,
+    category: draft.category,
+    replyingLine: draft.notice?.message === HELP_COPY.accountEmailUnusable ? null : reply.replying,
+    // After a failed send the primary button itself is the retry ("Try again"); the banner carries no second button, so
+    // its message keeps the full width on a 390px phone.
+    sendLabel: draft.phase === 'sending' ? HELP_COPY.sending : (draft.notice?.retry ? HELP_COPY.tryAgain : HELP_COPY.send),
+    sendDisabled: !canSendHelp(draft),
+    fieldsDisabled: draft.phase !== 'editing',
+    formHidden: sent,
+    secondaryLabel: sent ? HELP_COPY.done : HELP_COPY.back,
+    receipt: sent
+      ? { ref: draft.ref, line: reply.receipt(draft.ref !== null) }
+      : null,
+    notice: draft.view === 'form' && !sent ? draft.notice : null,
+    contactFallback: draft.view === 'form' && !sent && draft.notice?.contact === true
+      ? { lede: HELP_COPY.contactFallbackLede, email: HELP_CONTACT_EMAIL, href: HELP_CONTACT_HREF }
+      : null
+  };
+};
+
+/** Copy the reference to the clipboard. Pure over an injected clipboard, so the receipt's Copy is testable. */
+export const copyHelpRef = async (
+  ref: string | null,
+  clipboard: { writeText: (text: string) => Promise<void> } | null | undefined
+): Promise<'copied' | 'failed'> => {
+  if (normalizeHelpRef(ref) === null || !clipboard || typeof clipboard.writeText !== 'function') return 'failed';
+  try {
+    await clipboard.writeText(ref as string);
+    return 'copied';
+  } catch {
+    return 'failed';
+  }
+};

@@ -19,24 +19,28 @@
  */
 import { cyberArcadeMaterial } from './cyberArcadeMaterial';
 import { STARLIT_BEVEL_TILE } from './palette';
+import { KEYLINE_BAND_PALETTES, KEYLINE_REFERENCE_BAND, resolveKeylineTilePalette } from './boardKeylineTone';
 import { PLAYER_COLOR } from './trailPalette';
 import { designTokens, phaserMaterialAliases } from '../theme/tokens';
 
 /**
- * 'starlit' = tile set H "Starlit Bevel" (MAZER-VIS-064, owner pick 2026-11-19): the Chip geometry with a crisp rim,
- * a one-band bevel and sparse wall specks. 'chip' (the 2026-11-06 pick it replaces) and 'trace' stay drawable as
- * alternates through the existing `?tileStyle=` switch (boardTileLayer.ts); they are not defaults.
+ * 'keyline' = tile style C "Keyline" (tiles redesign, owner pick 2026-12-11): the Chip geometry, one flat face inside
+ * one lighter edge band of the same hue, no glow, no bevel, no wall specks; its hue follows the difficulty band
+ * (boardKeylineTone.ts). 'starlit' = tile set H "Starlit Bevel" (MAZER-VIS-064, the 2026-11-19 pick it replaces): the
+ * Chip geometry with a crisp rim, a one-band bevel and sparse wall specks. 'starlit', 'chip' (the 2026-11-06 pick) and
+ * 'trace' stay drawable as alternates through the existing `?tileStyle=` switch (boardTileLayer.ts); they are not
+ * defaults.
  */
-export type BoardTileStyleId = 'starlit' | 'chip' | 'trace';
+export type BoardTileStyleId = 'keyline' | 'starlit' | 'chip' | 'trace';
 
-/** Owner pick (MAZER-VIS-064): flip back by passing `style: 'chip'` (or `'trace'`) to the bake. */
-export const DEFAULT_BOARD_TILE_STYLE: BoardTileStyleId = 'starlit';
+/** Owner pick (tiles redesign 2026-12-11): flip back by passing `style: 'starlit'` (or `'chip'`, `'trace'`) to the bake. */
+export const DEFAULT_BOARD_TILE_STYLE: BoardTileStyleId = 'keyline';
 
-export const BOARD_TILE_STYLE_IDS: readonly BoardTileStyleId[] = Object.freeze(['starlit', 'chip', 'trace'] as const);
+export const BOARD_TILE_STYLE_IDS: readonly BoardTileStyleId[] = Object.freeze(['keyline', 'starlit', 'chip', 'trace'] as const);
 
 /** Parses an untrusted value (setting, URL parameter) into a style id, falling back to the default. */
 export const resolveBoardTileStyleId = (value: unknown): BoardTileStyleId => (
-  value === 'starlit' || value === 'trace' || value === 'chip' ? value : DEFAULT_BOARD_TILE_STYLE
+  value === 'keyline' || value === 'starlit' || value === 'trace' || value === 'chip' ? value : DEFAULT_BOARD_TILE_STYLE
 );
 
 /* ------------------------------------------------------------------------------------------ */
@@ -148,10 +152,17 @@ export const boardMaterial = Object.freeze({
 
 export type BoardMaterial = typeof boardMaterial;
 
-/** Rim and fill of a flat tile swatch (the Guide's tile icons) in the board's own tile colours for `style`. */
-export const resolveBoardSwatchColors = (style: BoardTileStyleId): { rim: number; fill: number } => {
+/**
+ * Rim and fill of a flat tile swatch (the Guide's tile icons) in the board's own tile colours for `style`. Keyline
+ * follows the colour ramp at `level` (the explorer band's teal when no level is given).
+ */
+export const resolveBoardSwatchColors = (style: BoardTileStyleId, level?: number): { rim: number; fill: number } => {
   if (style === 'trace') return { rim: boardMaterial.channelBorder, fill: boardMaterial.channel };
   if (style === 'chip') return { rim: boardMaterial.rim, fill: boardMaterial.chip };
+  if (style === 'keyline') {
+    const tone = level === undefined ? KEYLINE_BAND_PALETTES[KEYLINE_REFERENCE_BAND]! : resolveKeylineTilePalette(level);
+    return { rim: tone.rim, fill: tone.floor };
+  }
   return { rim: boardMaterial.starlit.rim, fill: boardMaterial.starlit.floor };
 };
 
@@ -413,6 +424,37 @@ export interface ResolvedBoardTileStyle {
 }
 
 const clamp = (value: number, min: number, max: number): number => Math.min(max, Math.max(min, value));
+
+/** One chip slice of a dock: where it starts along the dock (from the board edge), how long it is, and its fade. */
+export interface BoardDockSlice {
+  readonly offset: number;
+  readonly length: number;
+  readonly alpha: number;
+}
+
+/**
+ * The chip slices of a dock `dockLength` long, exactly as the board paints them (boardTileBake.ts paintChipDocks) and
+ * as the Guide's Wrap icon paints them (mechanicIcons.ts): a slice every `sliceLength` + `gap`, at most `sliceCount`,
+ * the last one clipped to the dock, none shorter than 3 px, fading by `alphas`. Pure: the one place this rule lives.
+ */
+export const planBoardDockSlices = (
+  spec: Pick<ResolvedBoardTileStyle['dock'], 'sliceCount' | 'sliceLength' | 'gap' | 'alphas'>,
+  dockLength: number
+): readonly BoardDockSlice[] => {
+  const slices: BoardDockSlice[] = [];
+  let pos = 0;
+  let i = 0;
+  while (pos < dockLength - 2 && i < spec.sliceCount) {
+    const length = Math.min(spec.sliceLength, dockLength - pos);
+    if (length < 3) {
+      break;
+    }
+    slices.push({ offset: pos, length, alpha: spec.alphas[i] ?? spec.alphas[spec.alphas.length - 1]! });
+    pos += length + spec.gap;
+    i += 1;
+  }
+  return slices;
+};
 
 export const resolveBoardTileStyle = (
   style: BoardTileStyleId,

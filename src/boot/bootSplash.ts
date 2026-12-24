@@ -2,6 +2,7 @@ import { designTokens } from '../theme/tokens';
 import { AUTH_SURFACE_LABELS } from '../brand/authSurfaceCopy';
 import { resolveBootSplashFadeMs } from '../render/uiTransition';
 import { LOADER_SHOW_DELAY_MS, resolveBootSplashExitDelayMs } from '../render/appLoader';
+import { readMazerReducedMotion } from '../render/reducedMotionDom';
 
 /**
  * Static boot splash (the markup lives in index.html, inside #app, so the
@@ -75,6 +76,11 @@ export const setMazerBootSplashMessage = (message: string, documentRef?: BootSpl
   return true;
 };
 
+/** The label the static splash is showing right now, or null when the splash (or its label) is gone. The cover copies it at the hand-off. */
+export const readMazerBootSplashMessage = (documentRef?: BootSplashDocumentLike): string | null => (
+  resolveDocument(documentRef)?.getElementById(MAZER_BOOT_SPLASH_TEXT_ID)?.textContent ?? null
+);
+
 /** True while the static splash is still in the document (so an in-game cover can start opaque under it). */
 export const isMazerBootSplashPresent = (documentRef?: BootSplashDocumentLike): boolean => (
   resolveDocument(documentRef)?.getElementById(MAZER_BOOT_SPLASH_ID) != null
@@ -93,15 +99,13 @@ export const removeMazerBootSplash = (documentRef?: BootSplashDocumentLike): boo
 
 export interface FadeOutBootSplashOptions {
   documentRef?: BootSplashDocumentLike;
-  /** Defaults to the device preference (`prefers-reduced-motion: reduce`). */
+  /** Defaults to the published effective value (device preference until the scene publishes; reducedMotionDom.ts). */
   reducedMotion?: boolean;
   schedule?: (callback: () => void, delayMs: number) => unknown;
 }
 
 const readSystemPrefersReducedMotion = (): boolean => (
-  typeof window !== 'undefined'
-  && typeof window.matchMedia === 'function'
-  && window.matchMedia('(prefers-reduced-motion: reduce)').matches
+  typeof window !== 'undefined' && readMazerReducedMotion(window)
 );
 
 const exitingSplashes = new WeakSet<object>();
