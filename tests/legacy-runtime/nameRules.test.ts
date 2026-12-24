@@ -32,8 +32,8 @@ const sqlTermRows = (): { kind: string; term: string }[] => {
 };
 
 describe('leaderboard name rules (client mirror of mazer.mazer_username_check_v1)', () => {
-  it('stays off in the live app until the SQL is applied', () => {
-    expect(MAZER_NAME_RULES_CLIENT_ENABLED).toBe(false);
+  it('is on in the live app (the server precheck is probe-guarded, so a missing function is a silent skip)', () => {
+    expect(MAZER_NAME_RULES_CLIENT_ENABLED).toBe(true);
   });
 
   it('agrees with every case of the shared fixture (the PG17 scratch check runs the same file)', () => {

@@ -10,9 +10,11 @@
  * check there). The term list lives ONCE in `legacyNameTerms.v1.json`; apply.sql carries the same rows, pinned by
  * `tests/legacy-runtime/nameRules.test.ts`.
  *
- * Status: PROPOSED with the SQL. Nothing in the live app calls this yet (`MAZER_NAME_RULES_CLIENT_ENABLED` is false):
- * renames live on the account screen (account host), and showing or hiding a leaderboard name differently is an owner
- * decision recorded in the proposal README. Wire it only after the SQL is applied.
+ * Status: the SQL is PROPOSED (not applied); this half is ON (`MAZER_NAME_RULES_CLIENT_ENABLED`, Zac 2026-12-20: all nine
+ * README decisions = option A). The app has no name field: sign-up and renames live on the account site (FawxzzyWeb). Here the
+ * mirror does two things: it tells the owner of a saved name that breaks the rule (a one-line hint under the Leaderboard You
+ * row, legacyLeaderboardView.ts; other players' names are never hidden, README decision 3 = off), and it answers a name
+ * check for any form (legacyNamePrecheck.ts: this rule first, then the server precheck through a capability probe).
  *
  * Rule (both engines, in this order; the first hit is the reason):
  *  1. `length`   : after trimming spaces (PostgreSQL `btrim(x, ' ')`), 2..15 characters (live rule, unchanged).
@@ -55,8 +57,8 @@ export const LEGACY_NAME_TERM_KINDS: readonly LegacyNameTermKind[] = [
   'reserved_token'
 ];
 
-/** Off until the SQL proposal is applied and Zac picks how a refused or existing bad name is shown. */
-export const MAZER_NAME_RULES_CLIENT_ENABLED = false;
+/** On (Zac 2026-12-20, README decision 3 = option A: tell the owner of a refused saved name, hide nobody else's). */
+export const MAZER_NAME_RULES_CLIENT_ENABLED = true;
 
 export const LEGACY_NAME_MIN_LENGTH = 2;
 export const LEGACY_NAME_MAX_LENGTH = 15;

@@ -22,5 +22,7 @@ export const MAZER_IDLE_PREFETCH_CHUNKS: readonly MazerLazyChunk[] = [
   // render/shareResultPresenter.ts: the share card sheet behind the Share chip and the pause Share row.
   { id: 'share-card', load: () => import('../ui/shareCard/shareCardSheet') },
   // render/levelStarsPresenter.ts: the star rating line on the pause screen (on for everyone since 2026-12-19).
-  { id: 'stars-line', load: () => import('../ui/stars/levelStarsLine') }
+  { id: 'stars-line', load: () => import('../ui/stars/levelStarsLine') },
+  // legacyAgeGateController.ts: the age check sheet, asked once a session on the first leaderboard open (only after the server probe says so).
+  { id: 'age-gate', load: () => import('../ui/ageGate/ageGateMount') }
 ];

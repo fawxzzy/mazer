@@ -372,24 +372,24 @@ describe('help view model', () => {
   });
 
   it('the shard answer shows only while shards can appear', () => {
-    expect(resolveHelpFaqRows().map((row) => row.id)).toEqual(['progress', 'sound', 'name', 'age']);
-    expect(resolveHelpFaqRows({ includeShards: true }).map((row) => row.id)).toEqual(['progress', 'shards', 'sound', 'name', 'age']);
-    expect(resolveHelpFaqRows({ boards: ['level', 'streak', 'coins'] }).map((row) => row.id)).toEqual(['progress', 'sound', 'name', 'streak-board', 'coins-board', 'age']);
+    expect(resolveHelpFaqRows().map((row) => row.id)).toEqual(['progress', 'sound', 'name', 'names', 'age']);
+    expect(resolveHelpFaqRows({ includeShards: true }).map((row) => row.id)).toEqual(['progress', 'shards', 'sound', 'name', 'names', 'age']);
+    expect(resolveHelpFaqRows({ boards: ['level', 'streak', 'coins'] }).map((row) => row.id)).toEqual(['progress', 'sound', 'name', 'names', 'streak-board', 'coins-board', 'age']);
     expect(resolveHelpFaqRows({ boards: ['streak', 'coins'], includeShards: true })).toBe(HELP_FAQ_ROWS);
     expect(resolveHelpViewModel(createHelpDraft(), { boards: ['streak', 'coins'], includeShards: true }).faqRows).toBe(HELP_FAQ_ROWS);
   });
 
   it('each board answer is gated on its OWN board, never on how many boards answered', () => {
     const ids = (boards: readonly string[]) => resolveHelpFaqRows({ boards }).map((row) => row.id);
-    const none = ['progress', 'sound', 'name', 'age'];
+    const none = ['progress', 'sound', 'name', 'names', 'age'];
     // Level + Daily answered (count 2) but neither Streak nor Coins: no board rows (the review HOLD case).
     expect(ids(['level', 'daily'])).toEqual(none);
     expect(ids(['level'])).toEqual(none);
     expect(ids([])).toEqual(none);
-    expect(ids(['level', 'streak'])).toEqual(['progress', 'sound', 'name', 'streak-board', 'age']);
-    expect(ids(['level', 'daily', 'streak'])).toEqual(['progress', 'sound', 'name', 'streak-board', 'age']);
-    expect(ids(['level', 'coins'])).toEqual(['progress', 'sound', 'name', 'coins-board', 'age']);
-    expect(ids(['level', 'daily', 'streak', 'coins'])).toEqual(['progress', 'sound', 'name', 'streak-board', 'coins-board', 'age']);
+    expect(ids(['level', 'streak'])).toEqual(['progress', 'sound', 'name', 'names', 'streak-board', 'age']);
+    expect(ids(['level', 'daily', 'streak'])).toEqual(['progress', 'sound', 'name', 'names', 'streak-board', 'age']);
+    expect(ids(['level', 'coins'])).toEqual(['progress', 'sound', 'name', 'names', 'coins-board', 'age']);
+    expect(ids(['level', 'daily', 'streak', 'coins'])).toEqual(['progress', 'sound', 'name', 'names', 'streak-board', 'coins-board', 'age']);
     expect(resolveHelpViewModel(createHelpDraft(), { boards: ['level', 'daily'] }).faqRows.map((row) => row.id)).toEqual(none);
   });
 
@@ -416,13 +416,19 @@ describe('help view model', () => {
     const name = byId.get('name');
     const age = byId.get('age');
     expect(name?.question).toBe('Who can see my name?');
-    expect(name?.answer).toBe('Your username and level are public on the leaderboard. Change your name in Profile.');
+    expect(name?.answer).toBe('Only your username and level are public. Change your name in Profile.');
+    const names = byId.get('names');
+    expect(names?.question).toBe('Which names are okay?');
+    expect(names?.question.length).toBeLessThanOrEqual(22);
+    expect(names?.answer).toBe('Use 2-15 letters or numbers. Some words and team names are not allowed.');
+    expect(names?.answer.length).toBeLessThanOrEqual(90);
     expect(age?.question).toBe('How old must I be?');
     expect(age?.answer).toBe('You must be at least 13 years old to have a Mazer account.');
     // Both rows show for every player, with or without the shard layer.
     for (const includeShards of [false, true]) {
       const ids = resolveHelpFaqRows({ includeShards }).map((row) => row.id);
       expect(ids).toContain('name');
+      expect(ids).toContain('names');
       expect(ids).toContain('age');
     }
     // One age only (13), and no law names, no promise the game cannot keep (an age check, a verification).
