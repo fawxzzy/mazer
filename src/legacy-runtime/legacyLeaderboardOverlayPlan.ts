@@ -75,6 +75,10 @@ export const LEGACY_LEADERBOARD_SHEET_SIZES = Object.freeze({
   tabsToMeta: 14,
   modeCaptionFontSize: 13,
   modeCaptionHeight: 18,
+  /** The wrapped one-sentence note under the caption on the Streak and Coins boards (view.boardNote). */
+  boardNoteFontSize: 12,
+  boardNoteLineHeight: 16,
+  boardNoteGap: 4,
   /** Space between the meaning row and the column header. */
   metaToColumns: 10,
   onlineFontSize: 12,
@@ -150,6 +154,11 @@ export interface LegacyLeaderboardOverlayPlan {
     tab: LegacyLeaderboardPlanRect;
     /** The selected tab itself (>= 44 px tall): the label is centred in it and the indicator sits on its bottom edge. */
     tabItem: LegacyLeaderboardPlanRect;
+    /**
+     * The wrapped note under the caption (Streak and Coins boards: what the number counts); null on the Level board and
+     * the old sheet. `height` is the reserved block (gap included) already counted in the card and in every block below.
+     */
+    note: { fontSize: number; height: number; left: number; lineHeight: number; lines: number; maxWidth: number; text: string; top: number } | null;
     /** The hairline under the strip. */
     rule: { centerY: number; left: number; right: number };
     rect: LegacyLeaderboardPlanRect;
@@ -249,7 +258,16 @@ export const buildLegacyLeaderboardOverlayPlan = (
   const hasSelf = view.selfRow !== null && view.rows.length > 0;
 
   const hasMode = view.modeHeader !== null;
-  const modeBlock = hasMode ? z.titleToTabs + z.tabHeight + z.tabsToMeta + z.modeCaptionHeight : 0;
+  const noteText = hasMode ? view.boardNote : null;
+  const noteMaxWidth = Math.max(40, innerWidth - 8);
+  const noteLines = noteText === null
+    ? 0
+    : Math.max(1, options.measureBodyLines !== undefined
+      ? Math.round(options.measureBodyLines(noteText, noteMaxWidth, z.boardNoteFontSize))
+      // Estimated 12 px glyph width: 6.5 px (the state body estimate is for 15 px).
+      : Math.ceil((noteText.length * 6.5) / noteMaxWidth));
+  const noteBlock = noteText === null ? 0 : z.boardNoteGap + (noteLines * z.boardNoteLineHeight);
+  const modeBlock = hasMode ? z.titleToTabs + z.tabHeight + z.tabsToMeta + z.modeCaptionHeight + noteBlock : 0;
   const headBlock = cardPadding + titleHeight + modeBlock + cardPadding;
   const colBlock = hasColumns ? z.metaToColumns + z.columnHeaderHeight : 0;
   const hasSelfHint = hasSelf && view.selfNameHint !== null;
@@ -338,7 +356,19 @@ export const buildLegacyLeaderboardOverlayPlan = (
         maxWidth: tabItemWidth,
         text: view.modeHeader.eyebrow
       },
-      rect: rectOf(innerLeft, tabTop, innerWidth, z.tabHeight + z.tabsToMeta + z.modeCaptionHeight),
+      note: noteText === null
+        ? null
+        : {
+          fontSize: z.boardNoteFontSize,
+          height: noteLines * z.boardNoteLineHeight,
+          left: innerLeft + 4,
+          lineHeight: z.boardNoteLineHeight,
+          lines: noteLines,
+          maxWidth: noteMaxWidth,
+          text: noteText,
+          top: metaTop + z.modeCaptionHeight + z.boardNoteGap
+        },
+      rect: rectOf(innerLeft, tabTop, innerWidth, z.tabHeight + z.tabsToMeta + z.modeCaptionHeight + noteBlock),
       rule: { centerY: tabTop + z.tabHeight - 0.5, left: innerLeft, right: innerLeft + innerWidth },
       tab: tabRect,
       tabItem

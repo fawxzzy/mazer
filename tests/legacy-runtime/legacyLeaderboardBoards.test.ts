@@ -1,5 +1,6 @@
 import { describe, expect, test } from 'vitest';
 import {
+  BOARDS_BUILD_DEFAULT,
   BOARDS_LAB_STORAGE_KEY,
   LEGACY_LEADERBOARD_BOARDS,
   LEGACY_LEADERBOARD_FIRST_BOARD,
@@ -23,16 +24,17 @@ const memory = (initial: Record<string, string> = {}): BoardsLabStorage & { valu
   };
 };
 
-describe('boards lab switch (default OFF)', () => {
-  test('nothing asks for it: off, and nothing is written', () => {
+describe('boards switch (build default ON, ?lab=off turns it off)', () => {
+  test('nothing asks for it: on by the build default, and nothing is written', () => {
     const storage = memory();
-    expect(resolveBoardsLabState({ search: '', storage })).toEqual({ enabled: false });
-    expect(resolveBoardsLabState()).toEqual({ enabled: false });
+    expect(BOARDS_BUILD_DEFAULT).toBe(true);
+    expect(resolveBoardsLabState({ search: '', storage })).toEqual({ enabled: true });
+    expect(resolveBoardsLabState()).toEqual({ enabled: true });
     expect(storage.values.size).toBe(0);
-    expect(resolveBoardsLabStateFromWindow().enabled).toBe(false);
+    expect(resolveBoardsLabStateFromWindow().enabled).toBe(true);
   });
 
-  test('?lab=boards turns it on and remembers only the switch; ?lab=off clears it', () => {
+  test('?lab=boards remembers only the switch; ?lab=off turns it off and clears it', () => {
     const storage = memory();
     expect(resolveBoardsLabState({ search: '?lab=boards', storage }).enabled).toBe(true);
     expect([...storage.values.keys()]).toEqual([BOARDS_LAB_STORAGE_KEY]);
@@ -41,11 +43,14 @@ describe('boards lab switch (default OFF)', () => {
     expect(resolveBoardsLabState({ search: '', storage }).enabled).toBe(true);
     expect(resolveBoardsLabState({ search: '?lab=off', storage }).enabled).toBe(false);
     expect(storage.values.size).toBe(0);
+    expect(resolveBoardsLabState({ search: '?lab=off&lab=boards', storage: memory() }).enabled).toBe(false);
+    expect(resolveBoardsLabState({ search: '', storage }).enabled).toBe(true);
   });
 
-  test('other labs ride along as repeated lab params; another lab alone does not turn it on', () => {
+  test('other labs ride along as repeated lab params; another lab alone leaves the default', () => {
     expect(resolveBoardsLabState({ search: '?lab=streak&lab=boards', storage: memory() }).enabled).toBe(true);
-    expect(resolveBoardsLabState({ search: '?lab=streak', storage: memory() }).enabled).toBe(false);
+    expect(resolveBoardsLabState({ search: '?lab=streak', storage: memory() }).enabled).toBe(true);
+    expect(resolveBoardsLabState({ search: '?lab=streak&lab=off', storage: memory() }).enabled).toBe(false);
     expect(resolveBoardsLabState({ search: new URLSearchParams('lab=boards'), storage: null }).enabled).toBe(true);
   });
 
@@ -56,7 +61,8 @@ describe('boards lab switch (default OFF)', () => {
       setItem: () => { throw new Error('denied'); }
     };
     expect(resolveBoardsLabState({ search: '?lab=boards', storage: broken }).enabled).toBe(true);
-    expect(resolveBoardsLabState({ search: '', storage: broken }).enabled).toBe(false);
+    expect(resolveBoardsLabState({ search: '', storage: broken }).enabled).toBe(true);
+    expect(resolveBoardsLabState({ search: '?lab=off', storage: broken }).enabled).toBe(false);
   });
 });
 
@@ -66,7 +72,7 @@ describe('boards', () => {
     expect(LEGACY_LEADERBOARD_FIRST_BOARD).toBe('level');
     expect(LEGACY_LEADERBOARD_BOARDS[0]!.id).toBe(LEGACY_LEADERBOARD_FIRST_BOARD);
     expect(LEGACY_LEADERBOARD_BOARDS.map((b) => b.caption)).toEqual([
-      'Highest level reached', 'Longest play streak (days)', 'Coins collected, all time', "Today's fastest times"
+      'Highest level reached', 'Best daily maze streak', 'Coins earned, all time', "Today's fastest times"
     ]);
     expect(LEGACY_LEADERBOARD_BOARDS.map((b) => b.column)).toEqual(['LEVEL', 'DAYS', 'COINS', 'TIME']);
     expect(LEGACY_LEADERBOARD_BOARDS.map((b) => b.rpc)).toEqual([null, 'mazer_leaderboard_streak_v1', 'mazer_leaderboard_coins_v1', 'mazer_daily_leaderboard_v1']);
@@ -138,9 +144,17 @@ describe('board answer parsing', () => {
     for (const board of ['streak', 'coins', 'daily'] as const) {
       const out = reValueLegacyLeaderboardFixture(board, level);
       const values = out.entries.map((e) => Number(e.playerLevel));
-      // Level, Streak and Coins fall down the board; Daily is a time, so it RISES (the fastest is first).
-      expect(values).toEqual([...values].sort((a, b) => (board === 'daily' ? a - b : b - a)));
-      expect(new Set(values).size).toBe(values.length);
+      if (board === 'daily') {
+        // Daily is a time, so it RISES (the fastest is first) with no ties.
+        expect(values).toEqual([...values].sort((a, b) => a - b));
+        expect(new Set(values).size).toBe(values.length);
+      } else {
+        expect(values).toEqual([...values].sort((a, b) => b - a));
+        // positions 2 and 3 tie: same value, same (first) rank, like the server's rank()
+        expect(out.entries.map((e) => e.rank)).toEqual(['1', '2', '2']);
+        expect(values[1]).toBe(values[2]);
+        expect(values[0]).toBeGreaterThan(values[1]!);
+      }
       expect(out.selfRank?.playerLevel).toBe(out.entries[1]!.playerLevel);
     }
   });

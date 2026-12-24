@@ -717,6 +717,12 @@ import {
   type LegacyLeaderboardSelfRank
 } from '../legacy-runtime/legacyLeaderboard';
 import {
+  getLegacyLeaderboardAvailableBoards,
+  markLegacyLeaderboardBoardAbsent,
+  probeLegacyLeaderboardBoards,
+  resolveLegacyLeaderboardActiveBoard
+} from '../legacy-runtime/legacyLeaderboardBoardsLive';
+import {
   LEGACY_LEADERBOARD_FIRST_BOARD,
   resolveBoardsLabStateFromWindow,
   resolveLegacyLeaderboardBoard,
@@ -1974,7 +1980,8 @@ export class MenuScene extends Phaser.Scene {
   private leaderboardEntries: readonly LegacyLeaderboardEntry[] = [];
   private leaderboardSelfRank: LegacyLeaderboardSelfRank | null = null;
   private leaderboardSequence = 0;
-  // Boards lab (?lab=boards, default off): Level | Streak | Coins tabs; every open starts on the first tab (Zac 2026-12-19).
+  // Boards (build default on, ?lab=off kills it): Level | Streak | Coins tabs, each only once its server function answered
+  // the capability probe (legacyLeaderboardBoardsLive.ts); every open starts on the first tab (Zac 2026-12-19).
   private readonly leaderboardBoardsLab = resolveBoardsLabStateFromWindow().enabled;
   private leaderboardBoard: LegacyLeaderboardBoardId = LEGACY_LEADERBOARD_FIRST_BOARD;
   // Deliberately NOT part of authForm/LegacyAuthFieldId -- that state
@@ -13920,7 +13927,8 @@ export class MenuScene extends Phaser.Scene {
 
   private buildLeaderboardOverlay(): void {
     const view = buildLegacyLeaderboardViewModel(this.resolveLegacyLeaderboardViewState(), {
-      board: this.leaderboardBoardsLab ? this.leaderboardBoard : null
+      availableBoards: getLegacyLeaderboardAvailableBoards(),
+      board: resolveLegacyLeaderboardActiveBoard(this.leaderboardBoardsLab, this.leaderboardBoard)
     });
     const headerControl = this.resolveLegacyLeaderboardHeaderControl();
     const plan = buildLegacyLeaderboardOverlayPlan(
@@ -13947,6 +13955,7 @@ export class MenuScene extends Phaser.Scene {
       const host = this.resolveLegacyLeaderboardHeaderHost();
       const colors = this.resolveLegacyLeaderboardHeaderColors();
       paintLeaderboardModeHeader(host, plan.modeHeader, colors);
+      this.paintLegacyLeaderboardBoardNote(plan.modeHeader.note);
       for (const tab of plan.modeHeader.boardTabs ?? []) {
         this.uiButtons.push(this.createLegacyLeaderboardBoardTab(tab));
       }
@@ -14066,8 +14075,27 @@ export class MenuScene extends Phaser.Scene {
     };
   }
 
+  // The one-sentence note under the caption on the Streak and Coins boards (what the number counts). Wrapped, muted.
+  private paintLegacyLeaderboardBoardNote(note: NonNullable<LegacyLeaderboardOverlayPlan['modeHeader']>['note']): void {
+    if (note === null) {
+      return;
+    }
+    const label = this.padLegacyCompactUiText(this.add.text(note.left - 8, note.top, note.text, {
+      color: toCyberArcadeCssHex(cyberArcadeMaterial.rail.muted),
+      fontFamily: LEGACY_UI_FONT_FAMILY,
+      fontSize: `${note.fontSize}px`,
+      lineSpacing: note.lineHeight - note.fontSize - 3,
+      wordWrap: { useAdvancedWrap: true, width: Math.max(1, note.maxWidth - 16) }
+    })).setOrigin(0, 0).setAlpha(0.94);
+    this.uiTexts.push(label);
+  }
+
   private selectLegacyLeaderboardBoard(board: LegacyLeaderboardBoardId): void {
-    if (!this.leaderboardBoardsLab || board === this.leaderboardBoard) {
+    if (
+      resolveLegacyLeaderboardActiveBoard(this.leaderboardBoardsLab, this.leaderboardBoard) === null
+      || board === this.leaderboardBoard
+      || !getLegacyLeaderboardAvailableBoards().includes(board)
+    ) {
       return;
     }
     this.leaderboardBoard = board;
@@ -15464,8 +15492,13 @@ export class MenuScene extends Phaser.Scene {
   // Help (MAZER-ONB-001 family): the sheet over whichever menu it came from. "All tips" is offered only while the
   // first-time Guide hides tips; the shard answer only while shards can appear (the hazard layer is on).
   private openLegacyHelp(): void {
+    // Learn which boards exist for the next open (fire and forget; the Streak/Coins answers show once they answer).
+    if (this.leaderboardBoardsLab) {
+      void probeLegacyLeaderboardBoards(this.authSnapshot);
+    }
     const opened = this.helpLauncher.open({ gameMode: this.runGameModeId, level: this.progressionState.tracks.player.level }, {
       allTipsLabel: isLegacyFirstTimeGuideAllTipsAvailable(this) ? LEGACY_FIRST_TIME_GUIDE_LABELS.allTips : null,
+      boards: this.leaderboardBoardsLab ? getLegacyLeaderboardAvailableBoards() : [],
       includeShards: (this.resolveHazardOnboarding()?.guideKinds() ?? []).includes('shard'),
       onAllTips: () => this.openLegacyGuideWithAllTips(),
       // Design batch A part 2: from the main menu Help hangs from the shared sheet shell (header back arrow, no Close) and
@@ -15758,8 +15791,17 @@ export class MenuScene extends Phaser.Scene {
     this.leaderboardErrorMessage = null;
     this.uiDirty = true;
 
-    const board = this.leaderboardBoardsLab ? this.leaderboardBoard : LEGACY_LEADERBOARD_FIRST_BOARD;
-    // Boards lab: Streak / Coins come from one RPC that returns the page and the caller's own row together.
+    // Which tabs exist is decided by the capability probe (legacyLeaderboardBoardsLive.ts): fire and forget, the tab strip
+    // appears when it answers. Until then (and when the SQL is not applied) the sheet is the old Level-only sheet.
+    if (this.leaderboardBoardsLab) {
+      void probeLegacyLeaderboardBoards(this.authSnapshot).then((changed) => {
+        if (changed) {
+          this.uiDirty = true;
+        }
+      });
+    }
+    const board = resolveLegacyLeaderboardActiveBoard(this.leaderboardBoardsLab, this.leaderboardBoard) ?? LEGACY_LEADERBOARD_FIRST_BOARD;
+    // Streak / Coins come from one RPC that returns the page and the caller's own row together.
     const [pageResult, selfRankResult] = board === 'level'
       ? await Promise.all([
         fetchLegacyLeaderboardPage(request.offset, request.limit, this.authSnapshot),
@@ -15770,6 +15812,18 @@ export class MenuScene extends Phaser.Scene {
       // A newer request (or the overlay closing and reopening) has already
       // started -- this response is stale, discard it rather than letting it
       // clobber whatever the newer request already resolved.
+      return;
+    }
+
+    if ('functionAbsent' in pageResult && pageResult.functionAbsent === true && board !== LEGACY_LEADERBOARD_FIRST_BOARD) {
+      // The board's function vanished (the SQL was rolled back): its tab goes away and the sheet falls back to Level,
+      // never to an error screen.
+      markLegacyLeaderboardBoardAbsent(board);
+      this.leaderboardBoard = LEGACY_LEADERBOARD_FIRST_BOARD;
+      this.leaderboardEntries = [];
+      this.leaderboardSelfRank = null;
+      this.resetLegacyOverlayScrollState();
+      void this.loadLeaderboard();
       return;
     }
 

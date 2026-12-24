@@ -14,6 +14,7 @@ import {
   type LegacyLeaderboardBoardId
 } from './legacyLeaderboardBoards';
 import { buildDailyBoardRpcArgs, parseLegacyLeaderboardDailyAnswer } from './legacyLeaderboardDaily';
+import { isLegacyLeaderboardFunctionAbsent } from './legacyLeaderboardBoardsLive';
 import {
   compareLegacyProgressionOrdinals,
   resolveLegacyProgressionOrdinal,
@@ -163,13 +164,15 @@ export const fetchLegacyLeaderboardPage = async (
 export interface LegacyLeaderboardBoardResult {
   readonly entries: readonly LegacyLeaderboardEntry[];
   readonly error: string | null;
+  /** True when the failure says the board's server function is missing (the SQL is not applied): the tab goes away. */
+  readonly functionAbsent?: boolean;
   readonly selfRank: LegacyLeaderboardSelfRank | null;
 }
 
 /**
- * One call for a Streak or Coins board (boards lab, default OFF): `mazer_leaderboard_<board>_v1(p_limit)` answers the
- * top N and the caller's own row in one jsonb (docs/ops/sql-proposals/mazer-boards-20261219, NOT applied yet, so today
- * this resolves to "The leaderboard is not set up yet."). The Level board keeps its own two calls above.
+ * One call for a Streak or Coins board (boards, build default ON, tabs gated by the capability probe): `mazer_leaderboard_<board>_v1(p_limit)` answers the
+ * top N and the caller's own row in one jsonb (docs/ops/sql-proposals/mazer-boards-20261219, NOT applied yet: until it is, the
+ * probe finds no function, no tab shows and this is never called; a function that vanishes later sets `functionAbsent`). The Level board keeps its own two calls above.
  */
 export const fetchLegacyLeaderboardBoard = async (
   board: Exclude<LegacyLeaderboardBoardId, 'level'>,
@@ -207,7 +210,12 @@ export const fetchLegacyLeaderboardBoard = async (
     isDaily ? buildDailyBoardRpcArgs(Date.now()) : { p_limit: LEGACY_LEADERBOARD_BOARD_LIMIT }
   );
   if (error) {
-    return { entries: [], error: resolveLegacyLeaderboardFriendlyError(error.message), selfRank: null };
+    return {
+      entries: [],
+      error: resolveLegacyLeaderboardFriendlyError(error.message),
+      functionAbsent: isLegacyLeaderboardFunctionAbsent(error),
+      selfRank: null
+    };
   }
   return { error: null, ...(isDaily ? parseLegacyLeaderboardDailyAnswer(data) : parseLegacyLeaderboardBoardAnswer(data)) };
 };
