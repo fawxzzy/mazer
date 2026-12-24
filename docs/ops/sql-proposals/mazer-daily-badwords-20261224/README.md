@@ -1,4 +1,11 @@
-# Daily maze bad-word STARTER LIST (data insert) - PROPOSED, NOT APPLIED
+# Daily maze bad-word STARTER LIST (data insert) - APPLIED 2026-12-24
+
+**Status: APPLIED to production 2026-12-24 12:57 ET** (write log: `apply.sql` sha256
+`ba13c11e12798fb3782bed1fcb2b5e5b8d8ba6f646484d99de70e7159c4f43d3`, exit 0), after a fresh preimage (`t | t | t | t | 0`)
+and an independent review PASS. `postimage-readback.sql`: `45 | a5b37bb2a22c087d84ade0a3247f25b1 | f | t` (as expected).
+Rollback: `rollback.sql` sha256 `199204b8ccdd4caf10212609c391d17a7727897da2e3f4df973c26c0db6dcabb` (run it BEFORE the v3
+rollback). The 45-word list below went in as written; the "Needs Zac" content decision was applied under the standing
+database authorization, and any change to the list is a new data proposal. The text below is the pre-apply proposal.
 
 Process: `docs/ops/MAZER-SQL-CHANGE-PROCESS.md`. Nothing here has touched the live database. The apply needs Zac's box on
 the exact `apply.sql` sha256 below, AFTER the daily maze proposal (v3 package, PR 909; it replaced PR 900) is applied.

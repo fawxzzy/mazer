@@ -1,4 +1,10 @@
-# Streak claim pays spendable coins ("Pay out on tap") - SQL proposal
+# Streak claim pays spendable coins ("Pay out on tap") - SQL proposal - APPLIED 2026-12-20
+
+**Status: APPLIED to production 2026-12-20 00:36 ET** (write log: `apply.sql` sha256
+`6a36645d55c14eec47b461f12cf83ef74cd07d052d4229e1bf4b52d40e3acbf8`, exit 0). Readback (2026-12-24, read-only wrapper):
+live `coin_state` body md5 `9057c7ab...` and `coin_sync` `0858cba1...` equal this folder's. Rollback: `rollback.sql`
+sha256 `67e28f3b02ca8f06e54606490c36247fbe8ce1dfed8d6fc198837c974ff0f725`. The status paragraph below is the pre-apply
+proposal, kept as reviewed.
 
 Status: **PROPOSED, NOT applied.** Nothing here has run against production. `apply.sql` sha256 is in `SHA256SUMS.txt`
 (LF-normalised; `node scratch-test/make-sums.mjs --check`). Applying it needs Zac's database go-ahead for this exact sha256,

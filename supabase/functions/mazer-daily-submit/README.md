@@ -1,4 +1,8 @@
-# mazer-daily-submit (Edge Function, MAZER-CHAL-001 Daily maze) - SOURCE ONLY, NOT DEPLOYED
+# mazer-daily-submit (Edge Function, MAZER-CHAL-001 Daily maze) - DEPLOYED 2026-12-24
+
+**Status: DEPLOYED to production** (v1 ACTIVE, `verify_jwt` on), together with the v3 database apply of 2026-12-24
+(`docs/ops/sql-proposals/mazer-daily-maze-20261220-v3`). The downloaded live `index.ts` sha256
+`22580b099ec3c21ac8eb8c9faf69bd235aacf725810b6a026a11a163c21f7005` equals the approved bundle hash.
 
 What it does: the signed-in player's finished daily try arrives as a move list. The function takes the account from the
 JWT (never the body), asks `mazer.mazer_daily_replay_context_v1` for the day's salt and status, rebuilds the day's maze

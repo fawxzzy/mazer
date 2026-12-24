@@ -1,4 +1,16 @@
-# Mazer leaderboard name rules + minimum age 13 (SQL proposal)
+# Mazer leaderboard name rules + minimum age 13 (SQL proposal) - APPLIED 2026-12-24
+
+**Status: APPLIED to production 2026-12-24 12:58 ET** (write log: `apply.sql` sha256
+`3801355722395a16a3323b01791494f21957762c7ca17e01a8200a89865ece0d`, exit 0), after a fresh `preimage-absence.sql` (every
+expected field, writer md5 pins true), `existing-names-audit.sql` (the same 4 reserved names, never re-checked), 0 long
+transactions and 0 waiting locks. `postimage-readback.sql`: 5 rows, every body md5 equals the table below, terms_count 108,
+terms_md5 `6c629b5e...`, ACLs as expected. The sign-up name guard (`../mazer-signup-name-guard-20261224`) was applied 45
+seconds later in the same window. Live check: `mazer_username_precheck_v1` over anon REST answers `reserved` for `admin`
+and ok for a plain name. Rollback: guard rollback first, then `rollback.sql` sha256
+`a952eaca2cf8f34a0d0a2f80211d4ad6cf56f9a32cbcb428ad04c3d01fda0fb9`, in a quiet window. The text below is the pre-apply
+proposal, kept as reviewed.
+
+**Follow-up (P3, not applied):** ollback.sql takes its locks in the order age table, then uth.users; an account delete takes them the other way round, so a rollback run during a delete could deadlock. Run the rollback in a quiet window or re-order the locks in a later rollback revision.
 
 **Status: PROPOSED, NOT APPLIED.** Nothing in this folder has run against any real database. Every run below is on a
 throwaway local PostgreSQL 17 cluster. Applying it needs, per `docs/ops/MAZER-SQL-CHANGE-PROCESS.md`: a fresh
