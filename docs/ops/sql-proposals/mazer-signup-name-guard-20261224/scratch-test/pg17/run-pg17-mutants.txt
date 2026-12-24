@@ -1,0 +1,20 @@
+# PG17 mutants: each line edits one copy of apply.sql and reruns the full pair; KILLED = the pair failed (the test bites).
+# Written by scratch-test/run-evidence.mjs --only mutants
+tested_file ../mazer-minage-names-20261219/apply.sql sha256 3801355722395a16a3323b01791494f21957762c7ca17e01a8200a89865ece0d
+tested_file apply.sql sha256 a3ecfa06f3be1e5dbed74dbe667247c75f9962d8f93ce96f64ac64e6cc4ff46e
+tested_file rollback.sql sha256 a3002b58f72d7c9bd0b6549bea73655335b22c73738d28dabaab5978b85bd9cd
+tested_file scratch-test/pg17/seed.sql sha256 a47c9190176be8c4d61f402b48fe65ff5b226cb587c2543e74d12e8c01d6a84e
+tested_file scratch-test/pg17/check.sql sha256 494c176383485097aec355ca2329960ec6caa164cf401b756203b5ee8e4504cf
+KILLED  1 guard skips the account site (only fires with an app namespace): CHECK_FAILED 01 blocked, account site outcome actual=[ok] expected=[22023|MAZER_SIGNUP_NAME_BLOCKED|reason=blocked]
+KILLED  2 guard only judges the mazer namespace: CHECK_FAILED 01 blocked, account site outcome actual=[ok] expected=[22023|MAZER_SIGNUP_NAME_BLOCKED|reason=blocked]
+KILLED  3 function swallows its own refusal (exception handler returns the row): CHECK_FAILED 01 blocked, account site outcome actual=[ok] expected=[22023|MAZER_SIGNUP_NAME_BLOCKED|reason=blocked]
+KILLED  4 drops the handle-shape skip (Mazer-######): CHECK_FAILED 26 handle-shaped name Mazer-123456 (never saved as typed) outcome actual=[22023|MAZER_SIGNUP_NAME_BLOCKED|reason=reserved] expected=[ok]
+KILLED  5 drops the empty-name skip: CHECK_FAILED 24 empty typed name outcome actual=[22023|MAZER_SIGNUP_NAME_BLOCKED|reason=length] expected=[ok]
+KILLED  6 drops the taken check: CHECK_FAILED 07 taken as a Mazer profile name (case-insensitive) outcome actual=[ok] expected=[23505|MAZER_SIGNUP_USERNAME_TAKEN|reason=taken]
+KILLED  7 fires on update too: MAZER_SIGNUP_GUARD_POSTCONDITION_TRIGGER
+KILLED  8 trigger name sorts last: MAZER_SIGNUP_GUARD_POSTCONDITION_TRIGGER
+KILLED  9 judges the untrimmed name: CHECK_FAILED 25 spaces only outcome actual=[22023|MAZER_SIGNUP_NAME_BLOCKED|reason=length] expected=[ok]
+KILLED  10 drops the anonymous skip: CHECK_FAILED 27 anonymous user with a blocked name outcome actual=[22023|MAZER_SIGNUP_NAME_BLOCKED|reason=blocked] expected=[ok]
+KILLED  11 search_path not empty: MAZER_SIGNUP_GUARD_POSTCONDITION_FUNCTION
+KILLED  12 wrong SQLSTATE for a blocked name: CHECK_FAILED 01 blocked, account site outcome actual=[22000|MAZER_SIGNUP_NAME_BLOCKED|reason=blocked] expected=[22023|MAZER_SIGNUP_NAME_BLOCKED|reason
+KILLED  13 execute left open to authenticated: MAZER_SIGNUP_GUARD_POSTCONDITION_ACL
