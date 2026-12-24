@@ -51,10 +51,17 @@ walkButton.addEventListener('click', () => {
 });
 const minButton = document.createElement('button');
 minButton.type = 'button';
-minButton.textContent = 'Hide';
+// Phone: the bar starts collapsed on a narrow screen (so it does not cover the game); the Info toggle opens it.
+const syncMinButton = (): void => {
+  const collapsed = bar.classList.contains('min');
+  minButton.textContent = collapsed ? 'Info' : 'Hide info';
+  minButton.setAttribute('aria-expanded', String(!collapsed));
+};
+bar.classList.toggle('min', window.matchMedia('(max-width: 480px)').matches);
+syncMinButton();
 minButton.addEventListener('click', () => {
   bar.classList.toggle('min');
-  minButton.textContent = bar.classList.contains('min') ? 'Show' : 'Hide';
+  syncMinButton();
 });
 pickRow.append(trailButton, walkButton, minButton);
 
