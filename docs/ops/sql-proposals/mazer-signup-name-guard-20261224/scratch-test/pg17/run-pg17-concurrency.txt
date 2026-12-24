@@ -1,0 +1,16 @@
+# PG17 lock-order races (scratch cluster, runner role postgres). A partner transaction starts first, sleeps 1.5 s in the middle and
+# commits; the apply/rollback file starts 0.4 s after it. Partners: sign-up (auth.users first), profile-first then sign-up, account delete
+# cascade (profile + age row). Written by scratch-test/run-evidence.mjs --only concurrency
+tested_file ../mazer-minage-names-20261219/apply.sql sha256 3801355722395a16a3323b01791494f21957762c7ca17e01a8200a89865ece0d
+tested_file apply.sql sha256 a3ecfa06f3be1e5dbed74dbe667247c75f9962d8f93ce96f64ac64e6cc4ff46e
+tested_file rollback.sql sha256 a3002b58f72d7c9bd0b6549bea73655335b22c73738d28dabaab5978b85bd9cd
+tested_file scratch-test/pg17/seed.sql sha256 a47c9190176be8c4d61f402b48fe65ff5b226cb587c2543e74d12e8c01d6a84e
+tested_file scratch-test/pg17/seed-pre903.sql sha256 3372e5906244b3dbadb7f6c8fae2d34bba016524bf376e6d4f9370b7528d8de5
+PASS  apply.sql while a sign-up transaction holds auth.users (then signs up a second user): both commit, no deadlock, trigger present
+PASS  apply.sql while a transaction holds a profile row then signs up: both commit, no deadlock, trigger present
+PASS  rollback.sql while a sign-up transaction runs: both commit, no deadlock, trigger gone
+PASS  rollback.sql while a profile-first transaction runs: both commit, no deadlock, trigger gone
+PASS  apply.sql while an account delete cascades through mazer_profiles and the age table: both commit, no deadlock
+PASS  rollback.sql while an account delete cascades: both commit, no deadlock
+PASS  #903 apply.sql + this apply.sql in ONE session while a sign-up transaction runs on a pre-#903 database: both commit, no deadlock, trigger present
+PASS  control: the guard apply that also locks mazer_profiles after the trigger deadlocks against a profile-first sign-up (the test bites)
