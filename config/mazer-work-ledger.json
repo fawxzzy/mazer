@@ -1753,11 +1753,26 @@
             "repo": "fawxzzy/mazer",
             "number": 852,
             "mergedSha": "4370e98e"
+          },
+          {
+            "repo": "fawxzzy/mazer",
+            "number": 916,
+            "mergedSha": "8153a8c24fd9"
+          },
+          {
+            "repo": "fawxzzy/mazer",
+            "number": 917,
+            "mergedSha": "fd96f29fa8fa"
+          },
+          {
+            "repo": "fawxzzy/mazer",
+            "number": 918,
+            "mergedSha": "8fa449d79e09"
           }
         ],
         "headless": true,
         "deviceChecked": false,
-        "deployedBuild": "dlc98lgrq"
+        "deployedBuild": "8fa449d7"
       },
       "blocker": {
         "ask": "Waits on MAZER-ECON-001 and MAZER-HAZ-002.",
@@ -7070,11 +7085,152 @@
             "repo": "fawxzzy/mazer",
             "number": 865,
             "mergedSha": "2b14abb6"
+          },
+          {
+            "repo": "fawxzzy/mazer",
+            "number": 891,
+            "mergedSha": "03ee3010"
           }
         ],
         "headless": true,
         "deviceChecked": false,
-        "deployedBuild": "ab11d21f"
+        "deployedBuild": "a2509a57"
+      },
+      "blocker": null,
+      "verify": [],
+      "lane": null,
+      "filesHint": []
+    },
+    "MAZER-MODE-003": {
+      "evidence": {
+        "prs": [
+          {
+            "repo": "fawxzzy/mazer",
+            "number": 888,
+            "mergedSha": "7162f959"
+          }
+        ],
+        "headless": true,
+        "deviceChecked": false,
+        "deployedBuild": "a2509a57"
+      },
+      "blocker": null,
+      "verify": [],
+      "lane": null,
+      "filesHint": []
+    },
+    "MAZER-UI-118": {
+      "evidence": {
+        "prs": [
+          {
+            "repo": "fawxzzy/mazer",
+            "number": 889,
+            "mergedSha": "125fc1fb"
+          }
+        ],
+        "headless": true,
+        "deviceChecked": false,
+        "deployedBuild": "a2509a57"
+      },
+      "blocker": null,
+      "verify": [],
+      "lane": null,
+      "filesHint": []
+    },
+    "MAZER-PROG-024": {
+      "evidence": {
+        "prs": [
+          {
+            "repo": "fawxzzy/mazer",
+            "number": 890,
+            "mergedSha": "cd06ef1f"
+          },
+          {
+            "repo": "fawxzzy/mazer",
+            "number": 892,
+            "mergedSha": "a2509a57"
+          },
+          {
+            "repo": "fawxzzy/mazer",
+            "number": 894,
+            "mergedSha": "5719fba78a6c3a60ed34d9dba06fb8fdec839a3e"
+          }
+        ],
+        "headless": true,
+        "deviceChecked": false,
+        "deployedBuild": "6hgyo79a"
+      },
+      "blocker": null,
+      "verify": [],
+      "lane": null,
+      "filesHint": []
+    },
+    "MAZER-QA-013": {
+      "evidence": {
+        "prs": [
+          {
+            "repo": "fawxzzy/mazer",
+            "number": 912,
+            "mergedSha": "5f3e42c7"
+          }
+        ],
+        "headless": true,
+        "deviceChecked": false,
+        "deployedBuild": "0c3f8bdf"
+      },
+      "blocker": null,
+      "verify": [],
+      "lane": null,
+      "filesHint": []
+    },
+    "MAZER-DOC-021": {
+      "evidence": {
+        "prs": [
+          {
+            "repo": "fawxzzy/mazer",
+            "number": 913,
+            "mergedSha": "4aff350c"
+          }
+        ],
+        "headless": true,
+        "deviceChecked": false,
+        "deployedBuild": "0c3f8bdf"
+      },
+      "blocker": null,
+      "verify": [],
+      "lane": null,
+      "filesHint": []
+    },
+    "MAZER-ACCT-049": {
+      "evidence": {
+        "prs": [
+          {
+            "repo": "fawxzzy/mazer",
+            "number": 914,
+            "mergedSha": "1f5a16be"
+          }
+        ],
+        "headless": true,
+        "deviceChecked": false,
+        "deployedBuild": "0c3f8bdf"
+      },
+      "blocker": null,
+      "verify": [],
+      "lane": null,
+      "filesHint": []
+    },
+    "MAZER-ONB-002": {
+      "evidence": {
+        "prs": [
+          {
+            "repo": "fawxzzy/mazer",
+            "number": 915,
+            "mergedSha": "0c3f8bdf"
+          }
+        ],
+        "headless": true,
+        "deviceChecked": false,
+        "deployedBuild": "0c3f8bdf"
       },
       "blocker": null,
       "verify": [],

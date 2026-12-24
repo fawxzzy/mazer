@@ -4,21 +4,21 @@
   "boardId": "discordos:project-feedback:mazer",
   "owner": "mazer",
   "state": "active",
-  "updatedAt": "2026-12-19T00:09:01.000Z",
+  "updatedAt": "2026-12-24T22:21:37.000Z",
   "provenance": {
     "immutableParent": "182d86a062b74d720c521e7451153d6e51257b19",
     "immutableParentTree": "450915cc55f2949bbfe66bd9c53c0a63eff2783c",
-    "stableIdentityCount": 405,
+    "stableIdentityCount": 412,
     "researchCandidateImportCount": 0,
     "discordosRole": "provenance-and-board-identity-only",
-    "openCardCount": 168,
-    "completedCardCount": 107,
+    "openCardCount": 171,
+    "completedCardCount": 111,
     "deferredCardCount": 22,
     "harvest": "2026-11-10 owner-requested backfill: cards harvested from the owner tracker, final audit ledger, the previous board reconciliation, merged and open pull requests, chat closeouts and project notes; internal-only and unevidenced items were left out.",
     "boardSync": {
-      "at": "2026-12-19T00:09:01.000Z",
-      "appliedEventCount": 716,
-      "lastEventId": "165dcc7059ac"
+      "at": "2026-12-24T22:21:37.000Z",
+      "appliedEventCount": 728,
+      "lastEventId": "3bfdb63723ca"
     },
     "archivedCardCount": 108
   },
@@ -2406,12 +2406,12 @@
     },
     {
       "id": "MAZER-CHAL-001",
-      "status": "in_progress",
-      "updatedAt": "2026-12-18T11:06:07.000Z",
+      "status": "review",
+      "updatedAt": "2026-12-24T22:21:37.000Z",
       "sourceId": "mazer-owner-work-registry",
       "sourceRef": "config/mazer-owner-work-registry.json#MAZER-CHAL-001",
       "title": "Add shared-seed daily and weekly challenges",
-      "description": "Daily and weekly challenges from a shared seed. Not started; server seed and leaderboard parts would be provider-gated, and the design needs an owner decision. Board update 2026-11-14: Deferred 2026-11-14: parked until the economy and hazard contracts are settled. Board update 2026-11-14: Deferred by owner call on 2026-11-14: parked until the economy and hazard contracts settle. Board update 2026-12-18: Daily maze core (PR 848), SQL proposal not applied (PR 849) and options page (PR 852) are merged and deployed in build dlc98lgrq, flag off, SQL unapplied. Headless only, not checked on a real phone. PR #848 merged (95ad0b3e), PR #849 merged (08408e7d), PR #852 merged (4370e98e). Deployed: production build dlc98lgrq. Checked only in headless Chromium, not on a real phone.",
+      "description": "Daily and weekly challenges from a shared seed. Not started; server seed and leaderboard parts would be provider-gated, and the design needs an owner decision. Board update 2026-12-18: Daily maze core (PR 848), SQL proposal not applied (PR 849) and options page (PR 852) are merged and deployed in build dlc98lgrq, flag off, SQL unapplied. Headless only, not checked on a real phone. PR #848 merged (95ad0b3e), PR #849 merged (08408e7d), PR #852 merged (4370e98e). Deployed: production build dlc98lgrq. Checked only in headless Chromium, not on a real phone. Board update 2026-12-24: PR 916 merged, docs and tests only: daily go-live audit, flags kept off because no daily play scene exists; headless only, not device-checked PR #916 merged (8153a8c2). Checked only in headless Chromium, not on a real phone. Board update 2026-12-24: PRs 916, 917 and 918 deployed, release entries docs and tests only; daily flags stay off; headless only, not device-checked PR #916 merged (8153a8c2), PR #917 merged (fd96f29f), PR #918 merged (8fa449d7). Deployed: production build 8fa449d7. Checked only in headless Chromium, not on a real phone.",
       "cardType": "feature",
       "priority": "low",
       "dependencies": [
@@ -3455,11 +3455,11 @@
     {
       "id": "MAZER-ACCT-026",
       "status": "review",
-      "updatedAt": "2026-11-15T00:17:34.000Z",
+      "updatedAt": "2026-12-24T18:26:45.000Z",
       "sourceId": "mazer-owner-work-registry",
       "sourceRef": "config/mazer-owner-work-registry.json#MAZER-ACCT-026",
       "title": "Username sign-in lockout (v4) live and sign-in verified; v5 proposal open, not applied",
-      "description": "Before this change, repeated wrong tries on a username could also block the real owner's correct sign-in for a while, so someone else could lock a player out of username sign-in. Wrong tries are now counted per username and per client, so in the common case the lockout blocks the person who is guessing, not the real owner. FawxzzyWeb PR #129 (merged as 137d8a51) and sign-in function version 12 are live, and the database change (four new functions) was applied on 2026-11-12 with the owner's approval of the exact SQL, then read back and matched to the repo. Checked beforehand in an isolated in-memory database (45 of 45 checks) and by an independent read-only review; the function items it raised were fixed before merge. Update 2026-11-13: the coordinator verified a live sign-in with both sign-in methods (by username and by the account’s other method) after version 12; the live per-client behavior is not separately verified. Known limits are tracked privately. Kept in review: deployed and checked by the coordinator’s live sign-in, but not on a real phone. PROPOSAL ONLY, NOT MERGED, SQL NOT APPLIED: FawxzzyWeb PR #133 (lockout v5) adds failures-only check and record functions keyed by username and client, with no forwarded-address header, on top of the live v4. Nothing of v5 is live. Status 2026-11-13: FawxzzyWeb PR #133 (v5) is still unmerged and unapplied. It needs a database approval box and an owner decision on the exact change; v4 is already live from another session. Board update 2026-11-15: Owner decision 2026-11-14: close at lockout v4 and park v5 (FawxzzyWeb #133 stays unmerged).",
+      "description": "Before this change, repeated wrong tries on a username could also block the real owner's correct sign-in for a while, so someone else could lock a player out of username sign-in. Wrong tries are now counted per username and per client, so in the common case the lockout blocks the person who is guessing, not the real owner. FawxzzyWeb PR #129 (merged as 137d8a51) and sign-in function version 12 are live, and the database change (four new functions) was applied on 2026-11-12 with the owner's approval of the exact SQL, then read back and matched to the repo. Checked beforehand in an isolated in-memory database (45 of 45 checks) and by an independent read-only review; the function items it raised were fixed before merge. Update 2026-11-13: the coordinator verified a live sign-in with both sign-in methods (by username and by the account’s other method) after version 12; the live per-client behavior is not separately verified. Known limits are tracked privately. Kept in review: deployed and checked by the coordinator’s live sign-in, but not on a real phone. PROPOSAL ONLY, NOT MERGED, SQL NOT APPLIED: FawxzzyWeb PR #133 (lockout v5) adds failures-only check and record functions keyed by username and client, with no forwarded-address header, on top of the live v4. Nothing of v5 is live. Status 2026-11-13: FawxzzyWeb PR #133 (v5) is still unmerged and unapplied. It needs a database approval box and an owner decision on the exact change; v4 is already live from another session. Board update 2026-11-15: Owner decision 2026-11-14: close at lockout v4 and park v5 (FawxzzyWeb #133 stays unmerged). Board update 2026-12-24: Mazer SQL proposals applied and readback-verified 2026-12-24: daily maze v3, boards, payout, bad-word list, min-age 13 + names, sign-up name guard. Docs PR 913 marks them applied. Real blocked-name sign-up and phone daily-maze submit not verified. Checked only in headless Chromium, not on a real phone.",
       "cardType": "reliability",
       "priority": "medium",
       "dependencies": [],
@@ -7293,11 +7293,11 @@
     {
       "id": "MAZER-PROG-023",
       "status": "review",
-      "updatedAt": "2026-12-19T00:09:01.000Z",
+      "updatedAt": "2026-12-20T03:45:00.000Z",
       "sourceId": "mazer-owner-work-registry",
       "sourceRef": "config/mazer-owner-work-registry.json#MAZER-PROG-023",
       "title": "Star ratings per level behind ?stars=on (default off), SQL proposal not applied",
-      "description": "Star ratings per level, shown only with ?stars=on and off by default. The server table is a SQL proposal that is not applied.",
+      "description": "Star ratings per level, shown only with ?stars=on and off by default. The server table is a SQL proposal that is not applied. Board update 2026-12-20: Level stars are now on by default (PR 891) and the stars SQL was applied to production 2026-12-19; deployed in build a2509a57. Server sync works only if the function is exposed through the data API, otherwise stars stay per device. Headless only, not checked on a real phone. PR #891 merged (03ee3010). Deployed: production build a2509a57. Checked only in headless Chromium, not on a real phone.",
       "cardType": "feature",
       "priority": "medium",
       "dependencies": [],
@@ -7306,6 +7306,125 @@
         "?stars=on shows ratings",
         "SQL applied by owner",
         "Decision on stars surviving reset and guest merge"
+      ]
+    },
+    {
+      "id": "MAZER-MODE-003",
+      "status": "review",
+      "updatedAt": "2026-12-20T03:45:00.000Z",
+      "sourceId": "mazer-owner-work-registry",
+      "sourceRef": "config/mazer-owner-work-registry.json#MAZER-MODE-003",
+      "title": "Mode rail lists only Endless and Daily",
+      "description": "The mode selector no longer shows the Hazards and Sprint Coming soon cards. Endless stays playable and Daily shows Coming soon.",
+      "cardType": "feature",
+      "priority": "low",
+      "dependencies": [],
+      "acceptanceCriteria": [
+        "The mode rail shows only Endless and Daily with no overflow",
+        "Daily reads Coming soon and cannot be started",
+        "Enter on Endless starts a run"
+      ]
+    },
+    {
+      "id": "MAZER-UI-118",
+      "status": "review",
+      "updatedAt": "2026-12-20T03:45:00.000Z",
+      "sourceId": "mazer-owner-work-registry",
+      "sourceRef": "config/mazer-owner-work-registry.json#MAZER-UI-118",
+      "title": "Guide and Help on the shared sheet shell with a back arrow",
+      "description": "Design A part 2: the Guide and Help sheets use the same shell as Settings, with a back arrow, a Got it button on the pause Guide and a Close button below the content on the pause Help.",
+      "cardType": "feature",
+      "priority": "medium",
+      "dependencies": [],
+      "acceptanceCriteria": [
+        "Settings, Guide and Help share one sheet shell and the back arrow returns to Settings",
+        "The Help form stays usable with the keyboard open",
+        "Pause Guide shows Got it and pause Help shows Close below the content"
+      ]
+    },
+    {
+      "id": "MAZER-PROG-024",
+      "status": "review",
+      "updatedAt": "2026-12-20T05:34:36.000Z",
+      "sourceId": "mazer-owner-work-registry",
+      "sourceRef": "config/mazer-owner-work-registry.json#MAZER-PROG-024",
+      "title": "Daily streak wired to the account, default on",
+      "description": "A streak badge on the Menu counts consecutive days with a finished level. Tapping the coin claims the day, the coin disappears and no coins are added. Board update 2026-12-20: Streak claim refreshes the balance on the client; silent release, no player update entry PR #894 merged (5719fba7). Deployed: production build 6hgyo79a. Checked only in headless Chromium, not on a real phone.",
+      "cardType": "feature",
+      "priority": "medium",
+      "dependencies": [],
+      "acceptanceCriteria": [
+        "Signed in, finishing a level shows the streak badge top-left on the Menu",
+        "Tapping the coin removes it and the coin count does not change",
+        "The streak follows the account across devices once the server functions are exposed"
+      ]
+    },
+    {
+      "id": "MAZER-QA-013",
+      "status": "completed",
+      "updatedAt": "2026-12-24T20:35:00.000Z",
+      "sourceId": "mazer-owner-work-registry",
+      "sourceRef": "config/mazer-owner-work-registry.json#MAZER-QA-013",
+      "title": "Offline shell nightly harness fix",
+      "description": "The offline shell nightly proof failed because the tutorial lab was on by default in the browser. The gate scenarios now turn the tutorial lab off so the proof measures the shell only.",
+      "cardType": "reliability",
+      "priority": "medium",
+      "dependencies": [],
+      "acceptanceCriteria": [
+        "Gate scenarios run with the tutorial lab off",
+        "Offline shell nightly proof passes",
+        "Tutorial lab stays on for normal play"
+      ]
+    },
+    {
+      "id": "MAZER-DOC-021",
+      "status": "completed",
+      "updatedAt": "2026-12-24T20:35:00.000Z",
+      "sourceId": "mazer-owner-work-registry",
+      "sourceRef": "config/mazer-owner-work-registry.json#MAZER-DOC-021",
+      "title": "Mark SQL proposals as applied",
+      "description": "The SQL proposal documents now state that the database changes were applied on 2026-12-24, so the docs match the live state.",
+      "cardType": "documentation",
+      "priority": "low",
+      "dependencies": [],
+      "acceptanceCriteria": [
+        "Each applied proposal says APPLIED with the date",
+        "Docs match the live database state",
+        "No unapplied proposal is marked applied"
+      ]
+    },
+    {
+      "id": "MAZER-ACCT-049",
+      "status": "completed",
+      "updatedAt": "2026-12-24T20:35:00.000Z",
+      "sourceId": "mazer-owner-work-registry",
+      "sourceRef": "config/mazer-owner-work-registry.json#MAZER-ACCT-049",
+      "title": "Delete account row on by default",
+      "description": "The Settings Delete account row is now on by default in the build instead of behind a flag.",
+      "cardType": "feature",
+      "priority": "high",
+      "dependencies": [],
+      "acceptanceCriteria": [
+        "Delete account row visible in Settings by default",
+        "Build default flag is true",
+        "Row behaviour unchanged from the flagged version"
+      ]
+    },
+    {
+      "id": "MAZER-ONB-002",
+      "status": "completed",
+      "updatedAt": "2026-12-24T20:35:00.000Z",
+      "sourceId": "mazer-owner-work-registry",
+      "sourceRef": "config/mazer-owner-work-registry.json#MAZER-ONB-002",
+      "title": "Tutorial ghost hand hides behind sheets",
+      "description": "The tutorial ghost finger now hides while Settings, Pause, Help or any sheet is open, with an overlay gate test so it cannot return over a sheet.",
+      "cardType": "bug",
+      "priority": "medium",
+      "dependencies": [],
+      "acceptanceCriteria": [
+        "Ghost finger hidden while any sheet is open",
+        "Ghost finger returns when the sheets close",
+        "Overlay gate test covers the rule"
       ]
     }
   ]

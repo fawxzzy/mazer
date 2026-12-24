@@ -3,27 +3,27 @@
   "generatedFrom": {
     "registry": "config/mazer-owner-work-registry.json",
     "ledger": "config/mazer-work-ledger.json",
-    "registryUpdatedAt": "2026-12-19T00:09:01.000Z",
+    "registryUpdatedAt": "2026-12-24T22:21:37.000Z",
     "boardSync": {
-      "at": "2026-12-19T00:09:01.000Z",
-      "appliedEventCount": 716,
-      "lastEventId": "165dcc7059ac"
+      "at": "2026-12-24T22:21:37.000Z",
+      "appliedEventCount": 728,
+      "lastEventId": "3bfdb63723ca"
     }
   },
   "counters": {
-    "total": 405,
-    "open": 168,
-    "completed": 215,
+    "total": 412,
+    "open": 171,
+    "completed": 219,
     "deferred": 22,
     "buckets": {
       "needs-you": 32,
-      "in-review": 97,
+      "in-review": 100,
       "blocked": 10,
       "ready": 1,
       "in-progress": 3,
       "unclassified": 25,
       "deferred": 22,
-      "completed": 215
+      "completed": 219
     },
     "needsYou": {
       "decisions": 5,
@@ -31,7 +31,7 @@
     },
     "completedByTier": {
       "device": 11,
-      "headless": 112,
+      "headless": 116,
       "source-only": 35,
       "no-device-surface": 57,
       "unrecorded": 0
@@ -877,6 +877,50 @@
       }
     ],
     "headless": [
+      {
+        "id": "MAZER-ACCT-049",
+        "title": "Delete account row on by default",
+        "status": "completed",
+        "priority": "high",
+        "date": "2026-12-24",
+        "tier": "headless",
+        "prs": "#914",
+        "deployedBuild": "0c3f8bdf",
+        "updatedAt": "2026-12-24T20:35:00.000Z"
+      },
+      {
+        "id": "MAZER-DOC-021",
+        "title": "Mark SQL proposals as applied",
+        "status": "completed",
+        "priority": "low",
+        "date": "2026-12-24",
+        "tier": "headless",
+        "prs": "#913",
+        "deployedBuild": "0c3f8bdf",
+        "updatedAt": "2026-12-24T20:35:00.000Z"
+      },
+      {
+        "id": "MAZER-ONB-002",
+        "title": "Tutorial ghost hand hides behind sheets",
+        "status": "completed",
+        "priority": "medium",
+        "date": "2026-12-24",
+        "tier": "headless",
+        "prs": "#915",
+        "deployedBuild": "0c3f8bdf",
+        "updatedAt": "2026-12-24T20:35:00.000Z"
+      },
+      {
+        "id": "MAZER-QA-013",
+        "title": "Offline shell nightly harness fix",
+        "status": "completed",
+        "priority": "medium",
+        "date": "2026-12-24",
+        "tier": "headless",
+        "prs": "#912",
+        "deployedBuild": "0c3f8bdf",
+        "updatedAt": "2026-12-24T20:35:00.000Z"
+      },
       {
         "id": "MAZER-A11Y-002",
         "title": "Reduce motion: System / On / Off, account based",
@@ -3550,7 +3594,15 @@
       "title": "Star ratings per level behind ?stars=on (default off), SQL proposal not applied",
       "status": "review",
       "priority": "medium",
-      "prs": "#865",
+      "prs": "#865, #891",
+      "note": ""
+    },
+    {
+      "id": "MAZER-PROG-024",
+      "title": "Daily streak wired to the account, default on",
+      "status": "review",
+      "priority": "medium",
+      "prs": "#890, #892, #894",
       "note": ""
     },
     {
@@ -3679,6 +3731,14 @@
       "status": "review",
       "priority": "medium",
       "prs": "#855",
+      "note": ""
+    },
+    {
+      "id": "MAZER-UI-118",
+      "title": "Guide and Help on the shared sheet shell with a back arrow",
+      "status": "review",
+      "priority": "medium",
+      "prs": "#889",
       "note": ""
     },
     {
@@ -3834,6 +3894,14 @@
       "note": ""
     },
     {
+      "id": "MAZER-MODE-003",
+      "title": "Mode rail lists only Endless and Daily",
+      "status": "review",
+      "priority": "low",
+      "prs": "#888",
+      "note": ""
+    },
+    {
       "id": "MAZER-PERF-007",
       "title": "Wrap-dock glow redraw on the shared 33 ms schedule: PR #488 open for review",
       "status": "review",
@@ -3979,7 +4047,7 @@
       {
         "id": "MAZER-CHAL-001",
         "title": "Add shared-seed daily and weekly challenges",
-        "status": "in_progress",
+        "status": "review",
         "priority": "low",
         "kind": "deferred-by-owner",
         "ask": "Waits on MAZER-ECON-001 and MAZER-HAZ-002.",
@@ -6018,6 +6086,34 @@
     "MAZER-PROG-023": {
       "bucket": "in-review",
       "sub": null
+    },
+    "MAZER-MODE-003": {
+      "bucket": "in-review",
+      "sub": null
+    },
+    "MAZER-UI-118": {
+      "bucket": "in-review",
+      "sub": null
+    },
+    "MAZER-PROG-024": {
+      "bucket": "in-review",
+      "sub": null
+    },
+    "MAZER-QA-013": {
+      "bucket": "completed",
+      "sub": "headless"
+    },
+    "MAZER-DOC-021": {
+      "bucket": "completed",
+      "sub": "headless"
+    },
+    "MAZER-ACCT-049": {
+      "bucket": "completed",
+      "sub": "headless"
+    },
+    "MAZER-ONB-002": {
+      "bucket": "completed",
+      "sub": "headless"
     }
   }
 }
