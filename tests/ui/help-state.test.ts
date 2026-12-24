@@ -372,8 +372,8 @@ describe('help view model', () => {
   });
 
   it('the shard answer shows only while shards can appear', () => {
-    expect(resolveHelpFaqRows().map((row) => row.id)).toEqual(['progress', 'sound', 'name', 'age']);
-    expect(resolveHelpFaqRows({ includeShards: true }).map((row) => row.id)).toEqual(['progress', 'shards', 'sound', 'name', 'age']);
+    expect(resolveHelpFaqRows().map((row) => row.id)).toEqual(['progress', 'sound', 'name', 'names', 'age']);
+    expect(resolveHelpFaqRows({ includeShards: true }).map((row) => row.id)).toEqual(['progress', 'shards', 'sound', 'name', 'names', 'age']);
     expect(resolveHelpViewModel(createHelpDraft(), { includeShards: true }).faqRows).toBe(HELP_FAQ_ROWS);
   });
 
@@ -400,13 +400,19 @@ describe('help view model', () => {
     const name = byId.get('name');
     const age = byId.get('age');
     expect(name?.question).toBe('Who can see my name?');
-    expect(name?.answer).toBe('Your username and level are public on the leaderboard. Change your name in Profile.');
+    expect(name?.answer).toBe('Only your username and level are public. Change your name in Profile.');
+    const names = byId.get('names');
+    expect(names?.question).toBe('Which names are okay?');
+    expect(names?.question.length).toBeLessThanOrEqual(22);
+    expect(names?.answer).toBe('Use 2-15 letters or numbers. Some words and team names are not allowed.');
+    expect(names?.answer.length).toBeLessThanOrEqual(90);
     expect(age?.question).toBe('How old must I be?');
     expect(age?.answer).toBe('You must be at least 13 years old to have a Mazer account.');
     // Both rows show for every player, with or without the shard layer.
     for (const includeShards of [false, true]) {
       const ids = resolveHelpFaqRows({ includeShards }).map((row) => row.id);
       expect(ids).toContain('name');
+      expect(ids).toContain('names');
       expect(ids).toContain('age');
     }
     // One age only (13), and no law names, no promise the game cannot keep (an age check, a verification).

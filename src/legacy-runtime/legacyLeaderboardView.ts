@@ -35,6 +35,13 @@ import {
   type LegacyLeaderboardModeTabsModel
 } from './legacyLeaderboardModeTabs';
 import {
+  LEGACY_MIN_AGE_RULE,
+  LEGACY_NAME_SELF_HINT_COPY,
+  LEGACY_NOT_PUBLIC_LINE,
+  LEGACY_PUBLIC_NAME_LINE
+} from './legacyMinAgeCopy';
+import { MAZER_NAME_RULES_CLIENT_ENABLED, checkLegacyUsername } from './legacyNameRules';
+import {
   formatLegacyProgressionOrdinal,
   normalizeLegacyProgressionOrdinal
 } from './legacyProgression';
@@ -70,7 +77,7 @@ export const LEGACY_LEADERBOARD_COPY = Object.freeze({
   exit: 'Back to menu',
   loading: 'Loading the leaderboard…',
   /** The name is public (privacy lane 2026-12-18): say so where the player is about to pick it. */
-  needsUsernameBody: 'Other players will see it. Choose it on the account site: open the menu and tap Profile.',
+  needsUsernameBody: `${LEGACY_PUBLIC_NAME_LINE} ${LEGACY_NOT_PUBLIC_LINE} ${LEGACY_MIN_AGE_RULE} Choose it on the account site: open the menu and tap Profile.`,
   needsUsernameHeading: 'Choose a username',
   notSetUpBody: 'It isn’t available yet. Check back soon.',
   notSetUpHeading: 'Leaderboard not ready',
@@ -81,7 +88,7 @@ export const LEGACY_LEADERBOARD_COPY = Object.freeze({
   profileUnavailableHeading: 'Couldn’t load your profile',
   retry: 'Retry',
   /** One line under the pinned You row: the name is public, and where a rename happens (never on this sheet). */
-  selfNameHint: 'Other players see this name. Change it in Profile.',
+  selfNameHint: LEGACY_PUBLIC_NAME_LINE,
   signIn: 'Sign in',
   signedOutBody: 'Sign in to see where you stand among other players.',
   signedOutHeading: 'Sign in to see the board',
@@ -256,6 +263,19 @@ const buildSelfRow = (
     tier: resolveLegacyLeaderboardRankTier(selfRank.rank),
     usernameText: name.length > 0 ? resolveLegacyLeaderboardUsernameDisplay(name, usernameMaxChars) : null
   };
+};
+
+/**
+ * The line under the You row: the public line, or (name rules on) a short refusal when the saved name predates the rule and
+ * breaks it. Saved names are never re-checked by the server and never hidden here (README decision 3: off); only the owner of
+ * the name is told. A generated `Mazer-######` handle is the owner's own fallback name and is left alone.
+ */
+const GENERATED_HANDLE = /^Mazer-[0-9]{6}$/;
+export const resolveSelfNameHint = (selfUsername: string): string => {
+  const name = selfUsername.trim();
+  if (!MAZER_NAME_RULES_CLIENT_ENABLED || name.length === 0 || GENERATED_HANDLE.test(name)) return COPY.selfNameHint;
+  const reason = checkLegacyUsername(name);
+  return reason === null ? COPY.selfNameHint : LEGACY_NAME_SELF_HINT_COPY[reason];
 };
 
 /* ------------------------------------------------------------------ */
@@ -491,7 +511,7 @@ export const buildLegacyLeaderboardViewModel = (
   return boardBase('ready', {
     columns: { level: board === null ? COPY.columnLevel : board.column, player: COPY.columnPlayer, rank: COPY.columnRank },
     rows: loaded.map((entry) => buildRow(entry, usernameMaxChars, speak, formatValue)),
-    selfNameHint: selfRow === null ? null : COPY.selfNameHint,
+    selfNameHint: selfRow === null ? null : resolveSelfNameHint(state.selfUsername),
     selfRow,
     showsOnlineCount: true
   });

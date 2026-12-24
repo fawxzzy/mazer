@@ -23,6 +23,11 @@
  *    points to the "Contact us" address instead of a text box;
  *  - a failed send keeps every field, so a retry loses nothing.
  */
+import {
+  LEGACY_MIN_AGE_RULE,
+  LEGACY_NAME_RULES_HELP_ANSWER,
+  LEGACY_PUBLIC_NAME_LINE
+} from '../../legacy-runtime/legacyMinAgeCopy';
 import type { HelpSendContext } from './helpContext';
 
 /** Server cap on the message (characters, after trimming). */
@@ -124,7 +129,7 @@ export const HELP_COPY = Object.freeze({
 });
 
 export interface HelpFaqRow {
-  readonly id: 'progress' | 'shards' | 'sound' | 'name' | 'age';
+  readonly id: 'progress' | 'shards' | 'sound' | 'name' | 'names' | 'age';
   readonly question: string;
   readonly answer: string;
 }
@@ -156,12 +161,17 @@ export const HELP_FAQ_ROWS: readonly HelpFaqRow[] = Object.freeze([
   Object.freeze({
     id: 'name' as const,
     question: 'Who can see my name?',
-    answer: 'Your username and level are public on the leaderboard. Change your name in Profile.'
+    answer: `${LEGACY_PUBLIC_NAME_LINE} Change your name in Profile.`
+  }),
+  Object.freeze({
+    id: 'names' as const,
+    question: 'Which names are okay?',
+    answer: LEGACY_NAME_RULES_HELP_ANSWER
   }),
   Object.freeze({
     id: 'age' as const,
     question: 'How old must I be?',
-    answer: 'You must be at least 13 years old to have a Mazer account.'
+    answer: LEGACY_MIN_AGE_RULE
   })
 ]);
 
