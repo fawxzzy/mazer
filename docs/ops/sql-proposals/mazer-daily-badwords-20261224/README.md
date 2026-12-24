@@ -1,7 +1,7 @@
 # Daily maze bad-word STARTER LIST (data insert) - PROPOSED, NOT APPLIED
 
 Process: `docs/ops/MAZER-SQL-CHANGE-PROCESS.md`. Nothing here has touched the live database. The apply needs Zac's box on
-the exact `apply.sql` sha256 below, AFTER the daily maze proposal (`mazer-daily-maze-20261218`, PR 900) is applied.
+the exact `apply.sql` sha256 below, AFTER the daily maze proposal (v3 package, PR 909; it replaced PR 900) is applied.
 
 ## Needs Zac (this is a content decision, not a code decision)
 
@@ -37,7 +37,7 @@ nothing more. Review it as a moderator would: strike what you do not want, add w
 
 ## Apply order and rollback
 
-1. Apply the daily maze proposal (PR 900) first. This proposal refuses until its table exists.
+1. Apply the daily maze proposal (v3, PR 909; PR 900 was closed and replaced by it) first. This proposal refuses until its table exists.
 2. Apply `apply.sql` (this folder).
 3. Rollback in reverse order: run `rollback.sql` (this folder) BEFORE the daily maze rollback (that one keeps a non-empty
    bad-word table). `rollback.sql` deletes only the 45 listed words (anything added later stays), is idempotent, and is a

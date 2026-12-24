@@ -2,4 +2,4 @@
 - WHY it changed: the daily maze proposal ships the bad-word table empty; the list is a content decision for Zac and needed its own, separately approvable data insert.
 - Rule: a substring-matching word filter needs a corpus of ordinary names that must stay unmasked, plus a mutant run that proves a too-short fragment is caught; the first draft of the list failed that corpus on a common profession word and the entry was removed.
 - Evidence: PG17.9 scratch runs ALL PASS on both bases (round-3 main and PR 900), logs under `scratch-test/pg17/`; the wrapper-safe read-back test covers the three new read-back files; no log prints a word of the list.
-- Status: proposal only; no database access, no apply; owner box on the `apply.sql` sha256 and PR 900 applied first are required.
+- Status: proposal only; no database access, no apply; owner box on the `apply.sql` sha256 and the PR 909 v3 daily maze package applied first are required.
