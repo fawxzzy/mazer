@@ -12,18 +12,24 @@ import { MAZER_ACCOUNT_PORTAL_ORIGIN } from '../../src/legacy-runtime/legacyAcco
 import { HELP_CONTACT_EMAIL } from '../../src/ui/help/helpState';
 
 describe('account delete entry gate', () => {
-  it('is off by default and the build constant is false', () => {
-    expect(ACCOUNT_DELETE_ENTRY_BUILD_DEFAULT).toBe(false);
-    expect(resolveAccountDeleteEntry()).toEqual({ enabled: false, source: 'off' });
-    expect(resolveAccountDeleteEntry({ search: '' })).toEqual({ enabled: false, source: 'off' });
-    expect(resolveAccountDeleteEntry({ search: '?lab=hazards&lab=off' }).enabled).toBe(false);
+  it('is on by default (2026-12-24) and the build constant is true', () => {
+    expect(ACCOUNT_DELETE_ENTRY_BUILD_DEFAULT).toBe(true);
+    expect(resolveAccountDeleteEntry()).toEqual({ enabled: true, source: 'build' });
+    expect(resolveAccountDeleteEntry({ search: '' })).toEqual({ enabled: true, source: 'build' });
+    expect(resolveAccountDeleteEntry({ search: '?lab=hazards&lab=off' }).enabled).toBe(true);
   });
 
-  it('turns on only for the per-load lab word, with or without the leading ?', () => {
-    expect(resolveAccountDeleteEntry({ search: '?lab=accountdelete' })).toEqual({ enabled: true, source: 'lab' });
-    expect(resolveAccountDeleteEntry({ search: 'lab=hazards&lab=accountdelete' }).enabled).toBe(true);
-    expect(resolveAccountDeleteEntry({ search: new URLSearchParams('lab=accountdelete') }).enabled).toBe(true);
-    expect(resolveAccountDeleteEntry({ search: '?lab=accountdeletex' }).enabled).toBe(false);
+  it('with the build default off, only the exact lab word shows it', () => {
+    expect(resolveAccountDeleteEntry({ buildDefault: false })).toEqual({ enabled: false, source: 'off' });
+    expect(resolveAccountDeleteEntry({ buildDefault: false, search: '?lab=hazards&lab=off' }).enabled).toBe(false);
+  });
+
+  it('with the build default off, the per-load lab word turns it on, with or without the leading ?', () => {
+    const off = { buildDefault: false } as const;
+    expect(resolveAccountDeleteEntry({ ...off, search: '?lab=accountdelete' })).toEqual({ enabled: true, source: 'lab' });
+    expect(resolveAccountDeleteEntry({ ...off, search: 'lab=hazards&lab=accountdelete' }).enabled).toBe(true);
+    expect(resolveAccountDeleteEntry({ ...off, search: new URLSearchParams('lab=accountdelete') }).enabled).toBe(true);
+    expect(resolveAccountDeleteEntry({ ...off, search: '?lab=accountdeletex' }).enabled).toBe(false);
   });
 
   it('honours the build default seam', () => {
