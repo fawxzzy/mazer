@@ -11,7 +11,7 @@
 // next load; there is no mid-session churn). `unknown` is never cached. Nothing is stored on disk.
 //
 // The Level tab is always there and keeps its own two live calls (mazer_leaderboard_page / _self_rank); the proposal's
-// mazer_leaderboard_level_v1 is not read by the client (a follow-up once the SQL is applied).
+// mazer_leaderboard_level_v1 is not read by the client (a follow-up now that the SQL is applied).
 import { getLegacyAuthClient, isLegacyRuntimeDiagnosticsAuthFixtureSnapshot, type LegacyAuthSessionSnapshot } from './legacyAuth';
 import {
   LEGACY_LEADERBOARD_BOARDS,

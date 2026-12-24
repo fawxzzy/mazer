@@ -1,0 +1,10 @@
+{
+  "id": "2026-12-24-b",
+  "releasedOn": "2026-12-24",
+  "headline": "A quick age check",
+  "lines": [
+    "Opening the Leaderboard signed in asks once for a birth month and year (13 and up).",
+    "Mazer keeps only a yes. Your birth date is never saved."
+  ],
+  "notable": false
+}

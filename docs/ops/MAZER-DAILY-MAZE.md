@@ -1,6 +1,6 @@
 # Daily maze (MAZER-CHAL-001)
 
-Status: PR 1 of 3 (deterministic core + replay verifier) and PR 2 of 3 (SQL proposal + Edge Function source, NOT applied, NOT deployed). Nothing is wired into the game yet; no player-visible change.
+Status (2026-12-24): core, replay verifier, the results screen (Place ring), the Enter / Try Again screen and the Daily leaderboard tab are built; the server side is APPLIED and deployed (SQL package v3 `cfd96f9b`, boards, payout, bad words, Edge Function `mazer-daily-submit` v1 active; see the proposal READMEs). **The daily lab and `dailyServer` stay OFF in the build: there is no daily PLAY scene yet** (see "Go-live gaps"). Nothing about the daily maze is player-visible except the Daily tab on the Leaderboard sheet, which appears when its server probe answers.
 
 ## Spec (Zac, 2026-12-18)
 - One shared maze per day; the day changes at 00:00 UTC.
@@ -26,6 +26,19 @@ Status: PR 1 of 3 (deterministic core + replay verifier) and PR 2 of 3 (SQL prop
 - Rank: today's board is never settled (only closed days freeze), so the result says "Right now you are Nth of M"; a player without a username is not listed and sees "Today's board lists players with a username."
 - No daily play scene yet: DEV builds show two sample-finish buttons that send the solver's route; a production build with the flag on says the play screen comes in a later update.
 - Contract numbers: `src/legacy-runtime/dailyRetryContract.ts`, pinned to `tests/fixtures/daily-maze-retry-contract.client-copy.v1.json` (and to the server lane's canonical `daily-maze-retry-contract.v1.json` once it is on main) by `tests/legacy-runtime/dailyRetryContract.test.ts`; `tests/ui/dailyTryCopy.test.ts` checks this section and the player-message inventory say the same cost and cap.
+
+## Go-live gaps (audit 2026-12-24, lane daily-golive)
+Checked against the picks (done image B Place ring, Daily leaderboard tab, coins for top players, 40 ms floor + rank bands, ties share a rank, Enter / Try Again, no duplicate surfaces). Spot | file | status | action:
+- Done image B Place ring | `src/ui/daily/dailyDoneImage.ts`, `dailyLabMount.ts` | built, lab only | none; shows with real data once the flag is on
+- Daily leaderboard tab | `legacyLeaderboardDaily.ts`, `legacyLeaderboardBoardsLive.ts` | built, on through the boards probe | live now that the SQL is applied: it lists no one until someone can finish a daily
+- Ties share a rank (1, 2, 2, 4) | `legacyLeaderboardDaily.ts`, server `mazer_daily_leaderboard_v1` | built (rows never keyed by rank) | none
+- 40 ms floor, rank bands, top-player coins | server only (SQL v3 / payout) | applied and read back | client only displays the server's place and coin line; nothing to build
+- Enter / Try Again -5 | `dailyTryScreen.ts`, `dailyTrySession.ts` | built behind `dailyServer` | none
+- Duplicates removed (D1-D4) | `legacyDailyLabHost.ts` | built (card plays straight in, one streak, shared share sheet) | none
+- **Daily PLAY scene** (the maze itself: draw the day's board with wraps, Switches and keys, take moves, send the move list to `mazer-daily-submit`) | none on main or any branch | **MISSING, blocks go-live** | own lane: needs the board look from the game's renderer (Keyline tiles, Socket Switch) and an input loop on `dailyStep`; with the flag on today Enter would start the server clock of the free try and the screen says "The daily play screen comes in a later update."
+- Lab sample data | `dailyLabModel.ts` | the lab screen shows sample results (7th / 412th) | must not ship to players: the lab flag stays off until real data replaces it
+
+Flip checklist (when the play scene exists): `DAILY_SERVER_BUILD_DEFAULT = true`, a default for the lab switch (`resolveDailyLabState` has none: it is off unless the URL or storage says on), drop `dailyLabModel` sample data from the production path, release entry, `tests/legacy-runtime/build-default-flags-sweep.test.ts` (it already fails if `playLater` is still in the copy while the flag is on).
 
 ## Core contract
 - Zero imports, no clock, no random source: every output is a pure function of the UTC date key (`YYYY-MM-DD`). A test pins this, so the server copy can run the same bytes.
