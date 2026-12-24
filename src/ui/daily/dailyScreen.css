@@ -57,3 +57,14 @@
 .mazer-daily-lab__row { display: flex; flex-wrap: wrap; gap: 6px; }
 .mazer-daily-lab__row button { flex: 1 1 64px; min-height: 44px; }
 .mazer-daily-lab__row button[aria-pressed="true"] { border-color: var(--mazer-token-color-brand-mint); color: var(--mazer-token-color-brand-mint); }
+
+/* Server mode (flag dailyServer, dailyTryScreen.ts): Enter, the running try, Try Again -5 with the shared claim coin. */
+.mazer-daily__try { align-items: center; display: inline-flex; gap: 10px; justify-content: center; min-height: 48px; }
+.mazer-daily__cost { align-items: center; display: inline-flex; font-variant-numeric: tabular-nums; gap: 4px; }
+.mazer-daily .mzs-coin { flex: none; height: 18px; width: 18px; }
+.mazer-daily__try:disabled .mzs-coin { opacity: 0.6; }
+.mazer-daily__time-left { font-size: 28px; font-variant-numeric: tabular-nums; }
+.mazer-daily__try-no, .mazer-daily__place { color: var(--mazer-token-color-text-primary); }
+.mazer-daily__help { background: var(--mazer-token-color-bg-panel); border: 1px solid var(--mazer-token-color-line-subtle); border-radius: 12px; padding: 10px 14px; }
+.mazer-daily__help-title { cursor: pointer; font-weight: 600; min-height: 32px; }
+.mazer-daily__help-list { color: var(--mazer-token-color-text-muted); display: grid; font-size: 14px; gap: 6px; margin: 8px 0 0; padding-left: 18px; }

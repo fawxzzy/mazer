@@ -1,0 +1,11 @@
+{
+  "id": "2026-12-20-h",
+  "releasedOn": "2026-12-20",
+  "headline": "A cleaner top bar",
+  "lines": [
+    "The coin count now floats at the top with no box around it.",
+    "Your keys moved next to the star: one key slot that fills as you take them.",
+    "The slot fades away once the star opens."
+  ],
+  "notable": false
+}
