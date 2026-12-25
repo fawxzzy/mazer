@@ -9,7 +9,7 @@
  *
  * Par = the moves on the best route, planned with the game's own step function (advanceLegacyPlayStep): cardinal moves
  * only (play input is cardinal), walls, edge wraps and closed bleed-gate cells exactly as the player meets them. So par
- * never counts a move the player cannot make. A move = one accepted step; a refused step (wall bump, closed Pulse Gate
+ * never counts a move the player cannot make. A move = one accepted step; a refused step (wall bump, closed door
  * wait) is not a move. Switch lighting (stepping on a gate tile opens its wrap) and in-order keys are modelled, so par is
  * the exact minimum on the installed board (gates reset at install and restart). A board whose keys or end cannot be
  * reached gets no par and no rating.

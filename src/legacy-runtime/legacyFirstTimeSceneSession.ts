@@ -24,15 +24,14 @@ export interface LegacyFirstTimeSessionSceneView {
 }
 
 /**
- * The hazard kind each registry card absorbed (R5, slices 7 and 8): hazard onboarding's own intro card for that kind is
+ * The hazard kind each registry card absorbed (R5, slice 7): hazard onboarding's own intro card for that kind is
  * suppressed while cards are on, and the kind in the exposure record's `introsShown` counts the card as seen.
  */
 export const LEGACY_FIRST_TIME_HAZARD_KIND: Readonly<Partial<Record<FirstTimeCardId, HazardUnitKind>>> = Object.freeze({
-  'mechanic.locked-gate': 'shard',
-  'mechanic.pulse-gate': 'pulseGate'
+  'mechanic.locked-gate': 'shard'
 });
 
-/** Pure (R5): the old hazard path already introduced this card's mechanic (the shard hint or a Pulse Gate intro card). */
+/** Pure (R5): the old hazard path already introduced this card's mechanic (the shard hint). */
 export const isLegacyFirstTimeCardSeenByHazardRecord = (
   cardId: FirstTimeCardId,
   introsShown: readonly HazardUnitKind[] | null | undefined
@@ -72,7 +71,7 @@ export const resolveLegacyFirstTimeSceneSession = (scene: object): LegacyFirstTi
     deviceStorage: readDeviceStorage(),
     resolveSceneStorage: () => view.resolveBrowserLocalStorage?.(),
     scope,
-    // R5: the old shard hint / Pulse Gate intro card in the (auth-scoped) hazard exposure record counts as seen.
+    // R5: the old shard hint in the (auth-scoped) hazard exposure record counts as seen.
     isSeenElsewhere: (card) => isLegacyFirstTimeCardSeenByHazardRecord(card.id, view.hazardOnboarding?.record().introsShown)
   });
   let result = session;

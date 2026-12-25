@@ -4,7 +4,7 @@
  * uses for that thing. Nothing here is a copy of board art: a tile is drawChipCell, the goal and start are
  * drawBoardMarkers, the player is drawSparkPlayer, the trail is drawStarDustToGraphics, a wrap is the board's dock (resolveBoardTileStyle numbers and the planBoardDockSlices rule that paintChipDocks also uses), a
  * switch is drawBleedGatePlan, a shard is drawShardGem, the locked star is drawBoardMarkers dimmed plus
- * drawLockedPadlock, and a Pulse Gate is drawHazardGatesToCanvasContext. tests/render/mechanic-icons.test.ts pins each
+ * drawLockedPadlock. tests/render/mechanic-icons.test.ts pins each
  * icon's draw calls to a direct call of the board painter, and the Guide rows to these icons.
  *
  * Every icon is frozen (reduced motion, time 0) so it is a still image. Sizes come from the Guide badge: the glyph
@@ -21,8 +21,7 @@ import { DEFAULT_BOARD_TILE_STYLE, boardMaterial, clampBoardDevicePixelRatio, pl
 import { drawChipCell, resolveChipGridGeometry } from './chipTileGraphics';
 import { cyberArcadeMaterial } from './cyberArcadeMaterial';
 import { setDomCanvasCssSize, type DomCanvasCssStyle } from './domCanvasCssSize';
-import { HAZARD_GATE_COLOR, drawHazardGatesToCanvasContext } from './hazardGateLayer';
-import { CanvasIconGraphics, createIconLineContext, type IconCanvasTarget, type IconGraphics } from './iconGraphics';
+import { CanvasIconGraphics, type IconCanvasTarget, type IconGraphics } from './iconGraphics';
 import { PhaserGraphicsTileContext } from './phaserTileContext';
 import { drawLockedPadlock } from './lockedPadlock';
 import { drawCoinIcon } from './coinLook';
@@ -44,7 +43,6 @@ export const MECHANIC_ICON_IDS = Object.freeze([
   'switch',
   'shard',
   'locked-star',
-  'pulse-gate',
   'coin'
 ] as const);
 
@@ -80,8 +78,8 @@ export const DEFAULT_MECHANIC_ICON_ENV: MechanicIconEnv = Object.freeze({
 });
 
 /**
- * The accent each icon (and its text card) wears: the colour the board gives the thing itself. Switch, wrap, shard and
- * Pulse Gate are the accents Zac picked on the rich-text options page (2026-11-27, B Neon edge).
+ * The accent each icon (and its text card) wears: the colour the board gives the thing itself. Switch, wrap and shard
+ * are the accents Zac picked on the rich-text options page (2026-11-27, B Neon edge).
  */
 export const MECHANIC_ICON_ACCENT: Readonly<Record<MechanicIconId, number>> = Object.freeze({
   tile: cyberArcadeMaterial.rail.cyan,
@@ -93,7 +91,6 @@ export const MECHANIC_ICON_ACCENT: Readonly<Record<MechanicIconId, number>> = Ob
   switch: BLEED_GATE_LIT,
   shard: phaserMaterialAliases['semantic.reward'],
   'locked-star': phaserMaterialAliases['semantic.reward'],
-  'pulse-gate': HAZARD_GATE_COLOR,
   // Coins (MAZER-ECON-002): the reward gold, like the key.
   coin: phaserMaterialAliases['semantic.reward']
 });
@@ -109,7 +106,6 @@ export const MECHANIC_ICON_BADGE: Readonly<Record<MechanicIconId, 'circle' | 'sq
   switch: 'circle',
   shard: 'circle',
   'locked-star': 'circle',
-  'pulse-gate': 'circle',
   coin: 'circle'
 });
 
@@ -400,26 +396,6 @@ const drawLockedStarGlyph = (g: IconGraphics, env: MechanicIconEnv, centerX: num
   });
 };
 
-/** A Pulse Gate: a chip tile with the board's own gate bars (closed, still), through the line-context adapter. */
-const drawPulseGateGlyph = (g: IconGraphics, env: MechanicIconEnv, centerX: number, centerY: number, size: number): void => {
-  drawSingleCell(g, env, centerX, centerY, size);
-  drawHazardGatesToCanvasContext(createIconLineContext(g) as unknown as CanvasRenderingContext2D, {
-    gateCount: 1,
-    gateX: () => 0,
-    gateY: () => 0,
-    gateAxis: () => 0,
-    isOpenAt: () => false
-  }, {
-    tileSize: size,
-    originX: centerX - (size / 2),
-    originY: centerY - (size / 2),
-    alpha: 1,
-    tick: 0,
-    rampStep: 0,
-    reducedMotion: true
-  });
-};
-
 /** A coin: a chip tile with the board's coin on it, still and face on (the Reduced Motion frame of the spin). */
 const drawCoinGlyph = (g: IconGraphics, env: MechanicIconEnv, centerX: number, centerY: number, size: number): void => {
   drawSingleCell(g, env, centerX, centerY, size);
@@ -446,7 +422,6 @@ export const drawMechanicIconGlyph = (
     case 'switch': drawSwitchGlyph(g, env, centerX, centerY, badgeRadius); return;
     case 'shard': drawShardGlyph(g, env, centerX, centerY, cell); return;
     case 'locked-star': drawLockedStarGlyph(g, env, centerX, centerY, cell); return;
-    case 'pulse-gate': drawPulseGateGlyph(g, env, centerX, centerY, cell); return;
     case 'coin': drawCoinGlyph(g, env, centerX, centerY, cell); return;
   }
 };
@@ -500,13 +475,4 @@ export const paintMechanicIconCanvas = (
   // The glyph fills the badge at the Guide's proportions: badge radius = half the canvas.
   drawMechanicIconGlyph(new CanvasIconGraphics(ctx), id, size / 2, size / 2, size / 2, { boardTileStyle, devicePixelRatio: dpr, shardTone });
   return true;
-};
-
-/** Hazard kinds whose board layer exists map to a registry icon; the rest keep their guide-local glyph. */
-export const resolveHazardGlyphMechanicIcon = (glyph: 'hazard-gate' | 'hazard-sentry' | 'hazard-hunter' | 'hazard-shard'): MechanicIconId | null => {
-  switch (glyph) {
-    case 'hazard-gate': return 'pulse-gate';
-    case 'hazard-shard': return 'shard';
-    default: return null;
-  }
 };

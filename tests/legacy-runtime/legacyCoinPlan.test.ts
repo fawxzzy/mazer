@@ -25,7 +25,7 @@ const SEED7_PLACED = [2, 2, 3, 4, 5, 7];
 
 const playBoard = (level: number, k = 0): LegacyMazeSnapshot => {
   const source = runLegacyMazeGenerationJob(createShippedPlayJobInput(level, PHONE, shardSweepSeed(level, 0, k))) as LegacyMazeSnapshot;
-  return applyLegacyGatedKeys(source, { mode: 'play', level, hazardLayerOn: true });
+  return applyLegacyGatedKeys(source, { mode: 'play', level });
 };
 
 const memoryStorage = () => {
@@ -69,7 +69,7 @@ describe('coin count curve (Scarce, Zac 2026-12-11)', () => {
     const placed = [5, 13, 30, 60, 100, 200].map((level) => {
       const maze = applyLegacyGatedKeys(
         runLegacyMazeGenerationJob(createShippedPlayJobInput(level, PHONE, 7)) as LegacyMazeSnapshot,
-        { mode: 'play', level, hazardLayerOn: true }
+        { mode: 'play', level }
       );
       const keys = installShardsLikePlay(maze, level).run.describe().cells;
       return planLegacyCoins(maze, { level, avoid: keys }).coins.length;

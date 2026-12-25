@@ -90,7 +90,7 @@ const sweepShippedCaps = (levels: readonly number[]): { switches: number; capped
     for (const viewport of SHARD_SWEEP_VIEWPORTS) {
       const seed = shardSweepSeed(level, SHARD_SWEEP_VIEWPORTS.indexOf(viewport), 0);
       const source = runLegacyMazeGenerationJob(createShippedPlayJobInput(level, viewport, seed)) as LegacyMazeSnapshot;
-      const played = applyLegacyGatedKeys(source, { mode: 'play', hazardLayerOn: true, level });
+      const played = applyLegacyGatedKeys(source, { mode: 'play', level });
       const gates = played.bleedGates ?? [];
       const worst = resolveLegacyBleedGateHiddenGrid(played.grid, gates);
       switches += gates.length;

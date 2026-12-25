@@ -1,13 +1,11 @@
-// First-time cards flag (first-time cards spec, slice 1, P5). Same shape as the hazard layer flag
-// module (kept out of its name here: tests/reset/legacy-hazard-handoff.test.ts pins who may reference it).
+// First-time cards flag (first-time cards spec, slice 1, P5).
 //
 // The system is on in a browser build by default (since 2026-11-28, Zac: "do everything you recommend, get it
 // deployed"). `?lab=off` turns it off for that load only (a per-load kill switch, not remembered). The lab switch is `?lab=firsttime`,
 // remembered in localStorage (`mazer.lab.firsttime.v1`) so the installed app keeps it; `?lab=off`
-// clears it (the same word that clears the hazard lab). Both labs can ride one URL as repeated
-// params: `?lab=hazards&lab=firsttime` (keep `hazards` first: the hazard flag reads the first `lab`).
+// clears it. (The hazard lab switch that used to share this param was removed on 2026-12-24.)
 //
-// Level Preview (`?previewLevel=N`, or the hazard lab jump) writes nothing to the device: on a
+// Level Preview (`?previewLevel=N`) writes nothing to the device: on a
 // preview route the query is honoured for this load but the switch is never remembered or cleared.
 //
 // With the flag off the first-time system holds nothing, reads no other storage and draws nothing

@@ -7,7 +7,7 @@ const read = (url: URL): string => readFileSync(url, 'utf8');
 
 describe('hazard source boundary (DRAFT, dormant)', () => {
   test('the hazards directory holds exactly the expected modules', () => {
-    expect(hazardFiles).toEqual(['contact.ts', 'exposure.ts', 'graphContract.ts', 'index.ts', 'liveKinds.ts', 'loadout.ts', 'overlay.ts', 'placement.ts', 'schedule.ts', 'sentry.ts', 'serialization.ts', 'shardPlacementRules.ts', 'shardSolvability.ts', 'shards.ts', 'solvability.ts', 'validation.ts']);
+    expect(hazardFiles).toEqual(['exposure.ts', 'graphContract.ts', 'index.ts', 'liveKinds.ts', 'loadout.ts', 'overlay.ts', 'placement.ts', 'schedule.ts', 'serialization.ts', 'shardPlacementRules.ts', 'shardSolvability.ts', 'shards.ts', 'solvability.ts', 'validation.ts']);
   });
 
   test('stays pure, runtime-agnostic and bounded to mazer-core', () => {
@@ -29,12 +29,12 @@ describe('hazard source boundary (DRAFT, dormant)', () => {
     }
   });
 
-  test('the legacy adapter, the H2 overlay, the H3 Pulse Gate controller, the H6 onboarding, the H8 shard run and hint and the keys-behind-Switches plan and run (manifest v4) are the only legacy-runtime files that mention the hazard graph', () => {
+  test('the legacy adapter, the H6 onboarding, the H8 shard run and hint and the keys-behind-Switches plan and run (manifest v4) are the only legacy-runtime files that mention the hazard graph', () => {
     const legacy = new URL('../../../src/legacy-runtime/', import.meta.url);
     const mentions = readdirSync(legacy)
       .filter((entry) => entry.endsWith('.ts'))
       .filter((entry) => /mazer-core\/hazards/.test(read(new URL(entry, legacy))));
     // legacyCoinPlan.ts (coin lab, 2026-12-11) imports only the seeded mix32 hash from hazards/placement, not the graph.
-    expect(mentions).toEqual(['legacyCoinPlan.ts', 'legacyGatedKeyPlan.ts', 'legacyGatedKeyRun.ts', 'legacyHazardGateController.ts', 'legacyHazardGraphAdapter.ts', 'legacyHazardOnboarding.ts', 'legacyHazardOverlay.ts', 'legacyShardHint.ts', 'legacyShardRun.ts']);
+    expect(mentions).toEqual(['legacyCoinPlan.ts', 'legacyGatedKeyPlan.ts', 'legacyGatedKeyRun.ts', 'legacyHazardGraphAdapter.ts', 'legacyHazardOnboarding.ts', 'legacyShardHint.ts', 'legacyShardRun.ts']);
   });
 });

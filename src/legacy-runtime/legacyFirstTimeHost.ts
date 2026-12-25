@@ -79,7 +79,6 @@ export const FIRST_TIME_CARD_ICON: Readonly<Partial<Record<FirstTimeCardId, Mech
   'mechanic.switch': 'switch',
   // The Key card wears the key (2026-12-01, Zac picked A Skeleton): the same picture the board, counter and Guide row draw.
   'mechanic.locked-gate': 'shard',
-  'mechanic.pulse-gate': 'pulse-gate',
   // Coins (MAZER-ECON-002): the board's own coin, still.
   'mechanic.coin': 'coin',
   'tip.trail': 'trail',
@@ -223,7 +222,7 @@ export const isLegacyFirstTimeBackstep = (
 ): boolean => previous !== null && samePoint(previous.to, from) && samePoint(previous.from, to);
 
 /* ------------------------------------------------------------------ */
-/* Hazard cards (slices 7 and 8): shards and Pulse Gates               */
+/* Key card (slice 7)                                                  */
 /* ------------------------------------------------------------------ */
 
 // The card -> hazard kind map and the R5 seen rule live with the shared scene session (legacyFirstTimeSceneSession.ts),
@@ -232,15 +231,13 @@ export { LEGACY_FIRST_TIME_HAZARD_KIND, isLegacyFirstTimeCardSeenByHazardRecord 
 
 /**
  * Pure: the hazard kinds whose intro card hazard onboarding must not show (R5): the live registry cards' kinds while
- * both the hazard layer and first-time cards are on, else none (so hazard onboarding behaves exactly as before).
- * The first-time flag is only read when the hazard layer is on.
+ * first-time cards are on, else none (so hazard onboarding behaves exactly as before).
  */
 export const resolveLegacyFirstTimeOwnedHazardKinds = (
-  hazardsOn: boolean,
   cardsOn: () => boolean = resolveFirstTimeCardsEnabled,
   liveCardIds: readonly FirstTimeCardId[] = LEGACY_FIRST_TIME_LIVE_CARD_IDS
 ): readonly HazardUnitKind[] => {
-  if (!hazardsOn || !cardsOn()) return [];
+  if (!cardsOn()) return [];
   return liveCardIds.flatMap((id) => {
     const kind = LEGACY_FIRST_TIME_HAZARD_KIND[id];
     return kind === undefined ? [] : [kind];
@@ -255,19 +252,10 @@ export interface LegacyFirstTimeShardView {
   holdNotices?(held: boolean): void;
 }
 
-/** The Pulse Gate facts the host reads (a structural slice of LegacyHazardGateController). */
-export interface LegacyFirstTimeGateView {
-  readonly gateCount: number;
-  readonly mode: string | null;
-  gateX(index: number): number;
-  gateY(index: number): number;
-}
-
-/** What else the board holds on this step (absent while the hazard layer is off). */
+/** What else the board holds on this step. */
 export interface LegacyFirstTimeStepContext {
   /** Read BEFORE the step's shard arrival is noted (MenuScene calls the hook first). */
   readonly shards?: LegacyFirstTimeShardView | null;
-  readonly gates?: LegacyFirstTimeGateView | null;
 }
 
 /**
@@ -295,27 +283,6 @@ export const resolveLegacyFirstTimeShardTouch = (
 export const resolveLegacyFirstTimeShardLevelStart = (shards: LegacyFirstTimeShardView | null | undefined): LegacyPoint | null => (
   shards?.goalLocked === true ? shards.untakenShardCell(0) : null
 );
-
-/**
- * Pure (slice 8): the Pulse Gate the player just moved next to (one cell away on a row or column, or onto it), the
- * nearest when there are several; null off play or when none is that close. A move next to a gate is the touch, so
- * the card fires before the gate can block the player.
- */
-export const resolveLegacyFirstTimeAdjacentGate = (gates: LegacyFirstTimeGateView, to: LegacyPoint): LegacyPoint | null => {
-  if (gates.mode !== 'play') return null;
-  let best: LegacyPoint | null = null;
-  let bestDistance = 2;
-  for (let index = 0; index < gates.gateCount; index += 1) {
-    const x = gates.gateX(index);
-    const y = gates.gateY(index);
-    const distance = Math.abs(x - to.x) + Math.abs(y - to.y);
-    if (distance < bestDistance) {
-      best = { x, y };
-      bestDistance = distance;
-    }
-  }
-  return best;
-};
 
 /* ------------------------------------------------------------------ */
 /* Controller: no Phaser, no DOM (the scene binding below feeds it)    */
@@ -371,7 +338,7 @@ export interface LegacyFirstTimeCardControllerDeps {
 }
 
 export interface LegacyFirstTimeCardController {
-  /** An accepted play step from `from` to `to` on `level` (the maze object); `context` = its shards and Pulse Gates. */
+  /** An accepted play step from `from` to `to` on `level` (the maze object); `context` = its shards. */
   step(
     from: LegacyPoint,
     to: LegacyPoint,
@@ -574,11 +541,6 @@ export const createLegacyFirstTimeCardController = (deps: LegacyFirstTimeCardCon
         touches.push(shard.touch);
         anchors.set('next-untaken-shard', shard.next);
       }
-      const gate = context?.gates ? resolveLegacyFirstTimeAdjacentGate(context.gates, to) : null;
-      if (gate !== null) {
-        touches.push('pulse-gate-adjacent');
-        anchors.set('touched-pulse-gate', gate);
-      }
       if (touches.length === 0) return;
       fire(s, touches, nowMs, (target) => anchors.get(target as FirstTimeCoachTarget) ?? null);
     },
@@ -651,7 +613,7 @@ export const createLegacyFirstTimeCardController = (deps: LegacyFirstTimeCardCon
 export const LEGACY_FIRST_TIME_SCENE_MEMBERS = Object.freeze([
   'maze', 'player', 'mode', 'overlay', 'menuDropdown', 'authSnapshot', 'layout', 'boardZoomContainer', 'boardTileLayer',
   'boardDynamicGraphics', 'resolveBrowserLocalStorage', 'prefersLegacyReducedMotion', 'applyLegacyUiTextCrispness',
-  'shards', 'hazardGates', 'hazardOnboarding'
+  'shards', 'hazardOnboarding'
 ] as const);
 
 interface FirstTimeSceneView {
@@ -677,9 +639,8 @@ interface FirstTimeSceneView {
     readonly snappedOrigin: { x: number; y: number } | null;
   } | null;
   readonly boardDynamicGraphics?: Phaser.GameObjects.GameObject | null;
-  /** Hazard layer only (null while it is off): the shard run, the Pulse Gates and the exposure record (R5). */
+  /** The Key (shard) run and the exposure record (R5). */
   readonly shards?: LegacyFirstTimeShardView | null;
-  readonly hazardGates?: LegacyFirstTimeGateView | null;
   readonly hazardOnboarding?: { record(): { readonly introsShown: readonly HazardUnitKind[] } } | null;
   /** Share result card: the every-10th-level chip waits while a first-time card (e.g. the L11 coin tip) is up. */
   readonly shareResult?: { holdChip?(held: boolean): void } | null;
@@ -688,7 +649,7 @@ interface FirstTimeSceneView {
   applyLegacyUiTextCrispness?(text: Phaser.GameObjects.Text): Phaser.GameObjects.Text;
 }
 
-/** Same depth as the shard coach pill (MenuScene LEGACY_HAZARD_MOMENT_DEPTH): over the board, under the overlays. */
+/** Same depth as the shard coach pill (MenuScene LEGACY_BOARD_OVERLAY_DEPTH): over the board, under the overlays. */
 const FIRST_TIME_COACH_DEPTH = 40;
 
 const COACH_ACCENT: Readonly<Partial<Record<FirstTimeCardId, number>>> = Object.freeze({
@@ -696,10 +657,9 @@ const COACH_ACCENT: Readonly<Partial<Record<FirstTimeCardId, number>>> = Object.
   'mechanic.switch': phaserMaterialAliases['semantic.info'],
   // The goal ring takes the end star's own colour (the goal icon's accent), so it reads as "these stars".
   'level-1.goal': MECHANIC_ICON_ACCENT.goal,
-  // The hazard cards ring in their icon's accent: the shard gold (the reduced-motion rest; with motion the Shard ring
-  // follows the live shard tone, see resolveLegacyFirstTimeCardShardTone), the Pulse Gate colour.
-  'mechanic.locked-gate': MECHANIC_ICON_ACCENT.shard,
-  'mechanic.pulse-gate': MECHANIC_ICON_ACCENT['pulse-gate']
+  // The Key card rings in its icon's accent: the shard gold (the reduced-motion rest; with motion the Shard ring
+  // follows the live shard tone, see resolveLegacyFirstTimeCardShardTone).
+  'mechanic.locked-gate': MECHANIC_ICON_ACCENT.shard
 });
 
 interface SceneHost {
@@ -839,7 +799,7 @@ const installSceneHost = (scene: Phaser.Scene): SceneHost | null => {
         devicePixelRatio: view.boardTileLayer?.currentBake?.scale ?? 1,
         ...(coachTone === null ? {} : { shardTone: coachTone })
       },
-      // The pill never sits on the player (a Pulse Gate ring is always one cell from them).
+      // The pill never sits on the player (a coach ring can be one cell from them).
       avoid: view.player ? cellRect(view.player, TEXT_CARD_MARKER_HALO_OF_TILE) : null
     });
   };
@@ -858,7 +818,7 @@ const installSceneHost = (scene: Phaser.Scene): SceneHost | null => {
     step: (from, to) => {
       const maze = view.maze;
       if (!maze || view.mode !== 'play') return;
-      controller.step(from, to, maze, scene.time.now, { shards: view.shards ?? null, gates: view.hazardGates ?? null });
+      controller.step(from, to, maze, scene.time.now, { shards: view.shards ?? null });
     },
     queueTouch: (kind) => controller.queueTouch(kind)
   };

@@ -191,8 +191,8 @@ export interface TextCardBoardScene {
   readonly mode?: string;
   readonly player?: LegacyPoint | null;
   readonly maze?: (Pick<LegacyMazeSnapshot, 'grid' | 'goal'> & Partial<Pick<LegacyMazeSnapshot, 'bleedGates'>>) | null;
-  /** Hazard lab only (`?lab=hazards`): a fallback for the tile size and origin, never required. */
-  readonly hazardGateLayout?: { readonly tileSize: number; readonly mazeLeft: number; readonly mazeTop: number } | null;
+  /** Overlay layout record: a fallback for the tile size and origin, never required. */
+  readonly boardOverlayLayout?: { readonly tileSize: number; readonly mazeLeft: number; readonly mazeTop: number } | null;
   /** The board tile layer: tile size + snapped origin of the board as drawn (exists in every play, flag on or off). */
   readonly boardTileLayer?: {
     readonly tileSize?: number | null;
@@ -231,8 +231,8 @@ export const resolveTextCardCellMapper = (
   const matrix = scene?.boardZoomContainer?.getWorldTransformMatrix?.();
   const viewWidth = scene?.layout?.width ?? 0;
   if (!scene || scene.mode !== 'play' || !scene.maze || !matrix || !(viewWidth > 0)) return null;
-  // The board as drawn (board tile layer) first: it exists in every play. The hazard lab layout is only a fallback.
-  const lab = scene.hazardGateLayout;
+  // The board as drawn (board tile layer) first: it exists in every play. The overlay layout record is only a fallback.
+  const lab = scene.boardOverlayLayout;
   const tileSize = scene.boardTileLayer?.tileSize ?? lab?.tileSize ?? 0;
   const origin = scene.boardTileLayer?.snappedOrigin ?? (lab ? { x: lab.mazeLeft, y: lab.mazeTop } : null);
   if (!(tileSize > 0) || origin === null) return null;

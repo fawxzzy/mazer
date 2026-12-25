@@ -23,7 +23,7 @@ for (const viewport of SHARD_SWEEP_VIEWPORTS) {
     const spacing: number[] = [];
     for (let k = 0; k < boards; k += 1) {
       const source = runLegacyMazeGenerationJob(createShippedPlayJobInput(level, viewport, shardSweepSeed(level, 0, k))) as LegacyMazeSnapshot;
-      const maze = applyLegacyGatedKeys(source, { mode: 'play', level, hazardLayerOn: true });
+      const maze = applyLegacyGatedKeys(source, { mode: 'play', level });
       const keys = installShardsLikePlay(maze, level).run.describe().cells;
       const plan = planLegacyCoins(maze, { level, avoid: keys });
       placed.push(plan.coins.length);

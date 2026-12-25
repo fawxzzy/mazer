@@ -3,7 +3,6 @@ import { join } from 'node:path';
 import { describe, expect, test } from 'vitest';
 import { createLegacyRuntimeMazeForMode } from '../../src/legacy-runtime/legacyGenerationLifecycle';
 import { GEOMETRY_BUDGET_SATURATION_LEVEL, resolveContinuousDifficulty } from '../../src/legacy-runtime/legacyGeometryBudget';
-import { HAZARD_LAYER_BUILD_DEFAULT, resolveHazardLayerEnabled } from '../../src/legacy-runtime/legacyHazardLayerFlag';
 import {
   createEmptyLegacyProgressionState,
   resolveLegacyMazeGenerationProfileForProgression
@@ -14,12 +13,7 @@ const listSource = (directory: string): string[] => readdirSync(directory).flatM
   return statSync(path).isDirectory() ? listSource(path) : (path.endsWith('.ts') ? [path] : []);
 });
 
-describe('Phase 2 hazard hand-off stays dormant', () => {
-  test('the build default is on (H9) but the bare call is false outside a browser', () => {
-    expect(HAZARD_LAYER_BUILD_DEFAULT).toBe(true);
-    expect(resolveHazardLayerEnabled()).toBe(false);
-  });
-
+describe('Phase 2 hazard hand-off stays dormant (hazard layer removed 2026-12-24)', () => {
   test('the owed hazard budget is level - saturation', () => {
     // The fringe (199 to the saturation level 288; the mastery tier that briefly extended it to 388 is gone) owes nothing to hazards either.
     for (const level of [1, 2, 50, 198, 283, 287, GEOMETRY_BUDGET_SATURATION_LEVEL - 1]) {
@@ -44,39 +38,24 @@ describe('Phase 2 hazard hand-off stays dormant', () => {
     }
   });
 
-  test('only the scene boot glue, the lab level route and the new H1 modules touch the flag; no geometry or generation module does', () => {
+  test('the hazard layer flag, lab boot and world clock are gone (removed 2026-12-24): nothing in src names them', () => {
     const root = join(__dirname, '..', '..', 'src');
-    const allowed = new Set([
-      'legacyHazardLayerFlag.ts',
-      'legacyHazardLabBoot.ts',
-      'legacyWorldClock.ts',
-      'legacyLevelPreview.ts',
-      'MenuScene.ts'
-    ]);
     const offenders: string[] = [];
     for (const file of listSource(root)) {
       const source = readFileSync(file, 'utf8');
-      if (/legacyHazardLayerFlag|legacyHazardLabBoot|legacyWorldClock|resolveHazardLayerEnabled|HAZARD_LAYER_BUILD_DEFAULT|hazardLab\b/.test(source)) {
-        if (!allowed.has(file.split(/[\\/]/).pop()!)) { offenders.push(file); }
+      if (/legacyHazardLayerFlag|legacyHazardLabBoot|legacyWorldClock|resolveHazardLayerEnabled|HAZARD_LAYER_BUILD_DEFAULT|hazardLab|lab=hazards/.test(source)) {
+        offenders.push(file);
       }
     }
     expect(offenders).toEqual([]);
   }, 60_000);
 
-  test('the draft hazard graph adapter is imported only by the H2 overlay and the H8 shard run; the overlay only by the worker job and the gate controller', () => {
+  test('the hazard graph adapter is imported only by the shard run and the gated-key run helpers', () => {
     const root = join(__dirname, '..', '..', 'src');
     const importers = listSource(root).filter((file) => (
       !file.endsWith('legacyHazardGraphAdapter.ts')
       && /legacyHazardGraphAdapter/.test(readFileSync(file, 'utf8'))
     )).map((file) => file.split(/[\\/]/).pop()).sort();
-    // H8 shards UI v1: the play-side shard run builds the same hazard graph to place the shards.
-    expect(importers).toEqual(['legacyHazardOverlay.ts', 'legacyShardRun.ts']);
-    // Slice H3: the maze worker job runs the overlay off the main thread and the Pulse Gate controller
-    // is the main-thread fallback. No scene imports it directly (the scene only sees the controller).
-    const overlayImporters = listSource(root).filter((file) => (
-      !file.endsWith('legacyHazardOverlay.ts')
-      && /legacyHazardOverlay/.test(readFileSync(file, 'utf8'))
-    )).map((file) => file.split(/[\\/]/).pop()).sort();
-    expect(overlayImporters).toEqual(['legacyHazardGateController.ts', 'legacyMazeGenerationJob.ts']);
+    expect(importers).toEqual(['legacyShardRun.ts']);
   }, 60_000);
 });

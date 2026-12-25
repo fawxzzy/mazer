@@ -43,7 +43,7 @@ for (let level = from; level <= to; level += 1) {
       const startedAt = performance.now();
       const source = runLegacyMazeGenerationJob(createShippedPlayJobInput(level, vp, seed)) as LegacyMazeSnapshot;
       const ms = Math.round(performance.now() - startedAt);
-      const cut = applyLegacyGatedKeys(source, { mode: 'play', level, hazardLayerOn: true });
+      const cut = applyLegacyGatedKeys(source, { mode: 'play', level });
       const cells = source.grid.map((row) => row.map((open) => (open ? '1' : '0')).join('')).join('/');
       const grid = createHash('sha1').update(`${source.width}x${source.height}:${source.start.x},${source.start.y}>${source.goal.x},${source.goal.y}:${cells}`).digest('hex').slice(0, 16);
       const distance = source.generation?.selection?.selectedDistance ?? 0; // > 0: a Switch fallback off its felt window

@@ -12,7 +12,7 @@ import { resolveShardFirstLevel } from '../../src/legacy-runtime/legacyShardHint
 import { createLegacyShardUnlockNoticeStore } from '../../src/legacy-runtime/legacyShardNoticeStore';
 import { createLegacyShardRun, type LegacyShardInstallOptions } from '../../src/legacy-runtime/legacyShardRun';
 import { ShardPlayPresenter, type ShardFrameInput } from '../../src/render/shardPlayPresenter';
-import { createLadderJobInput, PHONE_ASPECT } from './legacy-hazard-gate-fixture';
+import { createLadderJobInput, PHONE_ASPECT } from './legacy-ladder-fixture';
 
 vi.mock('phaser', () => ({
   default: {
@@ -66,7 +66,7 @@ interface Fixture { maze: LegacyMazeSnapshot; options: LegacyShardInstallOptions
 const fixtures: Fixture[] = [];
 const placedMenuMazes = (wanted: number): Fixture[] => {
   for (let seed = 1; fixtures.length < wanted && seed < 80; seed += 1) {
-    const maze = runLegacyMazeGenerationJob(createLadderJobInput(LEVEL, PHONE_ASPECT, seed, undefined, 'menu'));
+    const maze = runLegacyMazeGenerationJob(createLadderJobInput(LEVEL, PHONE_ASPECT, seed, 'menu'));
     const options: LegacyShardInstallOptions = { mode: 'menu', level: LEVEL, saturationLevel: GEOMETRY_BUDGET_SATURATION_LEVEL, specs: [] };
     const run = createLegacyShardRun();
     if (run.install(maze, options).status === 'placed' && run.count > 0) {
@@ -253,14 +253,14 @@ describe('MenuScene menu shard wiring', () => {
 
   test('the menu installs its shards before the demo walker is built, and fails open when no legs exist', () => {
     const apply = body('private applyGenerationRequest(');
-    const install = apply.indexOf('this.installLegacyHazardGateLayer();');
+    const install = apply.indexOf('this.installLegacyShardLayer();');
     const bootstrap = apply.indexOf('createLegacyMenuDemoBootstrap(');
     expect(install).toBeGreaterThan(0);
     expect(install).toBeLessThan(bootstrap);
     expect(apply).toContain('shardCells\n      );');
     expect(apply).toContain('if (shardCells.length > 0 && bootstrap.shardLegs === 0) {');
     // Play keeps its single install after the walker branch.
-    expect(apply).toContain("if (this.mode !== 'menu') {\n      // The menu installed its layer above, before the demo walker.\n      this.installLegacyHazardGateLayer();");
+    expect(apply).toContain("if (this.mode !== 'menu') {\n      // The menu installed its layer above, before the demo walker.\n      this.installLegacyShardLayer();");
   });
 
   test('the demo counts an arrival on every step and draws the shards on the menu surface', () => {
@@ -271,11 +271,5 @@ describe('MenuScene menu shard wiring', () => {
     expect(draw).toContain('alpha: layout.alpha');
     // The DOM notice and the HUD chip stay play-only.
     expect(draw).toContain("hudVisible: this.mode === 'play' && this.overlay === 'none'");
-  });
-
-  test('a Pulse Gate witness replay in the menu carries no shards', () => {
-    const install = body('private installLegacyHazardGateLayer(): void {', 2500);
-    expect(install).toContain("if (this.mode !== 'play' && gates.demoReplayActive) {");
-    expect(install).toContain('this.shards?.clearRun();');
   });
 });

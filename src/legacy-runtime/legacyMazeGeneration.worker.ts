@@ -1,7 +1,5 @@
 // MAZER-PERF-008 worker entry: runs the production maze generation and posts the snapshot back.
 // Imports only the pure job module, so no Phaser, DOM or storage code loads in the worker.
-// Slice H3: a job that carries `hazard` (resolved on the main thread; a worker cannot read the
-// query string or localStorage) also gets its hazard overlay computed here, off the main thread.
 import {
   runLegacyMazeGenerationJobResponse,
   type LegacyMazeGenerationJobRequest,

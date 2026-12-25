@@ -11,7 +11,6 @@ import {
   triggerLegacyBleedGate
 } from '../../src/legacy-runtime/legacyBleedGateState';
 import { GEOMETRY_BUDGET_SATURATION_LEVEL } from '../../src/legacy-runtime/legacyGeometryBudget';
-import { resolveLegacyHazardOverlay } from '../../src/legacy-runtime/legacyHazardOverlay';
 import type { LegacyMazeSnapshot } from '../../src/legacy-runtime/legacyMaze';
 import { runLegacyMazeGenerationJob } from '../../src/legacy-runtime/legacyMazeGenerationJob';
 import { measureShardQuality } from '../../scripts/analysis/lib/shardPlacementQuality';
@@ -30,7 +29,7 @@ import {
   shardFloorDistances,
   validateShardRoute
 } from '../../src/mazer-core/hazards';
-import { createLadderJobInput, PHONE_ASPECT } from './legacy-hazard-gate-fixture';
+import { createLadderJobInput, PHONE_ASPECT } from './legacy-ladder-fixture';
 
 /*
  * H8 shards UI v1: the play-side run state. Real ladder mazes at the shard's first scheduled level, so the
@@ -40,12 +39,11 @@ import { createLadderJobInput, PHONE_ASPECT } from './legacy-hazard-gate-fixture
 const SHARD_LEVEL = resolveShardFirstLevel() ?? 60;
 
 const optionsFor = (maze: LegacyMazeSnapshot, level: number, mode: 'play' | 'menu' = 'play'): LegacyShardInstallOptions => {
-  const overlay = resolveLegacyHazardOverlay(maze, { enabled: true, level });
   return {
     mode,
     level,
     saturationLevel: GEOMETRY_BUDGET_SATURATION_LEVEL,
-    specs: overlay?.specs.filter((spec) => spec.kind === 'timedGate') ?? []
+    specs: []
   };
 };
 
@@ -217,7 +215,7 @@ describe('legacy shard run on the shipped play board', () => {
       // `bleedGates: []` reads `grid` as given (the adapter would wall the wrap again otherwise).
       const read = createLegacyMazeHazardGraph({ ...maze, grid, bleedGates: [] });
       const shards = unlit.cells.map((cell) => read.graph.cellId(cell.x, cell.y));
-      const verdict = validateShardRoute(read.graph, installed.gates.liveGateSpecs(), { start: read.start, goal: read.goal, shards });
+      const verdict = validateShardRoute(read.graph, [], { start: read.start, goal: read.goal, shards });
       return verdict.witness?.ticks ?? null;
     };
     expect(witnessTicks(placementGrid)).toBe(unlit.routeTicks);

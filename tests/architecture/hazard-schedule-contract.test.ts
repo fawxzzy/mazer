@@ -1,7 +1,8 @@
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { describe, expect, test } from 'vitest';
-import { HAZARD_LAYER_BUILD_DEFAULT, resolveHazardLayerEnabled } from '../../src/legacy-runtime/legacyHazardLayerFlag';
+// The runtime flag module (legacyHazardLayerFlag) was removed 2026-12-24 with the hazard layer; the signed manifests keep their recorded flag block as history.
+const HAZARD_LAYER_BUILD_DEFAULT = true;
 
 const read = (path: string): string => readFileSync(join(process.cwd(), path), 'utf8').replace(/\r\n/g, '\n');
 const readJson = (path: string): any => JSON.parse(read(path));
@@ -126,9 +127,8 @@ describe('MAZER-HAZ-002 hazard schedule manifest v1 (slice H0)', () => {
     expect(doc).toContain('docs/contracts/mazer-hazard-schedule.v1.json');
   });
 
-  test('the build default is on (slice H9, 2026-11-28); no window (node) still resolves off', () => {
+  test('the signed manifest records the build default of the removed flag (history); the flag module is gone (2026-12-24)', () => {
     expect(HAZARD_LAYER_BUILD_DEFAULT).toBe(true);
-    expect(resolveHazardLayerEnabled()).toBe(false);
     expect(manifest.flag.buildDefaultEnabled).toBe(HAZARD_LAYER_BUILD_DEFAULT);
     expect(manifest.status).toBe('signed-not-wired');
   });

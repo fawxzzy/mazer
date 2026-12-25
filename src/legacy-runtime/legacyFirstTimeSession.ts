@@ -40,7 +40,7 @@ export interface LegacyFirstTimeSessionOptions {
   readonly liveCardIds?: readonly FirstTimeCardId[];
   /**
    * Another record that also counts a card as seen (R5): the host passes the hazard exposure record's `introsShown`, so
-   * a player who already had the old shard hint or Pulse Gate intro card never sees that mechanic's card again.
+   * a player who already had the old shard hint or an earlier intro card never sees that mechanic's card again.
    */
   readonly isSeenElsewhere?: (card: FirstTimeCard) => boolean;
   readonly buildDefault?: boolean;

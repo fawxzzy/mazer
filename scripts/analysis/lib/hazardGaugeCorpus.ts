@@ -1,11 +1,10 @@
 // Slice H7: hazard gauge corpus over the shipped ladder, the band assertions of product contract 2.5,
 // and the hazard-menu runway.
 //
-// The corpus generates each shipped maze, runs the REAL H2 overlay on it (resolveLegacyHazardOverlay for
+// The corpus generates each shipped maze, runs the REAL H2 overlay on it (computeHazardOverlay at the shipped saturation for
 // the shipped ladder; computeHazardOverlay with a raised saturation level only for the runway probe),
 // converts what the overlay shipped into plain coordinates, and re-measures everything with
 // lib/hazardGauges.ts, which shares no code with the allocator, the placement or the H2 verdict.
-import { resolveLegacyHazardOverlay } from '../../../src/legacy-runtime/legacyHazardOverlay';
 import { createLegacyMazeHazardGraph, maskLegacyBleedGatedCells } from '../../../src/legacy-runtime/legacyHazardGraphAdapter';
 import { GEOMETRY_BUDGET_SATURATION_LEVEL } from '../../../src/legacy-runtime/legacyGeometryBudget';
 import type { LegacyMazeSnapshot } from '../../../src/legacy-runtime/legacyMaze';
@@ -77,7 +76,8 @@ export const measureHazardLevel = (level: number, board: LadderBoard, seedIndex:
   const feltBefore = options.felt ? JSON.stringify(measureFelt(maze)) : '';
   let overlay: HazardOverlayResult | null;
   if (options.saturationLevel === undefined) {
-    overlay = resolveLegacyHazardOverlay(maze, { enabled: true, level });
+    const { graph, start, goal } = createLegacyMazeHazardGraph(maze);
+    overlay = computeHazardOverlay(graph, { start, goal, mazeSeed: maze.seed, level, saturationLevel: GEOMETRY_BUDGET_SATURATION_LEVEL });
   } else {
     const { graph, start, goal } = createLegacyMazeHazardGraph(maze);
     overlay = computeHazardOverlay(graph, { start, goal, mazeSeed: maze.seed, level, saturationLevel: options.saturationLevel });

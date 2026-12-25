@@ -43,7 +43,7 @@ const BOARD_SCALE_SETTING = 50;
 /** One board exactly as play builds it, then the slot over it. Null when the level carries no key (no lock, no slot). */
 export const runKeySlotCensusBoard = (level: number, viewport: ShardSweepViewport, seed: number): KeySlotCensusRow | null => {
   const source = runLegacyMazeGenerationJob(createShippedPlayJobInput(level, viewport, seed)) as LegacyMazeSnapshot;
-  const maze = applyLegacyGatedKeys(source, { mode: 'play', level, hazardLayerOn: true });
+  const maze = applyLegacyGatedKeys(source, { mode: 'play', level });
   const { run } = installShardsLikePlay(maze, level);
   const keys = run.describe().cells;
   if (keys.length === 0) return null;

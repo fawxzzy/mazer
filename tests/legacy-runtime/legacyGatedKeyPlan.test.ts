@@ -30,11 +30,7 @@ import {
 } from '../../src/legacy-runtime/legacyGatedKeyRun';
 import { solveLitState } from '../../src/legacy-runtime/legacyLitStateSolver';
 import type { LegacyMazeSnapshot } from '../../src/legacy-runtime/legacyMaze';
-import {
-  parkLegacyMazeHazardOverlay,
-  runLegacyMazeGenerationJob,
-  takeLegacyMazeHazardOverlay
-} from '../../src/legacy-runtime/legacyMazeGenerationJob';
+import { runLegacyMazeGenerationJob } from '../../src/legacy-runtime/legacyMazeGenerationJob';
 import { createLegacyShardRun } from '../../src/legacy-runtime/legacyShardRun';
 
 const board = (rows: string[]): boolean[][] => rows.map((row) => [...row].map((c) => c !== '#'));
@@ -292,7 +288,7 @@ describe('gated-key plan on shipped Switch boards', () => {
     let withSwitch = 0;
     for (const { level, maze } of boards) {
       if ((maze.bleedGates?.length ?? 0) > 0) withSwitch += 1;
-      const cut = applyLegacyGatedKeys(maze, { mode: 'play', hazardLayerOn: true, level });
+      const cut = applyLegacyGatedKeys(maze, { mode: 'play', level });
       const run = createLegacyShardRun();
       run.install(cut, { mode: 'play', level, saturationLevel: 288, specs: [] });
       const cells = run.describe().cells.map((cell) => (cell.y * cut.width) + cell.x);
@@ -480,31 +476,28 @@ describe('gated-key plan on real multi-Switch boards (wrap ladder)', () => {
 describe('applyLegacyGatedKeys and the shard run', () => {
   const sample = switchBoards.find(({ level, maze }) => resolveLegacyGatedKeyPlan(maze, resolveLegacyGatedKeyCount(level)) !== null)!;
 
-  test('menu, hazard layer off, no Switch or no keys: the maze itself, untouched', () => {
+  test('menu, no Switch or no keys: the maze itself, untouched', () => {
     const { level, maze } = sample;
-    expect(applyLegacyGatedKeys(maze, { mode: 'menu', hazardLayerOn: true, level })).toBe(maze);
-    expect(applyLegacyGatedKeys(maze, { mode: 'play', hazardLayerOn: false, level })).toBe(maze);
+    expect(applyLegacyGatedKeys(maze, { mode: 'menu', level })).toBe(maze);
     const plain = { ...maze, bleedGates: undefined };
-    expect(applyLegacyGatedKeys(plain, { mode: 'play', hazardLayerOn: true, level })).toBe(plain);
+    expect(applyLegacyGatedKeys(plain, { mode: 'play', level })).toBe(plain);
     const fresh = { ...maze };
-    expect(applyLegacyGatedKeys(fresh, { mode: 'play', hazardLayerOn: true, level: 5 })).toBe(fresh);
+    expect(applyLegacyGatedKeys(fresh, { mode: 'play', level: 5 })).toBe(fresh);
     expect(readLegacyGatedKeyPlan(maze)).toBeNull();
   });
 
-  test('play: the cut maze, memoised per source, the overlay carried over, and the shard run ships the planned keys', () => {
+  test('play: the cut maze, memoised per source, and the shard run ships the planned keys', () => {
     const { level } = sample;
     const source = { ...sample.maze };
-    parkLegacyMazeHazardOverlay(source, { enabled: true, level }, null);
-    const cut = applyLegacyGatedKeys(source, { mode: 'play', hazardLayerOn: true, level });
+    const cut = applyLegacyGatedKeys(source, { mode: 'play', level });
     expect(cut).not.toBe(source);
-    expect(applyLegacyGatedKeys(source, { mode: 'play', hazardLayerOn: true, level })).toBe(cut);
+    expect(applyLegacyGatedKeys(source, { mode: 'play', level })).toBe(cut);
     // The memo is per level and stage too (review of #813): the same source asked for a keyless level is not cut.
-    expect(applyLegacyGatedKeys(source, { mode: 'play', hazardLayerOn: true, level: 5 })).toBe(source);
-    expect(applyLegacyGatedKeys(source, { mode: 'play', hazardLayerOn: true, level })).toBe(cut);
+    expect(applyLegacyGatedKeys(source, { mode: 'play', level: 5 })).toBe(source);
+    expect(applyLegacyGatedKeys(source, { mode: 'play', level })).toBe(cut);
     const plan = readLegacyGatedKeyPlan(cut)!;
     expect(cut.grid).toBe(plan.grid);
     expect(cut.bleedGates).toBe(plan.gates);
-    expect(takeLegacyMazeHazardOverlay(cut, level)).toBeNull();
     expect(resolveLegacyGatedKeyPinnedCells(cut)).toEqual(plan.keys.map((key) => (key.y * cut.width) + key.x));
     expect(resolveLegacyGatedKeyDigest(cut)).toMatch(/^gated:g1\/w1\/k\d$/);
     // The solution path never crosses an added wall.

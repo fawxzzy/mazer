@@ -86,7 +86,7 @@ export interface CoinPlanMaze {
 
 export interface CoinPlanOptions {
   readonly level: number;
-  /** Cells that already hold something (the keys' cells, Pulse Gates): coins keep off them. */
+  /** Cells that already hold something (the keys' cells): coins keep off them. */
   readonly avoid?: readonly CoinPoint[];
 }
 

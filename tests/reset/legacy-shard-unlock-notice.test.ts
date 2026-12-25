@@ -3,7 +3,6 @@ import { FIRST_TIME_AUTO_DISMISS_MS } from '../../src/legacy-runtime/legacyFirst
 import type { LegacyInFlowNoticeHost } from '../../src/legacy-runtime/legacyInFlowNoticeHost';
 import type { LegacyMazeSnapshot } from '../../src/legacy-runtime/legacyMaze';
 import { GEOMETRY_BUDGET_SATURATION_LEVEL } from '../../src/legacy-runtime/legacyGeometryBudget';
-import { resolveLegacyHazardOverlay } from '../../src/legacy-runtime/legacyHazardOverlay';
 import { runLegacyMazeGenerationJob } from '../../src/legacy-runtime/legacyMazeGenerationJob';
 import { resolveShardFirstLevel, SHARD_HINT_KEYS, SHARD_UNLOCKED_NOTICE } from '../../src/legacy-runtime/legacyShardHint';
 import {
@@ -20,7 +19,7 @@ import {
   type ShardFrameInput
 } from '../../src/render/shardPlayPresenter';
 import type { InFlowNoticeDismissReason, InFlowNoticeProps } from '../../src/ui/notice/inFlowNotice';
-import { createLadderJobInput, PHONE_ASPECT } from './legacy-hazard-gate-fixture';
+import { createLadderJobInput, PHONE_ASPECT } from './legacy-ladder-fixture';
 
 vi.mock('phaser', () => ({
   default: {
@@ -134,12 +133,11 @@ describe('"Star unlocked" notice: once per device, counted on screen', () => {
     if (fixture !== null) return fixture;
     for (let seed = 1; seed < 60; seed += 1) {
       const maze = runLegacyMazeGenerationJob(createLadderJobInput(level, PHONE_ASPECT, seed));
-      const overlay = resolveLegacyHazardOverlay(maze, { enabled: true, level });
       const options: LegacyShardInstallOptions = {
         mode: 'play',
         level,
         saturationLevel: GEOMETRY_BUDGET_SATURATION_LEVEL,
-        specs: overlay?.specs.filter((spec) => spec.kind === 'timedGate') ?? []
+        specs: []
       };
       if (createLegacyShardRun().install(maze, options).status === 'placed') {
         fixture = { maze, options };
