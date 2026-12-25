@@ -4,21 +4,21 @@
   "boardId": "discordos:project-feedback:mazer",
   "owner": "mazer",
   "state": "active",
-  "updatedAt": "2026-12-24T22:21:37.000Z",
+  "updatedAt": "2026-12-25T03:37:40.000Z",
   "provenance": {
     "immutableParent": "182d86a062b74d720c521e7451153d6e51257b19",
     "immutableParentTree": "450915cc55f2949bbfe66bd9c53c0a63eff2783c",
-    "stableIdentityCount": 412,
+    "stableIdentityCount": 414,
     "researchCandidateImportCount": 0,
     "discordosRole": "provenance-and-board-identity-only",
     "openCardCount": 171,
-    "completedCardCount": 111,
+    "completedCardCount": 113,
     "deferredCardCount": 22,
     "harvest": "2026-11-10 owner-requested backfill: cards harvested from the owner tracker, final audit ledger, the previous board reconciliation, merged and open pull requests, chat closeouts and project notes; internal-only and unevidenced items were left out.",
     "boardSync": {
-      "at": "2026-12-24T22:21:37.000Z",
-      "appliedEventCount": 728,
-      "lastEventId": "3bfdb63723ca"
+      "at": "2026-12-25T03:37:40.000Z",
+      "appliedEventCount": 734,
+      "lastEventId": "a39e481266a1"
     },
     "archivedCardCount": 108
   },
@@ -2407,11 +2407,11 @@
     {
       "id": "MAZER-CHAL-001",
       "status": "review",
-      "updatedAt": "2026-12-24T22:21:37.000Z",
+      "updatedAt": "2026-12-25T03:37:40.000Z",
       "sourceId": "mazer-owner-work-registry",
       "sourceRef": "config/mazer-owner-work-registry.json#MAZER-CHAL-001",
       "title": "Add shared-seed daily and weekly challenges",
-      "description": "Daily and weekly challenges from a shared seed. Not started; server seed and leaderboard parts would be provider-gated, and the design needs an owner decision. Board update 2026-12-18: Daily maze core (PR 848), SQL proposal not applied (PR 849) and options page (PR 852) are merged and deployed in build dlc98lgrq, flag off, SQL unapplied. Headless only, not checked on a real phone. PR #848 merged (95ad0b3e), PR #849 merged (08408e7d), PR #852 merged (4370e98e). Deployed: production build dlc98lgrq. Checked only in headless Chromium, not on a real phone. Board update 2026-12-24: PR 916 merged, docs and tests only: daily go-live audit, flags kept off because no daily play scene exists; headless only, not device-checked PR #916 merged (8153a8c2). Checked only in headless Chromium, not on a real phone. Board update 2026-12-24: PRs 916, 917 and 918 deployed, release entries docs and tests only; daily flags stay off; headless only, not device-checked PR #916 merged (8153a8c2), PR #917 merged (fd96f29f), PR #918 merged (8fa449d7). Deployed: production build 8fa449d7. Checked only in headless Chromium, not on a real phone.",
+      "description": "Daily and weekly challenges from a shared seed. Not started; server seed and leaderboard parts would be provider-gated, and the design needs an owner decision. Board update 2026-12-24: PRs 916, 917 and 918 deployed, release entries docs and tests only; daily flags stay off; headless only, not device-checked PR #916 merged (8153a8c2), PR #917 merged (fd96f29f), PR #918 merged (8fa449d7). Deployed: production build 8fa449d7. Checked only in headless Chromium, not on a real phone. Board update 2026-12-25: Daily maze play scene is merged and in the live build, still behind both OFF switches: play board, input, results with the Place ring, share card and a not-open-yet screen. The top-100 board, coin rules and shared ties are the next PR; nothing is player-visible until the switches flip. PR #920 merged (922667bd). Deployed: production build 922667bd. Checked only in headless Chromium, not on a real phone. Board update 2026-12-25: Daily play scene (PR 920) and the top-100 board, shared ties, coin rules and hold line (PR 925) are merged and live in the 88d541cc build, still behind both OFF switches so nothing is player-visible. Remaining: owner go-live word, real-phone check, release message in the flip PR. Headless only, not device-checked. PR #920 merged (922667bd), PR #925 merged (09b9ebcb). Deployed: production build 88d541cc. Checked only in headless Chromium, not on a real phone.",
       "cardType": "feature",
       "priority": "low",
       "dependencies": [
@@ -7425,6 +7425,40 @@
         "Ghost finger hidden while any sheet is open",
         "Ghost finger returns when the sheets close",
         "Overlay gate test covers the rule"
+      ]
+    },
+    {
+      "id": "MAZER-HAZ-016",
+      "status": "completed",
+      "updatedAt": "2026-12-25T03:37:40.000Z",
+      "sourceId": "mazer-owner-work-registry",
+      "sourceRef": "config/mazer-owner-work-registry.json#MAZER-HAZ-016",
+      "title": "Remove Pulse Gate, Sentry and Hunter from Endless",
+      "description": "The owner rejected the hazard layer in Endless on 2026-12-24. Pulse Gate, Sentry and Hunter are removed from play, generation and the menu demo; Endless keeps keys and switch tiles. The signed manifest, exposure core and internal ids stay so stored state still reads; removing them needs a manifest bump as a separate lane. Board update 2026-12-25: Pulse Gate, Sentry and Hunter are removed from Endless on the owner call of 2026-12-24; Endless keeps only keys and switch tiles. Merged and live in the 88d541cc build (hazard release entry 2026-12-24-d also live); stored hazard state and ids kept on purpose so old saves still read. Headless only, not device-checked. PR #921 merged (4dd60103), PR #924 merged (4cdb7a65). Deployed: production build 88d541cc. Checked only in headless Chromium, not on a real phone.",
+      "cardType": "feature",
+      "priority": "high",
+      "dependencies": [],
+      "acceptanceCriteria": [
+        "No Pulse Gate, Sentry or Hunter appears on any Endless board or in the menu demo",
+        "Keys and switch tiles still generate, render and play from level 5 to level 250",
+        "Stored account and device state written before the change still loads"
+      ]
+    },
+    {
+      "id": "MAZER-UI-119",
+      "status": "completed",
+      "updatedAt": "2026-12-25T03:37:40.000Z",
+      "sourceId": "mazer-owner-work-registry",
+      "sourceRef": "config/mazer-owner-work-registry.json#MAZER-UI-119",
+      "title": "Options pages: phone-friendly tap targets and new pages",
+      "description": "Every options page opens on a phone with 44 px tap targets and collapsed bench bars, and two new dormant pages cover the endless shards and the Help tab. These are dev pages used to choose looks, not a player screen. Board update 2026-12-25: Options pages work on a phone: 44 px tap targets, collapsed bench bars, plus the endless shards and Help tab pages; the feedback-stars control is now 44 px too. Dev pages plus one popup control, merged and live in the 88d541cc build. Headless only, not device-checked. PR #728 merged (710afbf2), PR #922 merged (a64fb369), PR #923 merged (88d541cc). Deployed: production build 88d541cc. Checked only in headless Chromium, not on a real phone.",
+      "cardType": "feature",
+      "priority": "medium",
+      "dependencies": [],
+      "acceptanceCriteria": [
+        "Every control on an options page is at least 44 px tall and wide at 320 and 390 px",
+        "The bench bar collapses on phones and the picked option stays visible",
+        "A pin test fails when a control drops under 44 px"
       ]
     }
   ]
