@@ -29,7 +29,7 @@ export interface HelpPopupOptions {
   signedIn?: boolean;
   /** The receipt's Copy (navigator.clipboard in the game). */
   clipboard?: { writeText: (text: string) => Promise<void> } | null;
-  /** The shard answer shows only while shards can appear (the hazard layer). */
+  /** The key answer shows only once the player has met a Key. */
   includeShards?: boolean;
   /** The Streak and Coins answers show only while its own board exists (the capability probe answered; ids 'streak' / 'coins'). */
   boards?: readonly string[];

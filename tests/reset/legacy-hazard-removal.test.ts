@@ -7,6 +7,7 @@ import { join } from 'node:path';
 import { describe, expect, test } from 'vitest';
 import { LEGACY_FIRST_TIME_CARDS, LEGACY_FIRST_TIME_LIVE_CARD_IDS } from '../../src/legacy-runtime/legacyFirstTimeCards';
 import { LEGACY_GUIDE_HAZARD_ROWS, LEGACY_GUIDE_ROWS } from '../../src/legacy-runtime/legacyGuideContent';
+import { HELP_FAQ_ROWS } from '../../src/ui/help/helpState';
 import { HAZARD_AUDIO_EVENTS } from '../../src/legacy-runtime/legacyHazardAudioEvents';
 import { LEGACY_SOUND_EFFECT_TONES } from '../../src/legacy-runtime/legacySoundEffects';
 import { MECHANIC_ICON_IDS } from '../../src/render/mechanicIcons';
@@ -31,6 +32,17 @@ describe('Endless keeps only Keys and Switches', () => {
     expect(LEGACY_GUIDE_HAZARD_ROWS.map((row) => row.id)).toEqual(['hazard-shard']);
     const text = JSON.stringify([...LEGACY_GUIDE_ROWS, ...LEGACY_GUIDE_HAZARD_ROWS]).toLowerCase();
     expect(text).not.toMatch(/pulse gate|sentry|sentries|hunter/);
+  });
+
+  test('Help answers and the update entries name no removed kind, and the removal has its own player-facing entry', () => {
+    expect(JSON.stringify(HELP_FAQ_ROWS).toLowerCase()).not.toMatch(/pulse gate|sentry|sentries|hunter/);
+    const dir = join(ROOT, 'content/updates/entries');
+    const removal = readFileSync(join(dir, '2026-12-24-d.json'), 'utf8');
+    expect(removal).toMatch(/Pulse Gates, Sentries and Hunters are gone from Endless/);
+    // Entries written before the removal may name the kinds; none written after may describe them as present.
+    for (const name of readdirSync(dir).filter((file) => file > '2026-12-24-d.json')) {
+      expect(readFileSync(join(dir, name), 'utf8').toLowerCase(), name).not.toMatch(/pulse gate|sentry|sentries|hunter/);
+    }
   });
 
   test('first-time cards: no Pulse Gate card, no touch kind for it; Key and Switch cards stay live', () => {
