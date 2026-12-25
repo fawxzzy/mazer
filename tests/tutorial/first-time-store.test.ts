@@ -18,7 +18,6 @@ import {
   resolveFirstTimeSeenStorageKey
 } from '../../src/legacy-runtime/legacyFirstTimeStore';
 import { applyLegacyProgressionResetLocalEffects } from '../../src/legacy-runtime/legacyProgressionResetFlow';
-import { HAZARD_LAB_STORAGE_KEY, resolveHazardLayerState } from '../../src/legacy-runtime/legacyHazardLayerFlag';
 import type { TutorialStorage } from '../../src/tutorial/index.ts';
 
 /** A spy Storage: records every call so a test can prove what was (not) read or written. */
@@ -38,7 +37,7 @@ class ThrowingStorage implements TutorialStorage {
 }
 
 const NOW = () => '2026-11-27T00:00:00.000Z';
-const ALL_TOUCH_CARDS: FirstTimeCardId[] = ['mechanic.locked-gate', 'mechanic.pulse-gate', 'mechanic.switch', 'mechanic.wrap', 'tip.trail', 'level-1.goal'];
+const ALL_TOUCH_CARDS: FirstTimeCardId[] = ['mechanic.locked-gate', 'mechanic.switch', 'mechanic.wrap', 'tip.trail', 'level-1.goal'];
 const wrap = resolveFirstTimeCard('mechanic.wrap');
 const sw = resolveFirstTimeCard('mechanic.switch');
 
@@ -61,15 +60,6 @@ describe('?lab=firsttime flag', () => {
     expect(resolveFirstTimeCardsEnabled({ search: '?lab=off', storage })).toBe(false);
     expect(storage.data.has(FIRST_TIME_LAB_STORAGE_KEY)).toBe(false);
     expect(resolveFirstTimeCardsEnabled({ search: '', storage })).toBe(false);
-  });
-
-  it('combines with the hazard lab in one URL (?lab=hazards&lab=firsttime)', () => {
-    const storage = new SpyStorage();
-    const search = '?lab=hazards&lab=firsttime';
-    expect(resolveFirstTimeCardsEnabled({ search, storage })).toBe(true);
-    expect(resolveHazardLayerState({ search, storage }).enabled).toBe(true);
-    expect(storage.data.get(FIRST_TIME_LAB_STORAGE_KEY)).toBe('1');
-    expect(storage.data.has(HAZARD_LAB_STORAGE_KEY)).toBe(true);
   });
 
   it('never writes its key on a Level Preview route, but still honours the query for that load', () => {
@@ -326,10 +316,10 @@ describe('Guide met set', () => {
   it('puts a New pill on a met mechanic row until the Guide has shown it', () => {
     const store = freshStore();
     expect([...resolveLegacyFirstTimeGuideView({ store })!.newRowIds]).toEqual([]);
-    store.markMet('mechanic.pulse-gate');
+    store.markMet('mechanic.wrap');
     store.markMet('mechanic.switch');
-    expect([...resolveLegacyFirstTimeGuideView({ store })!.newRowIds].sort()).toEqual(['bleed-gate', 'hazard-gate']);
-    store.markGuideRowsViewed(['bleed-gate', 'hazard-gate']);
+    expect([...resolveLegacyFirstTimeGuideView({ store })!.newRowIds].sort()).toEqual(['bleed-gate', 'wrap']);
+    store.markGuideRowsViewed(['bleed-gate', 'wrap']);
     expect([...resolveLegacyFirstTimeGuideView({ store })!.newRowIds]).toEqual([]);
   });
 
