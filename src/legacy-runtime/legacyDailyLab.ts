@@ -42,7 +42,7 @@ export const DAILY_LAB_LEGACY_STORED_ON: readonly string[] = ['grid', 'route', '
 /** The done-image round's `?lab=daily-done-N` links: still turn the lab on (the look part is ignored). */
 export const DAILY_LAB_LEGACY_QUERY_ON: readonly string[] = ['daily-done-0', 'daily-done-1', 'daily-done-2', 'daily-done-3'];
 
-/** Sample result states the lab can show (no server yet: the SQL is not applied): 7th of the top 100, 412th outside it. */
+/** Sample result states the lab can show (lab tester only; the live Daily reads the server): 7th of the top 100, 412th outside it. */
 export type DailyLabView = 'top' | 'out';
 export const DAILY_LAB_VIEWS: readonly DailyLabView[] = ['top', 'out'];
 /** `dailyOpen=start` was the middle start screen (removed, D3-A): it now opens the first results state. */

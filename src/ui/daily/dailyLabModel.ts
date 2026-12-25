@@ -4,8 +4,8 @@ import type { DailyScreenModel } from './dailyScreen';
 import { dailyShareGrid, dailyShareText } from './dailyShare';
 
 /**
- * Sample data for the daily maze LAB (MAZER-CHAL-001 PR 3). The server is not live (the SQL proposal is not applied),
- * so the place and coins are fixed samples (the Top 100 now lives on the leaderboard sheet's Daily tab); the maze is today's real maze (unsalted) and each sample run is a real
+ * Sample data for the daily maze LAB (MAZER-CHAL-001 PR 3). The live Daily reads the server; these fixed samples show only
+ * for a lab tester (`allowSample`), so the place and coins are fixed samples (the Top 100 now lives on the leaderboard sheet's Daily tab); the maze is today's real maze (unsalted) and each sample run is a real
  * route on it (7th: the par route through the Switch wraps; 412th: the par route with side trips), so the share text
  * describes a run that really replays. Pure: the clock comes in.
  */

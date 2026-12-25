@@ -10,7 +10,9 @@
  *    re-sends the same id and the server answers `replayed` instead of charging again.
  *  - The clock is the server's: `startedAt` / `deadline` / `serverNow` of the try. The time left is the deadline minus the
  *    server's now, estimated from the offset between `serverNow` and the local clock when the answer came.
- *  - A missing function (SQL not applied), no client or a guest fall back to `local`: the lab screen as it is today.
+ *  - A missing function (SQL rolled back), no client or a guest fall back to `local` (`localReason` says which); the mount shows
+ *    the screen for that reason (sign in, offline, not open yet), sample data only for a lab tester.
+ *  - A finish that paid coins calls `onEarned` (and a paid retry `onSpent`) so the device pulls the account coin balance.
  *  - Never throws, never rejects. Listeners are called after every change.
  */
 import { buildDailyMaze, dailyMazeFingerprint } from './dailyMazeCore';
@@ -82,6 +84,8 @@ export interface DailyTrySessionOptions {
   readonly now?: () => number;
   /** A paid retry went through: pull the account coin balance (the coin sync), never a local deduction. */
   readonly onSpent?: (userId: string) => void;
+  /** A finish paid coins (finish and streak coins, once a day): pull the account coin balance, never a local credit. */
+  readonly onEarned?: (userId: string) => void;
 }
 
 export interface DailyTrySession {
@@ -338,6 +342,13 @@ export const createDailyTrySession = (options: DailyTrySessionOptions): DailyTry
       // The coins a finish pays (and the tries left) are the server's: read them back, then the board.
       await readState();
       await readBoard();
+      if (userId !== null && o.coinsFinish + o.coinsStreak > 0) {
+        try {
+          options.onEarned?.(userId);
+        } catch {
+          // The coin pull is best effort; the earned line already shows the server's numbers.
+        }
+      }
     }),
     subscribe: (listener) => {
       listeners.add(listener);

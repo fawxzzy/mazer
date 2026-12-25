@@ -57,7 +57,7 @@ describe('daily lab mount: results, share through the shared sheet', () => {
       }
     }));
     const onClose = vi.fn();
-    const handle = mountDailyLab({ doc, loadShareSheet, now: () => NOW, onClose, readStreak: () => streak, view: 'top' });
+    const handle = mountDailyLab({ allowSample: true, doc, loadShareSheet, now: () => NOW, onClose, readStreak: () => streak, view: 'top' });
     const all = (): FakeNode[] => walk(handle.layer as unknown as FakeNode);
     const action = (name: string): FakeNode => all().find((n) => n.dataset.dailyAction === name)!;
     return { action, all, handle, loadShareSheet, mounted, onClose };
@@ -115,7 +115,7 @@ describe('daily lab mount: results, share through the shared sheet', () => {
   it('a share-sheet chunk that fails to load leaves the results screen alone', async () => {
     const onClose = vi.fn();
     const handle = mountDailyLab({
-      doc, loadShareSheet: async () => { throw new Error('offline'); }, now: () => NOW, onClose, readStreak: () => 2, view: 'top'
+      allowSample: true, doc, loadShareSheet: async () => { throw new Error('offline'); }, now: () => NOW, onClose, readStreak: () => 2, view: 'top'
     });
     const share = walk(handle.layer as unknown as FakeNode).find((n) => n.dataset.dailyAction === 'share')!;
     click(share);
@@ -154,7 +154,7 @@ describe('daily lab mount: server mode (flag dailyServer)', () => {
     return { create, created };
   };
 
-  const mount = async (stubOptions: Parameters<typeof createDailyStubServer>[0], stub = true, extra: { allowSample?: boolean } = {}) => {
+  const mount = async (stubOptions: Parameters<typeof createDailyStubServer>[0], stub = true, extra: { allowSample?: boolean; signIn?: () => Promise<string | null> } = {}) => {
     let clock = NOW;
     const play = stubPlay();
     const session = createDailyTrySession({ now: () => clock, transport: createDailyStubServer({ now: () => clock, ...stubOptions }) });
@@ -162,7 +162,7 @@ describe('daily lab mount: server mode (flag dailyServer)', () => {
     const ticks: Array<() => void> = [];
     const cleared: unknown[] = [];
     const handle = mountDailyLab({
-      ...extra, createPlayView: play.create, doc, now: () => clock, onClose: vi.fn(), readStreak: () => 2, view: 'top',
+      allowSample: true, ...extra, createPlayView: play.create, doc, now: () => clock, onClose: vi.fn(), readStreak: () => 2, view: 'top',
       server: { clearInterval: (id) => { cleared.push(id); }, dev: true, session, setInterval: (run) => { ticks.push(run); return 7; }, stub }
     });
     const all = (): FakeNode[] => walk(handle.layer as unknown as FakeNode);
@@ -265,11 +265,129 @@ describe('daily lab mount: server mode (flag dailyServer)', () => {
   });
 
   it('a session that fell back (functions absent) shows the sample screen exactly as before', async () => {
-    const m = await mount({ absent: true });
+    const m = await mount({ absent: true }, true, { allowSample: true });
     expect(m.session.snapshot().mode).toBe('local');
     expect(m.tag()).toBe(DAILY_LAB_SAMPLE_TAG);
     expect(m.all().some((n) => n.attrs['aria-label'] === 'State')).toBe(true);
     expect(m.action('share')).toBeDefined();
     expect(m.action('enter')).toBeUndefined();
+  });
+
+  // Review 2026-12-25 (P1, P2): the live Daily, with the lab tools off, for a guest and for the flag-off case.
+  describe('allowSample off (the daily is live)', () => {
+    const notSample = (m: { all: () => FakeNode[] }): void => {
+      expect(m.all().some((n) => n.dataset.dailyAction === 'share')).toBe(false);
+      expect(m.all().some((n) => n.className === 'mazer-daily-lab__tag')).toBe(false);
+      expect(m.all().some((n) => n.attrs['aria-label'] === 'State')).toBe(false);
+      expect(m.all().some((n) => n.dataset.dailyLab === 'off')).toBe(false);
+      expect(m.all().map((n) => n.textContent).join(' ')).not.toMatch(/412th|7th|Lab preview/);
+    };
+    const words = (m: { all: () => FakeNode[] }): string => m.all().map((n) => n.textContent).join(' | ');
+    const view = (m: { all: () => FakeNode[] }): FakeNode => m.all().find((n) => n.dataset.dailyView)!;
+
+    it('a guest is asked to sign in, never told the Daily is "not open yet", and sees no sample data', async () => {
+      const signIn = vi.fn(async () => null);
+      const m = await mount({ guest: true }, true, { allowSample: false, signIn });
+      expect(m.session.snapshot()).toMatchObject({ localReason: 'guest', mode: 'local' });
+      expect(view(m).dataset.dailyView).toBe('unavailable');
+      expect(view(m).dataset.dailyReason).toBe('sign-in');
+      expect(words(m)).toContain('Sign in to play the Daily');
+      expect(words(m)).not.toMatch(/not open yet|Come back soon/);
+      expect(m.action('sign-in')).toBeDefined();
+      expect(m.action('done')).toBeDefined();
+      notSample(m);
+      click(m.action('sign-in')!);
+      expect(signIn).toHaveBeenCalledTimes(1);
+    });
+
+    it('the Sign in button waits while the hand-off starts, and a failure is one calm info line (never red), then it can be tried again', async () => {
+      let finish: (notice: string | null) => void = () => undefined;
+      const signIn = vi.fn(() => new Promise<string | null>((resolve) => { finish = resolve; }));
+      const m = await mount({ guest: true }, true, { allowSample: false, signIn });
+      click(m.action('sign-in')!);
+      click(m.action('sign-in')!);
+      expect(signIn).toHaveBeenCalledTimes(1);
+      expect(m.action('sign-in')!.disabled).toBe(true);
+      expect(words(m)).toContain('Opening sign-in');
+      finish('Sign-in is unavailable right now. Try again in a minute.');
+      await flush();
+      expect(m.action('sign-in')!.disabled).toBe(false);
+      const note = m.all().find((n) => n.dataset.dailyNote === 'sign-in-failed')!;
+      expect(words(m)).toContain('Sign-in is unavailable right now');
+      expect(note.dataset.tone).toBe('info');
+      expect(m.all().some((n) => n.dataset.tone === 'error' || /error/.test(n.className))).toBe(false);
+      click(m.action('sign-in')!);
+      expect(signIn).toHaveBeenCalledTimes(2);
+    });
+
+    it('a sign-in call that throws still ends in a calm line and a usable button', async () => {
+      const m = await mount({ guest: true }, true, { allowSample: false, signIn: async () => { throw new Error('boom'); } });
+      click(m.action('sign-in')!);
+      await flush();
+      expect(m.action('sign-in')!.disabled).toBe(false);
+      expect(words(m)).toContain('Sign-in could not start');
+    });
+
+    it('a guest with no sign-in wired still gets Back, no dead Sign in button', async () => {
+      const m = await mount({ guest: true }, true, { allowSample: false });
+      expect(m.action('sign-in')).toBeUndefined();
+      expect(m.action('done')).toBeDefined();
+      expect(words(m)).toContain('Sign in to play the Daily');
+    });
+
+    it('Back leaves the guest screen', async () => {
+      const m = await mount({ guest: true }, true, { allowSample: false, signIn: async () => null });
+      click(m.action('done')!);
+      expect(m.handle.isClosed()).toBe(true);
+    });
+
+    it('?dailyServer=off (no server session at all) shows "not open yet", with no sign-in and no sample data', () => {
+      const handle = mountDailyLab({ allowSample: false, doc, now: () => NOW, onClose: vi.fn(), readStreak: () => 2, signIn: async () => null, view: 'top' });
+      const m = { all: (): FakeNode[] => walk(handle.layer as unknown as FakeNode) };
+      expect(view(m).dataset.dailyView).toBe('unavailable');
+      expect(view(m).dataset.dailyReason).toBe('closed');
+      expect(words(m)).toContain('The daily maze is not open yet');
+      expect(m.all().some((n) => n.dataset.dailyAction === 'sign-in')).toBe(false);
+      notSample(m);
+    });
+
+    it('the mount default is safe: with no allowSample option a fallen-back session never shows sample results', async () => {
+      const bare = mountDailyLab({ doc, now: () => NOW, onClose: vi.fn(), view: 'top' });
+      const m = { all: (): FakeNode[] => walk(bare.layer as unknown as FakeNode) };
+      expect(view(m).dataset.dailyView).toBe('unavailable');
+      notSample(m);
+      const stub = createDailyStubServer({ guest: true, now: () => NOW });
+      const session = createDailyTrySession({ now: () => NOW, transport: stub });
+      await session.load();
+      const guest = mountDailyLab({ doc, now: () => NOW, onClose: vi.fn(), server: { dev: false, session, stub: true }, view: 'top' });
+      const g = { all: (): FakeNode[] => walk(guest.layer as unknown as FakeNode) };
+      expect(view(g).dataset.dailyReason).toBe('sign-in');
+      notSample(g);
+    });
+
+    it('the sample screen appears only when a tester asks for it (allowSample true)', async () => {
+      const m = await mount({ guest: true }, true, { allowSample: true });
+      expect(m.tag()).toBe(DAILY_LAB_SAMPLE_TAG);
+      expect(view(m).dataset.dailyView).toBe('results');
+    });
+
+    it('every fallback reason has words that match the live state (spot | reason | screen)', async () => {
+      const stub = createDailyStubServer({ now: () => NOW, preset: 'fresh' });
+      stub.dropNext(3);
+      const session = createDailyTrySession({ now: () => NOW, transport: stub });
+      await session.load();
+      expect(session.snapshot().localReason).toBe('network');
+      const handle = mountDailyLab({ allowSample: false, doc, now: () => NOW, onClose: vi.fn(), server: { dev: false, session, stub: true }, signIn: async () => null, view: 'top' });
+      const offline = { all: (): FakeNode[] => walk(handle.layer as unknown as FakeNode) };
+      expect(view(offline).dataset.dailyReason).toBe('offline');
+      expect(words(offline)).toContain('Can’t reach the daily maze');
+      expect(words(offline)).not.toMatch(/not open yet|Sign in/);
+      expect(offline.all().some((n) => n.dataset.dailyAction === 'sign-in')).toBe(false);
+      handle.close();
+      const absent = await mount({ absent: true }, true, { allowSample: false });
+      expect(absent.session.snapshot().localReason).toBe('unavailable');
+      expect(view(absent).dataset.dailyReason).toBe('closed');
+      expect(words(absent)).toContain('The daily maze is not open yet');
+    });
   });
 });
