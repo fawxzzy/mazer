@@ -61,10 +61,13 @@ export const createDailyStubServer = (options: DailyStubOptions = {}): DailyStub
   let spendable = preset === 'poor' ? 3 : 40;
   let spent = 0;
   let coinsPaid = false;
-  let drops = 0;
-  // Failing presets (DEV checks of the "not open yet" and "Send again" screens): `absent` / `guest` mirror the options; `resend` drops the first finish.
+  // Failing presets, one per reason screen (DEV checks in a real browser): `absent` ("not open yet") and `guest` ("Sign in to
+  // play the Daily") mirror the options; `session` refuses the account (28000, "Your session ended"); `offline` drops the
+  // first read ("Can't reach the daily maze"); `resend` drops the first finish ("Send again").
+  let drops = preset === 'offline' ? 1 : 0;
   const isAbsent = options.absent === true || preset === 'absent';
   const isGuest = options.guest === true || preset === 'guest';
+  const isSessionEnded = preset === 'session';
   let submitDrops = preset === 'resend' ? 1 : 0;
   const bought = new Map<string, number>();
   const retryIds: string[] = [];
@@ -119,7 +122,7 @@ export const createDailyStubServer = (options: DailyStubOptions = {}): DailyStub
   const rpc: DailyServerTransport['rpc'] = async (name, args) => {
     if (isAbsent) return absent;
     if (drop()) return { data: null, error: rpcError(undefined, 'request-failed') };
-    if (name !== 'mazer_daily_leaderboard_v1' && args.p_expected_user_id !== DAILY_STUB_USER_ID) {
+    if (name !== 'mazer_daily_leaderboard_v1' && (isSessionEnded || args.p_expected_user_id !== DAILY_STUB_USER_ID)) {
       return { data: null, error: rpcError('28000', 'account mismatch') };
     }
     if ((name === 'mazer_daily_start_v1' || name === 'mazer_daily_retry_v1') && args.p_day !== day) {
