@@ -3,17 +3,17 @@
   "generatedFrom": {
     "registry": "config/mazer-owner-work-registry.json",
     "ledger": "config/mazer-work-ledger.json",
-    "registryUpdatedAt": "2026-12-24T22:21:37.000Z",
+    "registryUpdatedAt": "2026-12-25T03:37:40.000Z",
     "boardSync": {
-      "at": "2026-12-24T22:21:37.000Z",
-      "appliedEventCount": 728,
-      "lastEventId": "3bfdb63723ca"
+      "at": "2026-12-25T03:37:40.000Z",
+      "appliedEventCount": 734,
+      "lastEventId": "a39e481266a1"
     }
   },
   "counters": {
-    "total": 412,
+    "total": 414,
     "open": 171,
-    "completed": 219,
+    "completed": 221,
     "deferred": 22,
     "buckets": {
       "needs-you": 32,
@@ -23,7 +23,7 @@
       "in-progress": 3,
       "unclassified": 25,
       "deferred": 22,
-      "completed": 219
+      "completed": 221
     },
     "needsYou": {
       "decisions": 5,
@@ -31,7 +31,7 @@
     },
     "completedByTier": {
       "device": 11,
-      "headless": 116,
+      "headless": 118,
       "source-only": 35,
       "no-device-surface": 57,
       "unrecorded": 0
@@ -877,6 +877,28 @@
       }
     ],
     "headless": [
+      {
+        "id": "MAZER-HAZ-016",
+        "title": "Remove Pulse Gate, Sentry and Hunter from Endless",
+        "status": "completed",
+        "priority": "high",
+        "date": "2026-12-25",
+        "tier": "headless",
+        "prs": "#921, #924",
+        "deployedBuild": "88d541cc",
+        "updatedAt": "2026-12-25T03:37:40.000Z"
+      },
+      {
+        "id": "MAZER-UI-119",
+        "title": "Options pages: phone-friendly tap targets and new pages",
+        "status": "completed",
+        "priority": "medium",
+        "date": "2026-12-25",
+        "tier": "headless",
+        "prs": "#728, #922, #923",
+        "deployedBuild": "88d541cc",
+        "updatedAt": "2026-12-25T03:37:40.000Z"
+      },
       {
         "id": "MAZER-ACCT-049",
         "title": "Delete account row on by default",
@@ -6112,6 +6134,14 @@
       "sub": "headless"
     },
     "MAZER-ONB-002": {
+      "bucket": "completed",
+      "sub": "headless"
+    },
+    "MAZER-HAZ-016": {
+      "bucket": "completed",
+      "sub": "headless"
+    },
+    "MAZER-UI-119": {
       "bucket": "completed",
       "sub": "headless"
     }

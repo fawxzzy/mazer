@@ -1768,11 +1768,21 @@
             "repo": "fawxzzy/mazer",
             "number": 918,
             "mergedSha": "8fa449d79e09"
+          },
+          {
+            "repo": "fawxzzy/mazer",
+            "number": 920,
+            "mergedSha": "922667bd"
+          },
+          {
+            "repo": "fawxzzy/mazer",
+            "number": 925,
+            "mergedSha": "09b9ebcb"
           }
         ],
         "headless": true,
         "deviceChecked": false,
-        "deployedBuild": "8fa449d7"
+        "deployedBuild": "88d541cc"
       },
       "blocker": {
         "ask": "Waits on MAZER-ECON-001 and MAZER-HAZ-002.",
@@ -7231,6 +7241,57 @@
         "headless": true,
         "deviceChecked": false,
         "deployedBuild": "0c3f8bdf"
+      },
+      "blocker": null,
+      "verify": [],
+      "lane": null,
+      "filesHint": []
+    },
+    "MAZER-HAZ-016": {
+      "evidence": {
+        "prs": [
+          {
+            "repo": "fawxzzy/mazer",
+            "number": 921,
+            "mergedSha": "4dd60103"
+          },
+          {
+            "repo": "fawxzzy/mazer",
+            "number": 924,
+            "mergedSha": "4cdb7a65"
+          }
+        ],
+        "headless": true,
+        "deviceChecked": false,
+        "deployedBuild": "88d541cc"
+      },
+      "blocker": null,
+      "verify": [],
+      "lane": null,
+      "filesHint": []
+    },
+    "MAZER-UI-119": {
+      "evidence": {
+        "prs": [
+          {
+            "repo": "fawxzzy/mazer",
+            "number": 728,
+            "mergedSha": "710afbf2"
+          },
+          {
+            "repo": "fawxzzy/mazer",
+            "number": 922,
+            "mergedSha": "a64fb369"
+          },
+          {
+            "repo": "fawxzzy/mazer",
+            "number": 923,
+            "mergedSha": "88d541cc"
+          }
+        ],
+        "headless": true,
+        "deviceChecked": false,
+        "deployedBuild": "88d541cc"
       },
       "blocker": null,
       "verify": [],
