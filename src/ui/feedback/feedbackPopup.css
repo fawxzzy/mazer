@@ -267,6 +267,13 @@
   justify-items: start;
 }
 
+/* 320 px phone: five 44 px stars leave no room beside them, so the word drops under the stars instead of wrapping to 3 lines. */
+@media (max-width: 359px) {
+  .mazer-feedback--compact .mazer-feedback__rate {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
 .mazer-feedback--compact .mazer-feedback__stars {
   gap: 0;
   margin-left: -6px;
