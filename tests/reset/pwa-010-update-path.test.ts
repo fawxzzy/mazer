@@ -619,19 +619,19 @@ describe('idle prefetch of the lazy chunks (PWA-010 follow-up)', () => {
       '@supabase/supabase-js': 'in the vendor chunk, modulepreloaded by index.html at boot',
       [`${srcRoot.replace(/\\/g, '/')}/boot/main`]: 'lab/options pages boot the app; not part of the app page',
       [`${srcRoot.replace(/\\/g, '/')}/render/boardPerf/boardCostOptionsPage`]: 'board cost options page (lab page, own entry)',
-      // Lab only (build default off): prefetching it would cost every player bytes. A failed load is caught in
-      // legacyDailyLabHost (returns false, no crash); the lab user reopens after the page reloads.
-      [`${srcRoot.replace(/\\/g, '/')}/ui/daily/dailyLabMount`]: 'daily lab screen (lab only, default off, load failure caught)',
       // Browser-tab tutorial (default on): loaded at boot, before any deploy can rename it; a failed load shows the
       // install gate instead (browserTutorialBoot.ts).
       [`${srcRoot.replace(/\\/g, '/')}/render/browserTutorialOverlay`]: 'browser tutorial (boot-time load, failure shows the gate)',
-      // Daily server client chain: loaded only by the lab host behind the dailyServer flag (default off), failures caught.
-      [`${srcRoot.replace(/\\/g, '/')}/legacy-runtime/dailyStubServer`]: 'daily stub server (dev lab only, flag default off)',
-      [`${srcRoot.replace(/\\/g, '/')}/legacy-runtime/dailyServerClient`]: 'daily server client (lab only, flag default off, failure caught)',
-      [`${srcRoot.replace(/\\/g, '/')}/legacy-runtime/dailyTrySession`]: 'daily try session (lab only, flag default off, failure caught)',
-      [`${srcRoot.replace(/\\/g, '/')}/legacy-runtime/legacyCoinSync`]: 'coin sync after a paid try (lab only, failure caught)',
-      [`${srcRoot.replace(/\\/g, '/')}/legacy-runtime/legacyAuth`]: 'auth client for the daily server transport (lab only, failure caught)',
-      [`${srcRoot.replace(/\\/g, '/')}/ui/streak/streakBadge`]: 'streak badge (lab switch only, default off, load failure caught)'
+      // The Daily screen and its session/server chunks are prefetched (lazyChunks.ts) since the 2026-12-25 go-live; only the
+      // DEV fake server stays out: its import sits behind import.meta.env.DEV, so a production build has no such chunk.
+      [`${srcRoot.replace(/\\/g, '/')}/legacy-runtime/dailyStubServer`]: 'daily stub server (DEV builds only, not in a production bundle)',
+      // Statically imported by the boot entry too (boot/main.ts, legacyAccountSync.ts), so they live in the main chunk and
+      // the on-demand import resolves from the module map with no network.
+      [`${srcRoot.replace(/\\/g, '/')}/legacy-runtime/legacyCoinSync`]: 'coin sync (in the main chunk, imported statically at boot)',
+      [`${srcRoot.replace(/\\/g, '/')}/legacy-runtime/legacyAuth`]: 'auth client (in the main chunk, imported statically at boot)',
+      // Not a tap: mounted on the menu once the signed-in account's streak answers (on by default since 2026-12-19). A failed
+      // load leaves no badge and no error, and on the bare menu the stale-chunk recovery reloads onto the new build.
+      [`${srcRoot.replace(/\\/g, '/')}/ui/streak/streakBadge`]: 'streak badge (no tap; a failed load shows no badge, menu recovery reloads)'
     };
     const walk = (dir: string): string[] => readdirSync(dir, { withFileTypes: true }).flatMap((entry) => (
       entry.isDirectory() ? walk(join(dir, entry.name)) : /\.tsx?$/.test(entry.name) ? [join(dir, entry.name)] : []
