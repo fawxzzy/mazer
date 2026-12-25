@@ -1,23 +1,18 @@
 /**
- * Hazard onboarding and moments (roadmap slice H6: HAZ-008 intro cards, PROG-007 tier pips, the
- * hazard Guide rows and the hazard audio events). Behind the hazard layer flag, default OFF.
+ * Key onboarding and moments (HAZ-008 intro card, the Guide Key row, the Key audio event). Pulse Gate,
+ * Sentry and Hunter (and their tier pips) were removed on 2026-12-24: the Key is the only unit left.
  *
- * Everything that decides is pure and lives here: which card or pip a level start shows, what is
- * marked shown, which hazard rows the Guide lists, and the guarded read/write of the local exposure
- * record. The scene only asks at level start / clear and draws what it gets
- * (src/render/hazardMomentRenderer.ts). With the layer off `createHazardOnboarding` returns null, so
- * the scene holds nothing, reads no storage and draws nothing: flag-off play is unchanged.
+ * Everything that decides is pure and lives here: which card a level start shows, what is marked shown,
+ * whether the Guide lists the Key row, and the guarded read/write of the local exposure record. The scene
+ * only asks at level start / clear and shows what it gets as the in-flow Key notice.
  *
- * Live kinds: a kind's card, pip and Guide row appear only once that kind is actually drawn in play
- * (H3 Pulse Gate, H4 Sentry, H5 Hunter, H8 Shard each add theirs to HAZARD_ONBOARDING_LIVE_KINDS).
- * The exposure STAGE still advances on schedule for every kind, so mazes stay a pure function of
- * (seed, level, stage) whatever is live.
+ * The exposure STAGE (and its storage key) keeps its old name: Key counts and the lock roll still read it,
+ * so mazes stay a pure function of (seed, level, stage).
  */
 
 import {
   HAZARD_EXPOSURE_KIND_ORDER,
   HAZARD_LIVE_UNIT_KINDS,
-  HAZARD_TAIL,
   advanceHazardExposureOnClear,
   allocateHazardUnitsForRecord,
   mergeHazardExposureRecords,
@@ -27,7 +22,6 @@ import {
   toHazardScheduleLevel,
   type HazardAllocation,
   type HazardExposureRecord,
-  type HazardTailUnit,
   type HazardUnitKind
 } from '../mazer-core/hazards';
 import {
@@ -47,17 +41,16 @@ export type { HazardUnitKind };
 export const HAZARD_EXPOSURE_STORAGE_KEY = 'mazer.hazard-exposure.v1';
 
 /**
- * Kinds drawn in play today AND live in the schedule (HAZARD_LIVE_UNIT_KINDS: the shard alone since manifest v3). H3 wired
- * the Pulse Gate (gated off, dormant); H4/H5 are not drawn; H8 wired the shard. Order does not matter (everything below
+ * Kinds drawn in play today AND live in the schedule (HAZARD_LIVE_UNIT_KINDS: the shard alone since manifest v3). The Pulse Gate, Sentry and
+ * Hunter are removed; H8 wired the shard. Order does not matter (everything below
  * re-sorts by the schedule).
  */
 export const HAZARD_ONBOARDING_LIVE_KINDS: readonly HazardUnitKind[] = Object.freeze(
-  HAZARD_LIVE_UNIT_KINDS.filter((kind) => kind === 'pulseGate' || kind === 'shard')
+  HAZARD_LIVE_UNIT_KINDS.filter((kind) => kind === 'shard')
 );
 
-/** How long a card / pip stays up if the player does not move first (the first move dismisses the card). */
+/** How long a card stays up if the player does not move first (the first move dismisses the card). */
 export const HAZARD_INTRO_CARD_SHOW_MS = 4500;
-export const HAZARD_TIER_PIP_SHOW_MS = 2600;
 
 export interface HazardIntroCardModel {
   readonly kind: HazardUnitKind;
@@ -68,52 +61,15 @@ export interface HazardIntroCardModel {
   readonly text: string;
 }
 
-export interface HazardTierPipModel {
-  /** The tail-step level the unit landed on. */
-  readonly level: number;
-  /** Tail units landed so far, live kinds only (1-based; the pip row length). */
-  readonly tier: number;
-  readonly unit: Exclude<HazardTailUnit, 'none'>;
-  readonly label: string;
-  /** The glyph of the kind the unit belongs to. */
-  readonly glyph: LegacyGuideHazardRowId;
-}
-
 export interface HazardLevelMoments {
   readonly level: number;
   readonly allocation: HazardAllocation | null;
   readonly introCard: HazardIntroCardModel | null;
-  readonly tierPip: HazardTierPipModel | null;
 }
 
-const TAIL_UNIT_KIND: Readonly<Record<Exclude<HazardTailUnit, 'none'>, HazardUnitKind>> = Object.freeze({
-  gate: 'pulseGate',
-  gateTier: 'pulseGate',
-  sentry: 'sentry',
-  sentryTier: 'sentry',
-  hunter: 'hunter',
-  hunterTier: 'hunter'
-});
-
-export const HAZARD_TIER_PIP_LABELS: Readonly<Record<Exclude<HazardTailUnit, 'none'>, string>> = Object.freeze({
-  gate: 'Gate +1',
-  gateTier: 'Gate tier up',
-  sentry: 'Sentry +1',
-  sentryTier: 'Sentry tier up',
-  hunter: 'Hunter +1',
-  hunterTier: 'Hunter tier up'
-});
-
-const NO_MOMENTS = (level: number): HazardLevelMoments => ({ level, allocation: null, introCard: null, tierPip: null });
+const NO_MOMENTS = (level: number): HazardLevelMoments => ({ level, allocation: null, introCard: null });
 
 const isLive = (kind: HazardUnitKind, liveKinds: readonly HazardUnitKind[]): boolean => liveKinds.includes(kind);
-
-/** True on a level where the tail buys a unit (36, 51, 66, ... up to saturation). */
-export const isHazardTailStepLevel = (level: number, saturationLevel: number): boolean => (
-  level >= HAZARD_TAIL.fromLevel
-  && level <= saturationLevel
-  && (level - HAZARD_TAIL.fromLevel) % HAZARD_TAIL.everyLevels === 0
-);
 
 export const buildHazardIntroCard = (kind: HazardUnitKind): HazardIntroCardModel => {
   const row = resolveLegacyGuideHazardRow(kind as LegacyGuideHazardKind);
@@ -135,10 +91,10 @@ export interface ResolveHazardLevelMomentsOptions {
 }
 
 /**
- * What a level start shows. Show-once: a card only for a first encounter whose card was never shown,
- * a pip only for a tail step above the last pip shown. Flag off = nothing. Pure and allocation-light
+ * What a level start shows. Show-once: a card only for a first encounter whose card was never shown.
+ * Pure and allocation-light
  * (one allocator call), so the card model is ready in the same frame the level starts. A registry-owned kind's
- * first encounter shows no intro card (and still no pip: the level is a first-encounter level either way).
+ * first encounter shows no intro card.
  */
 export const resolveHazardLevelMoments = (options: ResolveHazardLevelMomentsOptions): HazardLevelMoments => {
   const level = toHazardScheduleLevel(options.level);
@@ -154,27 +110,7 @@ export const resolveHazardLevelMoments = (options: ResolveHazardLevelMomentsOpti
     && options.registryOwnedKinds?.includes(intro) !== true
     ? buildHazardIntroCard(intro)
     : null;
-  let tierPip: HazardTierPipModel | null = null;
-  const landed = allocation.tailUnits[allocation.tailUnits.length - 1];
-  if (
-    intro === null
-    && allocation.allocationLevel === level
-    && isHazardTailStepLevel(level, options.saturationLevel)
-    && level > options.record.tierPipThrough
-    && landed !== undefined
-    && landed !== 'none'
-    && isLive(TAIL_UNIT_KIND[landed], liveKinds)
-  ) {
-    const tier = allocation.tailUnits.filter((unit) => unit !== 'none' && isLive(TAIL_UNIT_KIND[unit], liveKinds)).length;
-    tierPip = {
-      level,
-      tier,
-      unit: landed,
-      label: HAZARD_TIER_PIP_LABELS[landed],
-      glyph: resolveLegacyGuideHazardRow(TAIL_UNIT_KIND[landed] as LegacyGuideHazardKind).id
-    };
-  }
-  return { level, allocation, introCard, tierPip };
+  return { level, allocation, introCard };
 };
 
 /** The record after a level start showed `moments` (same object when nothing was shown). */
@@ -182,14 +118,14 @@ export const markHazardMomentsShown = (
   record: HazardExposureRecord,
   moments: HazardLevelMoments
 ): HazardExposureRecord => {
-  if (moments.introCard === null && moments.tierPip === null) {
+  if (moments.introCard === null) {
     return record;
   }
   return mergeHazardExposureRecords(record, {
     v: record.v,
     stage: record.stage,
-    introsShown: moments.introCard === null ? [] : [moments.introCard.kind],
-    tierPipThrough: moments.tierPip === null ? 0 : moments.tierPip.level
+    introsShown: [moments.introCard.kind],
+    tierPipThrough: 0
   });
 };
 
@@ -205,8 +141,8 @@ export const resolveHazardGuideKinds = (
     return [];
   }
   const liveKinds = options.liveKinds ?? HAZARD_ONBOARDING_LIVE_KINDS;
-  return HAZARD_EXPOSURE_KIND_ORDER.filter((kind, index) => (
-    isLive(kind, liveKinds) && (index < record.stage || record.introsShown.includes(kind))
+  return HAZARD_EXPOSURE_KIND_ORDER.flatMap((kind, index) => (
+    kind === 'shard' && isLive(kind, liveKinds) && (index < record.stage || record.introsShown.includes(kind)) ? [kind] : []
   ));
 };
 

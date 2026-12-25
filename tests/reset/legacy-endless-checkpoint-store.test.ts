@@ -167,14 +167,12 @@ describe('legacy endless checkpoint store reset scopes', () => {
     }
   });
 
-  test('hazard-contact is a documented, reserved future scope and is rejected for now', () => {
-    expect(LEGACY_ENDLESS_RESET_SCOPE_CONTRACTS['hazard-contact']).toMatchObject({
-      consumesAttempt: true, event: 'fail-current-attempt', state: 'reserved'
-    });
+  test('the reserved hazard-contact scope is gone (2026-12-24) and an unknown scope is rejected', () => {
+    expect(Object.keys(LEGACY_ENDLESS_RESET_SCOPE_CONTRACTS)).not.toContain('hazard-contact');
     const record = started();
     expect(applyLegacyEndlessCheckpointEvent(record, {
-      event: 'fail-current-attempt', eventId: 'h', resetScope: 'hazard-contact'
-    })).toMatchObject({ outcome: 'rejected', reason: 'scope-reserved' });
+      event: 'fail-current-attempt', eventId: 'h', resetScope: 'hazard-contact' as never
+    })).toMatchObject({ outcome: 'rejected', reason: 'scope-event-mismatch' });
   });
 
   test('scope contract matches the lifecycle resolver effect for every active scope', () => {

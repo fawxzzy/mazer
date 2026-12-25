@@ -178,12 +178,11 @@ export const checkPlacementCensus = (input: PlacementCensusInput): string[] => {
 /** Generate one board exactly as play does, install keys + coins, and check it. */
 export const runPlacementCensusBoard = (level: number, viewport: ShardSweepViewport, seed: number): PlacementCensusRow => {
   const source = runLegacyMazeGenerationJob(createShippedPlayJobInput(level, viewport, seed)) as LegacyMazeSnapshot;
-  const maze = applyLegacyGatedKeys(source, { mode: 'play', level, hazardLayerOn: true });
-  const { result, run, gates } = installShardsLikePlay(maze, level);
+  const maze = applyLegacyGatedKeys(source, { mode: 'play', level });
+  const { result, run } = installShardsLikePlay(maze, level);
   const shards = run.describe().cells;
   const coinPlan = planLegacyCoins(maze, { level, avoid: shards });
-  const gateCells = gates.liveGateSpecs().map((spec) => spec.cell).filter((cell): cell is number => typeof cell === 'number')
-    .map((cell) => ({ x: cell % maze.width, y: Math.floor(cell / maze.width) }));
+  const gateCells: { x: number; y: number }[] = [];
   const shardsAsked = allocateHazardUnits(level, { saturationLevel: GEOMETRY_BUDGET_SATURATION_LEVEL }).shards;
   const hudChipTouches = shards.length > 0 ? measureShardQuality(maze, shards, viewport).shards.filter((s) => s.underHud).length : 0;
   const flags = checkPlacementCensus({ maze, level, shardsAsked, shards, shardStatus: result.status, coinPlan, gateCells });

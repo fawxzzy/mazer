@@ -60,7 +60,7 @@ class FakeText {
 const PHONE = SHARD_SWEEP_VIEWPORTS[0]!;
 const board = (level: number): LegacyMazeSnapshot => applyLegacyGatedKeys(
   runLegacyMazeGenerationJob(createShippedPlayJobInput(level, PHONE, shardSweepSeed(level, 0, 0))) as LegacyMazeSnapshot,
-  { mode: 'play', level, hazardLayerOn: true }
+  { mode: 'play', level }
 );
 const frameInput = (nowMs: number): CoinFrameInput => ({
   nowMs,

@@ -145,7 +145,7 @@ describe('legacy HUD keep-out: no marked tile lands under the HUD', () => {
           const under = (p: { x: number; y: number }) => isCellInHudKeepOut(footprint, p.x, p.y);
           expect(under(maze.start), 'start').toBe(false);
           expect(under(maze.goal), 'star').toBe(false);
-          const cut = applyLegacyGatedKeys(maze, { mode: 'play', hazardLayerOn: true, level });
+          const cut = applyLegacyGatedKeys(maze, { mode: 'play', level });
           const { run } = installShardsLikePlay(cut, level);
           const width = cut.grid[0]!.length;
           for (const id of run.describe().cells as number[]) {

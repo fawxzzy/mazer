@@ -125,8 +125,9 @@ describe('createLegacySoundEffects', () => {
     expect(LEGACY_SOUND_EFFECT_MIN_GAP_MS.goal).toBe(0);
   });
 
-  test('slice H6 hazard sounds are gentle: at most 0.03 peak gain, a soft attack, short, and throttled', () => {
-    const hazardKinds = ['hazardIntro', 'hazardTier', 'hazardGateClosing', 'hazardContact', 'hazardBurnout', 'shardCollected'] as const;
+  test('the Key sound is gentle: at most 0.03 peak gain, a soft attack, short, and throttled (the other hazard sounds were removed 2026-12-24)', () => {
+    const hazardKinds = ['shardCollected'] as const;
+    expect(Object.keys(LEGACY_SOUND_EFFECT_TONES)).not.toEqual(expect.arrayContaining(['hazardIntro', 'hazardTier', 'hazardGateClosing', 'hazardContact', 'hazardBurnout']));
     for (const kind of hazardKinds) {
       const tones = LEGACY_SOUND_EFFECT_TONES[kind];
       expect(tones.length, kind).toBeGreaterThan(0);
@@ -139,15 +140,14 @@ describe('createLegacySoundEffects', () => {
     }
   });
 
-  test('hazard sounds obey the sound setting like every other effect (no context while off)', () => {
+  test('the Key sound obeys the sound setting like every other effect (no context while off)', () => {
     const fake = makeFakeContext();
     const factory = vi.fn(() => fake.context);
     const effects = createLegacySoundEffects(factory);
-    expect(effects.play('hazardIntro', false, 0)).toBe(false);
-    expect(effects.play('hazardContact', false, 0)).toBe(false);
+    expect(effects.play('shardCollected', false, 0)).toBe(false);
     expect(factory).not.toHaveBeenCalled();
-    expect(effects.play('hazardIntro', true, 1000)).toBe(true);
-    expect(fake.oscillators.length).toBe(LEGACY_SOUND_EFFECT_TONES.hazardIntro.length);
+    expect(effects.play('shardCollected', true, 1000)).toBe(true);
+    expect(fake.oscillators.length).toBe(LEGACY_SOUND_EFFECT_TONES.shardCollected.length);
   });
 
   test('unlock creates and resumes the context inside a gesture, never while off', () => {

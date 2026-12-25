@@ -13,7 +13,7 @@
  * The level shards start at is never written here: it comes from the hazard schedule (HAZARD_INTRO_SCHEDULE entry plus
  * the curve-A lock roll, manifest v3: level 10, which always locks).
  *
- * Level Preview (`?lab=hazards&level=N`) runs on in-memory storage with no history, so a preview at the shard level
+ * Level Preview (`?previewLevel=N`) runs on in-memory storage with no history, so a preview at the shard level
  * would build as a brand-new player (stage 0: no shards). `seedHazardPreviewStorage` reads a never-written record as
  * the one a player who reached `level` by the schedule would have, so the preview shows what that level ships.
  */

@@ -2,18 +2,16 @@ import { readFileSync } from 'node:fs';
 import { describe, expect, test, vi } from 'vitest';
 import { MenuScene } from '../../src/scenes/MenuScene';
 import { LegacyDirectionalIntentResolver } from '../../src/legacy-runtime/legacyDirectionalIntent';
-import { resolveLegacyHazardStepDelta } from '../../src/legacy-runtime/legacyHazardGateController';
 import { createHazardOnboarding } from '../../src/legacy-runtime/legacyHazardOnboarding';
 import type { LegacyInFlowNoticeHost } from '../../src/legacy-runtime/legacyInFlowNoticeHost';
-import type { LegacyMazeSnapshot, LegacyPoint } from '../../src/legacy-runtime/legacyMaze';
+import { resolveLegacyNavigationTarget, type LegacyMazeSnapshot, type LegacyPoint } from '../../src/legacy-runtime/legacyMaze';
 import { resolveShardFirstLevel, seedHazardPreviewStorage, SHARD_HINT_KEYS } from '../../src/legacy-runtime/legacyShardHint';
 import { HAZARD_EXPOSURE_STORAGE_KEY } from '../../src/legacy-runtime/legacyHazardOnboarding';
 import { GEOMETRY_BUDGET_SATURATION_LEVEL } from '../../src/legacy-runtime/legacyGeometryBudget';
-import { resolveLegacyHazardOverlay } from '../../src/legacy-runtime/legacyHazardOverlay';
 import { runLegacyMazeGenerationJob } from '../../src/legacy-runtime/legacyMazeGenerationJob';
 import { createLegacyShardRun, type LegacyShardInstallOptions } from '../../src/legacy-runtime/legacyShardRun';
 import { SHARD_NOTICE_RELEASE_GAP_MS, ShardPlayPresenter, type ShardFrameInput } from '../../src/render/shardPlayPresenter';
-import { createLadderJobInput, PHONE_ASPECT } from './legacy-hazard-gate-fixture';
+import { createLadderJobInput, PHONE_ASPECT } from './legacy-ladder-fixture';
 
 vi.mock('phaser', () => ({
   default: {
@@ -50,7 +48,7 @@ vi.mock('../../src/render/coachMarkView', () => ({
 }));
 
 /*
- * H8 shards UI v1 in the REAL MenuScene methods on a stub scene (like legacy-hazard-gate-scene.test.ts): the flag
+ * H8 shards UI v1 in the REAL MenuScene methods on a stub scene (the pattern the removed Pulse Gate scene test used): the flag
  * gate, the locked end star in the move path, pause > Reset level, and the first-time hint's show-once record.
  */
 
@@ -81,9 +79,6 @@ const createScene = (shards: Record<string, unknown> | null) => {
     playCompletedAtMs: null,
     playStartedAtMs: 0,
     hasPlayerEverLeftStart: false,
-    hazardLab: null,
-    hazardGates: null,
-    hazardGateEjecting: false,
     shards,
     legacyWorldTurnMove: null,
     legacyWorldTurnCommandSequence: 0,
@@ -111,6 +106,19 @@ const createScene = (shards: Record<string, unknown> | null) => {
   });
   scene.legacyWorldTurnHost = call(scene, 'createLegacyWorldTurnHost');
   return { scene, maze, calls };
+};
+
+/** The one-cell delta (with wrap) that moves `from` onto `to`, or null when they are not neighbours. */
+const resolveLegacyHazardStepDelta = (
+  maze: Pick<LegacyMazeSnapshot, 'grid'>,
+  from: LegacyPoint,
+  to: LegacyPoint
+): { deltaX: number; deltaY: number } | null => {
+  for (const [deltaX, deltaY] of [[1, 0], [-1, 0], [0, 1], [0, -1]] as const) {
+    const target = resolveLegacyNavigationTarget(maze, from, deltaX, deltaY);
+    if (target !== null && target.x === to.x && target.y === to.y) return { deltaX, deltaY };
+  }
+  return null;
 };
 
 /** Shortest open-cell path from the start to the goal (breadth-first over the grid). */
@@ -142,11 +150,11 @@ const walk = (scene: Scene, path: readonly LegacyPoint[]): void => {
 };
 
 describe('shards in the real MenuScene (H8 UI v1)', () => {
-  test('flag gate: the presenter is built only from the hazard lab runtime, in exactly one place', () => {
+  test('the Key presenter is built unconditionally (no hazard lab or flag), in exactly one place', () => {
     const source = readFileSync(new URL('../../src/scenes/MenuScene.ts', import.meta.url), 'utf8').replace(/\r\n/g, '\n');
     expect(source.match(/new ShardPlayPresenter\(/g)).toHaveLength(1);
-    // Removing the `this.hazardLab?.runtime ?` guard (flag-off play would then build shards) fails here.
-    expect(source).toMatch(/this\.shards = this\.hazardLab\?\.runtime\n\s+\? new ShardPlayPresenter\([^\n]*\n\s+: null;/);
+    expect(source).toMatch(/this\.shards = new ShardPlayPresenter\(/);
+    expect(source).not.toMatch(/hazardLab/);
   });
 
   test('a locked end star does not finish the level; the same walk finishes it once unlocked', () => {
@@ -208,7 +216,6 @@ describe('first-time shard hint is spent only when shards are on the board', () 
       player: { x: 0, y: 0 },
       shards: { active, requestFirstHint },
       resolveHazardOnboarding: () => onboarding,
-      resolveHazardMomentView: () => ({ clear: () => undefined, showCard: () => undefined, showPip: () => undefined }),
       playLegacySoundEffect: () => undefined
     });
     return { scene, onboarding, requestFirstHint };
@@ -240,12 +247,11 @@ describe('ShardPlayPresenter state (paint layers stubbed)', () => {
     const level = resolveShardFirstLevel() ?? 60;
     for (let seed = 1; seed < 60; seed += 1) {
       const maze = runLegacyMazeGenerationJob(createLadderJobInput(level, PHONE_ASPECT, seed));
-      const overlay = resolveLegacyHazardOverlay(maze, { enabled: true, level });
       const options: LegacyShardInstallOptions = {
         mode: 'play',
         level,
         saturationLevel: GEOMETRY_BUDGET_SATURATION_LEVEL,
-        specs: overlay?.specs.filter((spec) => spec.kind === 'timedGate') ?? []
+        specs: []
       };
       if (createLegacyShardRun().install(maze, options).status === 'placed') {
         cached = { maze, options };

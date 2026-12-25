@@ -40,9 +40,6 @@ export type LegacyGuideGlyph =
   | 'help-lifebuoy'
   | 'update-refresh'
   | 'mail-envelope'
-  | 'hazard-gate'
-  | 'hazard-sentry'
-  | 'hazard-hunter'
   | 'hazard-shard'
   | 'coin';
 
@@ -369,32 +366,23 @@ export const LEGACY_GUIDE_ROWS_WITH_HELP: readonly LegacyGuideRow[] = Object.fre
 );
 
 /**
- * The hazard kinds, spelled locally so the Guide data stays free of the hazard core (the source boundary
- * test pins which legacy files may import it). tests/reset/legacy-hazard-onboarding.test.ts pins this list
- * to the signed schedule's units, in order.
+ * The one surviving hazard-layer kind: the Key (internally still the 'shard' unit; ids keep the old
+ * names so stored first-time state and the signed schedule stay readable). Pulse Gate, Sentry and
+ * Hunter were removed from Endless on 2026-12-24 (Zac): only Keys and Switches remain, and neither
+ * counts as a hazard to the player. tests/reset/legacy-hazard-removal.test.ts pins this.
  */
-export type LegacyGuideHazardKind = 'pulseGate' | 'sentry' | 'hunter' | 'shard';
+export type LegacyGuideHazardKind = 'shard';
 
-export type LegacyGuideHazardRowId = 'hazard-gate' | 'hazard-sentry' | 'hazard-hunter' | 'hazard-shard';
+export type LegacyGuideHazardRowId = 'hazard-shard';
 
-/** A Guide row for one hazard kind (slice H6). Its heading and text are also the kind's intro card (or first-time card). */
+/** The Guide row for the Key. Its heading and text are also the Key's intro card (or first-time card). */
 export interface LegacyGuideHazardRow extends LegacyGuideRow {
   id: LegacyGuideHazardRowId;
   kind: LegacyGuideHazardKind;
 }
 
-const hazardGlyphIcon = (glyph: LegacyGuideGlyph, reasonId: string): LegacyGuideIconSpec => ({
-  badge: 'circle',
-  boardDraw: null,
-  chipDraw: null,
-  glyph,
-  lane: null,
-  reasonId,
-  status: 'guide-local'
-});
-
 /**
- * A hazard whose board layer exists: the Guide row shows the board art through the mechanic icon registry
+ * The Key: the Guide row shows the board art through the mechanic icon registry
  * (src/render/mechanicIcons.ts via legacyGuideIconRoute.ts), drawn by `boardDraw` itself.
  */
 const hazardBoardIcon = (glyph: LegacyGuideGlyph, boardDraw: LegacyGuideDrawRef, reasonId: string): LegacyGuideIconSpec => ({
@@ -408,39 +396,13 @@ const hazardBoardIcon = (glyph: LegacyGuideGlyph, boardDraw: LegacyGuideDrawRef,
 });
 
 /**
- * Hazard rows (slice H6), in schedule order. NEVER part of LEGACY_GUIDE_ROWS: the sheet shows a
- * hazard row only while the hazard layer is on (build flag or `?lab=hazards`) AND the player has
- * met that kind AND the kind is live in play (legacyHazardOnboarding.ts decides which), so the
- * flag-off Guide is unchanged. The same heading and text are the kind's one-line intro card, so
- * the card and the Guide cannot disagree. With first-time cards on too (`?lab=firsttime`), the
- * Pulse Gate and Shard rows are instead the body of the first-time `mechanic.pulse-gate` and
- * `mechanic.locked-gate` cards (legacyFirstTimeCards.ts reads them; R2/R5 of
- * docs/design/MAZER-FIRST-TIME-CARDS-SPEC-2026-11-26.md), pinned by
- * tests/reset/legacy-guide-content-drift.test.ts. Each claim is pinned to the signed schedule manifest by
- * tests/reset/legacy-hazard-onboarding.test.ts.
+ * The Key row. NEVER part of LEGACY_GUIDE_ROWS: the sheet shows it only once the player has met a
+ * Key (legacyHazardOnboarding.ts decides). The same heading and text are the Key's one-line intro
+ * card, so the card and the Guide cannot disagree. With first-time cards on (`?lab=firsttime`), the
+ * row is instead the body of the first-time `mechanic.locked-gate` card (legacyFirstTimeCards.ts reads
+ * it), pinned by tests/reset/legacy-guide-content-drift.test.ts.
  */
 export const LEGACY_GUIDE_HAZARD_ROWS: readonly LegacyGuideHazardRow[] = Object.freeze([
-  {
-    heading: 'Pulse Gate',
-    icon: hazardBoardIcon('hazard-gate', { module: 'src/render/hazardGateLayer.ts', symbol: 'drawHazardGatesToCanvasContext' }, 'hazard-gate-icon-calls-board-gate-draw'),
-    id: 'hazard-gate',
-    kind: 'pulseGate',
-    text: 'Gates open and shut on a beat. Wait for the gap, then go through.'
-  },
-  {
-    heading: 'Sentry',
-    icon: hazardGlyphIcon('hazard-sentry', 'hazard-sentry-glyph-guide-local-until-board-layer'),
-    id: 'hazard-sentry',
-    kind: 'sentry',
-    text: 'Sentries pace a short route. A touch sends you back to your last junction.'
-  },
-  {
-    heading: 'Hunter',
-    icon: hazardGlyphIcon('hazard-hunter', 'hazard-hunter-glyph-guide-local-until-board-layer'),
-    id: 'hazard-hunter',
-    kind: 'hunter',
-    text: 'A Hunter chases you, slower than you move. It gives up after three catches.'
-  },
   {
     heading: 'Key',
     icon: hazardBoardIcon('hazard-shard', { module: 'src/render/shardLook.ts', symbol: 'drawShardGem' }, 'hazard-shard-icon-calls-board-gem-draw'),
@@ -548,8 +510,7 @@ export interface LegacyGuideFirstTimeSheetOptions {
 
 /**
  * Same rows for both contexts: only the sheet the Guide returns to differs (the caller's overlay stack).
- * `hazardKinds` (slice H6) appends the hazard rows for those kinds, in schedule order; empty or omitted
- * (the hazard layer off) returns LEGACY_GUIDE_ROWS itself, so the flag-off sheet is unchanged.
+ * `hazardKinds` appends the Key row once the player has met a Key; empty or omitted returns LEGACY_GUIDE_ROWS itself.
  * `firstTime` (first-time cards slice 4, `?lab=firsttime` only) leaves out the hidden rows and adds the "New" pills and
  * the foot actions; omitted, nothing about the model changes (same rows object, no extra keys).
  * `help` (the Help flag, legacyHelpFlag.ts) swaps in LEGACY_GUIDE_ROWS_WITH_HELP; false or omitted, the rows are

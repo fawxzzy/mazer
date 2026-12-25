@@ -28,7 +28,7 @@ import { advanceLegacyPlayStep } from '../../src/legacy-runtime/legacyPlayStep';
 const PHONE = SHARD_SWEEP_VIEWPORTS[0]!;
 const playBoard = (level: number, k = 0): LegacyMazeSnapshot => applyLegacyGatedKeys(
   runLegacyMazeGenerationJob(createShippedPlayJobInput(level, PHONE, shardSweepSeed(level, 0, k))) as LegacyMazeSnapshot,
-  { mode: 'play', level, hazardLayerOn: true }
+  { mode: 'play', level }
 );
 
 /** A hand-drawn board: '#' wall, anything else floor. Edge wraps work as in the game (resolveWrappedGridPoint). */

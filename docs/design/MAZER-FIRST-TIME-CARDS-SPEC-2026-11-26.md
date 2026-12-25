@@ -1,5 +1,7 @@
 # Mazer first-time cards: spec (2026-11-26)
 
+> Removed 2026-12-24: the hazard layer files named in this spec (`legacyHazardLayerFlag.ts`, `legacyHazardOverlay.ts`) were deleted; references below are history.
+
 Status: SPEC, docs only. No app code, no flag flip, no DB change in this PR.
 Base: `origin/main` 8aaf0af7 (Merge PR #727). Every `file:line` below is from that tree unless it names another worktree.
 Owner decisions this spec follows: Zac, 2026-11-26 (relayed in the lane brief), and Zac's answers to the open questions, 2026-11-27 (section 0, which wins over anything below it). Visual picks come later through a live options page; nothing here picks a look.

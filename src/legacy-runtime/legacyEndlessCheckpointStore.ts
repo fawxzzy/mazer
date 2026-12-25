@@ -34,16 +34,14 @@ export interface LegacyEndlessCheckpointStorage {
 }
 
 /**
- * Why the current attempt was reset (or resumed). 'hazard-contact' is a
- * documented FUTURE value: hazards do not exist yet, so applying it is
- * rejected as 'scope-reserved' until a later packet activates it.
+ * Why the current attempt was reset (or resumed). (The reserved 'hazard-contact' scope was removed 2026-12-24 with
+ * the hazard units.)
  */
 export type LegacyEndlessResetScope =
   | 'player'
   | 'enemy-contact'
   | 'close-reopen'
-  | 'offline-reconnect'
-  | 'hazard-contact';
+  | 'offline-reconnect';
 
 export type LegacyEndlessResetScopeState = 'active' | 'reserved';
 
@@ -62,7 +60,6 @@ export const LEGACY_ENDLESS_RESET_SCOPE_CONTRACTS: Readonly<
 > = {
   player: { consumesAttempt: true, event: 'fail-current-attempt', preservesCheckpoint: true, state: 'active' },
   'enemy-contact': { consumesAttempt: true, event: 'fail-current-attempt', preservesCheckpoint: true, state: 'active' },
-  'hazard-contact': { consumesAttempt: true, event: 'fail-current-attempt', preservesCheckpoint: true, state: 'reserved' },
   'close-reopen': { consumesAttempt: false, event: 'resume', preservesCheckpoint: true, state: 'active' },
   'offline-reconnect': { consumesAttempt: false, event: 'resume', preservesCheckpoint: true, state: 'active' }
 };

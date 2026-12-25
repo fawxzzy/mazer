@@ -4,9 +4,8 @@
  * src/render/shardSceneLayer.ts draws.
  *
  * Placement is the existing H8 core (`computeShardLayer` in src/mazer-core/hazards/shards.ts) over the
- * live maze graph with every bleed-gated wrap walled (the adapter masks it, `maskLegacyBleedGatedCells`, spec D8), fed the gate
- * specs that are live in play, so the shipped route is the one the solvability verdict proved and it
- * never needs a wrap behind an unlit Switch. Play has one base per level (no reject-and-try-next-base loop),
+ * live maze graph with every bleed-gated wrap walled (the adapter masks it, `maskLegacyBleedGatedCells`, spec D8), so the
+ * shipped route is the one the solvability verdict proved and it never needs a wrap behind an unlit Switch. Play has one base per level (no reject-and-try-next-base loop),
  * so a strict level whose base misses the route band ships the nearest route the verdict passes
  * (`onStrictMiss: 'nearest'`, `inBand` false) instead of no shards. Shards count only in order
  * (`advanceShardProgress`); the star unlocks when the last one is taken (`isStarUnlocked`).
@@ -17,12 +16,11 @@
  * way home at least 15% shorter once lit (rule 8, `resolveLegacyShardSwitchFlavourCells`). The rule is a pure
  * function of the maze: it never reads how the maze was generated, so the pathing can change under it.
  *
- * Only built while the hazard layer is on (`?lab=hazards` or the build default); the scene keeps
- * `null` otherwise, so flag-off play never reaches this file. A placement that fails or throws ships
+ * Built for every Endless maze (the hazard layer flag was removed 2026-12-24). A placement that fails or throws ships
  * the level without shards (star unlocked), never a locked star the player cannot open.
  */
 import { resolveLegacyShardHudCorner } from './legacyHudArrangement';
-import type { HazardCellId, HazardGraph, HazardSpec } from '../mazer-core/hazards/graphContract';
+import type { HazardCellId } from '../mazer-core/hazards/graphContract';
 import {
   SHARD_SWITCH_FLAVOR_LEVELS,
   SHARD_SWITCH_HOME_SAVING,
@@ -35,11 +33,6 @@ import { resolveLegacyGatedKeyReservedCells } from './legacyGatedKeyPlan';
 import { resolveLegacyGatedKeyDigest, resolveLegacyGatedKeyPinnedCells } from './legacyGatedKeyRun';
 import { createLegacyMazeHazardGraph } from './legacyHazardGraphAdapter';
 import type { LegacyMazeSnapshot, LegacyPoint } from './legacyMaze';
-
-/** Specs whose cells are all floor on the placement graph (a gate on a closed wrap opening cannot touch the route). */
-const specsOnGraph = (graph: HazardGraph, specs: readonly HazardSpec[]): readonly HazardSpec[] => (
-  specs.filter((spec) => (spec.kind === 'patrol' ? spec.route.every((cell) => graph.isWalkable(cell)) : graph.isWalkable(spec.cell)))
-);
 
 /**
  * Rule 8 (Switch flavour): dead ends on the placement graph whose shortest way out from the start passes a Switch
@@ -81,8 +74,6 @@ export interface LegacyShardInstallOptions {
   readonly level: number;
   readonly saturationLevel: number;
   readonly exposureStage?: number;
-  /** The specs live in play (the gate controller's Pulse Gates). */
-  readonly specs: readonly HazardSpec[];
   /**
    * Placement profile (shardPlacementRules): `play` (default) or `menu` (never strict, count capped by board area,
    * no HUD zone). `mode: 'menu'` forces `menu` (2026-12-01 menu lane); the fixed menu snapshot installs nothing.
@@ -203,7 +194,7 @@ export class LegacyShardRun {
         level: options.level,
         saturationLevel: options.saturationLevel,
         exposureStage: options.exposureStage,
-        specs: specsOnGraph(graph, options.specs),
+        specs: [],
         onStrictMiss: 'nearest',
         placementRule: options.placementRule ?? 'v2',
         profile: options.hudKeepOut === undefined ? profile : { ...profile, hudKeepOut: options.hudKeepOut },

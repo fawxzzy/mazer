@@ -31,7 +31,7 @@ const generate = (level: number, vp: Viewport, seed: number, skipSwitchGuarantee
   return runLegacyMazeGenerationJob(skipSwitchGuarantee ? { ...input, selection: { ...input.selection, skipSwitchGuarantee: true } } : input) as LegacyMazeSnapshot;
 };
 const switchesOn = (level: number, vp: Viewport, seed: number): number => (
-  applyLegacyGatedKeys(generate(level, vp, seed), { mode: 'play', level, hazardLayerOn: true }).bleedGates?.length ?? 0
+  applyLegacyGatedKeys(generate(level, vp, seed), { mode: 'play', level }).bleedGates?.length ?? 0
 );
 const gridKey = (maze: LegacyMazeSnapshot): string => (
   `${maze.width}x${maze.height}:${maze.start.x},${maze.start.y}>${maze.goal.x},${maze.goal.y}:${maze.grid.map((row) => row.map((open) => (open ? '1' : '0')).join('')).join('/')}`

@@ -13,7 +13,7 @@ import { runLegacyMazeGenerationJob } from '../../src/legacy-runtime/legacyMazeG
 const PHONE = SHARD_SWEEP_VIEWPORTS[0]!;
 const playBoard = (level: number, k = 0): LegacyMazeSnapshot => applyLegacyGatedKeys(
   runLegacyMazeGenerationJob(createShippedPlayJobInput(level, PHONE, shardSweepSeed(level, 0, k))) as LegacyMazeSnapshot,
-  { mode: 'play', level, hazardLayerOn: true }
+  { mode: 'play', level }
 );
 
 describe('coins spawn last, in one batch, on their own', () => {

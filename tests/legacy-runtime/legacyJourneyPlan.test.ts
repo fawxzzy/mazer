@@ -7,7 +7,7 @@ import { createSeededRng as createMulberry } from '../../src/domain/rng/seededRn
 import { planLegacyJourney } from '../../src/legacy-runtime/legacyMaze';
 import { resolveGeometryBudgetJourneyLegs } from '../../src/legacy-runtime/legacyGeometryBudget';
 import { runLegacyMazeGenerationJob } from '../../src/legacy-runtime/legacyMazeGenerationJob';
-import { createLadderJobInput, PHONE_ASPECT } from '../reset/legacy-hazard-gate-fixture';
+import { createLadderJobInput, PHONE_ASPECT } from '../reset/legacy-ladder-fixture';
 
 // Mulberry32 (a stronger stream than the generator's own LCG, so the sampled plans cover both start sides well).
 const rngFor = (seed: number): (() => number) => {

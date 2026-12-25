@@ -175,7 +175,7 @@ describe('reading the live scene (the DOM cards that cannot be handed rects)', (
     mode: 'play',
     player: { x: 0, y: 0 },
     maze: { grid, goal: { x: 2, y: 2 }, bleedGates: [] },
-    hazardGateLayout: { tileSize: 20, mazeLeft: 0, mazeTop: 0 },
+    boardOverlayLayout: { tileSize: 20, mazeLeft: 0, mazeTop: 0 },
     boardTileLayer: { snappedOrigin: { x: 10, y: 50 } },
     boardZoomContainer: { getWorldTransformMatrix: () => ({ transformPoint: (x: number, y: number) => ({ x, y }) }) },
     resolveBoardTileBackingScale: () => 1,
@@ -199,15 +199,15 @@ describe('reading the live scene (the DOM cards that cannot be handed rects)', (
   });
 
   test('flag off (no hazard lab): the board tile layer alone gives the same rects', () => {
-    // Every player's play: `hazardGateLayout` is never recorded (or is the empty 0-tile record), only the board tile
+    // Every player's play: `boardOverlayLayout` is never recorded (or is the empty 0-tile record), only the board tile
     // layer exists. The view must still come back, or the level-1 hint never moves off the end star.
     const box = { left: 5, top: 7, width: 400 };
     const withLab = resolveTextCardBoardView(scene(), box)!;
     const tileLayer = { tileSize: 20, snappedOrigin: { x: 10, y: 50 } };
     for (const flagOff of [
-      scene({ hazardGateLayout: undefined, boardTileLayer: tileLayer }),
-      scene({ hazardGateLayout: null, boardTileLayer: tileLayer }),
-      scene({ hazardGateLayout: { tileSize: 0, mazeLeft: 0, mazeTop: 0 }, boardTileLayer: tileLayer })
+      scene({ boardOverlayLayout: undefined, boardTileLayer: tileLayer }),
+      scene({ boardOverlayLayout: null, boardTileLayer: tileLayer }),
+      scene({ boardOverlayLayout: { tileSize: 0, mazeLeft: 0, mazeTop: 0 }, boardTileLayer: tileLayer })
     ]) {
       const view = resolveTextCardBoardView(flagOff, box);
       expect(view).not.toBeNull();
@@ -221,8 +221,8 @@ describe('reading the live scene (the DOM cards that cannot be handed rects)', (
     expect(resolveTextCardBoardView(null, box)).toBeNull();
     expect(resolveTextCardBoardView(scene({ mode: 'menu' }), box)).toBeNull();
     expect(resolveTextCardBoardView(scene({ maze: null }), box)).toBeNull();
-    expect(resolveTextCardBoardView(scene({ hazardGateLayout: { tileSize: 0, mazeLeft: 0, mazeTop: 0 } }), box)).toBeNull();
+    expect(resolveTextCardBoardView(scene({ boardOverlayLayout: { tileSize: 0, mazeLeft: 0, mazeTop: 0 } }), box)).toBeNull();
     // Before the first bake the tile layer has no size or origin yet.
-    expect(resolveTextCardBoardView(scene({ hazardGateLayout: null, boardTileLayer: { tileSize: null, snappedOrigin: null } }), box)).toBeNull();
+    expect(resolveTextCardBoardView(scene({ boardOverlayLayout: null, boardTileLayer: { tileSize: null, snappedOrigin: null } }), box)).toBeNull();
   });
 });

@@ -1,11 +1,11 @@
 /**
  * Guide icon route: the Guide sheet's icons for every board thing come from the ONE mechanic icon registry
  * (src/render/mechanicIcons.ts), the same images the in-flow notice and the coach mark show, drawn by the board's own
- * painters. Glyphs with no board thing (Move, Levels, Online, Menu, Update, In a maze, Sound, Sentry, Hunter) keep the scene's
+ * painters. Glyphs with no board thing (Move, Levels, Online, Menu, Update, In a maze, Sound) keep the scene's
  * own guide draw (MenuScene.drawLegacyGuideIcon).
  *
  * For goal, start, player, trail, wrap and switch the registry reproduces MenuScene's guide draw call for call
- * (tests/render/mechanic-icons.test.ts runs both), so routing those rows here changes no pixel. Pulse Gate and Shard
+ * (tests/render/mechanic-icons.test.ts runs both), so routing those rows here changes no pixel. The Key (shard)
  * move from guide-local placeholders to the board art.
  */
 import type { LegacyGuideGlyph, LegacyGuideIconSpec } from './legacyGuideContent';
@@ -23,7 +23,6 @@ export const LEGACY_GUIDE_GLYPH_MECHANIC_ICON: Readonly<Partial<Record<LegacyGui
   'wrap-dock': 'wrap',
   'bleed-gate': 'switch',
   'locked-star': 'locked-star',
-  'hazard-gate': 'pulse-gate',
   'hazard-shard': 'shard',
   'coin': 'coin'
 });

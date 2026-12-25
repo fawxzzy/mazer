@@ -25,9 +25,9 @@ import {
   GEOMETRY_BUDGET_SATURATION_LEVEL
 } from '../../src/legacy-runtime/legacyGeometryBudget';
 import { createLegacyMazeHazardGraph } from '../../src/legacy-runtime/legacyHazardGraphAdapter';
-import { resolveLegacyHazardOverlay } from '../../src/legacy-runtime/legacyHazardOverlay';
 import {
   HAZARD_SHARD_COUNT_THRESHOLDS,
+  type HazardSpec,
   SHARD_ROUTE_BAND,
   allocateHazardUnits,
   computeShardLayer,
@@ -106,8 +106,7 @@ export const runShardRunwayLevel = (level: number, board: (typeof LADDER_BOARDS)
   for (let base = 0; base < GEOMETRY_BUDGET_BASE_CANDIDATES; base += 1) {
     const maze = generateLadderMaze(level, board, seedForIndex(level * 1000 + base));
     const { graph, start, goal } = createLegacyMazeHazardGraph(maze);
-    const overlay = resolveLegacyHazardOverlay(maze, { enabled: true, level });
-    const specs = overlay?.specs ?? [];
+    const specs: readonly HazardSpec[] = [];
     const t0 = performance.now();
     const layer = computeShardLayer(graph, { start, goal, mazeSeed: maze.seed, level, saturationLevel, specs });
     layerMs += performance.now() - t0;

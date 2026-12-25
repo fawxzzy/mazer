@@ -1,9 +1,12 @@
-import { readFileSync } from 'node:fs';
+import { existsSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { describe, expect, test } from 'vitest';
 import { GEOMETRY_BUDGET_SATURATION_LEVEL } from '../../src/legacy-runtime/legacyGeometryBudget';
 import { resolveContinuousDifficulty } from '../../src/legacy-runtime/legacyGeometryBudget';
-import { HAZARD_LAYER_BUILD_DEFAULT, resolveHazardLayerEnabled } from '../../src/legacy-runtime/legacyHazardLayerFlag';
+// The runtime flag module (legacyHazardLayerFlag) was removed 2026-12-24 with the hazard layer; the signed manifests keep their recorded flag block as history.
+const MANIFEST_RECORDED_BUILD_DEFAULT: boolean = JSON.parse(
+  readFileSync(join(process.cwd(), 'docs/contracts/mazer-hazard-schedule.v3.json'), 'utf8')
+).flag.buildDefaultEnabled;
 
 const read = (path: string): string => readFileSync(join(process.cwd(), path), 'utf8').replace(/\r\n/g, '\n');
 const CONTRACT = 'docs/research/MAZER_HAZARD_CONTRACT_PHASE1_2026-11-14.md';
@@ -31,9 +34,9 @@ describe('MAZER-HAZ-002 hazard contract phase 1 is signed and still enables noth
     expect(contract).not.toContain('P0 DRAFT');
   });
 
-  test('the build default is on (H9, 2026-11-28); node with no window is off, and level 1 and the plateau edge owe no hazard', () => {
-    expect(HAZARD_LAYER_BUILD_DEFAULT).toBe(true);
-    expect(resolveHazardLayerEnabled()).toBe(false);
+  test('the flag module is gone (2026-12-24); level 1 and the plateau edge owe no hazard', () => {
+    expect(MANIFEST_RECORDED_BUILD_DEFAULT).toBe(true);
+    expect(existsSync(join(process.cwd(), 'src/legacy-runtime/legacyHazardLayerFlag.ts'))).toBe(false);
     for (const level of [1, 2, GEOMETRY_BUDGET_SATURATION_LEVEL]) {
       expect(resolveContinuousDifficulty(level)).toMatchObject({ hazardBudgetLevels: 0 });
     }

@@ -7,10 +7,6 @@
  *    gem, the Chip marker adapter). Phaser Graphics satisfies it as is.
  *  - `CanvasIconGraphics`: replays those calls onto a CanvasRenderingContext2D with Phaser's path semantics
  *    (fillCircle / fillRoundedRect / fillPoints / lineBetween each start their own path, exactly as Phaser does).
- *  - `createIconLineContext`: the reverse, a tiny 2D-context subset over IconGraphics for the one board painter that
- *    is written against a canvas context (the Pulse Gate bars, hazardGateLayer.ts). It supports what that painter
- *    uses: save/restore, lineCap, setLineDash, beginPath/moveTo/lineTo, globalAlpha, strokeStyle, lineWidth, stroke.
- *    clearRect is inert (an icon has no gate layer to punch through).
  *
  * Pure apart from the context it is handed: no DOM lookups, no Phaser import (tests run it on a recorder).
  */
@@ -149,94 +145,3 @@ export class CanvasIconGraphics implements IconGraphics {
     ctx.closePath();
   }
 }
-
-const RGBA = /^rgba?\(\s*(\d+)\s*,\s*(\d+)\s*,\s*(\d+)\s*(?:,\s*([0-9.]+)\s*)?\)$/;
-const HEX = /^#([0-9a-f]{6})$/i;
-
-const parseCss = (value: unknown): { color: number; alpha: number } => {
-  if (typeof value === 'string') {
-    const rgba = RGBA.exec(value.trim());
-    if (rgba) {
-      return {
-        color: (Number(rgba[1]) << 16) | (Number(rgba[2]) << 8) | Number(rgba[3]),
-        alpha: rgba[4] === undefined ? 1 : Number(rgba[4])
-      };
-    }
-    const hex = HEX.exec(value.trim());
-    if (hex) return { color: Number.parseInt(hex[1]!, 16), alpha: 1 };
-  }
-  return { color: RGB24_MAX, alpha: 1 };
-};
-
-/** The 2D-context subset the Pulse Gate painter uses, replayed onto IconGraphics. */
-export interface IconLineContext {
-  lineCap: string;
-  lineWidth: number;
-  strokeStyle: unknown;
-  globalAlpha: number;
-  save(): void;
-  restore(): void;
-  setLineDash(segments: number[]): void;
-  clearRect(x: number, y: number, width: number, height: number): void;
-  beginPath(): void;
-  moveTo(x: number, y: number): void;
-  lineTo(x: number, y: number): void;
-  stroke(): void;
-}
-
-export const createIconLineContext = (g: IconGraphics): IconLineContext => {
-  interface State { lineCap: string; lineWidth: number; strokeStyle: unknown; globalAlpha: number; dash: number[] }
-  let state: State = { lineCap: 'butt', lineWidth: 1, strokeStyle: RGB24_MAX, globalAlpha: 1, dash: [] };
-  const stack: State[] = [];
-  let subpaths: IconPoint[][] = [];
-  const dashed = (from: IconPoint, to: IconPoint, pattern: readonly number[], emit: (a: IconPoint, b: IconPoint) => void): void => {
-    const length = Math.hypot(to.x - from.x, to.y - from.y);
-    if (!(length > 0)) return;
-    if (pattern.length === 0 || pattern.every((v) => !(v > 0))) {
-      emit(from, to);
-      return;
-    }
-    const ux = (to.x - from.x) / length;
-    const uy = (to.y - from.y) / length;
-    let at = 0;
-    let index = 0;
-    while (at < length) {
-      const step = Math.max(0.0001, pattern[index % pattern.length]!);
-      const end = Math.min(length, at + step);
-      if (index % 2 === 0) emit({ x: from.x + (ux * at), y: from.y + (uy * at) }, { x: from.x + (ux * end), y: from.y + (uy * end) });
-      at = end;
-      index += 1;
-    }
-  };
-  return {
-    get lineCap() { return state.lineCap; },
-    set lineCap(value: string) { state.lineCap = value; },
-    get lineWidth() { return state.lineWidth; },
-    set lineWidth(value: number) { state.lineWidth = value; },
-    get strokeStyle() { return state.strokeStyle; },
-    set strokeStyle(value: unknown) { state.strokeStyle = value; },
-    get globalAlpha() { return state.globalAlpha; },
-    set globalAlpha(value: number) { state.globalAlpha = value; },
-    save: () => { stack.push({ ...state, dash: [...state.dash] }); },
-    restore: () => { state = stack.pop() ?? state; },
-    setLineDash: (segments: number[]) => { state.dash = [...segments]; },
-    clearRect: () => undefined,
-    beginPath: () => { subpaths = []; },
-    moveTo: (x: number, y: number) => { subpaths.push([{ x, y }]); },
-    lineTo: (x: number, y: number) => {
-      if (subpaths.length === 0) subpaths.push([{ x, y }]);
-      else subpaths[subpaths.length - 1]!.push({ x, y });
-    },
-    stroke: () => {
-      const { color, alpha } = parseCss(state.strokeStyle);
-      g.lineStyle(state.lineWidth, color, alpha * state.globalAlpha);
-      g.beginPath();
-      for (const path of subpaths) {
-        for (let i = 1; i < path.length; i += 1) {
-          dashed(path[i - 1]!, path[i]!, state.dash, (a, b) => { g.moveTo(a.x, a.y); g.lineTo(b.x, b.y); });
-        }
-      }
-      g.strokePath();
-    }
-  };
-};

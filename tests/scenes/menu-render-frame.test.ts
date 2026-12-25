@@ -1111,8 +1111,8 @@ describe('resolveLegacyMenuPathRenderFrame', () => {
     expect(menuSceneSource).toContain('.filter((gate) => !this.iconReveal.plateHidden(gate.x, gate.y)),');
     expect(menuSceneSource).toContain('alphaAt: this.iconRevealAlphaAt,');
     expect(menuSceneSource).toContain('iconAlpha: this.iconRevealAlphaAt');
-    expect(menuSceneSource).toContain("this.recordLegacyHazardGateLayout(mazeLeft, mazeTop, mazeTileSize, markerDeconstructAlpha * markerRevealAlpha);");
-    expect(menuSceneSource).toContain('this.hazardGateLayout.alpha * this.iconReveal.alpha(\'key\')');
+    expect(menuSceneSource).toContain("this.recordLegacyBoardOverlayLayout(mazeLeft, mazeTop, mazeTileSize, markerDeconstructAlpha * markerRevealAlpha);");
+    expect(menuSceneSource).not.toContain('hazardGateLayout');
     expect(menuSceneSource).toContain('const iconTick = this.iconReveal.tick(revealClock, time, this.iconRevealSupply);');
     expect(menuSceneSource).toContain('this.mazeReveal.update(revealClock)');
     expect(menuSceneSource).toContain('this.iconRevealGraphics, this.iconRevealStations, mazeLeft');
@@ -2160,7 +2160,7 @@ describe('resolveLegacyMenuPathRenderFrame', () => {
     // wrapped 14 px copy and an icon per row; the old dropdown's 8-11 px legend and its start/exit rows are gone.
     // Slice H6 adds the met hazard kinds (always [] while the hazard layer is off, so the rows are unchanged).
     expect(menuSceneSource.replace(/\r\n/g, '\n')).toContain('const model = buildLegacyGuideSheetModel(context, {\n      hasKeyboard: this.resolveLegacyGuideHasKeyboard(),');
-    expect(menuSceneSource).toContain('hazardKinds: this.resolveHazardOnboarding()?.guideKinds() ?? []');
+    expect(menuSceneSource).toContain('hazardKinds: this.resolveHazardOnboarding().guideKinds()');
     expect(menuSceneSource).toContain('paintGuideGlossarySheet(this, model, ');
     expect(readFileSync(resolve(process.cwd(), 'src/legacy-runtime/legacyGuideGlossaryPainter.ts'), 'utf8')).toContain('model.closeLabel,');
     expect(menuSceneSource).toContain('private closeLegacyGuideSheet(): void {');

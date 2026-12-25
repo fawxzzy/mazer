@@ -37,7 +37,7 @@ for (let level = from; level <= to; level += step) {
     for (let index = 0; index < seeds; index += 1) {
       const seed = shardSweepSeed(level, SHARD_SWEEP_VIEWPORTS.indexOf(viewport), index);
       const source = runLegacyMazeGenerationJob(createShippedPlayJobInput(level, viewport, seed)) as LegacyMazeSnapshot;
-      const maze = applyLegacyGatedKeys(source, { mode: 'play', hazardLayerOn: true, level });
+      const maze = applyLegacyGatedKeys(source, { mode: 'play', level });
       const gates = maze.bleedGates ?? [];
       const worst = resolveLegacyBleedGateHiddenGrid(maze.grid, gates);
       const capped = gates.filter((gate) => openDegree(worst, gate.x, gate.y) <= 1);

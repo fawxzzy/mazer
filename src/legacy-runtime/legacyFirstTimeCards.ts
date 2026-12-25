@@ -19,8 +19,7 @@
  *
  * Live cards: LEGACY_FIRST_TIME_LIVE_CARD_IDS. Slice 2 made the wrap card live (legacyFirstTimeHost.ts shows it), slice 3 the
  * Switch, slice 9 the trail tip and the level-1 goal coach, slice 7 the Shard (locked gate) card; each later slice adds its
- * card id. The Pulse Gate card (slice 8) is built but NOT live: Pulse Gates are gated off in the game (hazard manifest v3,
- * 2026-11-29, the hazard live-kinds list), so nothing can touch it.
+ * card id. The Pulse Gate card (slice 8) was removed on 2026-12-24 with the Pulse Gate itself (only Keys and Switches remain).
  */
 import type { TutorialToken } from '../tutorial/tutorialRegistry.ts';
 import {
@@ -37,7 +36,6 @@ export type FirstTimeCardId =
   | 'level-1.controls'
   | 'mechanic.coin'
   | 'mechanic.locked-gate'
-  | 'mechanic.pulse-gate'
   | 'mechanic.switch'
   | 'mechanic.wrap'
   | 'tip.trail'
@@ -52,7 +50,6 @@ export type FirstTimeTouchKind =
   | 'coin-pickup'
   | 'shard-pickup'
   | 'locked-star-step'
-  | 'pulse-gate-adjacent'
   | 'switch-trigger'
   | 'wrap-step'
   | 'trail-backstep'
@@ -61,7 +58,6 @@ export type FirstTimeTouchKind =
 /** What the dotted-ring coach mark sits on. The host resolves it to a board cell. */
 export type FirstTimeCoachTarget =
   | 'next-untaken-shard'
-  | 'touched-pulse-gate'
   | 'opened-border-cell'
   /** The open edge cell the player just walked off (the wrap card; no ring since 2026-12-09, see FirstTimeCoachMark.ring). */
   | 'wrapped-edge-cell'
@@ -150,11 +146,10 @@ const coach = (target: FirstTimeCoachTarget, label: string, ring: FirstTimeCoach
 );
 
 const shardRow = resolveLegacyGuideHazardRow('shard');
-const pulseGateRow = resolveLegacyGuideHazardRow('pulseGate');
 
 /**
- * The registry, in priority order. Copy is the spec's section 4 / 8 copy, unchanged. The locked-gate and Pulse Gate
- * bodies ARE the Guide hazard rows (read, not copied), and so are the wrap and Switch bodies (the Guide Wrap row took
+ * The registry, in priority order. Copy is the spec's section 4 / 8 copy, unchanged. The locked-gate (Key)
+ * body IS the Guide hazard row (read, not copied), and so are the wrap and Switch bodies (the Guide Wrap row took
  * the card copy in slice 2, the Switch row in slice 3, where "Wrap gate" became "Switch", D1).
  */
 export const LEGACY_FIRST_TIME_CARDS: readonly FirstTimeCard[] = Object.freeze([
@@ -192,17 +187,6 @@ export const LEGACY_FIRST_TIME_CARDS: readonly FirstTimeCard[] = Object.freeze([
     notice: Object.freeze({ marker: MARKER, heading: shardRow.heading, body: shardRow.text, actionLabel: ACTION }),
     coach: coach('next-untaken-shard', 'Take this next'),
     guideRowId: 'hazard-shard'
-  }),
-  Object.freeze({
-    id: 'mechanic.pulse-gate',
-    token: mechanicToken('mechanic.pulse-gate', 'mechanic-touch.pulse-gate', 2),
-    priority: 2,
-    touches: Object.freeze(['pulse-gate-adjacent'] as const),
-    store: 'account',
-    countsTowardCaps: true,
-    notice: Object.freeze({ marker: MARKER, heading: pulseGateRow.heading, body: pulseGateRow.text, actionLabel: ACTION }),
-    coach: coach('touched-pulse-gate', 'Wait for the gap'),
-    guideRowId: 'hazard-gate'
   }),
   Object.freeze({
     id: 'mechanic.switch',
@@ -279,9 +263,7 @@ export const LEGACY_FIRST_TIME_CARDS: readonly FirstTimeCard[] = Object.freeze([
 
 /**
  * Card ids the scene may fire (legacyFirstTimeHost.ts). Each card slice adds its id here: slice 2 the wrap card, slice 3 the Switch,
- * slice 9 the trail tip and the level-1 goal coach, slice 7 the Shard (locked gate) card. That card can only be touched with
- * the hazard layer on as well (only then do shards exist). `mechanic.pulse-gate` is deliberately absent: Pulse Gates do not
- * ship (hazard manifest v3), and the host test pins that. Re-enabling them means a new signed manifest plus this list.
+ * slice 9 the trail tip and the level-1 goal coach, slice 7 the Shard (locked gate) card.
  */
 export const LEGACY_FIRST_TIME_LIVE_CARD_IDS: readonly FirstTimeCardId[] = Object.freeze([
   'mechanic.wrap', 'mechanic.switch', 'tip.trail', 'level-1.goal', 'mechanic.locked-gate', 'mechanic.coin'

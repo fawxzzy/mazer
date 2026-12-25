@@ -25,7 +25,6 @@ import {
   isLegacyFirstTimeWrapStep,
   noteLegacyFirstTimeCoinTouch,
   noteLegacyFirstTimeStep,
-  resolveLegacyFirstTimeAdjacentGate,
   resolveLegacyFirstTimeCardSpot,
   resolveLegacyFirstTimeCoachLabel,
   resolveLegacyFirstTimeOwnedHazardKinds,
@@ -33,7 +32,6 @@ import {
   resolveLegacyFirstTimeShardTouch,
   resolveLegacyFirstTimeSwitchAnchor,
   type LegacyFirstTimeFrameInput,
-  type LegacyFirstTimeGateView,
   type LegacyFirstTimeNoticeProps,
   type LegacyFirstTimeShardView,
   type LegacyFirstTimeStepContext
@@ -103,10 +101,8 @@ const fakeNotices = () => {
 
 const MAZE = { width: 9, height: 15, goal: { x: 4, y: 0 } };
 
-// The host machinery is exercised with every touch card live. The Pulse Gate card is built but NOT in the shipped live list
-// (Pulse Gates are gated off, hazard manifest v3): tests/tutorial/first-time-cards.test.ts pins the shipped list, and the
-// 'shipped list' test below proves a Pulse Gate touch fires nothing with it.
-const RIG_LIVE_CARD_IDS: readonly FirstTimeCardId[] = [...LEGACY_FIRST_TIME_LIVE_CARD_IDS, 'mechanic.pulse-gate'];
+// The host machinery is exercised with every shipped touch card live (the Pulse Gate card was removed 2026-12-24).
+const RIG_LIVE_CARD_IDS: readonly FirstTimeCardId[] = LEGACY_FIRST_TIME_LIVE_CARD_IDS;
 
 /** A rig: real session (flag on, memory or spy storage), fake notices, a 15-row board laid out 40 px per row. */
 const rig = (options: {
@@ -498,14 +494,7 @@ const fakeShards = (cells: readonly { x: number; y: number }[]) => {
   return view;
 };
 
-const fakeGates = (cells: readonly { x: number; y: number }[], mode: string | null = 'play'): LegacyFirstTimeGateView => ({
-  gateCount: cells.length,
-  mode,
-  gateX: (index) => cells[index]!.x,
-  gateY: (index) => cells[index]!.y
-});
-
-describe('first-time host: Shard and Pulse Gate touches (pure)', () => {
+describe('first-time host: Shard touches (pure)', () => {
   it('a shard pickup is landing on the next untaken shard; the coach target is the shard after it (none after the last)', () => {
     const shards = fakeShards([{ x: 2, y: 5 }, { x: 6, y: 9 }]);
     expect(resolveLegacyFirstTimeShardTouch(shards, { x: 2, y: 5 }, MAZE.goal)).toEqual({ touch: 'shard-pickup', next: { x: 6, y: 9 } });
@@ -524,32 +513,16 @@ describe('first-time host: Shard and Pulse Gate touches (pure)', () => {
     expect(resolveLegacyFirstTimeShardTouch(fakeShards([]), MAZE.goal, MAZE.goal)).toBeNull();
   });
 
-  it('a Pulse Gate touch is a move one cell from a gate on a row or column (or onto it), nearest first, play only', () => {
-    const gates = fakeGates([{ x: 3, y: 7 }, { x: 5, y: 7 }]);
-    expect(resolveLegacyFirstTimeAdjacentGate(gates, { x: 2, y: 7 })).toEqual({ x: 3, y: 7 });
-    expect(resolveLegacyFirstTimeAdjacentGate(gates, { x: 3, y: 6 })).toEqual({ x: 3, y: 7 });
-    expect(resolveLegacyFirstTimeAdjacentGate(gates, { x: 5, y: 7 })).toEqual({ x: 5, y: 7 });
-    expect(resolveLegacyFirstTimeAdjacentGate(gates, { x: 4, y: 6 })).toBeNull(); // diagonal to both
-    expect(resolveLegacyFirstTimeAdjacentGate(gates, { x: 1, y: 7 })).toBeNull(); // two cells away
-    expect(resolveLegacyFirstTimeAdjacentGate(fakeGates([{ x: 3, y: 7 }], 'menu'), { x: 2, y: 7 })).toBeNull();
-    expect(resolveLegacyFirstTimeAdjacentGate(fakeGates([]), { x: 2, y: 7 })).toBeNull();
-  });
-
-  it('R5: hazard onboarding drops its own card only for the live registry kinds, and only with both labs on', () => {
+  it('R5: hazard onboarding drops its own card only for the live registry kinds, and only while first-time cards are on', () => {
     const cardsOn = vi.fn(() => true);
-    expect(resolveLegacyFirstTimeOwnedHazardKinds(false, cardsOn)).toEqual([]);
-    expect(cardsOn).not.toHaveBeenCalled(); // hazard layer off: the first-time flag is never read
-    expect(resolveLegacyFirstTimeOwnedHazardKinds(true, () => false)).toEqual([]);
-    expect(resolveLegacyFirstTimeOwnedHazardKinds(true, cardsOn)).toEqual(['shard']); // shipped list: the Pulse Gate card is not live
-    expect(resolveLegacyFirstTimeOwnedHazardKinds(true, cardsOn, RIG_LIVE_CARD_IDS)).toEqual(['shard', 'pulseGate']);
-    expect(resolveLegacyFirstTimeOwnedHazardKinds(true, cardsOn, ['mechanic.wrap', 'mechanic.pulse-gate'])).toEqual(['pulseGate']);
+    expect(resolveLegacyFirstTimeOwnedHazardKinds(() => false)).toEqual([]);
+    expect(resolveLegacyFirstTimeOwnedHazardKinds(cardsOn)).toEqual(['shard']);
+    expect(resolveLegacyFirstTimeOwnedHazardKinds(cardsOn, ['mechanic.wrap'])).toEqual([]);
   });
 
-  it('R5: the old shard hint / Pulse Gate intro in introsShown counts that card (and only that card) as seen', () => {
+  it('R5: the old shard hint in introsShown counts the Key card (and only that card) as seen', () => {
     expect(isLegacyFirstTimeCardSeenByHazardRecord('mechanic.locked-gate', ['shard'])).toBe(true);
-    expect(isLegacyFirstTimeCardSeenByHazardRecord('mechanic.locked-gate', ['pulseGate'])).toBe(false);
-    expect(isLegacyFirstTimeCardSeenByHazardRecord('mechanic.pulse-gate', ['pulseGate'])).toBe(true);
-    expect(isLegacyFirstTimeCardSeenByHazardRecord('mechanic.wrap', ['shard', 'pulseGate'])).toBe(false);
+    expect(isLegacyFirstTimeCardSeenByHazardRecord('mechanic.wrap', ['shard'])).toBe(false);
     expect(isLegacyFirstTimeCardSeenByHazardRecord('mechanic.locked-gate', null)).toBe(false);
   });
 });
@@ -741,84 +714,18 @@ describe('first-time host: the Shard card (slice 7)', () => {
     expect(again.notices.shown).toHaveLength(0);
   });
 
-  it("R5: a player who already had the old shard hint (introsShown: ['shard']) never gets the card; Pulse Gate still fires", () => {
+  it("R5: a player who already had the old shard hint (introsShown: ['shard']) never gets the card", () => {
     const r = rig({ isSeenElsewhere: (card) => isLegacyFirstTimeCardSeenByHazardRecord(card.id, ['shard']) });
     r.frame();
     r.place({ x: 2, y: 4 });
     r.step({ x: 2, y: 5 }, { shards: fakeShards(SHARDS) });
     r.show();
     expect(r.notices.shown).toHaveLength(0);
-    r.place({ x: 1, y: 7 });
-    r.step({ x: 2, y: 7 }, { gates: fakeGates([{ x: 3, y: 7 }]) });
-    r.show();
-    expect(r.notices.shown.map((props) => props.heading)).toEqual(['Pulse Gate']);
   });
 });
 
-describe('first-time host: the Pulse Gate card (slice 8)', () => {
-  const GATES = [{ x: 3, y: 7 }];
-
-  it('with the shipped live list a Pulse Gate touch fires nothing (Pulse Gates are gated off)', () => {
-    const r = rig({ liveCardIds: LEGACY_FIRST_TIME_LIVE_CARD_IDS });
-    r.frame();
-    r.place({ x: 1, y: 7 });
-    r.step({ x: 2, y: 7 }, { gates: fakeGates(GATES) });
-    expect(r.show()).toBeNull();
-    expect(r.notices.shown).toHaveLength(0);
-  });
-
-  it('fires on the first move next to a Pulse Gate with the Guide Pulse Gate row copy and rings that gate', () => {
-    const r = rig();
-    r.frame();
-    r.place({ x: 1, y: 7 });
-    r.step({ x: 2, y: 7 }, { gates: fakeGates(GATES) });
-    expect(r.show()).toEqual({ cardId: 'mechanic.pulse-gate', anchor: { x: 3, y: 7 }, label: 'Wait for the gap' });
-    const row = resolveLegacyGuideHazardRow('pulseGate');
-    expect(r.notices.shown).toHaveLength(1);
-    expect(r.notices.shown[0]).toMatchObject({ title: 'New', heading: row.heading, icon: 'pulse-gate', body: row.text, actionLabel: 'Got it' });
-  });
-
-  it('fires once: moving next to a gate again, on this or a later level, shows nothing', () => {
-    const r = rig();
-    r.frame();
-    r.place({ x: 1, y: 7 });
-    r.step({ x: 2, y: 7 }, { gates: fakeGates(GATES) });
-    r.show();
-    r.notices.tap();
-    r.advance(100);
-    r.place({ x: 3, y: 5 });
-    r.step({ x: 3, y: 6 }, { gates: fakeGates(GATES) });
-    r.show();
-    r.newLevel();
-    r.advance(100);
-    r.frame();
-    r.place({ x: 1, y: 7 });
-    r.step({ x: 2, y: 7 }, { gates: fakeGates(GATES) });
-    r.show();
-    expect(r.notices.shown).toHaveLength(1);
-  });
-
-  it('a menu-mode gate (the demo replay) or a step two cells away is no touch', () => {
-    const r = rig();
-    r.frame();
-    r.place({ x: 0, y: 7 });
-    r.step({ x: 1, y: 7 }, { gates: fakeGates(GATES) });
-    r.step({ x: 2, y: 7 }, { gates: fakeGates(GATES, 'menu') });
-    r.show();
-    expect(r.notices.shown).toHaveLength(0);
-  });
-
-  it('one step that wraps and lands next to a gate: the Pulse Gate (on route) wins over the wrap (optional)', () => {
-    const r = rig();
-    r.frame();
-    r.place({ x: 0, y: 7 });
-    r.step({ x: MAZE.width - 1, y: 7 }, { gates: fakeGates([{ x: MAZE.width - 1, y: 6 }]) });
-    expect(r.show()).toEqual({ cardId: 'mechanic.pulse-gate', anchor: { x: MAZE.width - 1, y: 6 }, label: 'Wait for the gap' });
-  });
-});
-
-describe('first-time host: caps hold with the hazard cards (S1, S3)', () => {
-  it('S1: one card per level; the Pulse Gate touched after the Shard card on the same level waits for a later level', () => {
+describe('first-time host: caps hold with the Key card (S1, S3)', () => {
+  it('S1: one card per level; the wrap touched after the Key card on the same level waits for a later level', () => {
     const r = rig();
     r.frame();
     r.place({ x: 2, y: 4 });
@@ -826,20 +733,27 @@ describe('first-time host: caps hold with the hazard cards (S1, S3)', () => {
     r.show();
     r.notices.tap();
     r.advance(100);
-    r.place({ x: 1, y: 7 });
-    r.step({ x: 2, y: 7 }, { gates: fakeGates([{ x: 3, y: 7 }]) });
+    r.place({ x: 0, y: 7 });
+    r.wrapLeft();
     r.show();
     expect(r.notices.shown.map((props) => props.heading)).toEqual(['Key']);
     r.newLevel();
     r.advance(100);
     r.frame();
-    r.place({ x: 1, y: 7 });
-    r.step({ x: 2, y: 7 }, { gates: fakeGates([{ x: 3, y: 7 }]) });
+    r.place({ x: 0, y: 7 });
+    r.wrapLeft();
     r.show();
-    expect(r.notices.shown.map((props) => props.heading)).toEqual(['Key', 'Pulse Gate']);
+    expect(r.notices.shown.map((props) => props.heading)).toEqual(['Key', 'Wrap']);
   });
 
-  it('S3: two cards per session; a third (here the Pulse Gate) waits for the next session', () => {
+  it('S3: two cards per session; a third (here the trail tip) waits for the next session', () => {
+    const trailHeading = LEGACY_GUIDE_ROWS.find((row) => row.id === 'trail')!.heading;
+    const backstep = (rr: ReturnType<typeof rig>) => {
+      rr.place({ x: 2, y: 7 });
+      rr.step({ x: 3, y: 7 });
+      rr.step({ x: 2, y: 7 });
+      rr.show();
+    };
     const storage = new SpyStorage();
     const r = rig({ storage });
     r.frame();
@@ -857,16 +771,12 @@ describe('first-time host: caps hold with the hazard cards (S1, S3)', () => {
     r.newLevel();
     r.advance(100);
     r.frame();
-    r.place({ x: 1, y: 7 });
-    r.step({ x: 2, y: 7 }, { gates: fakeGates([{ x: 3, y: 7 }]) });
-    r.show();
+    backstep(r);
     expect(r.notices.shown.map((props) => props.heading)).toEqual(['Wrap', 'Key']);
     const next = rig({ storage });
     next.frame();
-    next.place({ x: 1, y: 7 });
-    next.step({ x: 2, y: 7 }, { gates: fakeGates([{ x: 3, y: 7 }]) });
-    next.show();
-    expect(next.notices.shown.map((props) => props.heading)).toEqual(['Pulse Gate']);
+    backstep(next);
+    expect(next.notices.shown.map((props) => props.heading)).toEqual([trailHeading]);
   });
 });
 

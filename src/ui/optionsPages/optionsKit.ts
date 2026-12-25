@@ -8,7 +8,6 @@ import '../../styles/base.css';
 import '../dom/primitives.css';
 import './optionsKit.css';
 import {
-  HAZARD_GATE_MAGENTA,
   SEED_SPIRAL_GREEN,
   STARLIT_BEVEL_TILE,
   palette
@@ -48,7 +47,6 @@ export const bootOptionsPage = (): { theme: PageTheme; only: string | null; para
     '--oo-start': hex(SEED_SPIRAL_GREEN),
     '--oo-trail': hex(palette.board.trail),
     '--oo-trail-glow': hex(palette.board.trailGlow),
-    '--oo-gate': hex(HAZARD_GATE_MAGENTA),
     '--oo-star-clip': polygonCss(goalStarPoints()),
     '--oo-kite-clip': polygonCss(sparkKitePoints()),
     '--oo-sparkle-clip': polygonCss(sparklePoints()),

@@ -16,7 +16,7 @@ describe('account delete entry gate', () => {
     expect(ACCOUNT_DELETE_ENTRY_BUILD_DEFAULT).toBe(true);
     expect(resolveAccountDeleteEntry()).toEqual({ enabled: true, source: 'build' });
     expect(resolveAccountDeleteEntry({ search: '' })).toEqual({ enabled: true, source: 'build' });
-    expect(resolveAccountDeleteEntry({ search: '?lab=hazards&lab=off' }).enabled).toBe(true);
+    expect(resolveAccountDeleteEntry({ search: '?lab=off' }).enabled).toBe(true);
   });
 
   it('with the build default off, only the exact lab word shows it', () => {

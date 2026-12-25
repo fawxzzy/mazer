@@ -201,7 +201,6 @@ import {
 } from '../legacy-runtime/legacyFirstTimeGuideHost';
 import { LEGACY_FIRST_TIME_GUIDE_LABELS } from '../legacy-runtime/legacyFirstTimeGuide';
 import { drawGuideHazardGlyph, resolveGuideHazardAccent } from '../render/guideHazardGlyph';
-import { HazardMomentView } from '../render/hazardMomentRenderer';
 import { resolveLegacyPlayHudKeepOut } from '../render/hudKeepOutFootprint';
 import { ShardPlayPresenter } from '../render/shardPlayPresenter';
 import { CoinPlayPresenter } from '../render/coinPlayPresenter';
@@ -214,8 +213,6 @@ import { resolveCoinSpinEnabled } from '../legacy-runtime/coinSpinFlag';
 import { isShardIntroCard, seedHazardPreviewStorage } from '../legacy-runtime/legacyShardHint';
 import {
   HAZARD_EXPOSURE_STORAGE_KEY,
-  HAZARD_INTRO_CARD_SHOW_MS,
-  HAZARD_TIER_PIP_SHOW_MS,
   createHazardOnboarding,
   type HazardOnboarding
 } from '../legacy-runtime/legacyHazardOnboarding';
@@ -262,14 +259,7 @@ import {
 } from '../domain/ai';
 import type { MazeEpisode } from '../domain/maze';
 import { markMazerBootStatus } from '../boot/bootStatus';
-import { bootHazardLab, describeHazardLabClock, type HazardLabBoot } from '../legacy-runtime/legacyHazardLabBoot';
-import {
-  createLegacyHazardGateController,
-  parseLegacyHazardLevel,
-  resolveLegacyHazardStepDelta,
-  type LegacyHazardGateController
-} from '../legacy-runtime/legacyHazardGateController';
-import { HazardGateCanvasView, resolveHazardGateRampStep } from '../render/hazardGateLayer';
+import { parseLegacyTrackLevel } from '../legacy-runtime/legacyTrackLevel';
 import { subscribeServiceWorkerCacheWarning } from '../boot/serviceWorkerCacheWarning';
 import {
   WorldTurnHost,
@@ -660,9 +650,7 @@ import {
   LegacyMazePrefetchSlot,
   createLegacyMazeGenerationJobInput,
   createLegacyMazeGenerationJobInputFromRequest,
-  resolveLegacyMazeGenerationJobKey,
-  takeLegacyMazeHazardOverlay,
-  type LegacyMazeGenerationHazardJob
+  resolveLegacyMazeGenerationJobKey
 } from '../legacy-runtime/legacyMazeGenerationJob';
 import { createLegacyMazeWorkerHost } from '../legacy-runtime/legacyMazeWorkerClient';
 import {
@@ -1562,7 +1550,7 @@ const LEGACY_AUTH_GATE_LOADING_DEPTH = 5000;
 // Player message toast: above the auth gate so errors raised on it stay readable.
 const LEGACY_PLAYER_MESSAGE_TOAST_DEPTH = LEGACY_AUTH_GATE_LOADING_DEPTH + 10;
 // Slice H6 intro card / tier pip: above the board, below every sheet and toast (and hidden while any overlay is open).
-const LEGACY_HAZARD_MOMENT_DEPTH = 40;
+const LEGACY_BOARD_OVERLAY_DEPTH = 40;
 const LEGACY_PLAYER_MESSAGE_TOAST_ROW_POOL = 3;
 // Extra forgiveness beyond the chevron's own drawn touch-target size when
 // resolving which hit box a tap belongs to first -- corner buttons are
@@ -2060,12 +2048,7 @@ export class MenuScene extends Phaser.Scene {
   private legacyWorldTurnMove: { deltaX: number; deltaY: number } | null = null;
   private legacyWorldTurnCommandSequence = 0;
   private legacyWorldTurnHost = this.createLegacyWorldTurnHost();
-  // Hazard layer lab (slice H1): null runtime unless the layer flag is on; flag off does nothing here.
-  private hazardLab: HazardLabBoot | null = null;
-  // Pulse Gates (slice H3): created only with the layer flag on, so flag off never reaches any of it.
-  private hazardGates: LegacyHazardGateController | null = null;
-  private hazardGateView: HazardGateCanvasView | null = null;
-  // Shards (H8 UI v1, shardPlayPresenter.ts): built only with the layer flag on, like the gates above.
+  // Keys (shardPlayPresenter.ts): on for everyone since the hazard layer and its flag were removed (2026-12-24).
   private shards: ShardPlayPresenter | null = null;
   // MAZER-ECON-002: coin pickups, on for everyone. null only before create / after teardown.
   private coins: CoinPlayPresenter | null = null;
@@ -2076,12 +2059,8 @@ export class MenuScene extends Phaser.Scene {
   // Play streak badge (default on, legacyStreakLab.ts): the signed-in account's server streak; sample data only on
   // `?lab=streak&streakDay=N` demo links; `?lab=off` = none. A live claim pulls the coin balance (server pays, no local +N).
   private streakBadge: StreakBadgePresenter | null = null;
-  private hazardGateImage: Phaser.GameObjects.Image | null = null;
-  private hazardGateTextureKey: string | null = null;
-  private hazardGateEjecting = false;
-  private hazardGateTickMs = 0;
   // Mutated in place by drawDynamicBoard (no per-frame allocation).
-  private readonly hazardGateLayout = { mazeLeft: 0, mazeTop: 0, tileSize: 0, resolution: 1, alpha: 0 };
+  private readonly boardOverlayLayout = { mazeLeft: 0, mazeTop: 0, tileSize: 0, resolution: 1, alpha: 0 };
   private readonly playKeyboardRepeatGate = new HumanInputRepeatGate();
   private readonly playDirectionalIntent = new LegacyDirectionalIntentResolver();
   private playMoveTimer: Phaser.Time.TimerEvent | null = null;
@@ -2694,8 +2673,6 @@ export class MenuScene extends Phaser.Scene {
   public create(): void {
     markMazerBootStatus('menu-scene-create');
     const runtimeSearch = typeof window === 'undefined' ? '' : window.location.search;
-    this.hazardLab = bootHazardLab(runtimeSearch);
-    this.hazardGates = this.hazardLab?.runtime ? createLegacyHazardGateController() : null;
     this.pathVisualStyle = resolveLegacyPathVisualStyle(runtimeSearch);
     const initialSeed = resolveInitialLegacyRuntimeSeed(runtimeSearch, {
       previousSeed: this.mazeSeed
@@ -2769,18 +2746,15 @@ export class MenuScene extends Phaser.Scene {
     this.playerGlowCanvasTextureKey = `legacy-nav-core-player-glow-${nextMenuSceneInstanceId()}`;
     this.playerGlowCanvasTexture = this.textures.createCanvas(this.playerGlowCanvasTextureKey, 1, 1);
     this.playerGlowCanvasImage = this.add.image(0, 0, this.playerGlowCanvasTextureKey).setOrigin(0, 0).setVisible(false);
-    this.createLegacyHazardGateCanvas();
     this.startPinwheelLayer = new StartPinwheelLayer(this, `legacy-start-pinwheel-${nextMenuSceneInstanceId()}`);
     // Same real-2D-canvas approach as the player glow above, for the goal
     // star's own ambient halo -- see the field's own comment.
     this.boardDynamicGraphics = this.add.graphics();
     this.goalBeaconGraphics = this.add.graphics();
     this.titleGraphics = this.add.graphics();
-    this.shards = this.hazardLab?.runtime
-      ? new ShardPlayPresenter(this, { depth: LEGACY_HAZARD_MOMENT_DEPTH, crisp: (text) => this.applyLegacyUiTextCrispness(text) })
-      : null;
+    this.shards = new ShardPlayPresenter(this, { depth: LEGACY_BOARD_OVERLAY_DEPTH, crisp: (text) => this.applyLegacyUiTextCrispness(text) });
     // Coins (MAZER-ECON-002): on for everyone. `?coinSpin=off` is the one diagnostic switch (still coins, coinSpinFlag.ts).
-    this.coins = new CoinPlayPresenter(this, { spin: resolveCoinSpinEnabled(runtimeSearch), depth: LEGACY_HAZARD_MOMENT_DEPTH, crisp: (text) => this.applyLegacyUiTextCrispness(text) });
+    this.coins = new CoinPlayPresenter(this, { spin: resolveCoinSpinEnabled(runtimeSearch), depth: LEGACY_BOARD_OVERLAY_DEPTH, crisp: (text) => this.applyLegacyUiTextCrispness(text) });
     this.levelStars = resolveLevelStarsEnabled(runtimeSearch) ? new LevelStarsPresenter() : null;
     this.shareResult = new ShareResultPresenter();
     // The chip opens the pause screen first, so the run is paused under the share sheet.
@@ -2804,8 +2778,6 @@ export class MenuScene extends Phaser.Scene {
       // reason -- both must render before the crisp shapes Graphics draws.
       this.trailCanvasImage,
       this.playerGlowCanvasImage,
-      // Pulse Gate layer (slice H3): its own canvas over the trail and glow, under the crisp cast. Flag on only.
-      ...(this.hazardGateImage ? [this.hazardGateImage] : []),
       this.startPinwheelLayer.image,
       // Shards (H8): gems, cage ring, gather and coach ring, under the crisp cast. Flag on only.
       ...(this.shards ? this.shards.boardObjects : []),
@@ -3032,12 +3004,6 @@ export class MenuScene extends Phaser.Scene {
       this.playerGlowCanvasTexture = null;
       this.playerGlowCanvasImage = null;
       this.playerGlowCanvasTextureKey = null;
-      if (this.hazardGateTextureKey !== null && this.textures.exists(this.hazardGateTextureKey)) {
-        this.textures.remove(this.hazardGateTextureKey);
-      }
-      this.hazardGateTextureKey = null;
-      this.hazardGateView = null;
-      this.hazardGateImage = null;
       if (this.boardTileLayerTextureKey !== null && this.textures.exists(this.boardTileLayerTextureKey)) {
         this.textures.remove(this.boardTileLayerTextureKey);
       }
@@ -3055,7 +3021,6 @@ export class MenuScene extends Phaser.Scene {
       this.presence.stop();
       this.detachRuntimeDiagnostics();
       this.detachLegacyPlayFocusGuards();
-      this.hazardLab?.runtime?.dispose();
       this.coins?.destroy();
       this.coins = null;
       this.levelStars?.destroy();
@@ -3753,8 +3718,6 @@ export class MenuScene extends Phaser.Scene {
     this.syncLegacyAuthOpeningTimeout(time);
     this.syncLegacyAuthGateLoadingScreen(time);
     this.recordRuntimeFrame(freeze.realDelta);
-    this.updateHazardWorldClock(time);
-    this.updateHazardMoments(time);
     this.uiTransitionGhost?.update(freeze.realNow, freeze.realDelta);
     if (this.overlay === 'auth') {
       // Auth owns the full screen. The level announcer sits above the normal
@@ -3958,9 +3921,6 @@ export class MenuScene extends Phaser.Scene {
     const shouldDrawDynamicBoard = this.boardDynamicDirty;
     if (shouldDrawDynamicBoard) {
       this.drawDynamicBoard(time);
-    }
-    if (this.hazardGateView) {
-      this.drawLegacyHazardGateLayer();
     }
     if (this.shards && this.drawLegacyShardLayer(time)) {
       this.boardDynamicDirty = true;
@@ -4260,7 +4220,7 @@ export class MenuScene extends Phaser.Scene {
           state: worldTurnDiagnostics.state,
           timedModeEnabled: worldTurnDiagnostics.timedModeEnabled
         },
-        ...this.resolveLegacyHazardLabDiagnostics(),
+        ...(this.shards ? { shards: this.shards.describe() } : {}),
         ...(this.hazardMomentDiagnostics ? { moments: { ...this.hazardMomentDiagnostics } } : {}),
         inputBuffer: {
           directionalIntent: this.playDirectionalIntent.getDiagnostics(),
@@ -5363,7 +5323,6 @@ export class MenuScene extends Phaser.Scene {
     }
 
     event.preventDefault();
-    this.hazardLab?.runtime?.noteInput(this.time.now);
     const action = resolveHumanKeyboardAction(event, this.time.now);
     if (
       action === null
@@ -5466,7 +5425,6 @@ export class MenuScene extends Phaser.Scene {
   }
 
   private handleLegacyPlayPointerDown(pointer: Phaser.Input.Pointer): boolean {
-    this.hazardLab?.runtime?.noteInput(this.time.now);
     const point = this.resolveLegacyInputPointerPoint(pointer);
     if (this.handleLegacyPlayTouchControl(point.x, point.y, pointer.id)) {
       this.playPointerStart = null;
@@ -6532,11 +6490,10 @@ export class MenuScene extends Phaser.Scene {
     this.mazeSeed = request.seed;
     // Keys behind Switches (manifest v4): a play maze with keys and Switches gets its walls and moved Switches here,
     // before anything reads or draws it (legacyGatedKeyRun.ts; every other maze is returned as-is).
-    const gatedKeyLevel = parseLegacyHazardLevel(resolveLegacyGenerationTrack(this.progressionState, this.mode).level);
+    const gatedKeyLevel = parseLegacyTrackLevel(resolveLegacyGenerationTrack(this.progressionState, this.mode).level);
     this.boardTileLevel = gatedKeyLevel;
     this.maze = applyLegacyGatedKeys(generationState.maze, {
       mode: this.mode,
-      hazardLayerOn: this.shards !== null && this.hazardGates !== null,
       level: gatedKeyLevel,
       exposureStage: this.resolveLegacyHazardExposureStage(this.mode, gatedKeyLevel)
     });
@@ -6550,7 +6507,7 @@ export class MenuScene extends Phaser.Scene {
       const menuTrack = resolveLegacyGenerationTrack(this.progressionState, 'menu');
       // Shards (2026-12-01): the menu maze's shards are placed before the walker is built, so the AI walks
       // start -> each shard -> goal (legacyMenuDemoShardLegs.ts).
-      this.installLegacyHazardGateLayer();
+      this.installLegacyShardLayer();
       const shardCells = this.resolveLegacyMenuDemoShardCells();
       const bootstrap = createLegacyMenuDemoBootstrap(
         this.maze,
@@ -6602,7 +6559,7 @@ export class MenuScene extends Phaser.Scene {
     this.resetLegacyWorldTurnHost();
     if (this.mode !== 'menu') {
       // The menu installed its layer above, before the demo walker.
-      this.installLegacyHazardGateLayer();
+      this.installLegacyShardLayer();
     }
     this.installLegacyCoinLayer();
     if (this.levelStars) {
@@ -6693,7 +6650,7 @@ export class MenuScene extends Phaser.Scene {
       scale: generationScale,
       seedOverride: seed,
       targetComplexity: this.resolveLegacyTargetComplexityForMode('play')
-    }), generationScale, this.resolveLegacyHazardJob('play'));
+    }), generationScale);
   }
 
   // MAZER-PERF-008: the maze a worker built while the menu was idle, only if every generation input still
@@ -7258,8 +7215,7 @@ export class MenuScene extends Phaser.Scene {
       profile: this.resolveLegacyMazeGenerationProfileForMode(mode),
       scale,
       seed,
-      selection: { candidateCount: 1, targetComplexity: this.resolveLegacyTargetComplexityForMode(mode) },
-      hazard: this.resolveLegacyHazardJob(mode)
+      selection: { candidateCount: 1, targetComplexity: this.resolveLegacyTargetComplexityForMode(mode) }
     });
   }
 
@@ -7874,11 +7830,6 @@ export class MenuScene extends Phaser.Scene {
       return;
     }
 
-    if (this.hazardGates?.demoReplayActive === true) {
-      this.advanceLegacyMenuDemoGateReplay(time);
-      return;
-    }
-
     const nextFrame = advanceLegacyMenuDemoFrame(
       this.menuDemoEpisode,
       this.menuDemoState,
@@ -7920,51 +7871,6 @@ export class MenuScene extends Phaser.Scene {
         // Never reached: the last leg starts on the last shard. Fail open rather than hold a caged star.
         this.shards.clearRun();
       }
-      this.completeLegacyMenuDemoAtGoal(time);
-      return;
-    }
-    this.boardDynamicDirty = true;
-  }
-
-  // Slice H3: the menu demo on a Pulse Gate board walks the overlay's stored witness, one action per
-  // world tick (a wait holds the walker in place), instead of the AI walker, which knows nothing about
-  // gates. The witness reaches the goal by construction (validated at generation).
-  private advanceLegacyMenuDemoGateReplay(time: number): void {
-    const gates = this.hazardGates;
-    if (!gates || gates.demoFinished) {
-      return;
-    }
-    const cursor = gates.advanceDemo();
-    const delayMs = this.resolveLegacyPlayMovementSpeedProfile().repeatIntervalMs;
-    this.nextDemoMoveAtMs = time + delayMs;
-    if (cursor < 0) {
-      return;
-    }
-    const target = { x: gates.demoX(cursor), y: gates.demoY(cursor) };
-    if (target.x !== this.player.x || target.y !== this.player.y) {
-      const delta = resolveLegacyHazardStepDelta(this.maze, this.player, target);
-      if (delta === null) {
-        return;
-      }
-      const nextStep = advanceLegacyPlayStep({
-        maze: this.maze,
-        player: this.player,
-        trail: this.trail,
-        deltaX: delta.deltaX,
-        deltaY: delta.deltaY,
-        toggleTrailFade: TRAIL_TAIL_FADE,
-        trailFadeTail: TRAIL_FADE_TAIL
-      });
-      if (!nextStep.moved) {
-        return;
-      }
-      const previousPlayer = copyPoint(this.player);
-      this.player = nextStep.player;
-      this.markLegacyPlayerLeftStartIfApplicable(this.maze.start);
-      this.armLegacyPlayerVisualMotion(previousPlayer, nextStep.player, time, delayMs);
-      this.trail = nextStep.trail;
-    }
-    if (gates.demoFinished) {
       this.completeLegacyMenuDemoAtGoal(time);
       return;
     }
@@ -8048,103 +7954,22 @@ export class MenuScene extends Phaser.Scene {
     });
   }
 
-  // Hazard layer lab (slice H1): one clock frame. No-op unless the flag is on. Active only in play with
-  // no overlay or lifecycle hold; blur and hidden stop the clock inside the runtime itself.
-  // An idle or stopped clock, or inactive play, returns before the speed profile is resolved.
-  private updateHazardWorldClock(time: number): void {
-    const runtime = this.hazardLab?.runtime;
-    if (!runtime || runtime.clock.phase !== 'running') {
-      return;
-    }
-    const playActive = this.mode === 'play'
-      && this.overlay === 'none'
-      && this.playCompletedAtMs === null
-      && !this.isLegacyPlayLifecycleInputLocked();
-    if (!playActive) {
-      runtime.frame(time, false, this.hazardGateTickMs); // stops the clock; no speed profile needed
-      return;
-    }
-    this.hazardGateTickMs = this.resolveLegacyPlayMovementSpeedProfile().repeatIntervalMs;
-    const elapsed = runtime.frame(time, playActive, this.hazardGateTickMs);
-    if (elapsed > 0 && this.hazardGates && this.hazardGates.gateCount > 0 && this.hazardGates.mode === 'play') {
-      this.ejectLegacyPlayerFromClosedGate(runtime.clock.ticks, elapsed);
-    }
-  }
-
-  // A3 eject: a gate that closed on the player's cell during one of the ticks that elapsed this frame
-  // pushes the player one cell back along the trail, through the normal move path. Not a contact.
-  private ejectLegacyPlayerFromClosedGate(tick: number, elapsed: number): void {
-    const gates = this.hazardGates;
-    if (!gates) {
-      return;
-    }
-    for (let checked = tick - elapsed + 1; checked <= tick; checked += 1) {
-      const step = gates.resolveEjectStep(this.maze, this.player, this.trail, checked);
-      if (step !== null) {
-        this.hazardGateEjecting = true;
-        try {
-          this.tryMovePlayer(step.deltaX, step.deltaY);
-        } finally {
-          this.hazardGateEjecting = false;
-        }
-        return;
-      }
-    }
-  }
-
-  // Arrival-tick legality (slice H3): a step taken at world tick t onto a gate closed at t + 1 is refused.
-  private isLegacyHazardGateArrivalBlocked(target: LegacyPoint): boolean {
-    const gates = this.hazardGates;
-    const runtime = this.hazardLab?.runtime;
-    if (!gates || !runtime || this.hazardGateEjecting || gates.gateCount === 0 || gates.mode !== 'play' || this.mode !== 'play') {
-      return false;
-    }
-    return gates.isArrivalBlocked(target, runtime.clock.ticks);
-  }
-
-  // The hazard overlay job for the maze worker, or undefined with the layer off (unchanged job and key).
-  private resolveLegacyHazardJob(mode: LegacyGenerationMode): LegacyMazeGenerationHazardJob | undefined {
-    if (!this.hazardGates) {
-      return undefined;
-    }
-    const level = parseLegacyHazardLevel(resolveLegacyGenerationTrack(this.progressionState, mode).level);
-    const exposureStage = this.resolveLegacyHazardExposureStage(mode, level);
-    return exposureStage === undefined ? { enabled: true, level } : { enabled: true, level, exposureStage };
-  }
-
   // Play builds use the H6 onboarding stage so the intro cards and the maze agree; the menu demo keeps the default.
   private resolveLegacyHazardExposureStage(mode: LegacyGenerationMode, level: number): number | undefined {
     return mode === 'play' ? this.resolveHazardOnboarding()?.exposureStageFor(level) : undefined;
   }
 
-  // A new maze is live: load its Pulse Gates (the worker's overlay when it built one, else computed here).
-  private installLegacyHazardGateLayer(): void {
-    const gates = this.hazardGates;
-    if (!gates) {
-      return;
-    }
-    const level = parseLegacyHazardLevel(resolveLegacyGenerationTrack(this.progressionState, this.mode).level);
+  // A new maze is live: place its keys (the Switch cut, if any, was applied before this runs).
+  private installLegacyShardLayer(): void {
+    const level = parseLegacyTrackLevel(resolveLegacyGenerationTrack(this.progressionState, this.mode).level);
     const exposureStage = this.resolveLegacyHazardExposureStage(this.mode, level);
-    gates.install(this.maze, {
-      mode: this.mode === 'play' ? 'play' : 'menu',
-      level,
-      exposureStage,
-      playerLevel: parseLegacyHazardLevel(resolveLegacyGenerationTrack(this.progressionState, 'play').level),
-      workerOverlay: takeLegacyMazeHazardOverlay(this.maze, level, exposureStage)
-    });
-    // Shards ride the same build inputs and the gates live in play, so the placed route is the one play checks.
     this.shards?.install(this.maze, {
       mode: this.mode === 'play' ? 'play' : 'menu',
       level,
       saturationLevel: GEOMETRY_BUDGET_SATURATION_LEVEL,
       exposureStage,
-      specs: gates.liveGateSpecs(),
       placementProfile: this.mode === 'play' ? 'play' : 'menu'
     }, () => performance.now());
-    if (this.mode !== 'play' && gates.demoReplayActive) {
-      // A Pulse Gate menu board replays the gate witness, which knows nothing about shards: no shards there.
-      this.shards?.clearRun();
-    }
   }
 
   // Every icon the maze shows, for mazeIconReveal.ts. A future icon adds one line here and multiplies its
@@ -8170,57 +7995,14 @@ export class MenuScene extends Phaser.Scene {
     return shards?.active === true ? shards.describe().cells : [];
   }
 
-  private createLegacyHazardGateCanvas(): void {
-    if (!this.hazardGates) {
-      return;
-    }
-    this.hazardGateTextureKey = `legacy-pulse-gates-${nextMenuSceneInstanceId()}`;
-    const texture = this.textures.createCanvas(this.hazardGateTextureKey, 1, 1);
-    if (!texture) {
-      this.hazardGateTextureKey = null;
-      return;
-    }
-    this.hazardGateImage = this.add.image(0, 0, this.hazardGateTextureKey).setOrigin(0, 0).setVisible(false);
-    this.hazardGateView = new HazardGateCanvasView(texture, this.hazardGateImage);
-  }
-
-  private recordLegacyHazardGateLayout(mazeLeft: number, mazeTop: number, tileSize: number, alpha: number): void {
-    const layout = this.hazardGateLayout;
+  private recordLegacyBoardOverlayLayout(mazeLeft: number, mazeTop: number, tileSize: number, alpha: number): void {
+    const layout = this.boardOverlayLayout;
     layout.mazeLeft = mazeLeft;
     layout.mazeTop = mazeTop;
     layout.tileSize = tileSize;
     layout.alpha = alpha;
     const zoomScale = Math.max(1, this.boardZoomContainer.scaleX, this.boardZoomContainer.scaleY);
     layout.resolution = Math.min(MAZER_CANVAS_RESOLUTION_MAX * 2, resolveMazerCanvasResolution() * zoomScale);
-  }
-
-  // Once per frame with the layer on. The view redraws only when the tick, ramp step, layout or fade changed.
-  private drawLegacyHazardGateLayer(): void {
-    const gates = this.hazardGates;
-    const view = this.hazardGateView;
-    if (!gates || !view) {
-      return;
-    }
-    const clock = this.hazardLab?.runtime?.clock;
-    const reducedMotion = this.prefersLegacyReducedMotion();
-    if (gates.mode === 'menu') {
-      view.draw(gates, this.hazardGateLayout, gates.demoTick, 0, reducedMotion, this.hazardGateLayout.alpha * this.iconReveal.alpha('key'));
-      return;
-    }
-    const tick = clock?.ticks ?? 0;
-    const rampStep = clock?.phase === 'running' ? resolveHazardGateRampStep(clock.remainderMs, this.hazardGateTickMs) : 0;
-    view.draw(gates, this.hazardGateLayout, tick, rampStep, reducedMotion, this.hazardGateLayout.alpha * this.iconReveal.alpha('key'));
-  }
-
-  private resolveLegacyHazardLabDiagnostics(): { worldClock?: unknown; pulseGates?: unknown } {
-    if (!this.hazardLab?.runtime) {
-      return {};
-    }
-    return {
-      worldClock: describeHazardLabClock(this.hazardLab),
-      ...(this.hazardGates ? { pulseGates: this.hazardGates.describe() } : {}),
-      ...(this.shards ? { shards: this.shards.describe() } : {})
-    };
   }
 
   // MAZER-ECON-002 coins: plan this maze's coins (after the keys are placed). Menu demo = no coins.
@@ -8233,7 +8015,7 @@ export class MenuScene extends Phaser.Scene {
       coins.clear();
       return;
     }
-    const level = parseLegacyHazardLevel(resolveLegacyGenerationTrack(this.progressionState, this.mode).level);
+    const level = parseLegacyTrackLevel(resolveLegacyGenerationTrack(this.progressionState, this.mode).level);
     const count = coins.install(this.maze, {
       level,
       avoid: this.resolveLegacyMenuDemoShardCells(),
@@ -8257,7 +8039,7 @@ export class MenuScene extends Phaser.Scene {
       return;
     }
     stars.install({
-      level: parseLegacyHazardLevel(resolveLegacyGenerationTrack(this.progressionState, this.mode).level),
+      level: parseLegacyTrackLevel(resolveLegacyGenerationTrack(this.progressionState, this.mode).level),
       maze: this.maze,
       keys: this.resolveLegacyMenuDemoShardCells(),
       storage: this.resolveBrowserLocalStorage(),
@@ -8277,7 +8059,7 @@ export class MenuScene extends Phaser.Scene {
       return;
     }
     share.install({
-      level: parseLegacyHazardLevel(resolveLegacyGenerationTrack(this.progressionState, this.mode).level),
+      level: parseLegacyTrackLevel(resolveLegacyGenerationTrack(this.progressionState, this.mode).level),
       maze: this.maze,
       keys: this.resolveLegacyMenuDemoShardCells(),
       scope: resolveLegacyAuthStorageScope({ userId: this.authSnapshot?.userId ?? null })
@@ -8339,7 +8121,7 @@ export class MenuScene extends Phaser.Scene {
     if (!coins) {
       return;
     }
-    const layout = this.hazardGateLayout;
+    const layout = this.boardOverlayLayout;
     const origin = this.boardTileLayer.snappedOrigin ?? { x: layout.mazeLeft, y: layout.mazeTop };
     const matrix = this.boardZoomContainer.getWorldTransformMatrix();
     const playing = this.mode === 'play';
@@ -8393,7 +8175,7 @@ export class MenuScene extends Phaser.Scene {
     if (!shards) {
       return false;
     }
-    const layout = this.hazardGateLayout;
+    const layout = this.boardOverlayLayout;
     const origin = this.boardTileLayer.snappedOrigin ?? { x: layout.mazeLeft, y: layout.mazeTop };
     const matrix = this.boardZoomContainer.getWorldTransformMatrix();
     return shards.frame({
@@ -8433,7 +8215,6 @@ export class MenuScene extends Phaser.Scene {
   }
 
   private resetLegacyWorldTurnHost(): void {
-    this.hazardLab?.runtime?.resetLevel();
     this.legacyWorldTurnMove = null;
     this.legacyWorldTurnCommandSequence = 0;
     this.legacyWorldTurnHost = this.createLegacyWorldTurnHost();
@@ -8450,7 +8231,6 @@ export class MenuScene extends Phaser.Scene {
   }
 
   private tryMovePlayer(deltaX: number, deltaY: number): boolean {
-    this.hazardLab?.runtime?.noteInput(this.time.now);
     this.legacyWorldTurnCommandSequence += 1;
     this.legacyWorldTurnHost.setState(this.resolveLegacyWorldTurnHostState());
     const diagnostics = this.legacyWorldTurnHost.getDiagnostics();
@@ -8500,8 +8280,7 @@ export class MenuScene extends Phaser.Scene {
       toggleTrailFade: TRAIL_TAIL_FADE,
       trailFadeTail: TRAIL_FADE_TAIL
     });
-    // A closed-next-tick Pulse Gate reads as a wall bump: the step is a WAIT and the clock keeps running.
-    if (!nextStep.moved || (this.hazardGates !== null && this.isLegacyHazardGateArrivalBlocked(nextStep.player))) {
+    if (!nextStep.moved) {
       this.armLegacyWallBump(move.deltaX, move.deltaY);
       return { accepted: false };
     }
@@ -10386,11 +10165,8 @@ export class MenuScene extends Phaser.Scene {
       this.fillPlayDynamicMarkerTile(this.maze.goal, mazeLeft, mazeTop, mazeTileSize, 0.95 * markerDeconstructAlpha * markerRevealAlpha * this.iconReveal.alpha('goal'), 'goal', time);
     }
 
-    if (this.hazardGates) {
-      this.recordLegacyHazardGateLayout(mazeLeft, mazeTop, mazeTileSize, markerDeconstructAlpha * markerRevealAlpha);
-    }
-    // The AI memory overlay belongs to the walker; a Pulse Gate witness replay (slice H3) has no memory to show.
-    if (this.mode === 'menu' && menuTrailAlphaMultiplier > 0 && this.menuStaticDrawLifecyclePhase !== 'deconstructing' && this.hazardGates?.demoReplayActive !== true) {
+    this.recordLegacyBoardOverlayLayout(mazeLeft, mazeTop, mazeTileSize, markerDeconstructAlpha * markerRevealAlpha);
+    if (this.mode === 'menu' && menuTrailAlphaMultiplier > 0 && this.menuStaticDrawLifecyclePhase !== 'deconstructing') {
       this.drawLegacyMenuAiMemoryOverlay(
         mazeLeft,
         mazeTop,
@@ -11798,117 +11574,51 @@ export class MenuScene extends Phaser.Scene {
 
   // Single shared entry point for vibration (src/legacy-runtime/legacyHaptics.ts). Honours Settings > Haptics and
   // reduced motion, and is a no-op where navigator.vibrate is missing (iOS Safari, most desktops).
-  // Hazard onboarding and moments (slice H6: intro cards, tier pips, Guide rows, audio events). Everything here is
-  // inert while the layer flag is off: resolveHazardOnboarding() returns null, so no storage is read, no view is
-  // built and nothing is drawn. Decisions live in legacyHazardOnboarding.ts; this only asks and draws.
+  // Key onboarding (the shard intro hint, the Guide Key row, the exposure stage). Decisions live in
+  // legacyHazardOnboarding.ts; this only asks and draws. (The other hazard intro cards and tier
+  // pips were removed on 2026-12-24, so there is no card view any more: the Key's first moment is the shard hint.)
   private hazardOnboarding: HazardOnboarding | null = null;
-  private hazardOnboardingFor: HazardLabBoot | null = null;
-  private hazardMomentView: HazardMomentView | null = null;
-  private hazardMomentCardAnchor: { x: number; y: number } | null = null;
-  private hazardMomentDiagnostics: { cardKind: string | null; cardShowMs: number | null; pipLevel: number | null } | null = null;
+  private hazardMomentDiagnostics: { cardKind: string | null; cardShowMs: number | null } | null = null;
 
-  private resolveHazardOnboarding(): HazardOnboarding | null {
-    if (this.hazardOnboardingFor !== this.hazardLab) {
-      this.hazardOnboardingFor = this.hazardLab;
+  private resolveHazardOnboarding(): HazardOnboarding {
+    if (this.hazardOnboarding === null) {
       this.hazardOnboarding = createHazardOnboarding({
-        enabled: this.hazardLab?.state.enabled === true,
+        enabled: true,
         resolveStorage: () => {
           const storage = createLegacyAuthScopedStorage(this.resolveBrowserLocalStorage(), HAZARD_EXPOSURE_STORAGE_KEY, this.authSnapshot);
           // Level Preview has no history: read it as a player who reached the previewed level by the schedule (H8).
           return this.levelPreviewLevel === null ? storage : seedHazardPreviewStorage(storage, HAZARD_EXPOSURE_STORAGE_KEY, this.levelPreviewLevel);
         },
         saturationLevel: GEOMETRY_BUDGET_SATURATION_LEVEL,
-        registryOwnedKinds: resolveLegacyFirstTimeOwnedHazardKinds(this.hazardLab?.state.enabled === true)
-      });
+        registryOwnedKinds: resolveLegacyFirstTimeOwnedHazardKinds()
+      })!;
     }
     return this.hazardOnboarding;
   }
 
-  private resolveHazardMomentView(): HazardMomentView {
-    if (this.hazardMomentView === null) {
-      this.hazardMomentView = new HazardMomentView(this, {
-        crisp: (text) => this.applyLegacyUiTextCrispness(text),
-        depth: LEGACY_HAZARD_MOMENT_DEPTH,
-        fontFamily: LEGACY_UI_FONT_FAMILY
-      });
-      this.events.once(Phaser.Scenes.Events.SHUTDOWN, () => {
-        this.hazardMomentView = null;
-      });
-    }
-    return this.hazardMomentView;
-  }
-
   private startHazardMomentsLevel(): void {
-    this.hazardMomentView?.clear();
-    this.hazardMomentCardAnchor = null;
-    const onboarding = this.mode === 'play' ? this.resolveHazardOnboarding() : null;
-    if (onboarding === null) {
+    if (this.mode !== 'play') {
       return;
     }
-    // Built once per scene while the layer is on (never while off), so a card costs only its model and two setText calls.
-    const view = this.resolveHazardMomentView();
+    const onboarding = this.resolveHazardOnboarding();
     const startedAt = performance.now();
     // H8: no placed shards (failed placement or none this level) = the shard hint is not shown, so it is not spent.
     const moments = onboarding.levelStart(this.progressionState.tracks.player.level, {
       withheldKinds: this.shards?.active === true ? [] : ['shard']
     });
-    // H8: the shard's first-time moment is the in-flow notice plus the coach mark, not the card.
+    // H8: the shard's first-time moment is the in-flow notice plus the coach mark.
     if (isShardIntroCard(moments.introCard)) {
       this.shards?.requestFirstHint();
-    } else if (moments.introCard !== null) {
-      view.showCard(moments.introCard, HAZARD_INTRO_CARD_SHOW_MS);
-    }
-    const cardShowMs = moments.introCard === null ? null : Math.round((performance.now() - startedAt) * 1000) / 1000;
-    if (moments.introCard !== null && !isShardIntroCard(moments.introCard)) {
-      this.hazardMomentCardAnchor = copyPoint(this.player);
-      this.playLegacySoundEffect(resolveHazardAudioSound('hazard.intro'));
-    }
-    if (moments.tierPip !== null) {
-      view.showPip(moments.tierPip, HAZARD_TIER_PIP_SHOW_MS);
-      if (moments.introCard === null) {
-        this.playLegacySoundEffect(resolveHazardAudioSound('hazard.tier'));
-      }
     }
     this.hazardMomentDiagnostics = {
       cardKind: moments.introCard?.kind ?? null,
-      cardShowMs,
-      pipLevel: moments.tierPip?.level ?? null
+      cardShowMs: moments.introCard === null ? null : Math.round((performance.now() - startedAt) * 1000) / 1000
     };
   }
 
   private noteHazardMomentsLevelCleared(): void {
-    this.hazardMomentView?.dismissCard();
     this.shards?.levelEnded();
-    this.resolveHazardOnboarding()?.levelCleared(this.progressionState.tracks.player.level);
-  }
-
-  private updateHazardMoments(time: number): void {
-    const view = this.hazardMomentView;
-    if (view === null) {
-      return;
-    }
-    const anchor = this.hazardMomentCardAnchor;
-    if (anchor !== null && (this.player.x !== anchor.x || this.player.y !== anchor.y)) {
-      // The first step dismisses the card (it is skippable and never blocks input).
-      view.dismissCard();
-      this.hazardMomentCardAnchor = null;
-    }
-    const frame = this.resolveLegacyMazeRenderFrame(
-      this.layout.boardLeft,
-      this.layout.boardTop,
-      this.layout.boardWidth,
-      this.layout.boardHeight
-    );
-    view.frame({
-      footerY: this.layout.footerY,
-      nowMs: time,
-      playerY: frame.boardTop + ((this.player.y + 0.5) * frame.tileSize),
-      reducedMotion: this.prefersLegacyReducedMotion(),
-      safeTop: readMazerViewportGeometry().safeArea.top,
-      viewHeight: this.layout.height,
-      viewWidth: this.layout.width,
-      visible: this.mode === 'play' && this.overlay === 'none' && !this.isLegacyPlayLifecycleInputLocked()
-    });
+    this.resolveHazardOnboarding().levelCleared(this.progressionState.tracks.player.level);
   }
 
   private readonly legacySoundEffects = createLegacySoundEffects();
@@ -12198,20 +11908,15 @@ export class MenuScene extends Phaser.Scene {
   // (unused in play). The level is read from the live player track, so it
   // follows goal-to-goal advances as well as jumps.
   private drawLegacyLevelPreviewBadge(): void {
-    // Hazard lab (slice H1): a quiet "LAB" chip in the same slot while the layer is on via the lab switch.
-    const labChip = this.hazardLab?.chipText ?? null;
-    if ((this.levelPreviewLevel === null && labChip === null) || isBrowserTutorialActive()) {
+    if (this.levelPreviewLevel === null || isBrowserTutorialActive()) {
       return;
     }
-    const previewText = this.levelPreviewLevel === null
-      ? null
-      : formatLegacyLevelPreviewBadge(this.progressionState.tracks.player.level);
     this.footerText
-      .setText(labChip !== null && previewText !== null ? `${labChip}  ${previewText}` : (labChip ?? previewText ?? ''))
+      .setText(formatLegacyLevelPreviewBadge(this.progressionState.tracks.player.level))
       .setPosition(this.layout.width / 2, this.layout.footerY - 22)
       .setFontSize(12)
-      .setColor(labChip !== null ? '#ffc857' : '#72e0bf')
-      .setAlpha(labChip !== null ? 0.8 : 0.6);
+      .setColor('#72e0bf')
+      .setAlpha(0.6);
   }
 
   // Level Preview only. The sandbox progression is replaced outright (never
@@ -13363,8 +13068,8 @@ export class MenuScene extends Phaser.Scene {
   private buildLegacyGuideSheetOverlay(context: LegacySettingsContext): void {
     const model = buildLegacyGuideSheetModel(context, {
       hasKeyboard: this.resolveLegacyGuideHasKeyboard(),
-      // Slice H6: met + live hazard kinds while the layer is on; [] (the unchanged sheet) while off.
-      hazardKinds: this.resolveHazardOnboarding()?.guideKinds() ?? [],
+      // The Key row once a Key has been met (the only hazard-layer kind left).
+      hazardKinds: this.resolveHazardOnboarding().guideKinds(),
       // First-time cards slice 4 (?lab=firsttime): hide-until-met rows, "New" pills, foot actions; undefined while off.
       // With Help on, "All tips" lives in the Help sheet, so the foot keeps only "Show tips again".
       firstTime: resolveLegacyFirstTimeGuideSheetOptions(this, { allTipsInHelp: this.helpLauncher.isEnabled() }),
@@ -13400,9 +13105,6 @@ export class MenuScene extends Phaser.Scene {
       case 'update-refresh': return UPDATE_READY_ACCENT;
       case 'mail-envelope': return MAIL_ACCENT;
       case 'sound-speaker': return cyberArcadeMaterial.rail.cyan;
-      case 'hazard-gate':
-      case 'hazard-sentry':
-      case 'hazard-hunter':
       case 'hazard-shard': return resolveGuideHazardAccent(glyph);
     }
   }
@@ -13594,9 +13296,6 @@ export class MenuScene extends Phaser.Scene {
       case 'sound-speaker':
         drawGuideSoundGlyph(graphics, centerX, centerY, badgeRadius * 0.9, accentColor);
         return;
-      case 'hazard-gate':
-      case 'hazard-sentry':
-      case 'hazard-hunter':
       case 'hazard-shard':
         drawGuideHazardGlyph(graphics, icon.glyph, centerX, centerY, badgeRadius * 0.9, accentColor);
         return;
@@ -15490,7 +15189,7 @@ export class MenuScene extends Phaser.Scene {
   }
 
   // Help (MAZER-ONB-001 family): the sheet over whichever menu it came from. "All tips" is offered only while the
-  // first-time Guide hides tips; the shard answer only while shards can appear (the hazard layer is on).
+  // first-time Guide hides tips; the shard answer only once a Key has been met.
   private openLegacyHelp(): void {
     // Learn which boards exist for the next open (fire and forget; the Streak/Coins answers show once they answer).
     if (this.leaderboardBoardsLab) {
@@ -15499,7 +15198,7 @@ export class MenuScene extends Phaser.Scene {
     const opened = this.helpLauncher.open({ gameMode: this.runGameModeId, level: this.progressionState.tracks.player.level }, {
       allTipsLabel: isLegacyFirstTimeGuideAllTipsAvailable(this) ? LEGACY_FIRST_TIME_GUIDE_LABELS.allTips : null,
       boards: this.leaderboardBoardsLab ? getLegacyLeaderboardAvailableBoards() : [],
-      includeShards: (this.resolveHazardOnboarding()?.guideKinds() ?? []).includes('shard'),
+      includeShards: this.resolveHazardOnboarding().guideKinds().includes('shard'),
       onAllTips: () => this.openLegacyGuideWithAllTips(),
       // Design batch A part 2: from the main menu Help hangs from the shared sheet shell (header back arrow, no Close) and
       // its back path reopens the Menu dropdown; from the pause Menu it keeps the centred sheet and its Close.
@@ -16652,13 +16351,13 @@ export class MenuScene extends Phaser.Scene {
     // HUD keep-out: the cells the Menu icon and the key counter cover on THIS screen, for the grid this profile builds, so
     // the start, the end star and the keys stay out from under them (legacyHudKeepOut.ts). Re-resolved per request, so a
     // resized window or a new level (key count) gets its own footprint.
-    const level = parseLegacyHazardLevel(track.level);
+    const level = parseLegacyTrackLevel(track.level);
     const hudKeepOut = resolveLegacyPlayHudKeepOut({
       viewport,
       scale: playScale,
       boardScaleSetting: this.settings.scale,
       gridSize: resolveLegacyBuildGridSize(mode, playScale, grown, aspectRatio),
-      keyCount: this.shards !== null && this.hazardGates !== null
+      keyCount: this.shards !== null
         ? resolveLegacyGatedKeyCount(level, this.resolveLegacyHazardExposureStage(mode, level))
         : 0,
       level
@@ -16687,8 +16386,7 @@ export class MenuScene extends Phaser.Scene {
       return;
     }
 
-    // A Pulse Gate witness replay (slice H3) is not the AI walker's route, so it carries no walker summary.
-    const routeDiagnostics = surface === 'menu-demo' && this.menuDemoEpisode && this.menuDemoConfig && this.hazardGates?.demoReplayActive !== true
+    const routeDiagnostics = surface === 'menu-demo' && this.menuDemoEpisode && this.menuDemoConfig
       ? collectDemoWalkerRouteDiagnostics(this.menuDemoEpisode, this.menuDemoConfig)
       : null;
     const playerPath = surface === 'play'
@@ -16727,8 +16425,7 @@ export class MenuScene extends Phaser.Scene {
           }
           : null,
         backtracks: routeDiagnostics?.telemetry.backtrackCount,
-        wrongTurns: routeDiagnostics?.telemetry.wrongBranchCount,
-        ...(surface === 'play' && this.hazardGates ? { hazard: this.hazardGates.receiptFields() } : {})
+        wrongTurns: routeDiagnostics?.telemetry.wrongBranchCount
       }
     );
     const latestReceipt = this.mazeCycleTelemetryHistory.receipts[0] ?? null;

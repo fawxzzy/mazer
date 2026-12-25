@@ -4,12 +4,10 @@
  *
  * `applyLegacyGatedKeys` turns the maze a play request built into the maze play uses: on a level that carries keys and
  * Switches it adds the plan's walls, moves the Switches and recomputes the solution path; on any other level, in the
- * menu, with the hazard layer off, or when no plan holds, it returns the maze itself (byte-identical behaviour).
- * The result is memoised per source maze object, level and exposure stage, so a rebuild of the same request (resume of the same attempt seed,
- * overlay rebuild) gets the very same cut maze. The plan is deterministic: the same seed and level give the same cut.
+ * menu, or when no plan holds, it returns the maze itself (byte-identical behaviour).
+ * The result is memoised per source maze object, level and exposure stage, so a rebuild of the same request (resume of the same attempt seed) gets the very same cut maze. The plan is deterministic: the same seed and level give the same cut.
  *
- * Why here and not in generation: the key count depends on the player's exposure stage and on the hazard layer being
- * on, and the generation grid is pinned by the ladder golden fingerprint. The cut happens once, on the main thread,
+ * Why here and not in generation: the key count depends on the player's exposure stage, and the generation grid is pinned by the ladder golden fingerprint. The cut happens once, on the main thread,
  * before the scene draws the board.
  *
  * The shard run (legacyShardRun.ts) reads `resolveLegacyGatedKeyPinnedCells` and ships those keys instead of running
@@ -19,12 +17,9 @@ import { allocateHazardUnits } from '../mazer-core/hazards/schedule';
 import { GEOMETRY_BUDGET_SATURATION_LEVEL } from './legacyGeometryBudget';
 import { resolveLegacyGatedKeyPlan, type LegacyGatedKeyPlan } from './legacyGatedKeyPlan';
 import { resolveLegacyShortestPath, type LegacyMazeSnapshot } from './legacyMaze';
-import { parkLegacyMazeHazardOverlay, takeLegacyMazeHazardOverlay } from './legacyMazeGenerationJob';
 
 export interface LegacyGatedKeyApplyOptions {
   readonly mode: 'menu' | 'play' | string;
-  /** False with the hazard layer off (`?lab=off`): no keys, so no cut. */
-  readonly hazardLayerOn: boolean;
   readonly level: number;
   /** The play exposure stage the shard run will use (undefined = the allocator default). */
   readonly exposureStage?: number;
@@ -46,7 +41,7 @@ export const resolveLegacyGatedKeyCount = (level: number, exposureStage?: number
 
 /** The maze play should use: the cut maze on a level with keys and Switches, else `maze` itself. */
 export const applyLegacyGatedKeys = (maze: LegacyMazeSnapshot, options: LegacyGatedKeyApplyOptions): LegacyMazeSnapshot => {
-  if (options.mode !== 'play' || !options.hazardLayerOn || (maze.bleedGates?.length ?? 0) === 0) {
+  if (options.mode !== 'play' || (maze.bleedGates?.length ?? 0) === 0) {
     return maze;
   }
   // Keyed by level and exposure stage too: the key count (so the plan) depends on both, so one source maze asked
@@ -67,13 +62,6 @@ export const applyLegacyGatedKeys = (maze: LegacyMazeSnapshot, options: LegacyGa
       const routed = direct.found ? direct : resolveLegacyShortestPath(applied.grid, applied.start, applied.goal, 'playable-wrap-aware');
       next = { ...applied, solutionPath: routed.found ? routed.path : maze.solutionPath };
       planOf.set(next, plan);
-      // The worker's hazard overlay was parked on the source maze; carry it over so the scene still finds it.
-      const overlay = takeLegacyMazeHazardOverlay(maze, options.level, options.exposureStage);
-      if (overlay !== undefined) {
-        parkLegacyMazeHazardOverlay(next, options.exposureStage === undefined
-          ? { enabled: true, level: options.level }
-          : { enabled: true, level: options.level, exposureStage: options.exposureStage }, overlay);
-      }
     }
   } catch {
     next = maze;

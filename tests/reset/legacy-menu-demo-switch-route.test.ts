@@ -18,7 +18,7 @@ import { createLegacyMenuDemoEpisodeForMaze } from '../../src/legacy-runtime/leg
 import { advanceLegacyMenuDemoFrame, createLegacyMenuDemoBootstrap } from '../../src/legacy-runtime/legacyMenuDemoLifecycle';
 import { planLegacyMenuDemoRoute, type LegacyMenuDemoRoutePlan } from '../../src/legacy-runtime/legacyMenuDemoSwitchRoute';
 import { createLegacyShardRun, type LegacyShardInstallOptions } from '../../src/legacy-runtime/legacyShardRun';
-import { createLadderJobInput, PHONE_ASPECT } from './legacy-hazard-gate-fixture';
+import { createLadderJobInput, PHONE_ASPECT } from './legacy-ladder-fixture';
 
 vi.mock('phaser', () => ({
   default: {
@@ -236,7 +236,7 @@ const gatedShardMazes = (): ShardFixture[] => {
 
 // A menu maze with a Switch and placed shards, or null.
 const gatedShardFixture = (level: number, seed: number): ShardFixture | null => {
-  const maze = runLegacyMazeGenerationJob(createLadderJobInput(level, PHONE_ASPECT, seed, undefined, 'menu'));
+  const maze = runLegacyMazeGenerationJob(createLadderJobInput(level, PHONE_ASPECT, seed, 'menu'));
   if ((maze.bleedGates?.length ?? 0) === 0) {
     return null;
   }

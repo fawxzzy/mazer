@@ -12,7 +12,6 @@ import { resolveLegacyPlayHudKeepOut } from '../../../src/render/hudKeepOutFootp
 import { resolveLegacyFullHeightGrowth } from '../../../src/legacy-runtime/legacyBoardFullHeight';
 import type { LegacyBoardSizeRule } from '../../../src/legacy-runtime/legacyBoardScale';
 import { GEOMETRY_BUDGET_SATURATION_LEVEL } from '../../../src/legacy-runtime/legacyGeometryBudget';
-import { createLegacyHazardGateController } from '../../../src/legacy-runtime/legacyHazardGateController';
 import type { LegacyMazeSnapshot } from '../../../src/legacy-runtime/legacyMaze';
 import {
   createLegacyMazeGenerationJobInputFromRequest,
@@ -128,20 +127,18 @@ export interface ShardSweepRow {
   readonly quality: ShardQuality | null;
 }
 
-/** Gate controller + shard run install over a built maze, as MenuScene.installLegacyHazardGateLayer does in play. */
+/** Shard (Key) run install over a built maze, as MenuScene.installLegacyShardLayer does in play. */
 export const installShardsLikePlay = (maze: LegacyMazeSnapshot, level: number, placementRule: 'v1' | 'v2' = 'v2') => {
-  const gates = createLegacyHazardGateController();
-  gates.install(maze, { mode: 'play', level, playerLevel: level });
   const run = createLegacyShardRun();
   const startedAt = performance.now();
   const result = run.install(maze, {
     mode: 'play',
     level,
     saturationLevel: GEOMETRY_BUDGET_SATURATION_LEVEL,
-    specs: gates.liveGateSpecs(),
+    specs: [],
     placementRule
   }, () => performance.now());
-  return { result, run, gates, ms: performance.now() - startedAt };
+  return { result, run, ms: performance.now() - startedAt };
 };
 
 export const sweepShardLevel = (
@@ -151,7 +148,7 @@ export const sweepShardLevel = (
   placementRule: 'v1' | 'v2' = 'v2'
 ): ShardSweepRow => {
   const maze = runLegacyMazeGenerationJob(createShippedPlayJobInput(level, viewport, seed));
-  const { result, run, gates, ms } = installShardsLikePlay(maze, level, placementRule);
+  const { result, run, ms } = installShardsLikePlay(maze, level, placementRule);
   const info = run.describe();
   return {
     level,
@@ -163,7 +160,7 @@ export const sweepShardLevel = (
     rejections: info.rejections,
     routeTicks: info.routeTicks,
     inBand: info.inBand,
-    gates: gates.liveGateSpecs().length,
+    gates: 0,
     bleedGates: maze.bleedGates?.length ?? 0,
     width: maze.grid[0]?.length ?? 0,
     height: maze.grid.length,

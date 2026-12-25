@@ -26,11 +26,6 @@ import {
 } from '../../src/legacy-runtime/legacyHazardOnboarding';
 import { HAZARD_AUDIO_EVENTS, resolveHazardAudioSound } from '../../src/legacy-runtime/legacyHazardAudioEvents';
 import { LEGACY_SOUND_EFFECT_TONES } from '../../src/legacy-runtime/legacySoundEffects';
-import {
-  HAZARD_MOMENT_SIZES,
-  resolveHazardMomentAlpha,
-  resolveHazardMomentFrame
-} from '../../src/render/hazardMomentRenderer';
 
 const SATURATION = GEOMETRY_BUDGET_SATURATION_LEVEL;
 const ALL_KINDS = ['pulseGate', 'sentry', 'hunter', 'shard'] as const;
@@ -56,15 +51,15 @@ const record = (patch: Partial<HazardExposureRecord> = {}): HazardExposureRecord
 });
 
 describe('hazard Guide rows (slice H6, HAZ-008 copy source)', () => {
-  test('one row per hazard kind in the catalogue (the copy stays for the gated-off kinds), in the signed order', () => {
-    expect(LEGACY_GUIDE_HAZARD_ROWS.map((row) => row.kind)).toEqual(HAZARD_CATALOGUE_SCHEDULE.map((entry) => entry.unit));
-    expect(LEGACY_GUIDE_HAZARD_ROWS.map((row) => row.id)).toEqual(['hazard-gate', 'hazard-sentry', 'hazard-hunter', 'hazard-shard']);
+  test('the Guide lists the Key only (Pulse Gate, Sentry and Hunter rows were removed 2026-12-24)', () => {
+    expect(HAZARD_CATALOGUE_SCHEDULE.map((entry) => entry.unit)).toContain('shard');
+    expect(LEGACY_GUIDE_HAZARD_ROWS.map((row) => row.kind)).toEqual(['shard']);
+    expect(LEGACY_GUIDE_HAZARD_ROWS.map((row) => row.id)).toEqual(['hazard-shard']);
     for (const row of LEGACY_GUIDE_HAZARD_ROWS) {
       expect(row.icon.glyph).toBe(row.id);
       // Rich-text skin (2026-11-27): Pulse Gate and Shard draw with the board painters (icon registry); the
       // enemies have no board look yet, so their icons stay Guide-local.
-      const shared = row.kind === 'pulseGate' || row.kind === 'shard';
-      expect(row.icon.status, row.id).toBe(shared ? 'shared-with-board' : 'guide-local');
+      expect(row.icon.status, row.id).toBe('shared-with-board');
       expect(row.heading.length, row.id).toBeLessThanOrEqual(12);
       expect(row.text.length, row.id).toBeLessThanOrEqual(90);
     }
@@ -72,12 +67,6 @@ describe('hazard Guide rows (slice H6, HAZ-008 copy source)', () => {
 
   test('the copy only claims what the signed manifest says', () => {
     const text = (kind: string): string => LEGACY_GUIDE_HAZARD_ROWS.find((row) => row.kind === kind)!.text;
-    expect(MANIFEST.contact.consequence).toBe('rewind-to-last-trail-junction');
-    expect(text('sentry')).toMatch(/back to your last junction/);
-    expect(MANIFEST.contact.hunterBurnoutContacts).toBe(3);
-    expect(text('hunter')).toMatch(/three catches/);
-    expect(MANIFEST.kinds.hunter.speedDivisorAtIntro).toBeGreaterThan(1);
-    expect(text('hunter')).toMatch(/slower than you/);
     expect(MANIFEST.kinds.shard.locksStar).toBe(true);
     expect(text('shard')).toMatch(/star stays locked/);
   });
@@ -88,24 +77,20 @@ describe('hazard Guide rows (slice H6, HAZ-008 copy source)', () => {
   });
 
   test('guide snapshot: met hazard kinds are appended after the base rows, in schedule order', () => {
-    const rows = buildLegacyGuideSheetModel('menu', { hazardKinds: ['sentry', 'pulseGate'] }).rows;
-    expect(rows.map((row) => row.id)).toEqual([...LEGACY_GUIDE_ROWS.map((row) => row.id), 'hazard-gate', 'hazard-sentry']);
-    expect(rows.slice(-2).map((row) => [row.heading, row.text])).toMatchInlineSnapshot(`
+    const rows = buildLegacyGuideSheetModel('menu', { hazardKinds: ['shard'] }).rows;
+    expect(rows.map((row) => row.id)).toEqual([...LEGACY_GUIDE_ROWS.map((row) => row.id), 'hazard-shard']);
+    expect(rows.slice(-1).map((row) => [row.heading, row.text])).toMatchInlineSnapshot(`
       [
         [
-          "Pulse Gate",
-          "Gates open and shut on a beat. Wait for the gap, then go through.",
-        ],
-        [
-          "Sentry",
-          "Sentries pace a short route. A touch sends you back to your last junction.",
+          "Key",
+          "Take the keys in order. The star stays locked until you do.",
         ],
       ]
     `);
   });
 });
 
-describe('level moments: intro cards and tier pips', () => {
+describe('level moments: the Key intro card', () => {
   test('flag off: no onboarding object, no moments, no Guide rows, no storage touched', () => {
     const storage = memoryStorage();
     let reads = 0;
@@ -114,7 +99,6 @@ describe('level moments: intro cards and tier pips', () => {
     for (const level of [1, 10, 20, 35, 36, 51, 60, 200]) {
       const moments = resolveHazardLevelMoments({ enabled: false, level, record: record(), saturationLevel: SATURATION });
       expect(moments.introCard).toBeNull();
-      expect(moments.tierPip).toBeNull();
       expect(moments.allocation).toBeNull();
     }
     expect(resolveHazardGuideKinds(record({ stage: 1, introsShown: ['shard'] }), { enabled: false })).toEqual([]);
@@ -138,7 +122,6 @@ describe('level moments: intro cards and tier pips', () => {
     expect([...HAZARD_ONBOARDING_LIVE_KINDS]).toEqual(['shard']);
     for (const level of [10, 20, 35, 36, 51, 66, 100, 150, 300]) {
       const moments = resolveHazardLevelMoments({ enabled: true, level, record: record({ stage: 1 }), saturationLevel: SATURATION });
-      expect(moments.tierPip, `L${level}`).toBeNull();
       expect(moments.allocation).toMatchObject({ gates: 0, sentries: 0, hunters: 0 });
       expect(moments.introCard === null || moments.introCard.kind === 'shard').toBe(true);
     }
@@ -166,7 +149,6 @@ describe('level moments: intro cards and tier pips', () => {
     const behind = resolveHazardLevelMoments({ enabled: true, level: 99, record: record({ stage: 0 }), saturationLevel: SATURATION });
     expect(behind.introCard?.kind).toBe('shard');
     expect(behind.allocation).toMatchObject({ firstEncounter: 'shard', shards: 1 });
-    expect(behind.tierPip).toBeNull();
     const met = resolveHazardLevelMoments({ enabled: true, level: 99, record: record({ stage: 1, introsShown: ['shard'] }), saturationLevel: SATURATION });
     expect(met.introCard).toBeNull();
   });
@@ -179,7 +161,6 @@ describe('level moments: intro cards and tier pips', () => {
     // With it: no card; the allocation (what the maze builds) has the same first encounter.
     const shard = resolveHazardLevelMoments({ enabled: true, level: 10, record: record(), saturationLevel: SATURATION, registryOwnedKinds: owned });
     expect(shard.introCard).toBeNull();
-    expect(shard.tierPip).toBeNull();
     expect(shard.allocation?.firstEncounter).toBe('shard');
     // A kind the registry does not own keeps its card.
     expect(resolveHazardLevelMoments({
@@ -247,50 +228,11 @@ describe('exposure storage', () => {
 
 describe('hazard audio events', () => {
   test('every event maps to an existing, gentle sound kind', () => {
-    expect(Object.keys(HAZARD_AUDIO_EVENTS).sort()).toEqual([
-      'hazard.contact',
-      'hazard.gate.closing',
-      'hazard.hunter.burnout',
-      'hazard.intro',
-      'hazard.shard.collected',
-      'hazard.tier'
-    ]);
+    expect(Object.keys(HAZARD_AUDIO_EVENTS).sort()).toEqual(['hazard.shard.collected']);
     for (const event of Object.keys(HAZARD_AUDIO_EVENTS) as Array<keyof typeof HAZARD_AUDIO_EVENTS>) {
       const tones = LEGACY_SOUND_EFFECT_TONES[resolveHazardAudioSound(event)];
       expect(tones.length, event).toBeGreaterThan(0);
       expect(Math.max(...tones.map((tone) => tone.gain)), event).toBeLessThanOrEqual(0.03);
     }
-  });
-});
-
-describe('moment frame (pure)', () => {
-  const base = { viewWidth: 390, viewHeight: 844, safeTop: 0, footerY: 826, cardHeight: 60, pipHeight: 26 };
-
-  test('the card sits in the half away from the player, whole pixels, clear of the gear and the footer', () => {
-    const top = resolveHazardMomentFrame({ ...base, playerY: 700 });
-    expect(top.side).toBe('top');
-    expect(top.cardTop).toBe(HAZARD_MOMENT_SIZES.topInset);
-    expect(top.pipTop).toBe(top.cardTop + 60 + HAZARD_MOMENT_SIZES.pipGap);
-    const bottom = resolveHazardMomentFrame({ ...base, playerY: 100 });
-    expect(bottom.side).toBe('bottom');
-    expect(bottom.pipTop + 26).toBe(826 - HAZARD_MOMENT_SIZES.bottomInset);
-    expect(bottom.cardTop + 60).toBe(bottom.pipTop - HAZARD_MOMENT_SIZES.pipGap);
-    for (const frame of [top, bottom]) {
-      expect(frame.cardWidth).toBe(340);
-      expect(frame.cardLeft).toBe(25);
-      for (const value of Object.values(frame)) {
-        if (typeof value === 'number') expect(Number.isInteger(value)).toBe(true);
-      }
-    }
-    expect(resolveHazardMomentFrame({ ...base, viewWidth: 1280, viewHeight: 720, footerY: 702, playerY: 100 }).cardWidth).toBe(340);
-    // A narrow phone keeps a 16 px side margin.
-    expect(resolveHazardMomentFrame({ ...base, viewWidth: 320, playerY: 100 })).toMatchObject({ cardWidth: 288, cardLeft: 16 });
-  });
-
-  test('alpha holds at 1, fades over the last 300 ms, and is instant under reduced motion', () => {
-    expect(resolveHazardMomentAlpha(0, 0, 4500, false)).toBe(1);
-    expect(resolveHazardMomentAlpha(4350, 0, 4500, false)).toBeCloseTo(0.5);
-    expect(resolveHazardMomentAlpha(4350, 0, 4500, true)).toBe(1);
-    expect(resolveHazardMomentAlpha(4500, 0, 4500, false)).toBe(0);
   });
 });

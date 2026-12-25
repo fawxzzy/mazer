@@ -11,7 +11,7 @@ import {
 import { resolveLegacyWalkableGridNeighbors, type LegacyMazeSnapshot, type LegacyPoint } from '../../src/legacy-runtime/legacyMaze';
 import { runLegacyMazeGenerationJob } from '../../src/legacy-runtime/legacyMazeGenerationJob';
 import { allocateHazardUnits, isShardLockLevel, validateShardRoute, type HazardGraph, type HazardSpec } from '../../src/mazer-core/hazards';
-import { createLadderJobInput, PHONE_ASPECT } from './legacy-hazard-gate-fixture';
+import { createLadderJobInput, PHONE_ASPECT } from './legacy-ladder-fixture';
 
 /*
  * First-time cards spec D8 / K3 (slice 5): the wrap path behind an unlit Switch counts as BLOCKED for every
@@ -193,12 +193,12 @@ describe('hidden-path solvability (first-time cards spec D8 / K3, slice 5)', () 
       if (!gridReaches(masked, maze.start, maze.goal)) problems.push(`L${level}: goal unreachable on the masked grid`);
       // Step 2: shards are on at every one of these levels (the allocator, the same path play uses).
       expect(allocateHazardUnits(level, { saturationLevel: GEOMETRY_BUDGET_SATURATION_LEVEL }).shards, `L${level} shards`).toBeGreaterThan(0);
-      const { result, run, gates } = installShardsLikePlay(maze, level);
+      const { result, run } = installShardsLikePlay(maze, level);
       if (result.status !== 'placed' || result.count === 0) {
         noShards.push(level);
         continue;
       }
-      for (const problem of hiddenPathProblems(maze, run.describe().cells, gates.liveGateSpecs())) problems.push(`L${level}: ${problem}`);
+      for (const problem of hiddenPathProblems(maze, run.describe().cells, [])) problems.push(`L${level}: ${problem}`);
     }
     // Step 5: report the boards that did not exercise the clash; a level with no Switch is named.
     console.info(`[K3] ${SWITCH_AND_LOCK_LEVELS.length} levels: no Switch ${noSwitch.length} [${noSwitch.join(',')}], no shards ${noShards.length} [${noShards.join(',')}]`);

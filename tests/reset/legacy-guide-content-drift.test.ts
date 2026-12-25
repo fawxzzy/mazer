@@ -339,17 +339,14 @@ describe('guide copy only names things that exist', () => {
     expect(row('bleed-gate').text).toBe('The dark tile with cyan arrows. Step on it to open a hidden wrap. A key may wait past it.');
   });
 
-  test('Shard and Pulse Gate (first-time cards slices 7 and 8): the hazard rows are the card bodies, word for word', () => {
+  test('Key (first-time card slice 7): the hazard row is the card body, word for word', () => {
     // The card reads its body from the Guide hazard row (spec R2), so a Guide edit is a card edit: pin both together.
     const hazard = (kind: string) => LEGACY_GUIDE_HAZARD_ROWS.find((entry) => entry.kind === kind)!;
-    const shard = resolveFirstTimeCard('mechanic.locked-gate').notice;
+    const shard = resolveFirstTimeCard('mechanic.locked-gate').notice!;
     expect(shard.heading).toBe(hazard('shard').heading);
     expect(shard.body).toBe(hazard('shard').text);
     expect(hazard('shard').text).toBe('Take the keys in order. The star stays locked until you do.');
-    const gate = resolveFirstTimeCard('mechanic.pulse-gate').notice;
-    expect(gate.heading).toBe(hazard('pulseGate').heading);
-    expect(gate.body).toBe(hazard('pulseGate').text);
-    expect(hazard('pulseGate').text).toBe('Gates open and shut on a beat. Wait for the gap, then go through.');
+    expect(LEGACY_GUIDE_HAZARD_ROWS.map((entry) => entry.kind)).toEqual(['shard']);
   });
 
   test('Locked star: the row says what the board and the Key row say, and its icon is the board padlock over the dimmed goal', () => {

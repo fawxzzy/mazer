@@ -87,7 +87,7 @@ const rectsOverlap = (a: CoachMarkRect, b: CoachMarkRect): boolean => (
 /**
  * Where the pill goes: centred over the ring when there is room under the header, else under it;
  * clamped inside the view and never above `minTop`. Whole pixels. With `avoid` (the player's box), a pill that would cover it goes to the
- * other side of the ring when that side is clear (a Pulse Gate card rings the gate the player stands next to), and a
+ * other side of the ring when that side is clear (a card that rings a tile next to the player), and a
  * pill that still covers it after the `minTop` clamp moves just below, above or beside the box: never over the player.
  */
 export const resolveCoachMarkPill = (input: {

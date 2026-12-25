@@ -22,7 +22,7 @@ import { LEGACY_CONTROL_HINT_TOKEN } from '../../src/legacy-runtime/legacyContro
 import { LEGACY_GUIDE_COIN_ROW, LEGACY_GUIDE_HAZARD_ROWS, LEGACY_GUIDE_ROWS, resolveLegacyGuideHazardRow } from '../../src/legacy-runtime/legacyGuideContent';
 import { validateTutorialRegistry } from '../../src/tutorial/tutorialRegistry';
 
-const ALL_TOUCH_CARDS: FirstTimeCardId[] = ['mechanic.locked-gate', 'mechanic.pulse-gate', 'mechanic.switch', 'mechanic.wrap', 'tip.trail', 'level-1.goal'];
+const ALL_TOUCH_CARDS: FirstTimeCardId[] = ['mechanic.locked-gate', 'mechanic.switch', 'mechanic.wrap', 'tip.trail', 'level-1.goal'];
 
 /** A tiny driver over the pure machine with an in-memory seen set (the session test covers the real store). */
 const driver = (liveCardIds: readonly FirstTimeCardId[] = ALL_TOUCH_CARDS) => {
@@ -67,7 +67,7 @@ describe('first-time card registry', () => {
       expect(card.token.id).toBe(card.id);
     }
     expect(LEGACY_FIRST_TIME_CARDS.map((card) => card.id)).toEqual([
-      'level-1.controls', 'mechanic.locked-gate', 'mechanic.pulse-gate', 'mechanic.switch', 'mechanic.wrap', 'tip.trail', 'level-1.goal', 'mechanic.coin'
+      'level-1.controls', 'mechanic.locked-gate', 'mechanic.switch', 'mechanic.wrap', 'tip.trail', 'level-1.goal', 'mechanic.coin'
     ]);
   });
 
@@ -108,11 +108,6 @@ describe('first-time card registry', () => {
     expect(shard.notice!.body).toBe(LEGACY_GUIDE_HAZARD_ROWS.find((row) => row.id === 'hazard-shard')!.text);
     expect(shard.coach).toEqual({ target: 'next-untaken-shard', label: 'Take this next', ring: 'dotted' });
 
-    const gate = resolveFirstTimeCard('mechanic.pulse-gate');
-    expect(gate.notice).toMatchObject({ heading: 'Pulse Gate', body: 'Gates open and shut on a beat. Wait for the gap, then go through.' });
-    expect(gate.notice!.body).toBe(LEGACY_GUIDE_HAZARD_ROWS.find((row) => row.id === 'hazard-gate')!.text);
-    expect(gate.coach).toEqual({ target: 'touched-pulse-gate', label: 'Wait for the gap', ring: 'dotted' });
-
     const sw = resolveFirstTimeCard('mechanic.switch');
     expect(sw.notice).toMatchObject({ heading: 'Switch', body: 'The dark tile with cyan arrows. Step on it to open a hidden wrap. A key may wait past it.' });
     expect(sw.coach).toEqual({ target: 'opened-border-cell', label: 'Open edge', ring: 'none' });
@@ -135,7 +130,6 @@ describe('first-time card registry', () => {
 
   it('maps each first touch to its card (D5)', () => {
     expect(resolveFirstTimeCard('mechanic.locked-gate').touches).toEqual(['shard-level-start', 'shard-pickup', 'locked-star-step']);
-    expect(resolveFirstTimeCard('mechanic.pulse-gate').touches).toEqual(['pulse-gate-adjacent']);
     expect(resolveFirstTimeCard('mechanic.switch').touches).toEqual(['switch-trigger']);
     expect(resolveFirstTimeCard('mechanic.wrap').touches).toEqual(['wrap-step']);
     expect(resolveFirstTimeCard('tip.trail').touches).toEqual(['trail-backstep']);
@@ -143,25 +137,19 @@ describe('first-time card registry', () => {
     expect(resolveFirstTimeCard('level-1.controls').touches).toEqual([]);
   });
 
-  it('ships wrap (slice 2), Switch (slice 3), the trail tip and the level-1 goal coach (slice 9) and Shard (slice 7) live; the Pulse Gate card (slice 8) is built but gated off (manifest v3); the Shard and Pulse Gate bodies are the Guide hazard rows', () => {
+  it('ships wrap (slice 2), Switch (slice 3), the trail tip and the level-1 goal coach (slice 9) and Shard (slice 7) live; the Pulse Gate card (slice 8) is gone (2026-12-24); the Shard body is the Guide hazard row', () => {
     expect(LEGACY_FIRST_TIME_LIVE_CARD_IDS).toEqual([
       'mechanic.wrap', 'mechanic.switch', 'tip.trail', 'level-1.goal', 'mechanic.locked-gate', 'mechanic.coin'
     ]);
     expect(LEGACY_FIRST_TIME_LIVE_CARD_IDS).not.toContain('mechanic.pulse-gate');
+    expect(LEGACY_FIRST_TIME_CARDS.map((card) => card.id)).not.toContain('mechanic.pulse-gate');
     const shardCard = resolveFirstTimeCard('mechanic.locked-gate');
     expect(shardCard.notice).toMatchObject({ heading: 'Key', body: resolveLegacyGuideHazardRow('shard').text, actionLabel: 'Got it' });
     expect(shardCard.coach).toMatchObject({ target: 'next-untaken-shard', label: 'Take this next' });
-    const gateCard = resolveFirstTimeCard('mechanic.pulse-gate');
-    expect(gateCard.notice).toMatchObject({ heading: 'Pulse Gate', body: resolveLegacyGuideHazardRow('pulseGate').text, actionLabel: 'Got it' });
-    expect(gateCard.coach).toMatchObject({ target: 'touched-pulse-gate', label: 'Wait for the gap' });
     for (const touch of ['shard-pickup', 'locked-star-step'] as const) {
       expect(decideFirstTimeTouch(createFirstTimeCardsState(), { touches: [touch], nowMs: 0, isSeen: () => false }).fire?.id)
         .toBe('mechanic.locked-gate');
     }
-    // Built but not live: the shipped list fires nothing on a Pulse Gate touch; with the card listed it still fires.
-    expect(decideFirstTimeTouch(createFirstTimeCardsState(), { touches: ['pulse-gate-adjacent'], nowMs: 0, isSeen: () => false }).fire).toBeNull();
-    expect(decideFirstTimeTouch(createFirstTimeCardsState(), { touches: ['pulse-gate-adjacent'], liveCardIds: [...LEGACY_FIRST_TIME_LIVE_CARD_IDS, 'mechanic.pulse-gate'], nowMs: 0, isSeen: () => false }).fire?.id)
-      .toBe('mechanic.pulse-gate');
   });
 
   it('the Switch and wrap fire; a touch of a card that is not live fires nothing and marks nothing met', () => {
@@ -171,7 +159,7 @@ describe('first-time card registry', () => {
     expect(decideFirstTimeTouch(createFirstTimeCardsState(), { touches: ['switch-trigger'], nowMs: 0, isSeen: () => false }).fire?.id)
       .toBe('mechanic.switch');
     const others = decideFirstTimeTouch(createFirstTimeCardsState(), {
-      touches: ['shard-pickup', 'pulse-gate-adjacent'],
+      touches: ['shard-pickup', 'trail-backstep'],
       liveCardIds: ['mechanic.wrap', 'mechanic.switch'],
       nowMs: 0,
       isSeen: () => false
@@ -230,7 +218,7 @@ describe('first-time card state machine', () => {
     const d = driver();
     expect(d.touch('shard-pickup')?.id).toBe('mechanic.locked-gate');
     d.advance(1000); d.dismiss('action'); d.nextLevel();
-    expect(d.touch('pulse-gate-adjacent')?.id).toBe('mechanic.pulse-gate');
+    expect(d.touch('wrap-step')?.id).toBe('mechanic.wrap');
     d.advance(1000); d.dismiss('action'); d.nextLevel();
     expect(d.state.sessionCardsCounted).toBe(FIRST_TIME_SESSION_CARD_CAP);
     expect(d.touch('switch-trigger')).toBeNull();
@@ -246,7 +234,7 @@ describe('first-time card state machine', () => {
     const d = driver();
     d.touch('shard-pickup'); d.advance(1000); d.dismiss('action');
     d.nextLevel();
-    d.touch('pulse-gate-adjacent'); d.advance(1000); d.dismiss('action');
+    d.touch('wrap-step'); d.advance(1000); d.dismiss('action');
     expect(d.touch('control-hint-dismissed')?.id).toBe('level-1.goal');
     d.advance(1000); d.dismiss('action');
     expect(d.state.sessionCardsCounted).toBe(2);
@@ -309,9 +297,9 @@ describe('first-time card state machine', () => {
     // 3. Switch later in L200: deferred (level used its card), but met.
     expect(d.touch('switch-trigger')).toBeNull();
     expect(d.met.has('mechanic.switch')).toBe(true);
-    // 4. L201: next to a Pulse Gate: session card 2.
+    // 4. L201: a wrap step: session card 2.
     d.nextLevel();
-    expect(d.touch('pulse-gate-adjacent')?.id).toBe('mechanic.pulse-gate');
+    expect(d.touch('wrap-step')?.id).toBe('mechanic.wrap');
     d.advance(4500); expect(d.dismiss('timeout')).toBe('kept'); expect(d.dismiss('action')).toBe('acked');
     // 5. Session cap hit: the Switch waits for a later session.
     d.nextLevel();
@@ -320,7 +308,7 @@ describe('first-time card state machine', () => {
     d.seen.forEach((id) => later.seen.add(id));
     expect(later.touch('switch-trigger')?.id).toBe('mechanic.switch');
     later.advance(1000); later.dismiss('action'); later.nextLevel();
-    expect(later.touch('wrap-step')?.id).toBe('mechanic.wrap');
+    expect(later.touch('trail-backstep')?.id).toBe('tip.trail');
     // 6. A veteran who never steps on a Switch never sees the Switch card.
     const veteran = driver();
     for (let level = 0; level < 50; level += 1) {

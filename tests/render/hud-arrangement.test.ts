@@ -125,7 +125,7 @@ describe('HUD arrangement: generation under the shipped layout', () => {
           const marks: { what: string; x: number; y: number }[] = [
             { what: 'start', ...maze.start }, { what: 'star', ...maze.goal }
           ];
-          const cut = applyLegacyGatedKeys(maze, { mode: 'play', hazardLayerOn: true, level });
+          const cut = applyLegacyGatedKeys(maze, { mode: 'play', level });
           const { run } = installShardsLikePlay(cut, level);
           const width = cut.grid[0]!.length;
           for (const id of run.describe().cells as number[]) marks.push({ what: 'key', x: id % width, y: Math.floor(id / width) });
