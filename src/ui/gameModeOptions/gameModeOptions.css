@@ -166,7 +166,9 @@
 .gm-dialwrap { width: 100%; }
 .gm-v-dial .gm-track { position: relative; }
 .gm-v-dial .gm-ticks { background: repeating-linear-gradient(90deg, var(--mazer-token-color-line-normal) 0 2px, transparent 2px 14px); height: 12px; left: 0; position: absolute; right: 0; top: 14px; }
-.gm-v-dial .gm-item { gap: 0; margin-top: 34px; padding-bottom: 8px; }
+/* Phone: a 44 px tap target. The extra height hangs below the name (the button has no fill or border), and the negative
+   bottom margin gives it back so the rail and the detail below do not move. */
+.gm-v-dial .gm-item { gap: 0; margin-bottom: -17.4px; margin-top: 34px; min-height: 44px; padding-bottom: 8px; }
 .gm-v-dial .gm-name { color: var(--mazer-token-color-text-muted); font-size: 1rem; transition: color var(--mazer-token-motion-duration-base); }
 .gm-v-dial .gm-item.is-active .gm-name { color: var(--mazer-token-color-brand-mint); }
 .gm-v-dial .gm-sub { display: none; }

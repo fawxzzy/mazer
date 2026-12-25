@@ -12,13 +12,15 @@
       #trail-perf-bar { position: fixed; left: 0; right: 0; bottom: 0; z-index: 10000; box-sizing: border-box;
         padding: 6px 8px calc(6px + env(safe-area-inset-bottom)); background: rgba(2, 8, 15, 0.92);
         border-top: 1px solid rgba(120, 200, 255, 0.35); color: #cfe8ff; font: 12px/1.35 system-ui, sans-serif; }
-      #trail-perf-bar .row { display: flex; gap: 6px; flex-wrap: wrap; align-items: center; }
-      #trail-perf-bar button { font: inherit; color: #cfe8ff; background: #0b1b2b; border: 1px solid #2a4a66;
-        border-radius: 6px; padding: 4px 8px; }
+      /* Phone rules (MAZER lane "phone-friendly options pages"): buttons are at least 44 px tall in a grid, never a loose
+         flex row, and on a narrow screen the bar starts collapsed behind the Info toggle so it does not cover the game. */
+      #trail-perf-bar .row { display: grid; grid-template-columns: repeat(auto-fit, minmax(64px, 1fr)); gap: 6px; align-items: stretch; }
+      #trail-perf-bar button { font: inherit; font-size: 13px; line-height: 1.15; color: #cfe8ff; background: #0b1b2b; border: 1px solid #2a4a66;
+        border-radius: 6px; padding: 4px 6px; min-height: 44px; min-width: 44px; text-align: center; touch-action: manipulation; }
       #trail-perf-bar button[aria-pressed="true"] { background: #1d4f7a; border-color: #7cc4ff; color: #fff; }
       #trail-perf-bar .look { margin-top: 4px; opacity: 0.85; }
       #trail-perf-bar .nums { margin-top: 2px; font-variant-numeric: tabular-nums; }
-      #trail-perf-bar.min .look, #trail-perf-bar.min .nums.measured { display: none; }
+      #trail-perf-bar.min .look, #trail-perf-bar.min .nums.measured, #trail-perf-bar.min .nums.live { display: none; }
     </style>
   </head>
   <body>
