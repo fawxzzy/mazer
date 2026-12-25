@@ -160,8 +160,8 @@ export function resolveLegacyMenuRowIds(
 ): readonly LegacyMenuRowId[] {
   const ids: readonly LegacyMenuRowId[] = screen === 'play' ? LEGACY_PLAY_MENU_ROW_IDS : LEGACY_MAIN_MENU_ROW_IDS;
   const tutorialPlay = screen === 'play' && state.tutorial === true;
-  const shown = ids.filter((id) => (id !== 'profile' || screen === 'play' || state.profileAvailable !== false)
-    && !(tutorialPlay && id === 'main-menu'));
+  const profileShown = ids.filter((id) => id !== 'profile' || screen === 'play' || state.profileAvailable !== false);
+  const shown = tutorialPlay ? profileShown.filter((id) => id !== 'main-menu') : profileShown;
   // Help sits directly below Settings, the last row.
   const withHelp = state.helpAvailable !== true ? shown : [...shown, LEGACY_HELP_MENU_ROW_ID];
   // MAZER-MSG-003: the Mail row leads the shared rows (Update ready, when shown, still sits above it). Main menu only.
