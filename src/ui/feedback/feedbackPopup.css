@@ -95,7 +95,8 @@
   flex: 0 1 52px;
   height: 52px;
   justify-content: center;
-  min-width: 0;
+  /* 44 px floor: with min-width 0 the row shrank the stars to 43.2 px on a 320 px phone, under the 44 px tap rule. */
+  min-width: 44px;
   padding: 0;
   touch-action: manipulation;
   width: 52px;
@@ -237,7 +238,7 @@
 }
 
 .mazer-feedback--sheet .mazer-feedback__stars {
-  gap: var(--mazer-token-spacing-8, 8px);
+  gap: var(--mazer-token-spacing-4, 4px);
 }
 
 .mazer-feedback--sheet .mazer-feedback__star {

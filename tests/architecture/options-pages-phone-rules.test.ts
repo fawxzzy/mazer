@@ -60,3 +60,44 @@ describe('docs/ops controls options page sliders are 44 px', () => {
     expect(read('docs/ops/MAZER-CONTROLS-OPTIONS-2026-11-19.html')).toMatch(/input\[type=range\] \{[^}]*min-height:44px/);
   });
 });
+
+/**
+ * Follow-up (lane options-tap44, 2026-12-24): the feedback stars measured 43.2 px wide at 320 px because the star had
+ * `flex: 0 1 52px; min-width: 0`, so the row shrank it below its own width. Every interactive control on the options
+ * pages must be >= 44 px. Real measurement: `node scripts/visual/options-tap-audit.mjs` (chromium + webkit, 320 and 390).
+ */
+describe('every options page control is a 44 px tap target', () => {
+  const rule = (css: string, selector: string): string => {
+    const escaped = selector.replace(/[.*+?^${}()|[\]\]/g, '\$&');
+    const match = new RegExp(`(?:^|\n)${escaped} \{([^}]*)\}`).exec(css);
+    expect(match, `rule ${selector}`).not.toBeNull();
+    return match?.[1] ?? '';
+  };
+
+  test('feedback stars cannot shrink under 44 px (no min-width 0, floor 44px, sheet gap fits 320 px)', () => {
+    const css = read('src/ui/feedback/feedbackPopup.css');
+    const star = rule(css, '.mazer-feedback__star');
+    expect(star).toContain('min-width: 44px');
+    expect(star).not.toMatch(/min-width:\s*0\b/);
+    expect(rule(css, '.mazer-feedback--sheet .mazer-feedback__stars')).not.toMatch(/spacing-8/);
+    for (const variant of ['.mazer-feedback--sheet', '.mazer-feedback--compact']) {
+      const sized = rule(css, `${variant} .mazer-feedback__star`);
+      expect(Number(/height: (\d+)px/.exec(sized)?.[1])).toBeGreaterThanOrEqual(44);
+      expect(Number(/width: (\d+)px/.exec(sized)?.[1])).toBeGreaterThanOrEqual(44);
+    }
+  });
+
+  test('theme links and the help attach row are 44 px tall', () => {
+    expect(rule(read('src/ui/optionsPages/optionsKit.css'), '.oo-intro a')).toContain('min-height: 44px');
+    expect(rule(read('src/ui/gameModeOptions/gameModeOptions.css'), '.gm-intro a')).toContain('min-height: 44px');
+    expect(rule(read('src/ui/helpOptions/helpOptions.css'), '.hp-attach')).toContain('min-height: 44px');
+    expect(read('src/ui/feedback/feedbackOptionsMain.ts')).toMatch(/link\.style\.cssText = '[^']*min-height:44px/);
+  });
+
+  test('the real-browser audit script exists and measures both engines at both phone widths', () => {
+    const script = read('scripts/visual/options-tap-audit.mjs');
+    expect(script).toContain('[320, 640], [390, 844]');
+    expect(script).toContain("['chromium', chromium], ['webkit', webkit]");
+    expect(script).toContain('box.width < 44 || box.height < 44');
+  });
+});
