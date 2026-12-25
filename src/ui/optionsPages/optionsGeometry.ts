@@ -65,8 +65,8 @@ export const shardFactAt = (level: number): ShardLevelFact => {
   return { level, shards: plan.count, target: plan.target };
 };
 
-/** Levels the pages quote: first shard (L60), saturation (L288) and the first growth steps. */
-export const SHARD_SAMPLE_LEVELS: readonly number[] = Object.freeze([60, 200, 288, 338, 538, 2038]);
+/** Levels the pages quote: first shard (L10), every level locked (L30), the count steps (L80, L170), saturation (L288) and growth. */
+export const SHARD_SAMPLE_LEVELS: readonly number[] = Object.freeze([10, 30, 80, 170, 288, 338, 538, 2038]);
 
 /** Which of `total` shards counts as collected / next / later, for a draw that must show order. */
 export type ShardState = 'collected' | 'next' | 'later';

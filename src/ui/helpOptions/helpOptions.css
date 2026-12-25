@@ -18,7 +18,7 @@
 .hp-sheet-head b { font-size: 1rem; }
 .hp-lede { font-size: 1rem; margin: 4px 0; }
 .hp-faq { border-bottom: 1px solid var(--mazer-token-color-line-subtle); padding: 6px 0; }
-.hp-faq summary { cursor: pointer; font-size: .875rem; min-height: 32px; padding: 6px 0; }
+.hp-faq summary { cursor: pointer; font-size: .875rem; min-height: 44px; padding: 12px 0; }
 .hp-faq p { color: var(--mazer-token-color-text-muted); font-size: .875rem; line-height: 1.4; margin: 0 0 6px; }
 .hp-links { display: grid; gap: 8px; }
 .hp-facts { display: grid; gap: 2px 12px; grid-template-columns: auto 1fr; margin: 0; }

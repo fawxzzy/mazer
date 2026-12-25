@@ -25,12 +25,15 @@ html.oo-page body { margin: 0; }
 .oo-intro h1 { font-size: 1.75rem; line-height: 1.2; margin: 0 0 8px; }
 .oo-intro p { color: var(--mazer-token-color-text-muted); font-size: .875rem; line-height: 1.45; margin: 0 0 8px; max-width: 70ch; }
 .oo-intro a, .oo-nav a { color: var(--mazer-token-color-semantic-info); font-size: .875rem; }
-.oo-nav { display: flex; flex-wrap: wrap; gap: 6px 16px; margin-top: 4px; }
+.oo-nav { display: flex; flex-wrap: wrap; gap: 0 16px; margin-top: 4px; }
+/* Phone: jump links are 44 px tall tap targets. */
+.oo-nav a { align-items: center; display: inline-flex; min-height: 44px; }
 .oo-section { display: grid; gap: 14px; scroll-margin-top: 12px; }
 .oo-section-head h2 { font-size: 1.25rem; margin: 0 0 4px; }
 .oo-section-head p { color: var(--mazer-token-color-text-muted); font-size: .875rem; line-height: 1.4; margin: 0; max-width: 70ch; }
 .oo-options { display: grid; gap: 18px; grid-template-columns: repeat(auto-fit, minmax(min(100%, 330px), 1fr)); align-items: start; }
-.oo-option { background: var(--mazer-token-color-bg-shell); border: 1px solid var(--mazer-token-color-line-subtle); border-radius: var(--mazer-token-radius-panel); display: grid; gap: 8px; min-width: 0; padding: 12px; }
+/* Container for the board fit below: a board never draws wider than its option card (320 px phones). */
+.oo-option { container-type: inline-size; background: var(--mazer-token-color-bg-shell); border: 1px solid var(--mazer-token-color-line-subtle); border-radius: var(--mazer-token-radius-panel); display: grid; gap: 8px; min-width: 0; padding: 12px; }
 .oo-option.is-pick { border-color: var(--mazer-token-color-brand-mint); }
 .oo-option h3 { font-size: 1rem; margin: 0; }
 .oo-blurb, .oo-why, .oo-needs { font-size: .875rem; line-height: 1.38; margin: 0; }
@@ -61,8 +64,8 @@ html.oo-page body { margin: 0; }
 }
 
 /* Starlit Bevel board: continuous floor ribbon, lit rim only where the floor meets a wall. */
-.oo-board { display: grid; grid-template-columns: repeat(var(--oo-cols), var(--oo-cell)); grid-template-rows: repeat(var(--oo-rows), var(--oo-cell)); position: relative; }
-.oo-c { display: block; position: relative; width: var(--oo-cell); height: var(--oo-cell); }
+.oo-board { --oo-fit: calc((100cqw - 20px) / var(--oo-cols)); --oo-size: min(var(--oo-cell), var(--oo-fit)); display: grid; grid-template-columns: repeat(var(--oo-cols), var(--oo-size)); grid-template-rows: repeat(var(--oo-rows), var(--oo-size)); position: relative; }
+.oo-c { display: block; position: relative; width: var(--oo-size); height: var(--oo-size); }
 .oo-c--wall { background: radial-gradient(circle, color-mix(in srgb, var(--oo-rim) 16%, transparent) 0 8%, transparent 10%); }
 .oo-c--floor { background: var(--oo-floor); }
 .oo-c--floor.is-n { border-top: 1px solid var(--oo-rim); box-shadow: inset 0 2px 0 var(--oo-hi); }

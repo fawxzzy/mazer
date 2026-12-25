@@ -342,7 +342,7 @@ const hintOption = (id: string, name: string, blurb: string, build: (board: Boar
 
 const hintSection: SectionSpec = {
   id: 'hint',
-  title: '5. First-time hint (the first shard level, L60)',
+  title: '5. First-time hint (the first shard level, L10)',
   intro: 'How a player learns what the shard and the locked star mean the first time they meet them. Errors and notices use the in-flow notice (createStatusBanner), never inline red text. Whichever is picked needs a Guide entry (legacyGuideContent.ts, pinned by tests/reset/legacy-guide-content-drift.test.ts).',
   options: [
     hintOption('A', 'A  Notice', 'The in-flow notice on level entry: "Take the shards in order to unlock the star." with a Got it action.', (_board, host) => {
@@ -366,7 +366,7 @@ const hintSection: SectionSpec = {
     }, 'a hook on arrival at a locked star, a seen flag; Guide entry.'),
     hintOption('E', 'E  Guide only', 'No in-game hint; the Guide explains shards. Cheapest, but players who never open the Guide may not learn it.', (_board, host) => {
       const guide = el('div', 'sh-card sh-guide');
-      guide.append(el('b', undefined, 'Shards'), el('span', undefined, 'From level 60, a locked star opens only after you take every shard, in order.'));
+      guide.append(el('b', undefined, 'Shards'), el('span', undefined, 'From level 10, a locked star opens only after you take every shard, in order.'));
       host.append(guide);
     }, 'only the Guide copy and icon in legacyGuideContent.ts.')
   ]
@@ -394,7 +394,7 @@ const visible = only ? sections.filter((section) => section.id === only) : secti
 const wrap = el('main', 'oo-wrap');
 wrap.append(
   createIntro('Endless shards: options', [
-    'A locked end star opens only after the player collects shards, in order. They start at level 60 (one shard) and one more is added every 50 levels once the maze mix is full (level 288); after that only the route length to collect them grows: 160 + 2 x (level - 288) ticks. Pick one option per section. Nothing is wired into the game.',
+    'A locked end star opens only after the player collects shards, in order. They start at level 10 (one shard; every level from 30 is locked), a second is added at level 80 and more at 170, 280, 420, 600 and 820; past the maze mix being full (level 288) the route length to collect them grows: 160 + 2 x (level - 288) ticks. Pick one option per section. Nothing is wired into the game.',
     'Every option uses the shipped look: Starlit Bevel tiles, the Spark kite, the red end star, the green start pinwheel, the real menu icon from the game, and the in-flow notice. The play screen here is a DOM stand-in for the Phaser canvas.'
   ], theme, only),
   createNav(sections)

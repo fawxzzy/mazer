@@ -5,6 +5,8 @@
  */
 .sh-demo { display: grid; gap: 8px; }
 .sh-pair { align-items: end; display: flex; gap: 14px; justify-content: center; }
+/* Two boards side by side: each fits half the card (320 px phones). */
+.sh-pair .oo-board { --oo-fit: calc((50cqw - 8px) / var(--oo-cols)); }
 .sh-fig { display: grid; gap: 16px; justify-items: center; }
 .sh-step-status { color: var(--mazer-token-color-text-muted); font-size: .875rem; }
 

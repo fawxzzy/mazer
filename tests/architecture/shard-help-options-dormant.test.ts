@@ -57,12 +57,14 @@ describe('shard and Help options pages stay out of the game', () => {
 });
 
 describe('options geometry quotes the game', () => {
-  test('shard schedule: none before L60, one at L60, strict route target from saturation', () => {
-    expect(shardFactAt(59).shards).toBe(0);
-    expect(shardFactAt(60).shards).toBe(1);
+  test('shard schedule: none before L10, one at L10, a second at L80, strict route target from saturation', () => {
+    expect(shardFactAt(9).shards).toBe(0);
+    expect(shardFactAt(10).shards).toBe(1);
+    expect(shardFactAt(79).shards).toBe(1);
+    expect(shardFactAt(80).shards).toBe(2);
+    expect(shardFactAt(287).target).toBeNull();
     expect(shardFactAt(288).target).toBe(160);
     expect(shardFactAt(338).target).toBe(160 + 2 * 50);
-    expect(shardFactAt(338).shards).toBe(shardFactAt(288).shards + 1);
   });
 
   test('end star keeps the game proportions and the kite points right', () => {
@@ -79,9 +81,12 @@ describe('options geometry quotes the game', () => {
     expect(pipModel(35, 12, 8)).toEqual({ pips: null, label: '12 / 35' });
   });
 
-  test('Help candidate icons do not shadow a shipped icon id and have a body and a spark', () => {
+  test('Help candidate icons do not shadow a shipped icon id (except the picked lifebuoy) and have a body and a spark', () => {
+    // The Help screen pick of 2026-11-26 shipped `lifebuoy` in buttonIcons.ts; the page keeps it as the picked candidate.
+    const shipped = new Set(BUTTON_ICON_IDS as readonly string[]);
     for (const id of HELP_ICON_IDS) {
-      expect(BUTTON_ICON_IDS as readonly string[]).not.toContain(id);
+      if (id !== 'lifebuoy') expect(shipped.has(id)).toBe(false);
+      else expect(shipped.has(id)).toBe(true);
       expect(HELP_ICON_SOURCES[id].body.length).toBeGreaterThan(0);
       expect(HELP_ICON_SOURCES[id].sparks.length).toBeGreaterThan(0);
     }
