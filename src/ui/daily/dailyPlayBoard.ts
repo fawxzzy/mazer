@@ -9,6 +9,7 @@ import {
   type TileBakeContext2D,
   type TileBakeSurface
 } from '../../render/boardTileBake';
+import { setDomCanvasCssSize } from '../../render/domCanvasCssSize';
 import { clampBoardDevicePixelRatio } from '../../render/boardTileStyle';
 import { KEYLINE_REFERENCE_LEVEL } from '../../render/boardKeylineTone';
 import { CanvasIconGraphics, type IconCanvasTarget } from '../../render/iconGraphics';
@@ -183,8 +184,7 @@ export const createDailyBoardPainter = (options: DailyBoardPainterOptions): Dail
       const side = resolveDailyCanvasSide(maze.size, tile);
       canvas.width = Math.round(side * dpr);
       canvas.height = Math.round(side * dpr);
-      canvas.style.width = `${side}px`;
-      canvas.style.height = `${side}px`;
+      setDomCanvasCssSize(canvas, `${side}px`);
       bakedKey = '';
       return tile;
     },
