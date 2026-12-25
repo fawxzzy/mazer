@@ -153,8 +153,8 @@ describe('shards in the real MenuScene (H8 UI v1)', () => {
   test('the Key presenter is built unconditionally (no hazard lab or flag), in exactly one place', () => {
     const source = readFileSync(new URL('../../src/scenes/MenuScene.ts', import.meta.url), 'utf8').replace(/\r\n/g, '\n');
     expect(source.match(/new ShardPlayPresenter\(/g)).toHaveLength(1);
-    // Removing the `this.hazardLab?.runtime ?` guard (flag-off play would then build shards) fails here.
-    expect(source).toMatch(/this\.shards = this\.hazardLab\?\.runtime\n\s+\? new ShardPlayPresenter\([^\n]*\n\s+: null;/);
+    expect(source).toMatch(/this\.shards = new ShardPlayPresenter\(/);
+    expect(source).not.toMatch(/hazardLab/);
   });
 
   test('a locked end star does not finish the level; the same walk finishes it once unlocked', () => {
