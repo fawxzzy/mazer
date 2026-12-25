@@ -121,8 +121,8 @@ export const createLegacyModeSelectLayer = (deps: LegacyModeSelectLayerDeps): Le
       loadOnce().then(({ mountModeSelect }) => {
         if (!open || destroyed || ticket !== generation || current === null) return;
         const opts = current;
-        // Daily maze lab (MAZER-CHAL-001 PR 3, default off): while the switch is on, Daily is playable and opens the
-        // lab screen over the selector; while off, the items are passed through untouched.
+        // Daily maze (MAZER-CHAL-001, build default on since 2026-12-25): while the switch is on, Daily is playable and opens the
+        // daily screen over the selector; with `?lab=off` the items are passed through untouched (Daily stays locked).
         const dailyLab = resolveDailyLabStateFromWindow();
         const items = applyDailyLabToModeSelectItems(opts.items, dailyLab);
         handle = mountModeSelect({

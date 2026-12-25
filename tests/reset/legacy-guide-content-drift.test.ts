@@ -385,9 +385,9 @@ describe('guide copy only names things that exist', () => {
     expect(incrementLegacyProgressionOrdinal('1')).toBe('2');
     expect(incrementLegacyProgressionOrdinal('9')).toBe('10');
     expect(resolveLegacyProgressionDifficultyProfile(400).band).not.toBe(resolveLegacyProgressionDifficultyProfile(1).band);
-    // The Modes row names the picker Play opens, the one playable mode and the locked rest, and promises no dates.
-    expect(row('modes').text).toBe('Play opens the maze picker. Endless is ready to enter; the rest are coming soon.');
-    expect(row('modes').text).not.toMatch(/\d|Hazards|Sprint|Daily/);
+    // The Modes row names the picker Play opens and the two playable modes (Endless, Daily), and promises no dates.
+    expect(row('modes').text).toBe('Play opens the maze picker: Endless, or Daily, one new maze a day. First try free.');
+    expect(row('modes').text).not.toMatch(/\d|Hazards|Sprint|coming soon/i);
     expect(LEGACY_MODE_SELECT_TITLE).toBe('Choose a maze');
     expect(LEGACY_MODE_SELECT_COMING_SOON_LABEL.toLowerCase()).toBe('coming soon');
     // Generation still plans shortcuts and loops for harder mazes (never early, for some seeds late, never for every seed).

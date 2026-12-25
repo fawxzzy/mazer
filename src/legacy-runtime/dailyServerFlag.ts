@@ -1,32 +1,34 @@
 /**
- * Daily maze server wiring switch (MAZER-CHAL-001, lane DAILY-CLIENT 2026-12-20). Build default OFF: with it off the
- * daily lab screen is exactly the sample-results screen it was (no server call, no Enter / Try Again).
+ * Daily maze server wiring switch (MAZER-CHAL-001, lane DAILY-CLIENT 2026-12-20). Build default ON since the 2026-12-25 go-live;
+ * with it off (`?dailyServer=off`) the daily screen makes no server call and shows the "not open yet" screen.
  *
- * It only matters while the daily lab is on (legacyDailyLab.ts). The daily SQL (start / retry / state / leaderboard RPCs and
+ * It only matters while the daily switch is on (legacyDailyLab.ts, also on by default). The daily SQL (start / retry / state / leaderboard RPCs and
  * the submit Edge Function) was APPLIED 2026-12-24 (docs/ops/sql-proposals/mazer-daily-maze-20261220-v3), so `on` reaches the
  * live server. The daily PLAY scene is built (2026-12-24, src/ui/daily/dailyPlayView.ts): Enter starts the server clock, the board
- * is played in the app, the move list goes to the server. The build default stays OFF until the owner goes live; it flips together
+ * is played in the app, the move list goes to the server. The build default went ON at the owner go-live (2026-12-25), together
  * with DAILY_LAB_BUILD_DEFAULT (tests/legacy-runtime/build-default-flags-sweep.test.ts pins both).
  *
  *  - `?dailyServer=on`   wire the live server (through the capability probe), remembered in localStorage
  *                        (`mazer.lab.dailyServer.v1`) so an installed app keeps it.
  *  - `?dailyServer=off`  clear it.
  *  - `?dailyServer=stub` DEV builds only: an in-memory fake server (dailyStubServer.ts) for visual checks and tests;
- *                        `dailyStub=fresh|poor|cap|best|ended` picks its starting day. Never stored, ignored in production.
+ *                        `dailyStub=fresh|poor|cap|best|ended` picks its starting day;
+ *                        `dailyStub=absent|guest|resend` are the failing modes: every call missing (the "not open yet" screen), a signed-out
+ *                        player (same screen), and a first finish that gets no answer (the "Send again" screen). Never stored, ignored in production.
  *
  * Pure: the search, storage and the DEV bit come in. Every storage access is inside try/catch.
  */
 import type { DailyLabStorage } from './legacyDailyLab';
 
-/** The build default: off. The SQL is applied (2026-12-24); flip to true together with DAILY_LAB_BUILD_DEFAULT at go-live (tests/legacy-runtime/build-default-flags-sweep.test.ts pins both). */
-export const DAILY_SERVER_BUILD_DEFAULT = false;
+/** The build default: on (go-live 2026-12-25; the SQL is applied 2026-12-24). Flips together with DAILY_LAB_BUILD_DEFAULT (tests/legacy-runtime/build-default-flags-sweep.test.ts pins both). */
+export const DAILY_SERVER_BUILD_DEFAULT = true;
 export const DAILY_SERVER_QUERY_PARAM = 'dailyServer';
 export const DAILY_SERVER_STORAGE_KEY = 'mazer.lab.dailyServer.v1';
 export const DAILY_STUB_PRESET_PARAM = 'dailyStub';
 
 export type DailyServerMode = 'off' | 'live' | 'stub';
-export type DailyStubPreset = 'fresh' | 'poor' | 'cap' | 'best' | 'ended';
-export const DAILY_STUB_PRESETS: readonly DailyStubPreset[] = ['fresh', 'ended', 'poor', 'cap', 'best'];
+export type DailyStubPreset = 'fresh' | 'poor' | 'cap' | 'best' | 'ended' | 'absent' | 'guest' | 'resend';
+export const DAILY_STUB_PRESETS: readonly DailyStubPreset[] = ['fresh', 'ended', 'poor', 'cap', 'best', 'absent', 'guest', 'resend'];
 
 export interface DailyServerFlag {
   readonly mode: DailyServerMode;
