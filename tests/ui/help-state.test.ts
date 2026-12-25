@@ -416,7 +416,7 @@ describe('help view model', () => {
     const name = byId.get('name');
     const age = byId.get('age');
     expect(name?.question).toBe('Who can see my name?');
-    expect(name?.answer).toBe('Only your username and level are public. Change your name in Profile.');
+    expect(name?.answer).toBe('Only your username and score are public. Change your name in Profile.');
     const names = byId.get('names');
     expect(names?.question).toBe('Which names are okay?');
     expect(names?.question.length).toBeLessThanOrEqual(22);
@@ -435,7 +435,7 @@ describe('help view model', () => {
     const all = HELP_FAQ_ROWS.map((row) => `${row.question} ${row.answer}`).join(' ');
     expect(all.match(/\b\d+ years? old\b/g)).toEqual(['13 years old']);
     expect(all).not.toMatch(/COPPA|GDPR|under 16|under 18|\b16\b|\b18\b|verif|guarantee|parent/i);
-    // The leaderboard shows only username and level (plus a position), never the account email.
+    // The leaderboard shows only username and score (plus a position), never the account email.
     expect(name?.answer).not.toMatch(/email|address|account id/i);
   });
 });

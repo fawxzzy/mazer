@@ -149,7 +149,7 @@ describe('leaderboard view-model: the pinned You row', () => {
     // Min-age lane 2026-12-20: the hint is the one public line, the same sentence as the Help row and the sign-up. Kept no
     // longer than 51 chars so it stays one line under the You row at 320 px.
     expect(ranked.selfNameHint).toBe(LEGACY_PUBLIC_NAME_LINE);
-    expect(ranked.selfNameHint).toBe('Only your username and level are public.');
+    expect(ranked.selfNameHint).toBe('Only your username and score are public.');
     expect(ranked.selfNameHint!.length).toBeLessThanOrEqual(51);
     expect(JSON.stringify(ranked)).not.toMatch(/edit-username|Edit name/);
     // No You row (signed out, gate, empty, loading) means no hint.

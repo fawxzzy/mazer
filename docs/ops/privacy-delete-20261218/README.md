@@ -17,7 +17,7 @@ I did not edit FawxzzyWeb. The exact change is the patch next to this file.
 Ready as `fawxzzyweb-mazer-privacy-20261218.patch` (apply on FawxzzyWeb `origin/main` with `git apply`; touches `src/config/legal.ts`, `tests/presence-contract.test.mjs`, `tests/e2e/account-portal.spec.ts`, `docs/legal-center.md`, one Playbook note; Mazer Privacy version and date become `2026-12-18`). It adds:
 
 - "Children": not directed to children under 13, must be at least 13, no knowing collection under 13, an account found to belong to a child is deleted on request.
-- "Leaderboard and your name": the leaderboard is public, shows only rank, username and level, never email or account id (matches the `mazer.mazer_leaderboard_page` RPC output).
+- "Leaderboard and your name": the leaderboard is public, shows only rank, username and score, never email or account id (matches the `mazer.mazer_leaderboard_page` RPC output).
 - A self-service deletion paragraph that matches what the account page really does.
 
 Minimum age is **13**. It is not invented: the existing legal-facts record already states the "not directed to children under 13" posture, and the patch only writes it down. If Zac wants a different age (for example 16 for the EU), that is his call and the number appears in three places in the patch (`legal.ts`, the presence-contract claims, the Playbook note). The Terms were left alone; if they state any age they must agree (follow-up: check once the patch is applied).
