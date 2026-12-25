@@ -1,8 +1,10 @@
 import { createMazerButton, createStatusBanner } from '../dom';
+import { createDailyDoneImage } from './dailyDoneImage';
 import { buildClaimCoinSvg } from '../streak/streakArt';
 import type { DailyTrySnapshot } from '../../legacy-runtime/dailyTrySession';
 import { resolveDailyTryButton, type DailyTryButtonModel } from './dailyTryButton';
 import {
+  DAILY_PLAY_COPY,
   DAILY_TRY_COPY,
   dailyBalanceLine,
   dailyCoinsEarnedLine,
@@ -21,8 +23,9 @@ import {
  * every notice is a calm in-flow banner (info / success), never red text. Pure DOM from the session snapshot: the mount
  * (dailyLabMount.ts) re-renders on each snapshot and ticks `[data-daily-time-left]` once a second.
  *
- * There is no daily play scene yet: DEV builds get two sample-finish buttons (they send the solver's route), and a
- * production build with the flag on says the play screen comes later.
+ * The running view holds the play scene: the mount passes its persistent play element as `playSlot` (dailyPlayView.ts).
+ * DEV builds also get two sample-finish buttons (they send the solver's route) so the server flow can be checked fast.
+ * The ended view shows the Place ring (dailyDoneImage.ts, Zac's pick B 2026-12-18); tapping it opens the shared share sheet.
  */
 
 export type DailyTryScreenView = 'loading' | 'enter' | 'running' | 'ended';
@@ -33,14 +36,18 @@ export interface DailyTryScreenHandlers {
   readonly onRetry: () => void;
   readonly onSample: (pace: DailySamplePace) => void;
   readonly onDone: () => void;
+  /** The Place ring was tapped (the shared share sheet). Absent: the picture is not a button. */
+  readonly onShare?: () => void;
 }
 
 export interface DailyTryScreenOptions {
   readonly snapshot: DailyTrySnapshot;
   /** Time left on the running try (ms, server clock), or null. */
   readonly remainingMs: number | null;
-  /** DEV build: the sample-finish buttons stand in for the play screen. */
+  /** DEV build: extra sample-finish buttons next to the play scene. */
   readonly dev: boolean;
+  /** The persistent play scene element for the running view (dailyPlayView.ts). */
+  readonly playSlot?: HTMLElement | null;
   readonly dateLabel: string;
   readonly weekdayLabel: string;
   readonly handlers: DailyTryScreenHandlers;
@@ -134,6 +141,7 @@ export const createDailyTryScreen = (o: DailyTryScreenOptions): HTMLElement => {
     left.setAttribute('role', 'timer');
     card.append(left);
     if (notice) card.append(notice);
+    if (o.playSlot) card.append(o.playSlot);
     if (o.dev) {
       const samples = el('div', 'mazer-daily__actions');
       samples.append(
@@ -141,8 +149,6 @@ export const createDailyTryScreen = (o: DailyTryScreenOptions): HTMLElement => {
         action(createMazerButton({ disabled: s.busy, label: DAILY_TRY_COPY.sampleSlow, tone: 'secondary' }, doc), 'sample-slow', () => o.handlers.onSample('slow'))
       );
       card.append(samples);
-    } else {
-      card.append(fine(DAILY_TRY_COPY.playLater));
     }
   } else {
     const last = s.last;
@@ -157,8 +163,20 @@ export const createDailyTryScreen = (o: DailyTryScreenOptions): HTMLElement => {
       card.append(fine(`${DAILY_TRY_COPY.thisTry}: ${dailyRunLine(last.serverMs, last.moves)}`), banner('info', DAILY_TRY_COPY.bestKept, 'best-kept'));
     } else if (!last && s.tryStatus === 'rejected') card.append(banner('info', DAILY_TRY_COPY.tryEnded, 'try-ended'));
     const self = s.board?.self ?? null;
-    if (s.board && self && self.rank !== null) card.append(el('p', 'mazer-daily__result-place mazer-daily__place', dailyRankLine(self.rank, s.board.finishers, s.board.settled)));
-    else if (s.board && s.best) card.append(fine(DAILY_TRY_COPY.rankHidden));
+    if (s.board && self && self.rank !== null) {
+      card.append(el('p', 'mazer-daily__result-place mazer-daily__place', dailyRankLine(self.rank, s.board.finishers, s.board.settled)));
+      // Done image B "Place ring": the way into the shared share sheet when the mount can open it.
+      const ring = createDailyDoneImage({ result: { field: Math.max(1, s.board.finishers), rank: self.rank }, streak: s.streak >= 1 ? s.streak : null }, doc);
+      if (o.handlers.onShare) {
+        const pic = el('button', 'mazer-daily__picture');
+        pic.type = 'button';
+        pic.setAttribute('aria-label', DAILY_TRY_COPY.shareLabel);
+        pic.append(ring);
+        card.append(action(pic, 'share', o.handlers.onShare), fine(DAILY_TRY_COPY.shareHint, 'mazer-daily__share-hint'));
+      } else {
+        card.append(ring);
+      }
+    } else if (s.board && s.best) card.append(fine(DAILY_TRY_COPY.rankHidden));
     const earned = last ? last.coinsFinish + last.coinsStreak : 0;
     if (earned > 0) card.append(banner('success', dailyCoinsEarnedLine(earned), 'coins'));
     if (notice) card.append(notice);
@@ -181,5 +199,43 @@ export const createDailyTryScreen = (o: DailyTryScreenOptions): HTMLElement => {
   for (const line of DAILY_TRY_COPY.helpLines) list.append(el('li', undefined, line));
   help.append(list);
   root.append(help);
+  return root;
+};
+
+export interface DailyUnavailableScreenOptions {
+  readonly dateLabel: string;
+  readonly weekdayLabel: string;
+  readonly onBack: () => void;
+  readonly doc?: Document;
+}
+
+/**
+ * The calm "not open yet" screen: the daily server could not be used (a guest, the server not answering, a missing function).
+ * A player never sees sample results in place of it: nothing was started and no try was used.
+ */
+export const createDailyUnavailableScreen = (o: DailyUnavailableScreenOptions): HTMLElement => {
+  const doc = o.doc ?? document;
+  const el = <K extends keyof HTMLElementTagNameMap>(tag: K, className: string, text: string): HTMLElementTagNameMap[K] => {
+    const node = doc.createElement(tag);
+    node.className = className;
+    node.textContent = text;
+    return node;
+  };
+  const root = el('div', 'mazer-daily mazer-daily--card mazer-daily--server', '');
+  root.dataset.dailyLook = 'card';
+  root.dataset.dailyView = 'unavailable';
+  const head = el('header', 'mazer-daily__head', '');
+  head.append(el('h1', 'mazer-daily__title', 'Daily maze'), el('p', 'mazer-daily__date', `${o.weekdayLabel} · ${o.dateLabel}`));
+  const card = el('section', 'mazer-daily__results', '');
+  card.setAttribute('aria-label', DAILY_PLAY_COPY.unavailableTitle);
+  const note = createStatusBanner({ message: DAILY_PLAY_COPY.unavailableTitle, tone: 'info' }, doc);
+  note.dataset.dailyNote = 'unavailable';
+  const back = createMazerButton({ label: DAILY_PLAY_COPY.back, tone: 'secondary' }, doc);
+  back.dataset.dailyAction = 'done';
+  back.addEventListener('click', o.onBack);
+  const actions = el('div', 'mazer-daily__actions', '');
+  actions.append(back);
+  card.append(note, el('p', 'mazer-daily__fine', DAILY_PLAY_COPY.unavailableHint), actions);
+  root.append(head, card);
   return root;
 };

@@ -2,6 +2,7 @@
 import { createDailyStubServer } from '../../src/legacy-runtime/dailyStubServer';
 import { createDailyTrySession } from '../../src/legacy-runtime/dailyTrySession';
 import { DAILY_LAB_SAMPLE_TAG, DAILY_LAB_SERVER_TAG, DAILY_LAB_STUB_TAG, mountDailyLab } from '../../src/ui/daily/dailyLabMount';
+import type { createDailyPlayView, DailyPlayViewOptions } from '../../src/ui/daily/dailyPlayView';
 import type { ShareCardModel } from '../../src/ui/shareCard/shareCardModel';
 
 // Picks D4-A + D1-A (2026-12-20): tapping the result picture opens the ONE shared share sheet with the daily card in it
@@ -134,20 +135,40 @@ describe('daily lab mount: server mode (flag dailyServer)', () => {
   });
   afterEach(() => { vi.unstubAllGlobals(); });
 
-  const mount = async (stubOptions: Parameters<typeof createDailyStubServer>[0], stub = true) => {
+  /** A stand-in play view (no canvas in the fake DOM): records phases and lets the test "finish" the board. */
+  const stubPlay = () => {
+    const created: Array<{ options: DailyPlayViewOptions; element: FakeNode; phases: string[]; destroyed: boolean; finished: boolean; focused: number }> = [];
+    const create = ((options: DailyPlayViewOptions) => {
+      const entry = { destroyed: false, element: makeNode('div') as FakeNode, finished: false, focused: 0, options, phases: [] as string[] };
+      entry.element.dataset.dailyPlay = '';
+      created.push(entry);
+      return {
+        controller: { finished: () => entry.finished },
+        destroy: () => { entry.destroyed = true; },
+        element: entry.element,
+        fit: () => undefined,
+        focus: () => { entry.focused += 1; },
+        setPhase: (phase: string) => { entry.phases.push(phase); }
+      };
+    }) as unknown as typeof createDailyPlayView;
+    return { create, created };
+  };
+
+  const mount = async (stubOptions: Parameters<typeof createDailyStubServer>[0], stub = true, extra: { allowSample?: boolean } = {}) => {
     let clock = NOW;
+    const play = stubPlay();
     const session = createDailyTrySession({ now: () => clock, transport: createDailyStubServer({ now: () => clock, ...stubOptions }) });
     await session.load();
     const ticks: Array<() => void> = [];
     const cleared: unknown[] = [];
     const handle = mountDailyLab({
-      doc, now: () => clock, onClose: vi.fn(), readStreak: () => 2, view: 'top',
+      ...extra, createPlayView: play.create, doc, now: () => clock, onClose: vi.fn(), readStreak: () => 2, view: 'top',
       server: { clearInterval: (id) => { cleared.push(id); }, dev: true, session, setInterval: (run) => { ticks.push(run); return 7; }, stub }
     });
     const all = (): FakeNode[] => walk(handle.layer as unknown as FakeNode);
     const action = (name: string): FakeNode | undefined => all().find((n) => n.dataset.dailyAction === name);
     const tag = (): string => all().find((n) => n.className === 'mazer-daily-lab__tag')!.textContent;
-    return { action, advance: (ms: number) => { clock += ms; }, all, cleared, handle, session, tag, ticks };
+    return { action, advance: (ms: number) => { clock += ms; }, all, cleared, handle, play, session, tag, ticks };
   };
 
   it('shows Enter with the fake-server tag and no sample State row', async () => {
@@ -173,11 +194,74 @@ describe('daily lab mount: server mode (flag dailyServer)', () => {
     expect(m.action('retry')).toBeDefined();
   });
 
+  it('the running try holds ONE persistent play view across re-renders; the sample route finish still works in DEV', async () => {
+    const m = await mount({ preset: 'fresh' });
+    click(m.action('enter')!);
+    await flush();
+    expect(m.play.created).toHaveLength(1);
+    const first = m.play.created[0]!;
+    expect(walk(m.handle.layer as unknown as FakeNode)).toContain(first.element);
+    expect(first.phases.at(-1)).toBe('playing');
+    expect(first.focused).toBe(1);
+    // A tick-driven or snapshot re-render keeps the same view (no new board, no reset).
+    m.advance(1000);
+    m.ticks[0]!();
+    click(m.action('sample-fast')!);
+    await flush();
+    expect(m.play.created).toHaveLength(1);
+    expect(m.all().find((n) => n.dataset.dailyView)!.dataset.dailyView).toBe('ended');
+    expect(first.destroyed).toBe(true);
+  });
+
+  it('reaching the goal hands the move list and the client time to the session', async () => {
+    const m = await mount({ preset: 'fresh' });
+    click(m.action('enter')!);
+    await flush();
+    const entry = m.play.created[0]!;
+    const submit = vi.spyOn(m.session, 'submit');
+    entry.finished = true;
+    entry.options.onFinish('RRDD', 4321);
+    expect(submit).toHaveBeenCalledWith('RRDD', 4321);
+    await flush();
+    expect(submit).toHaveBeenCalledTimes(1);
+  });
+
+  it('a new try (Try Again) builds a fresh play view; the old one is destroyed', async () => {
+    const m = await mount({ preset: 'fresh' });
+    click(m.action('enter')!);
+    await flush();
+    click(m.action('sample-fast')!);
+    await flush();
+    click(m.action('retry')!);
+    await flush();
+    expect(m.play.created).toHaveLength(2);
+    expect(m.play.created[0]!.destroyed).toBe(true);
+    expect(m.play.created[1]!.destroyed).toBe(false);
+  });
+
+  it('closing the layer destroys the play view', async () => {
+    const m = await mount({ preset: 'fresh' });
+    click(m.action('enter')!);
+    await flush();
+    m.handle.close();
+    expect(m.play.created[0]!.destroyed).toBe(true);
+  });
+
   it('the live server tag when not the stub; close stops the tick', async () => {
     const m = await mount({ preset: 'ended' }, false);
     expect(m.tag()).toBe(DAILY_LAB_SERVER_TAG);
     m.handle.close();
     expect(m.cleared).toEqual([7]);
+  });
+
+  it('with the lab tools off (the daily is live) a fallen-back session shows "not open yet", never sample results, and no lab bar tools', async () => {
+    const m = await mount({ absent: true }, true, { allowSample: false });
+    expect(m.all().find((n) => n.dataset.dailyView)!.dataset.dailyView).toBe('unavailable');
+    expect(m.action('share')).toBeUndefined();
+    expect(m.all().some((n) => n.className === 'mazer-daily-lab__tag')).toBe(false);
+    expect(m.all().some((n) => n.dataset.dailyLab === 'off')).toBe(false);
+    expect(m.all().some((n) => n.dataset.dailyLab === 'back')).toBe(true);
+    expect(m.all().map((n) => n.textContent).join(' ')).not.toMatch(/412th|7th|Lab preview/);
   });
 
   it('a session that fell back (functions absent) shows the sample screen exactly as before', async () => {

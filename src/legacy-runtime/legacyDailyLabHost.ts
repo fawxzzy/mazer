@@ -9,6 +9,7 @@ import type { DailyLabMountHandle, DailyLabMountOptions, DailyLabServerOptions }
 import { resolveDailyServerFlag, type DailyServerFlag } from './dailyServerFlag';
 import type { DailyServerTransport } from './dailyServerClient';
 import {
+  DAILY_LAB_BUILD_DEFAULT,
   createDailyLabTapCounter,
   resolveDailyLabStateFromWindow,
   writeDailyLabStored,
@@ -116,6 +117,7 @@ export const openDailyLab = async (options: OpenDailyLabOptions = {}): Promise<b
     if (isDailyLabOpen()) return true;
     mounted = mountDailyLab({
       ...(server ? { server } : {}),
+      allowSample: !DAILY_LAB_BUILD_DEFAULT,
       onClose: () => {
         mounted = null;
         options.onClose?.();

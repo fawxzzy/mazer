@@ -17,6 +17,13 @@
 //
 // Pure: no Phaser, no DOM globals. Every storage access is inside try/catch.
 
+/**
+ * The build default of the daily switch: OFF. The daily play scene, results and share are built (2026-12-24) and
+ * ship behind this and DAILY_SERVER_BUILD_DEFAULT (dailyServerFlag.ts); the top-100 leaderboard and client coin-rule parity are
+ * still pending PR 2. Going live flips both in one PR once that lands (docs/ops/MAZER-DAILY-MAZE.md
+ * flip checklist; tests/legacy-runtime/build-default-flags-sweep.test.ts pins them). `?lab=off` still turns it off for a load.
+ */
+export const DAILY_LAB_BUILD_DEFAULT = false;
 export const DAILY_LAB_QUERY_PARAM = 'lab';
 export const DAILY_LAB_QUERY_ON = 'daily';
 export const DAILY_LAB_QUERY_OFF = 'off';
@@ -84,13 +91,15 @@ export const writeDailyLabStored = (storage: DailyLabStorage | null | undefined,
 export interface DailyLabResolveOptions {
   readonly search?: string | URLSearchParams | null;
   readonly storage?: DailyLabStorage | null;
+  /** Test seam; default DAILY_LAB_BUILD_DEFAULT. */
+  readonly buildDefault?: boolean;
 }
 
 /** Full resolution; remembers the switch when the URL asks. Off unless the URL or the stored switch says on. */
 export const resolveDailyLabState = (options: DailyLabResolveOptions = {}): DailyLabState => {
   const params = toParams(options.search);
   const labs = params.getAll(DAILY_LAB_QUERY_PARAM);
-  let enabled = readDailyLabStored(options.storage);
+  let enabled = readDailyLabStored(options.storage) || (options.buildDefault ?? DAILY_LAB_BUILD_DEFAULT);
   if (labs.includes(DAILY_LAB_QUERY_OFF)) {
     writeDailyLabStored(options.storage, false);
     enabled = false;

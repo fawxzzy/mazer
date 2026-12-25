@@ -1,4 +1,8 @@
-import type { DailyScreenModel } from './dailyScreen';
+/** What the picture needs (a DailyScreenModel fits; so does the server screen's own facts). */
+export interface DailyDoneImageInput {
+  readonly streak: number | null;
+  readonly result: { readonly rank?: number; readonly place?: number | null; readonly field?: number };
+}
 
 /**
  * The daily finished state's "done image" (MAZER-CHAL-001 PR 3, lab only): B "Place ring", Zac's pick 2026-12-18
@@ -61,8 +65,8 @@ const streakRow = (doc: Document, streak: number): HTMLElement => {
   return row;
 };
 
-export const createDailyDoneImage = (m: DailyScreenModel, doc: Document = document): HTMLElement => {
-  const r = m.result!;
+export const createDailyDoneImage = (m: DailyDoneImageInput, doc: Document = document): HTMLElement => {
+  const r = m.result;
   const rank = r.rank ?? r.place ?? 1;
   const field = r.field ?? Math.max(rank, 1);
   const { beat, inTop, topPercent } = dailyPlaceRingFacts(rank, field);

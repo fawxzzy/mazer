@@ -68,3 +68,18 @@
 .mazer-daily__help { background: var(--mazer-token-color-bg-panel); border: 1px solid var(--mazer-token-color-line-subtle); border-radius: 12px; padding: 10px 14px; }
 .mazer-daily__help-title { cursor: pointer; font-weight: 600; min-height: 32px; }
 .mazer-daily__help-list { color: var(--mazer-token-color-text-muted); display: grid; font-size: 14px; gap: 6px; margin: 8px 0 0; padding-left: 18px; }
+/* The play scene (dailyPlayView.ts): the board on a canvas, the keys line, four move buttons, the finish status. */
+.mazer-daily-play { display: grid; gap: 10px; justify-items: center; }
+.mazer-daily-play__hud { color: var(--mazer-token-color-text-muted); font-size: 14px; margin: 0; }
+.mazer-daily-play__stage { border-radius: 12px; line-height: 0; max-width: 100%; touch-action: none; user-select: none; -webkit-user-select: none; }
+.mazer-daily-play__stage:focus-visible { outline: 2px solid var(--mazer-token-color-brand-mint); outline-offset: 2px; }
+.mazer-daily-play__canvas { display: block; max-width: 100%; }
+.mazer-daily-play__status { display: grid; gap: 8px; justify-items: center; text-align: center; }
+.mazer-daily-play__status:empty { display: none; }
+.mazer-daily-play__pad { display: grid; gap: 8px; grid-template-areas: ". up ." "left . right" ". down ."; grid-template-columns: repeat(3, 64px); justify-content: center; }
+.mazer-daily-play__pad[hidden] { display: none; }
+.mazer-daily-play__pad-btn { font-size: 20px; min-height: 56px; touch-action: manipulation; -webkit-user-select: none; user-select: none; }
+.mazer-daily-play__pad-btn.is-u { grid-area: up; }
+.mazer-daily-play__pad-btn.is-l { grid-area: left; }
+.mazer-daily-play__pad-btn.is-r { grid-area: right; }
+.mazer-daily-play__pad-btn.is-d { grid-area: down; }

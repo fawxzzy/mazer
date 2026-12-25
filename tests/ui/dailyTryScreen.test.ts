@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from 'vitest';
 import type { DailyTrySnapshot } from '../../src/legacy-runtime/dailyTrySession';
-import { createDailyTryScreen, dailyTimedOutView, resolveDailyTryScreenView } from '../../src/ui/daily/dailyTryScreen';
+import { createDailyTryScreen, createDailyUnavailableScreen, dailyTimedOutView, resolveDailyTryScreenView } from '../../src/ui/daily/dailyTryScreen';
 
 // Lane DAILY-CLIENT (2026-12-20): the daily screen with the server on. Pins: Enter first, then the running try on the
 // server's clock, then Try Again with "-5" and the shared claim coin; notices are calm banners (never the error tone);
@@ -33,9 +33,9 @@ const snap = (patch: Partial<DailyTrySnapshot> = {}): DailyTrySnapshot => ({
 const ATTEMPT = { day: '2026-12-20', deadlineMs: 600_000, retriesLeft: 3, retryCost: 5, salt: '', serverNowMs: 0, startedAtMs: 0, triesUsed: 1, tryNo: 1, tryStatus: 'started' as const };
 const ENDED = snap({ best: { moves: 61, serverMs: 52_300 }, dayStatus: 'finished', triesUsed: 1, tryNo: 1, tryStatus: 'finished' });
 
-const render = (s: DailyTrySnapshot, remainingMs: number | null = null, dev = true) => {
-  const handlers = { onDone: vi.fn(), onEnter: vi.fn(), onRetry: vi.fn(), onSample: vi.fn() };
-  const root = createDailyTryScreen({ dateLabel: 'Dec 20', dev, doc, handlers, remainingMs, snapshot: s, weekdayLabel: 'Sunday' }) as unknown as FakeNode;
+const render = (s: DailyTrySnapshot, remainingMs: number | null = null, dev = true, playSlot: unknown = null, withShare = false) => {
+  const handlers = { onDone: vi.fn(), onEnter: vi.fn(), onRetry: vi.fn(), onSample: vi.fn(), ...(withShare ? { onShare: vi.fn() } : {}) };
+  const root = createDailyTryScreen({ dateLabel: 'Dec 20', dev, doc, handlers, playSlot: playSlot as HTMLElement | null, remainingMs, snapshot: s, weekdayLabel: 'Sunday' }) as unknown as FakeNode;
   const action = (name: string): FakeNode | undefined => walk(root).find((n) => n.dataset.dailyAction === name);
   return { action, handlers, root };
 };
@@ -67,10 +67,54 @@ describe('daily try screen', () => {
     expect(timer.attrs.role).toBe('timer');
   });
 
-  it('a production build has no sample buttons and says the play screen comes later', () => {
-    const { action, root } = render(snap({ attempt: ATTEMPT, triesUsed: 1, tryNo: 1, tryStatus: 'started' }), 1000, false);
+  it('a production build has no sample buttons and holds the play scene instead of a "comes later" line', () => {
+    const play = makeNode('div');
+    play.dataset.dailyPlay = '';
+    const { action, root } = render(snap({ attempt: ATTEMPT, triesUsed: 1, tryNo: 1, tryStatus: 'started' }), 1000, false, play);
     expect(action('sample-fast')).toBeUndefined();
-    expect(text(root)).toContain('The daily play screen comes in a later update.');
+    expect(text(root)).not.toMatch(/later update/);
+    expect(walk(root)).toContain(play);
+  });
+
+  it('DEV keeps the sample shortcuts next to the play scene', () => {
+    const play = makeNode('div');
+    const { action, root } = render(snap({ attempt: ATTEMPT, triesUsed: 1, tryNo: 1, tryStatus: 'started' }), 1000, true, play);
+    expect(action('sample-fast')).toBeDefined();
+    expect(walk(root)).toContain(play);
+  });
+
+  it('ended view with a rank: the Place ring is the share button (gold in the top 100), a ring without a handler is not a button', () => {
+    const board = { day: '2026-12-20', finishers: 1310, self: { moves: 61, rank: 7, rankEligible: true, serverMs: 52_300 }, settled: false };
+    const { action, handlers, root } = render({ ...ENDED, board, streak: 3 }, null, false, null, true);
+    const share = action('share')!;
+    expect(share.tag).toBe('button');
+    expect(share.attrs['aria-label']).toBe('Share your result');
+    expect(text(root)).toContain('Tap the picture to share');
+    for (const fn of share.listeners.click ?? []) fn({});
+    expect(handlers.onShare).toHaveBeenCalledTimes(1);
+    const ring = walk(root).find((n) => n.attrs['aria-label'] === 'Place 7 of 1310');
+    expect(ring).toBeDefined();
+    const plain = render({ ...ENDED, board }, null, false, null, false);
+    expect(plain.action('share')).toBeUndefined();
+    expect(walk(plain.root).some((n) => n.attrs['aria-label'] === 'Place 7 of 1310')).toBe(true);
+  });
+
+  it('no own rank: no ring and no share button', () => {
+    const board = { day: '2026-12-20', finishers: 11, self: null, settled: false };
+    const { action, root } = render({ ...ENDED, board }, null, false, null, true);
+    expect(action('share')).toBeUndefined();
+    expect(walk(root).some((n) => /^Place \d+ of|^Top \d+ percent/.test(n.attrs['aria-label'] ?? ''))).toBe(false);
+  });
+
+  it('the unavailable screen is calm, has one Back button and shows no result', () => {
+    const onBack = vi.fn();
+    const root = createDailyUnavailableScreen({ dateLabel: 'Dec 20', doc, onBack, weekdayLabel: 'Sunday' }) as unknown as FakeNode;
+    expect(root.dataset.dailyView).toBe('unavailable');
+    expect(text(root)).toContain('The daily maze is not open yet');
+    expect(text(root)).not.toMatch(/Best today|Place|moves/);
+    const back = walk(root).find((n) => n.dataset.dailyAction === 'done')!;
+    for (const fn of back.listeners.click ?? []) fn({});
+    expect(onBack).toHaveBeenCalledTimes(1);
   });
 
   it('ended view: the best time, Try Again with -5 and the shared claim coin, then Done', () => {
