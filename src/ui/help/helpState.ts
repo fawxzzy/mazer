@@ -140,7 +140,7 @@ export interface HelpFaqRow {
  *
  * `name` and `age` (privacy lane, Zac 2026-12-18): plain restatements of the Mazer Privacy Policy on the account site
  * (FawxzzyWeb `src/config/legal.ts`, sections "Leaderboard and your name" and "Children"). They must say no more than that
- * policy does: the leaderboard RPC returns only rank, username and level; the minimum age is 13 (decided, not inferred).
+ * policy does: the leaderboard RPC returns only rank, username and score; the minimum age is 13 (decided, not inferred).
  * Change the policy and these two lines together (tests/ui/help-state.test.ts pins them).
  *
  * `streak-board` and `coins-board` (leaderboards live, 2026-12-20) show only while the board's server function answered

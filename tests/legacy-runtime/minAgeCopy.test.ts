@@ -28,7 +28,7 @@ const walk = (dir: string): string[] => readdirSync(resolve(ROOT, dir)).flatMap(
 });
 
 const AGE_SENTENCE = 'You must be at least 13 years old to have a Mazer account.';
-const PUBLIC_SENTENCE = 'Only your username and level are public.';
+const PUBLIC_SENTENCE = 'Only your username and score are public.';
 
 describe('the minimum-age sentence and the public line are one wording everywhere', () => {
   it('the constants are the policy sentences, word for word', () => {
@@ -65,7 +65,7 @@ describe('the minimum-age sentence and the public line are one wording everywher
     for (const file of walk('src').filter((f) => /\.(ts|css|html)$/.test(f))) {
       if (file === 'src/legacy-runtime/legacyMinAgeCopy.ts') continue;
       const source = read(file);
-      for (const pattern of [/at least 13 years old/i, /Only your username and level/i]) {
+      for (const pattern of [/at least 13 years old/i, /Only your username and score/i]) {
         if (pattern.test(source)) offenders.push(`${file}: ${pattern}`);
       }
     }

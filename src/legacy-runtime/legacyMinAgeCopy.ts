@@ -5,7 +5,7 @@
  *
  * Source of truth for the rule: the Mazer Privacy Policy on the account site (FawxzzyWeb `src/config/legal.ts`, "Children"
  * and "Leaderboard and your name"; Zac 2026-12-18). The age rule sentence is the policy's own words. These lines must say no
- * more than that policy does: the leaderboard returns only rank, username and level.
+ * more than that policy does: the leaderboard returns only rank, username and score.
  *
  * Surfaces (the test names each one): Help rows `name` and `age`, the Leaderboard "You" row hint, the Leaderboard
  * "Choose a username" body, the age check sheet (src/ui/ageGate), and the sign-up and name fields on the account site
@@ -24,7 +24,7 @@ export const LEGACY_MIN_AGE_RULE = 'You must be at least 13 years old to have a 
  * What is public, short enough for the one-line hint under the Leaderboard rows (about 40 characters; the hint line holds
  * about 50 at 320 px). Same sentence on every surface.
  */
-export const LEGACY_PUBLIC_NAME_LINE = 'Only your username and level are public.';
+export const LEGACY_PUBLIC_NAME_LINE = 'Only your username and score are public.';
 
 /** What stays private. Used where there is room for a second sentence (the username gate body). */
 export const LEGACY_NOT_PUBLIC_LINE = 'Your email address and age stay private.';
