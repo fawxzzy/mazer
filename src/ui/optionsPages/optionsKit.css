@@ -25,6 +25,8 @@ html.oo-page body { margin: 0; }
 .oo-intro h1 { font-size: 1.75rem; line-height: 1.2; margin: 0 0 8px; }
 .oo-intro p { color: var(--mazer-token-color-text-muted); font-size: .875rem; line-height: 1.45; margin: 0 0 8px; max-width: 70ch; }
 .oo-intro a, .oo-nav a { color: var(--mazer-token-color-semantic-info); font-size: .875rem; }
+/* 44 px tap target for the theme link (it was an 18 px inline line). */
+.oo-intro a { align-items: center; display: inline-flex; min-height: 44px; }
 .oo-nav { display: flex; flex-wrap: wrap; gap: 0 16px; margin-top: 4px; }
 /* Phone: jump links are 44 px tall tap targets. */
 .oo-nav a { align-items: center; display: inline-flex; min-height: 44px; }

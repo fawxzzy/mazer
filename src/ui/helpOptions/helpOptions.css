@@ -29,7 +29,7 @@
 .hp-label { color: var(--mazer-token-color-text-muted); font-size: .875rem; }
 .hp-textarea { min-height: 96px; resize: vertical; width: 100%; }
 .hp-counter { color: var(--mazer-token-color-text-muted); font-size: .75rem; justify-self: end; }
-.hp-attach { align-items: flex-start; display: flex; font-size: .875rem; gap: 8px; }
+.hp-attach { align-items: center; display: flex; font-size: .875rem; gap: 8px; min-height: 44px; }
 .hp-attach input { accent-color: var(--mazer-token-color-brand-mint); height: 20px; margin: 0; width: 20px; }
 .hp-notice { display: grid; }
 .hp-notice:empty { display: none; }

@@ -76,7 +76,7 @@ const mountAll = (): void => {
   const link = document.createElement('a');
   link.href = `?theme=${other}`;
   link.textContent = `Switch to ${other} theme`;
-  link.style.color = 'var(--mazer-token-color-semantic-info)';
+  link.style.cssText = 'color:var(--mazer-token-color-semantic-info);display:inline-flex;align-items:center;min-height:44px';
   switchRow.append(`Theme: ${theme}. `, link);
   intro.append(h1, p, switchRow);
   page.append(intro);
