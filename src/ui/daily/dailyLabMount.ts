@@ -17,8 +17,9 @@ import { dailyPlayKey, resolveDailyScenePhase } from './dailyScenePhase';
 import { buildDailyResultShareCard, type DailyPlayedTry } from './dailyResultShare';
 
 /**
- * The daily RESULTS screen inside the real game (MAZER-CHAL-001 PR 3, look A "Card"), LAB ONLY: loaded on demand by
- * src/legacy-runtime/legacyDailyLabHost.ts when the daily lab switch is on, straight from the Daily card's tap (D3-A: no
+ * The daily screen inside the real game (MAZER-CHAL-001 PR 3, look A "Card"), live since 2026-12-25 (the switch is on by
+ * default; sample results and the lab bar are only for a tester with the build default off): loaded on demand by
+ * src/legacy-runtime/legacyDailyLabHost.ts when the daily switch is on, straight from the Daily card's tap (D3-A: no
  * middle start screen). One fixed layer over the menu / mode selector. Sample data (the server is not live); the lab bar
  * under the screen switches the sample place, so the installed app (which cannot take a URL) can show both cases of the
  * Place ring. The streak is the menu badge's own account streak (D1-A). Tapping the picture opens the ONE shared share

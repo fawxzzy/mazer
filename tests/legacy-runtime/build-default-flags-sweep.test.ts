@@ -9,13 +9,14 @@ import { describe, expect, it } from 'vitest';
  * this table in the same PR, so the decision is written down and reviewed instead of drifting.
  */
 const OFF_REASONS: Record<string, string> = {
-  DAILY_LAB_BUILD_DEFAULT: 'daily maze play scene, results and share are built; the top-100 leaderboard and client coin rules are built (PR 2), so only the owner go-live and a real-phone check are left; flips together with DAILY_SERVER_BUILD_DEFAULT (MAZER-CHAL-001)',
-  DAILY_SERVER_BUILD_DEFAULT: 'daily SQL is applied (2026-12-24) and the play scene is built; the daily stays dark until the owner go-live, with DAILY_LAB_BUILD_DEFAULT (MAZER-CHAL-001)'
+  // Empty since the Daily go-live (2026-12-25, owner word): DAILY_LAB_BUILD_DEFAULT and DAILY_SERVER_BUILD_DEFAULT flipped together.
 };
 const EXPECTED_ON = [
   'ACCOUNT_DELETE_ENTRY_BUILD_DEFAULT',
   'BOARDS_BUILD_DEFAULT',
   'COLOUR_BLIND_BUILD_DEFAULT',
+  'DAILY_LAB_BUILD_DEFAULT',
+  'DAILY_SERVER_BUILD_DEFAULT',
   'FIRST_TIME_CARDS_BUILD_DEFAULT',
   'HELP_SCREEN_BUILD_DEFAULT',
   'LEGACY_ACCOUNT_SYNC_BUILD_DEFAULT',
@@ -46,7 +47,7 @@ describe('build-default flags sweep', () => {
   it('flags meant to be on are on', () => {
     for (const name of EXPECTED_ON) expect({ name, value: found.get(name) }).toEqual({ name, value: 'true' });
   });
-  it('the daily server flag stays off while the daily play screen is still the "comes later" copy', () => {
+  it('the daily server flag is on only while the daily play screen is built (no "comes later" copy left)', () => {
     const copy = readFileSync(resolve(__dirname, '../../src/ui/daily/dailyTryCopy.ts'), 'utf8');
     if (/playLater:/.test(copy)) expect(found.get('DAILY_SERVER_BUILD_DEFAULT')).toBe('false');
   });

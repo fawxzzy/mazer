@@ -179,6 +179,24 @@ describe('daily try session (fake server)', () => {
     expect(absent.session.snapshot().mode).toBe('local');
   });
 
+  it('the DEV failing presets (dailyStub=absent|guest|resend) reach the screens they stand for', async () => {
+    const absent = setup('absent');
+    await absent.session.load();
+    expect(absent.session.snapshot()).toMatchObject({ localReason: 'unavailable', mode: 'local' });
+    const guest = setup('guest');
+    await guest.session.load();
+    expect(guest.session.snapshot()).toMatchObject({ localReason: 'guest', mode: 'local' });
+    // resend: the first finish gets no answer (the "Send again" screen), the second send of the same list is accepted.
+    const { session } = setup('resend');
+    await session.load();
+    await session.enter();
+    await session.submit(route(), 40_000);
+    expect(session.snapshot().attempt).not.toBeNull();
+    expect(session.snapshot().notice?.kind).toBe('network');
+    await session.submit(route(), 40_000);
+    expect(session.snapshot().attempt).toBeNull();
+  });
+
   it('load resumes a running try (the clock keeps going)', async () => {
     const { advance, session, stub } = setup();
     await session.load();

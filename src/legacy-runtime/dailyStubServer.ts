@@ -62,6 +62,10 @@ export const createDailyStubServer = (options: DailyStubOptions = {}): DailyStub
   let spent = 0;
   let coinsPaid = false;
   let drops = 0;
+  // Failing presets (DEV checks of the "not open yet" and "Send again" screens): `absent` / `guest` mirror the options; `resend` drops the first finish.
+  const isAbsent = options.absent === true || preset === 'absent';
+  const isGuest = options.guest === true || preset === 'guest';
+  let submitDrops = preset === 'resend' ? 1 : 0;
   const bought = new Map<string, number>();
   const retryIds: string[] = [];
 
@@ -113,7 +117,7 @@ export const createDailyStubServer = (options: DailyStubOptions = {}): DailyStub
   };
 
   const rpc: DailyServerTransport['rpc'] = async (name, args) => {
-    if (options.absent) return absent;
+    if (isAbsent) return absent;
     if (drop()) return { data: null, error: rpcError(undefined, 'request-failed') };
     if (name !== 'mazer_daily_leaderboard_v1' && args.p_expected_user_id !== DAILY_STUB_USER_ID) {
       return { data: null, error: rpcError('28000', 'account mismatch') };
@@ -186,7 +190,11 @@ export const createDailyStubServer = (options: DailyStubOptions = {}): DailyStub
   };
 
   const submit = async (body: DailySubmitBody): Promise<DailySubmitResult> => {
-    if (options.absent) return { data: null, status: 404 };
+    if (isAbsent) return { data: null, status: 404 };
+    if (submitDrops > 0) {
+      submitDrops -= 1;
+      return { data: null, status: null };
+    }
     if (drop()) return { data: null, status: null };
     const t = current();
     if (!t || t.status !== 'started') return { data: { ok: false, reason: 'no-attempt' }, status: 409 };
@@ -233,6 +241,6 @@ export const createDailyStubServer = (options: DailyStubOptions = {}): DailyStub
     rpc,
     spentTotal: () => spent,
     submit,
-    userId: async () => (options.guest ? null : DAILY_STUB_USER_ID)
+    userId: async () => (isGuest ? null : DAILY_STUB_USER_ID)
   };
 };

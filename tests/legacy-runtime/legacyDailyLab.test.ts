@@ -23,10 +23,14 @@ const memoryStorage = (): DailyLabStorage & { data: Map<string, string> } => {
   };
 };
 
+// The legacy switch cases below run with the build default forced OFF so they keep testing the URL / storage logic.
+const resolveOff = (options: Parameters<typeof resolveDailyLabState>[0] = {}) => resolveDailyLabState({ buildDefault: false, ...options });
+
 describe('daily lab build default (the go-live switch)', () => {
-  it('ships OFF: no storage, no URL means off', () => {
-    expect(DAILY_LAB_BUILD_DEFAULT).toBe(false);
-    expect(resolveDailyLabState({ search: '', storage: memoryStorage() }).enabled).toBe(false);
+  it('ships ON since the 2026-12-25 go-live: no storage, no URL means on', () => {
+    expect(DAILY_LAB_BUILD_DEFAULT).toBe(true);
+    expect(resolveDailyLabState({ search: '', storage: memoryStorage() }).enabled).toBe(true);
+    expect(resolveDailyLabState({ search: '?lab=off', storage: memoryStorage() }).enabled).toBe(false);
   });
   it('a build default of ON enables it for everyone, and ?lab=off still turns it off for that load (and clears the stored switch)', () => {
     const storage = memoryStorage();
@@ -39,65 +43,65 @@ describe('daily lab build default (the go-live switch)', () => {
 
 describe('daily lab switch', () => {
   it('is off with no query and nothing stored (the build default players get)', () => {
-    expect(resolveDailyLabState({ search: '', storage: memoryStorage() })).toEqual({ enabled: false, openView: null });
-    expect(resolveDailyLabState()).toMatchObject({ enabled: false });
+    expect(resolveOff({ search: '', storage: memoryStorage() })).toEqual({ enabled: false, openView: null });
+    expect(resolveOff()).toMatchObject({ enabled: false });
   });
 
   it('turns on from ?lab=daily and remembers it, so the next plain load stays on', () => {
     const storage = memoryStorage();
-    expect(resolveDailyLabState({ search: '?lab=daily', storage })).toEqual({ enabled: true, openView: null });
+    expect(resolveOff({ search: '?lab=daily', storage })).toEqual({ enabled: true, openView: null });
     expect(storage.data.get(DAILY_LAB_STORAGE_KEY)).toBe(DAILY_LAB_STORED_ON);
-    expect(resolveDailyLabState({ search: '', storage })).toMatchObject({ enabled: true });
+    expect(resolveOff({ search: '', storage })).toMatchObject({ enabled: true });
   });
 
   it('the retired done-image round still turns it on: ?lab=daily-done-N links and stored look values', () => {
     for (const value of ['daily-done-0', 'daily-done-1', 'daily-done-2', 'daily-done-3']) {
       const storage = memoryStorage();
-      expect(resolveDailyLabState({ search: `?lab=${value}`, storage }).enabled).toBe(true);
+      expect(resolveOff({ search: `?lab=${value}`, storage }).enabled).toBe(true);
       expect(storage.data.get(DAILY_LAB_STORAGE_KEY)).toBe(DAILY_LAB_STORED_ON);
     }
     // An installed app that stored a look in #858 cannot take a URL: it stays on, and ?lab=daily rewrites the value.
     for (const look of ['grid', 'route', 'medal', 'ticket']) {
       const storage = memoryStorage();
       storage.data.set(DAILY_LAB_STORAGE_KEY, look);
-      expect(resolveDailyLabState({ search: '', storage }).enabled).toBe(true);
-      resolveDailyLabState({ search: '?lab=daily', storage });
+      expect(resolveOff({ search: '', storage }).enabled).toBe(true);
+      resolveOff({ search: '?lab=daily', storage });
       expect(storage.data.get(DAILY_LAB_STORAGE_KEY)).toBe(DAILY_LAB_STORED_ON);
     }
   });
 
   it('rides next to other labs and ?lab=off clears it', () => {
     const storage = memoryStorage();
-    expect(resolveDailyLabState({ search: '?lab=hazards&lab=daily', storage })).toMatchObject({ enabled: true });
-    expect(resolveDailyLabState({ search: '?lab=off', storage })).toMatchObject({ enabled: false });
+    expect(resolveOff({ search: '?lab=hazards&lab=daily', storage })).toMatchObject({ enabled: true });
+    expect(resolveOff({ search: '?lab=off', storage })).toMatchObject({ enabled: false });
     expect(storage.data.has(DAILY_LAB_STORAGE_KEY)).toBe(false);
   });
 
   it('reads the per-load open view only while the switch is on (dailyOpen=start is the old name of top)', () => {
-    expect(resolveDailyLabState({ search: '?dailyOpen=top', storage: memoryStorage() })).toMatchObject({ enabled: false, openView: null });
-    expect(resolveDailyLabState({ search: '?lab=daily&dailyOpen=out', storage: memoryStorage() })).toMatchObject({ openView: 'out' });
-    expect(resolveDailyLabState({ search: '?lab=daily&dailyOpen=start', storage: memoryStorage() })).toMatchObject({ openView: 'top' });
-    expect(resolveDailyLabState({ search: '?lab=daily&dailyOpen=nope', storage: memoryStorage() })).toMatchObject({ openView: null });
+    expect(resolveOff({ search: '?dailyOpen=top', storage: memoryStorage() })).toMatchObject({ enabled: false, openView: null });
+    expect(resolveOff({ search: '?lab=daily&dailyOpen=out', storage: memoryStorage() })).toMatchObject({ openView: 'out' });
+    expect(resolveOff({ search: '?lab=daily&dailyOpen=start', storage: memoryStorage() })).toMatchObject({ openView: 'top' });
+    expect(resolveOff({ search: '?lab=daily&dailyOpen=nope', storage: memoryStorage() })).toMatchObject({ openView: null });
   });
 
   it('has no second streak counter: a dailyStreak param is ignored, the account streak is the only one', () => {
-    const state = resolveDailyLabState({ search: '?lab=daily&dailyStreak=5', storage: memoryStorage() }) as unknown as Record<string, unknown>;
+    const state = resolveOff({ search: '?lab=daily&dailyStreak=5', storage: memoryStorage() }) as unknown as Record<string, unknown>;
     expect(state.streak).toBeUndefined();
   });
 
   it('ignores junk stored values and storage that throws', () => {
     const storage = memoryStorage();
     storage.data.set(DAILY_LAB_STORAGE_KEY, 'yes');
-    expect(resolveDailyLabState({ search: '', storage }).enabled).toBe(false);
+    expect(resolveOff({ search: '', storage }).enabled).toBe(false);
     storage.data.set(DAILY_LAB_STORAGE_KEY, '');
-    expect(resolveDailyLabState({ search: '', storage }).enabled).toBe(false);
+    expect(resolveOff({ search: '', storage }).enabled).toBe(false);
     const broken: DailyLabStorage = {
       getItem: () => { throw new Error('denied'); },
       removeItem: () => { throw new Error('denied'); },
       setItem: () => { throw new Error('denied'); }
     };
-    expect(resolveDailyLabState({ search: '?lab=daily', storage: broken })).toMatchObject({ enabled: true });
-    expect(resolveDailyLabState({ search: '', storage: broken }).enabled).toBe(false);
+    expect(resolveOff({ search: '?lab=daily', storage: broken })).toMatchObject({ enabled: true });
+    expect(resolveOff({ search: '', storage: broken }).enabled).toBe(false);
   });
 });
 

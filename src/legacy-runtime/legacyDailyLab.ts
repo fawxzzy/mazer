@@ -1,4 +1,4 @@
-// MAZER-CHAL-001 PR 3 (UI, lab only): the daily maze lab switch. Build default OFF: players see no change.
+// MAZER-CHAL-001 PR 3: the daily maze switch. Build default ON since the 2026-12-25 go-live (owner word); `?lab=off` turns it off for a load.
 //
 // Look A "Card" (Zac's pick 2026-12-18); the picks of 2026-12-20 (D1-D4) removed its duplicates: the Daily card in the mode
 // selector plays directly (size, streak and countdown on the card), so this screen is the RESULTS only (a big time, a place
@@ -6,7 +6,7 @@
 // leaderboard sheet; the streak is the menu badge's own account streak (legacyAccountStreakDay.ts). The done image is B "Place ring" (Zac's pick
 // 2026-12-18, src/ui/daily/dailyDoneImage.ts); the route / ticket candidates and the on-screen emoji grid are gone.
 //
-// Ways in (all lab, none player-visible):
+// Ways in (the build default is on, so a player just taps the Daily card; these are the tester / off-switch ways):
 //  - URL: `?lab=daily` turns the lab on and remembers it in localStorage (`mazer.lab.daily.v1`), `?lab=off` clears it.
 //    The retired `?lab=daily-done-0..3` links from the done-image round still turn it on. Other labs ride the same URL
 //    as repeated `lab` params. Per-load only (never stored): `dailyOpen=top|out` opens the daily results at boot in that
@@ -18,12 +18,12 @@
 // Pure: no Phaser, no DOM globals. Every storage access is inside try/catch.
 
 /**
- * The build default of the daily switch: OFF. The daily play scene, results and share are built (2026-12-24) and
- * ship behind this and DAILY_SERVER_BUILD_DEFAULT (dailyServerFlag.ts); the top-100 leaderboard and client coin rules
- * (dailyCoinRules.ts, pinned to the applied SQL) are built too. Going live flips both in one owner PR (docs/ops/MAZER-DAILY-MAZE.md
- * flip checklist; tests/legacy-runtime/build-default-flags-sweep.test.ts pins them). `?lab=off` still turns it off for a load.
+ * The build default of the daily switch: ON (go-live 2026-12-25, owner word). The daily play scene, results and share, the
+ * top-100 leaderboard tab and the client coin rules (dailyCoinRules.ts, pinned to the applied SQL) are built; this and
+ * DAILY_SERVER_BUILD_DEFAULT (dailyServerFlag.ts) flipped together (docs/ops/MAZER-DAILY-MAZE.md; the sweep test
+ * tests/legacy-runtime/build-default-flags-sweep.test.ts fails if only one is on). `?lab=off` still turns it off for a load.
  */
-export const DAILY_LAB_BUILD_DEFAULT = false;
+export const DAILY_LAB_BUILD_DEFAULT = true;
 export const DAILY_LAB_QUERY_PARAM = 'lab';
 export const DAILY_LAB_QUERY_ON = 'daily';
 export const DAILY_LAB_QUERY_OFF = 'off';

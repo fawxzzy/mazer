@@ -461,9 +461,9 @@ The pause-line accessible label (`formatLevelStarsPauseLine` in `src/legacy-runt
 | --- | --- | --- | --- |
 | `src/legacy-runtime/legacyLevelStars.ts` | `Level {}: {}. {} stars in total.` | static | pause-line aria label; shown on the pause screen unless `?stars=off` |
 
-### 4j. Daily maze Enter / Try Again (`?lab=daily&dailyServer=on`, build default off, 2026-12-20)
+### 4j. Daily maze Enter / Try Again (live: lab and `dailyServer` build defaults on since 2026-12-25)
 
-Every line is built in `src/ui/daily/dailyTryCopy.ts` from the retry contract (`src/legacy-runtime/dailyRetryContract.ts`: 5 coins a retry, 3 paid tries a day, 4 tries in all). Notices are calm info/success banners routed through `createStatusBanner`, never red text. Shown only while the daily lab and the `dailyServer` flag are on; the SQL is not applied, so today the screen falls back to the sample results.
+Every line is built in `src/ui/daily/dailyTryCopy.ts` from the retry contract (`src/legacy-runtime/dailyRetryContract.ts`: 5 coins a retry, 3 paid tries a day, 4 tries in all). Notices are calm info/success banners routed through `createStatusBanner`, never red text. Shown while the daily switch and the `dailyServer` flag are on (both are, by default; `?lab=off` / `?dailyServer=off` turn them off for a load). The SQL is applied (2026-12-24); a guest or a server that does not answer sees the "not open yet" screen (below), never sample data.
 
 | file | String | Via module | Notes |
 | --- | --- | --- | --- |
@@ -479,6 +479,10 @@ Every line is built in `src/ui/daily/dailyTryCopy.ts` from the retry contract (`
 | `src/ui/daily/dailyTryCopy.ts` | `New best today` / `Your best try still counts` / `This try ended without a finish` / `+{} coins` | banner (success / info) | after a finish |
 | `src/ui/daily/dailyTryCopy.ts` | `How does Try Again work?` + 5 lines (free first try, 5 coins, 3 paid tries so 4 in all, best finished try counts, coins never refunded) | static | help fold |
 | `src/ui/daily/dailyTryCopy.ts` | `Could not reach the server. Tap again; you are never charged twice for one tap.` and 9 more refusal / failure lines (`dailyNoticeLine`) | banner (info) | one per server refusal or call failure |
+| `src/legacy-runtime/legacyDailyLabHost.ts` | `One new maze every day` | static | the Daily card tagline in the mode picker (was `Lab preview: one new maze every day` while the switch was a tester lab) |
+| `src/ui/daily/dailyTryCopy.ts` | `The daily maze is not open yet` / `Come back soon. Nothing was started and no try was used.` | banner (info) + static | the "not open yet" screen: a guest, a server that does not answer, or `?dailyServer=off` |
+| `src/ui/daily/dailyTryCopy.ts` | `Your finish did not get through yet. Your try is still running.` + `Send again` | static + button | the play scene when the finish could not be sent; the same move list is re-sent |
+| `content/updates/entries/2026-12-25-a.json` | `The Daily maze is here` + 3 lines | Mail update | the go-live release message (headline, how it works, the Daily tab) |
 
 ## 9. Not verified (UNKNOWN)
 
@@ -513,7 +517,7 @@ Pure modules, not rendered until the Settings wiring lane lands (`docs/ui/MAZER-
 | `src/legacy-runtime/legacyGuideContent.ts` | `Help in the Menu: tap a topic to write to us, or open Quick fixes for short answers.` | static | Guide Help row copy while the Help flag is on (`?lab=help`, build default on in browsers; LEGACY_GUIDE_HELP_ROW, after the In a maze row); update with the game (`docs/ops/MAZER-GUIDE-UPDATE-RULE-2026-11-06.md`) |
 | `src/legacy-runtime/legacyGuideContent.ts` | `Top right: Guide and Sound icons, Profile, Leaderboard, Settings (Purple theme) last.` | static | Guide row copy for the main-menu dropdown button (L6, 2026-11-19; Feedback row named for signed-in players, MAZER-FB-001, 2026-11-24; row removed 2026-11-25, the rating offers itself on main-menu entry from level 50); update with the game (`docs/ops/MAZER-GUIDE-UPDATE-RULE-2026-11-06.md`) |
 | `src/legacy-runtime/legacyGuideContent.ts` | `New version? Update ready tops the Menu and a ! marks it. Tap to restart. Never mid-run.` | static | Guide Update row copy (MAZER-PWA-009, 2026-12-04): the main menu's "Update ready" row (id `update`) and the Menu button's "!" badge, shown only when a new version waits, never in a run; update with the game (`docs/ops/MAZER-GUIDE-UPDATE-RULE-2026-11-06.md`) |
-| `src/legacy-runtime/legacyGuideContent.ts` | `Play opens the maze picker. Endless is ready to enter; the rest are coming soon.` | static | Guide row copy; update with the game (`docs/ops/MAZER-GUIDE-UPDATE-RULE-2026-11-06.md`) |
+| `src/legacy-runtime/legacyGuideContent.ts` | `Play opens the maze picker. Endless is ready to enter. Daily is one new maze a day for everyone; the first try is free.` | static | Guide row copy; update with the game (`docs/ops/MAZER-GUIDE-UPDATE-RULE-2026-11-06.md`) |
 | `src/legacy-runtime/legacyControlHint.ts` | `Touch and drag anywhere to move.` | static | level-1 control hint (MAZER-FLOW-001); one-time, per device, non-blocking DOM line; copy follows the input actually used (touch, mouse, keys) and starts neutral on a computer; same wording as the Guide controls rows |
 | `src/legacy-runtime/legacyControlHint.ts` | `Click and drag, or use arrows / WASD.` | static | level-1 control hint (MAZER-FLOW-001); one-time, per device, non-blocking DOM line; copy follows the input actually used (touch, mouse, keys) and starts neutral on a computer; same wording as the Guide controls rows |
 | `src/legacy-runtime/legacyControlHint.ts` | `Arrow keys or WASD to move.` | static | level-1 control hint (MAZER-FLOW-001); one-time, per device, non-blocking DOM line; copy follows the input actually used (touch, mouse, keys) and starts neutral on a computer; same wording as the Guide controls rows |

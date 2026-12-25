@@ -1,8 +1,8 @@
 /**
- * MAZER-CHAL-001 PR 3 (lab only): opens the in-game daily RESULTS screen (src/ui/daily/dailyLabMount.ts, loaded on demand
+ * MAZER-CHAL-001 PR 3 (on by default since the 2026-12-25 go-live): opens the in-game daily screen (src/ui/daily/dailyLabMount.ts, loaded on demand
  * so the boot bundle does not grow) and makes the mode selector's Daily card playable while the lab switch is on
  * (legacyDailyLab.ts). One tap on the card goes straight in (picks D3-A, 2026-12-20: no middle start screen); the card
- * itself shows today's size, the account streak and the countdown (legacyDailyCard.ts). With the switch off nothing here changes what a player sees: the Daily card stays
+ * itself shows today's size, the account streak and the countdown (legacyDailyCard.ts). With the switch off (`?lab=off`) the Daily card stays
  * "Coming soon" and no chunk loads. No Phaser, no scene state.
  */
 import type { DailyLabMountHandle, DailyLabMountOptions, DailyLabServerOptions } from '../ui/daily/dailyLabMount';
@@ -23,7 +23,7 @@ import type { LegacyModeSelectItem } from './legacyModeSelectPlan';
 type DailyLabMountModule = { mountDailyLab: (options: DailyLabMountOptions) => DailyLabMountHandle };
 
 export const DAILY_LAB_MODE_ID = 'daily';
-export const DAILY_LAB_TAGLINE = 'Lab preview: one new maze every day';
+export const DAILY_LAB_TAGLINE = 'One new maze every day';
 
 let mounted: DailyLabMountHandle | null = null;
 
