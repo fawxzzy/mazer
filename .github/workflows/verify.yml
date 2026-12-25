@@ -279,8 +279,8 @@ jobs:
     # 20 -> 10: the job takes 20-30 s (2026-12-19).
     timeout-minutes: 10
     env:
-      PLAYBOOK_OFFICIAL_FALLBACK_SPEC: https://github.com/fawxzzy/playbook/releases/download/v0.82.0/playbook-cli-0.82.0.tgz
-      PLAYBOOK_OFFICIAL_FALLBACK_SHA256: 57b5afe6fa87a1ad5e132644ea61b38c53c976de33485afa5e4e86800fa060df
+      PLAYBOOK_OFFICIAL_FALLBACK_SPEC: https://github.com/fawxzzy/playbook/releases/download/v0.84.3/playbook-cli-0.84.3.tgz
+      PLAYBOOK_OFFICIAL_FALLBACK_SHA256: 20e52933337a0ec53aa60f9cb5ef9fe24d6c09e1875cf7e4f1b195a99ca04028
 
     steps:
       - name: Check out source
