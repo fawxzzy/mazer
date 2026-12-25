@@ -8,14 +8,15 @@
  */
 import { dailyDateKeyForInstant } from './dailyMazeCore';
 import { DAILY_MAX_PAID_RETRIES, DAILY_MAX_TRIES_PER_DAY, DAILY_RETRY_COST_COINS, DAILY_SERVER_MAZE_VERSION } from './dailyRetryContract';
+import { dailyFinishCoins, dailyStreakCoins } from './dailyCoinRules';
 import type { DailyRpcResult, DailyServerTransport, DailySubmitBody, DailySubmitResult } from './dailyServerClient';
 import type { DailyStubPreset } from './dailyServerFlag';
 
 export const DAILY_STUB_SALT = '0123456789abcdef';
 export const DAILY_STUB_USER_ID = '00000000-0000-4000-8000-000000000001';
 export const DAILY_STUB_TRY_MS = 15 * 60_000;
-export const DAILY_STUB_FINISH_COINS = 10;
-export const DAILY_STUB_STREAK_COINS = 5;
+/** The stub pays like the applied server (dailyCoinRules.ts): finish coins and the streak coins of a day-4 streak. */
+export const DAILY_STUB_STREAK_DAYS = 4;
 
 interface StubTry {
   tryNo: number;
@@ -156,7 +157,7 @@ export const createDailyStubServer = (options: DailyStubOptions = {}): DailyStub
           retryCost: DAILY_RETRY_COST_COINS,
           serverNow: iso(now()),
           spendable,
-          streak: tries.length > 0 ? 4 : 3,
+          streak: tries.length > 0 ? DAILY_STUB_STREAK_DAYS : DAILY_STUB_STREAK_DAYS - 1,
           today: day,
           todayMoves: b?.moves ?? null,
           todayRejectReason: t?.status === 'rejected' ? 'abandoned' : null,
@@ -198,8 +199,8 @@ export const createDailyStubServer = (options: DailyStubOptions = {}): DailyStub
     const after = best()!;
     const firstFinish = !coinsPaid;
     coinsPaid = true;
-    const coinsFinish = firstFinish ? DAILY_STUB_FINISH_COINS : 0;
-    const coinsStreak = firstFinish ? DAILY_STUB_STREAK_COINS : 0;
+    const coinsFinish = firstFinish ? dailyFinishCoins() : 0;
+    const coinsStreak = firstFinish ? dailyStreakCoins(DAILY_STUB_STREAK_DAYS) : 0;
     spendable += coinsFinish + coinsStreak;
     return {
       data: {
@@ -216,7 +217,7 @@ export const createDailyStubServer = (options: DailyStubOptions = {}): DailyStub
         rejectReason: null,
         serverMs: t.serverMs,
         status: 'finished',
-        streak: 4,
+        streak: DAILY_STUB_STREAK_DAYS,
         switchLit: true,
         tryNo: t.tryNo
       },

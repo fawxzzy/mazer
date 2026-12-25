@@ -99,6 +99,34 @@ describe('daily try screen', () => {
     expect(walk(plain.root).some((n) => n.attrs['aria-label'] === 'Place 7 of 1310')).toBe(true);
   });
 
+  describe('"Hold this place at 00:00 UTC to earn N coins" (Zac 2026-12-24)', () => {
+    const withSelf = (self: { rank: number | null; rankEligible: boolean }, settled = false) => ({
+      day: '2026-12-20', finishers: 1310, self: { moves: 61, serverMs: 52_300, ...self }, settled
+    });
+    const holdLine = (board: ReturnType<typeof withSelf>): string | undefined => (
+      text(render({ ...ENDED, board }, null, false, null, true).root).match(/Hold this place[^.]*?coins?/)?.[0]
+    );
+
+    it('shows the band coins for a rank-eligible player in a paid band, one line, after the place line', () => {
+      expect(holdLine(withSelf({ rank: 1, rankEligible: true }))).toBe('Hold this place at 00:00 UTC to earn 50 coins');
+      expect(holdLine(withSelf({ rank: 3, rankEligible: true }))).toBe('Hold this place at 00:00 UTC to earn 30 coins');
+      expect(holdLine(withSelf({ rank: 7, rankEligible: true }))).toBe('Hold this place at 00:00 UTC to earn 20 coins');
+      expect(holdLine(withSelf({ rank: 100, rankEligible: true }))).toBe('Hold this place at 00:00 UTC to earn 10 coins');
+      const t = text(render({ ...ENDED, board: withSelf({ rank: 7, rankEligible: true }) }, null, false, null, true).root);
+      expect(t.indexOf('Right now you are 7th')).toBeGreaterThanOrEqual(0);
+      expect(t.indexOf('Hold this place')).toBeGreaterThan(t.indexOf('Right now you are 7th'));
+      expect(t.match(/Hold this place/g)).toHaveLength(1);
+    });
+
+    it('never shows when the account is not rank-eligible, outside the paid places, unranked or the day is settled', () => {
+      expect(holdLine(withSelf({ rank: 1, rankEligible: false }))).toBeUndefined();
+      expect(holdLine(withSelf({ rank: 101, rankEligible: true }))).toBeUndefined();
+      expect(holdLine(withSelf({ rank: 412, rankEligible: true }))).toBeUndefined();
+      expect(holdLine(withSelf({ rank: null, rankEligible: true }))).toBeUndefined();
+      expect(holdLine(withSelf({ rank: 5, rankEligible: true }, true))).toBeUndefined();
+    });
+  });
+
   it('no own rank: no ring and no share button', () => {
     const board = { day: '2026-12-20', finishers: 11, self: null, settled: false };
     const { action, root } = render({ ...ENDED, board }, null, false, null, true);

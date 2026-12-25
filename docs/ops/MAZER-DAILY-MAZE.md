@@ -1,6 +1,6 @@
 # Daily maze (MAZER-CHAL-001)
 
-Status (2026-12-24): core, replay verifier, the results screen (Place ring), the Enter / Try Again screen and the Daily leaderboard tab are built; the server side is APPLIED and deployed (SQL package v3 `cfd96f9b`, boards, payout, bad words, Edge Function `mazer-daily-submit` v1 active; see the proposal READMEs). **The daily lab and `dailyServer` stay OFF in the build: there is no daily PLAY scene yet** (see "Go-live gaps"). Nothing about the daily maze is player-visible except the Daily tab on the Leaderboard sheet, which appears when its server probe answers.
+Status (2026-12-24): core, replay verifier, the results screen (Place ring), the Enter / Try Again screen, the play scene, the Daily leaderboard tab (top 100 + own rank, ties share a rank) and the client coin rules are built; the server side is APPLIED and deployed (SQL package v3 `cfd96f9b`, boards, payout, bad words, Edge Function `mazer-daily-submit` v1 active; see the proposal READMEs). **The daily lab and `dailyServer` stay OFF in the build until the owner go-live** (see "Go-live gaps"). Nothing about the daily maze is player-visible except the Daily tab on the Leaderboard sheet, which appears when its server probe answers.
 
 ## Spec (Zac, 2026-12-18)
 - One shared maze per day; the day changes at 00:00 UTC.
@@ -32,15 +32,17 @@ Status (2026-12-24): core, replay verifier, the results screen (Place ring), the
 ## Go-live gaps (audit 2026-12-24, lane daily-golive)
 Checked against the picks (done image B Place ring, Daily leaderboard tab, coins for top players, 40 ms floor + rank bands, ties share a rank, Enter / Try Again, no duplicate surfaces). Spot | file | status | action:
 - Done image B Place ring | `src/ui/daily/dailyDoneImage.ts`, `dailyLabMount.ts` | built, lab only | none; shows with real data once the flag is on
-- Daily leaderboard tab | `legacyLeaderboardDaily.ts`, `legacyLeaderboardBoardsLive.ts` | built, on through the boards probe | live now that the SQL is applied: it lists no one until someone can finish a daily
-- Ties share a rank (1, 2, 2, 4) | `legacyLeaderboardDaily.ts`, server `mazer_daily_leaderboard_v1` | built (rows never keyed by rank) | none
-- 40 ms floor, rank bands, top-player coins | server only (SQL v3 / payout) | applied and read back | client only displays the server's place and coin line; nothing to build
+- Daily leaderboard tab | `legacyLeaderboardDaily.ts`, `legacyLeaderboardBoardsLive.ts` | built, on through the boards probe; top 100 rows since PR 2 (`LEGACY_LEADERBOARD_DAILY_TOP_N`, pinned to `c_top`), own rank pinned below the list when outside it | live now that the SQL is applied: it lists no one until someone can finish a daily
+- Ties share a rank (1, 2, 2, 4) | `legacyLeaderboardDaily.ts`, server `mazer_daily_leaderboard_v1` | built (rows never keyed by rank; tested 1, 2, 2, 4) | none
+- 40 ms floor, rank bands, top-player coins | server only (SQL v3 / payout) | applied and read back | the server pays every coin; the client mirrors the numbers in `dailyCoinRules.ts` (parity test parses `apply.sql`) to say "Hold this place at 00:00 UTC to earn N coins", only for a rank-eligible account in a paid place, day not settled
 - Enter / Try Again -5 | `dailyTryScreen.ts`, `dailyTrySession.ts` | built behind `dailyServer` | none
 - Duplicates removed (D1-D4) | `legacyDailyLabHost.ts` | built (card plays straight in, one streak, shared share sheet) | none
-- Daily PLAY scene | `dailyPlayView.ts`, `dailyPlayController.ts`, `dailyPlayState.ts` | BUILT 2026-12-24 (lane DAILY-SCENE), behind both OFF switches | go-live flips the two build defaults once the top-100 leaderboard and client coin-rule parity (PR 2) land
+- Daily PLAY scene | `dailyPlayView.ts`, `dailyPlayController.ts`, `dailyPlayState.ts` | BUILT 2026-12-24 (lane DAILY-SCENE), behind both OFF switches | none; go-live flips the two build defaults
 - Lab sample data | `dailyLabModel.ts`, `dailyLabMount.ts` | sample results only while `allowSample` (lab default off); with `DAILY_LAB_BUILD_DEFAULT` on the production path never shows them | none
 
-Flip checklist (owner go-live; the play scene itself needs nothing more, but the top-100 leaderboard and client coin-rule parity are still pending PR 2 and must land first): set `DAILY_SERVER_BUILD_DEFAULT = true` AND `DAILY_LAB_BUILD_DEFAULT = true` together (`tests/legacy-runtime/build-default-flags-sweep.test.ts` fails if only one is on), add the release entry, update `OFF_REASONS` in that test, then a real-phone check of the play scene (swipe, d-pad, finish, results, share).
+Remaining gap to "ready to switch on" (PR 2, 2026-12-24): nothing is left to build. Left: (1) the owner's go-live word, (2) a real-phone check of the play scene, results, the Daily tab and the share card, (3) a player release message in the flip PR (`node scripts/release-messages/cli.mjs new`; this PR changes nothing a player can see while both switches are off). Not built on purpose: the server-side `Hold this place` payout timing display beyond the 00:00 UTC wording (the server settles after the day closes, `c_final_after` 27 h 10 min).
+
+Flip checklist (owner go-live): set `DAILY_SERVER_BUILD_DEFAULT = true` AND `DAILY_LAB_BUILD_DEFAULT = true` together (`tests/legacy-runtime/build-default-flags-sweep.test.ts` fails if only one is on), add the release entry, update `OFF_REASONS` in that test, then a real-phone check of the play scene (swipe, d-pad, finish, results, share).
 
 ## Core contract
 - Zero imports, no clock, no random source: every output is a pure function of the UTC date key (`YYYY-MM-DD`). A test pins this, so the server copy can run the same bytes.

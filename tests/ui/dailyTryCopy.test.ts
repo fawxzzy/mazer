@@ -2,7 +2,7 @@ import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { DAILY_MAX_PAID_RETRIES, DAILY_MAX_TRIES_PER_DAY, DAILY_RETRY_COST_COINS } from '../../src/legacy-runtime/dailyRetryContract';
-import { DAILY_CAP_LINE, DAILY_TRY_COPY, dailyNoticeLine, dailyRankLine, dailyTimeLeftLine } from '../../src/ui/daily/dailyTryCopy';
+import { DAILY_CAP_LINE, DAILY_TRY_COPY, dailyHoldPlaceLine, dailyNoticeLine, dailyRankLine, dailyTimeLeftLine } from '../../src/ui/daily/dailyTryCopy';
 
 // Lane DAILY-CLIENT (2026-12-20): one cost and one cap on every surface. The in-app copy is built from the contract,
 // and the ops doc and the player-message inventory must state the same numbers (so a contract change cannot leave
@@ -55,5 +55,24 @@ describe('daily try copy', () => {
         .map((k) => dailyNoticeLine(k, 1))
     ];
     for (const line of lines) expect(line).not.toMatch(/\b(error|failed|invalid)\b/i);
+  });
+});
+
+describe('dailyHoldPlaceLine', () => {
+  const f = (rank: number | null, rankEligible = true, settled = false) => ({ rank, rankEligible, settled });
+  it('says the band coins, singular only never (the smallest band is 10)', () => {
+    expect(dailyHoldPlaceLine(f(1))).toBe('Hold this place at 00:00 UTC to earn 50 coins');
+    expect(dailyHoldPlaceLine(f(2))).toBe('Hold this place at 00:00 UTC to earn 30 coins');
+    expect(dailyHoldPlaceLine(f(4))).toBe('Hold this place at 00:00 UTC to earn 20 coins');
+    expect(dailyHoldPlaceLine(f(100))).toBe('Hold this place at 00:00 UTC to earn 10 coins');
+  });
+  it('no line when not eligible, unplaced, outside the paid places or settled', () => {
+    expect(dailyHoldPlaceLine(f(1, false))).toBeNull();
+    expect(dailyHoldPlaceLine(f(null))).toBeNull();
+    expect(dailyHoldPlaceLine(f(101))).toBeNull();
+    expect(dailyHoldPlaceLine(f(3, true, true))).toBeNull();
+  });
+  it('the message inventory lists the line', () => {
+    expect(doc('docs/ops/MAZER-PLAYER-MESSAGE-INVENTORY-2026-11-05.md')).toContain('Hold this place at 00:00 UTC to earn {} coins');
   });
 });

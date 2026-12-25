@@ -364,7 +364,7 @@ export interface LegacyLeaderboardViewModel {
   exit: { label: string };
   /** Column captions, only while rows are shown (the loading state shows a status line in the same slot). */
   columns: { level: string; player: string; rank: string } | null;
-  /** At most LEGACY_LEADERBOARD_TOP_N. */
+  /** At most LEGACY_LEADERBOARD_TOP_N (the Daily board: its own topN, 100). */
   rows: readonly LegacyLeaderboardRowModel[];
   /** The pinned You row; null until the player has a rank. */
   selfRow: LegacyLeaderboardSelfRowModel | null;
@@ -497,7 +497,7 @@ export const buildLegacyLeaderboardViewModel = (
     phase: LegacyLeaderboardPhase,
     patch: Partial<LegacyLeaderboardViewModel>
   ): LegacyLeaderboardViewModel => base(phase, { boardNote: board?.note ?? null, boardTabs, modeHeader, modeTabs, ...patch });
-  const loaded = state.entries.slice(0, LEGACY_LEADERBOARD_TOP_N);
+  const loaded = state.entries.slice(0, board?.topN ?? LEGACY_LEADERBOARD_TOP_N);
   const loadedOwnKeys = new Set(
     loaded.filter((entry) => entry.isRequestingUser).map((entry) => normalizeLegacyProgressionOrdinal(entry.rank))
   );

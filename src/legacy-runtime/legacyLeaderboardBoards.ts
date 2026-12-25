@@ -18,7 +18,7 @@
 //
 // Pure: no Phaser, no DOM globals, no network. Every storage access is inside try/catch.
 import type { LegacyLeaderboardEntry, LegacyLeaderboardSelfRank } from './legacyLeaderboard';
-import { DAILY_BOARD_RPC, formatDailyBoardTime } from './legacyLeaderboardDaily';
+import { DAILY_BOARD_RPC, LEGACY_LEADERBOARD_DAILY_TOP_N, formatDailyBoardTime } from './legacyLeaderboardDaily';
 import {
   compareLegacyProgressionOrdinals,
   resolveLegacyProgressionOrdinal
@@ -134,13 +134,15 @@ export interface LegacyLeaderboardBoardDef {
   readonly formatValue: ((valueText: string) => string) | null;
   /** The plain-words sentence under the meaning line: what the number counts (null = none). */
   readonly note: string | null;
+  /** Rows the sheet shows (null = the sheet's own LEGACY_LEADERBOARD_TOP_N). The Daily board lists its top 100. */
+  readonly topN: number | null;
 }
 
 export const LEGACY_LEADERBOARD_BOARDS: readonly LegacyLeaderboardBoardDef[] = Object.freeze([
-  { caption: 'Highest level reached', column: 'LEVEL', emptyBody: null, formatValue: null, id: 'level', label: 'Level', note: null, rpc: null, speak: (v: string) => `level ${v}` },
-  { caption: 'Best daily maze streak', column: 'DAYS', emptyBody: 'Finish a daily maze to start a streak.', formatValue: null, id: 'streak', label: 'Streak', note: LEGACY_LEADERBOARD_STREAK_NOTE, rpc: 'mazer_leaderboard_streak_v1', speak: (v: string) => `${v} ${v === '1' ? 'day' : 'days'}` },
-  { caption: 'Coins earned, all time', column: 'COINS', emptyBody: 'Collect a coin in a maze to get on the board.', formatValue: null, id: 'coins', label: 'Coins', note: LEGACY_LEADERBOARD_COINS_NOTE, rpc: 'mazer_leaderboard_coins_v1', speak: (v: string) => `${v} ${v === '1' ? 'coin' : 'coins'}` },
-  { caption: "Today's fastest times", column: 'TIME', emptyBody: "Be the first to finish today's maze.", formatValue: formatDailyBoardTime, id: 'daily', label: 'Daily', note: null, rpc: DAILY_BOARD_RPC, speak: (v: string) => `finished in ${v}` }
+  { caption: 'Highest level reached', column: 'LEVEL', emptyBody: null, formatValue: null, id: 'level', label: 'Level', note: null, rpc: null, speak: (v: string) => `level ${v}`, topN: null },
+  { caption: 'Best daily maze streak', column: 'DAYS', emptyBody: 'Finish a daily maze to start a streak.', formatValue: null, id: 'streak', label: 'Streak', note: LEGACY_LEADERBOARD_STREAK_NOTE, rpc: 'mazer_leaderboard_streak_v1', speak: (v: string) => `${v} ${v === '1' ? 'day' : 'days'}`, topN: null },
+  { caption: 'Coins earned, all time', column: 'COINS', emptyBody: 'Collect a coin in a maze to get on the board.', formatValue: null, id: 'coins', label: 'Coins', note: LEGACY_LEADERBOARD_COINS_NOTE, rpc: 'mazer_leaderboard_coins_v1', speak: (v: string) => `${v} ${v === '1' ? 'coin' : 'coins'}`, topN: null },
+  { caption: "Today's fastest times", column: 'TIME', emptyBody: "Be the first to finish today's maze.", formatValue: formatDailyBoardTime, id: 'daily', label: 'Daily', note: null, rpc: DAILY_BOARD_RPC, speak: (v: string) => `finished in ${v}`, topN: LEGACY_LEADERBOARD_DAILY_TOP_N }
 ]);
 
 /** The sheet ALWAYS opens on this tab (no tab memory, Zac 2026-12-19). */
@@ -230,6 +232,27 @@ export const parseLegacyLeaderboardBoardAnswer = (data: unknown): LegacyLeaderbo
 /** Fixture tie groups (positions 2-3 and 6-8 share a value and so share the first position's rank: 1, 2, 2, 4, 5, 6, 6, 6, 9). */
 const fixtureTieStart = (position: number): number => (position === 3 ? 2 : position === 7 || position === 8 ? 6 : position);
 
+/** The fixture's own place when the Level fixture puts the player outside its list: past the Daily top 100, like the real board. */
+export const LEGACY_LEADERBOARD_DAILY_FIXTURE_OUTSIDE_RANK = 412;
+
+/**
+ * Dev/test-only (runtimeDiagnostics auth fixture): the re-valued Daily fixture filled out to the Daily top (100 rows, tie
+ * groups kept), and a player the Level fixture left outside its list moved past rank 100 so the pinned own-rank row can be
+ * seen below a full list. Never reached outside the fixture.
+ */
+export const fillLegacyLeaderboardDailyFixture = (answer: LegacyLeaderboardBoardAnswer): LegacyLeaderboardBoardAnswer => {
+  const timeAt = (position: number): string => String(21_437 + (fixtureTieStart(position) * 1_913));
+  const own = answer.entries.some((entry) => entry.isRequestingUser);
+  const entries = [...answer.entries];
+  for (let position = entries.length + 1; position <= LEGACY_LEADERBOARD_DAILY_TOP_N; position += 1) {
+    entries.push({ isRequestingUser: false, playerLevel: timeAt(position), rank: String(fixtureTieStart(position)), username: `player-${position}` });
+  }
+  const selfRank = answer.selfRank !== null && answer.selfRank.rank !== null && !own
+    ? { ...answer.selfRank, playerLevel: timeAt(LEGACY_LEADERBOARD_DAILY_FIXTURE_OUTSIDE_RANK), rank: String(LEGACY_LEADERBOARD_DAILY_FIXTURE_OUTSIDE_RANK) }
+    : answer.selfRank;
+  return { entries, selfRank };
+};
+
 /**
  * Dev/test-only (runtimeDiagnostics auth fixture): the Level fixture rows re-valued for a board, in board order (the
  * value never rises as the position grows) with a few TIES so the shared-rank rows can be seen: tied rows carry the
@@ -241,13 +264,14 @@ export const reValueLegacyLeaderboardFixture = (
 ): LegacyLeaderboardBoardAnswer => {
   if (board === 'level') return answer;
   if (board === 'daily') {
-    // A believable spread of times (whole ms), strictly rising down the board.
-    const timeAt = (position: string): string => String(21_437 + (Number(position) * 1_913));
+    // A believable spread of times (whole ms), rising down the board, with the same tie groups as the other boards (the
+    // server's competition ranking): tied rows carry the same time and the first position's rank.
+    const timeAt = (position: string): string => String(21_437 + (fixtureTieStart(Number(position)) * 1_913));
     return {
-      entries: answer.entries.map((entry) => ({ ...entry, playerLevel: timeAt(entry.rank) })),
+      entries: answer.entries.map((entry) => ({ ...entry, playerLevel: timeAt(entry.rank), rank: String(fixtureTieStart(Number(entry.rank))) })),
       selfRank: answer.selfRank === null || answer.selfRank.rank === null
         ? answer.selfRank
-        : { ...answer.selfRank, playerLevel: timeAt(answer.selfRank.rank) }
+        : { ...answer.selfRank, playerLevel: timeAt(answer.selfRank.rank), rank: String(fixtureTieStart(Number(answer.selfRank.rank))) }
     };
   }
   const valueAt = (position: string): string => {
