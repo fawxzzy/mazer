@@ -27,7 +27,6 @@ export const DAILY_TRY_COPY = {
   tryAgainAria: `${DAILY_TRY_AGAIN_LABEL} for ${coins(DAILY_RETRY_COST_COINS)}`,
   enterHint: `Your first try today is free. The clock starts when you tap ${DAILY_ENTER_LABEL}.`,
   loading: 'Checking today’s maze…',
-  playLater: 'The daily play screen comes in a later update.',
   sampleFinish: 'Sample finish',
   sampleSlow: 'Sample slow finish',
   thisTry: 'This try',
@@ -37,6 +36,8 @@ export const DAILY_TRY_COPY = {
   tryEnded: 'This try ended without a finish',
   rankHidden: 'Today’s board lists players with a username.',
   done: 'Done',
+  shareLabel: 'Share your result',
+  shareHint: 'Tap the picture to share',
   helpTitle: `How does ${DAILY_TRY_AGAIN_LABEL} work?`,
   helpLines: [
     'Your first try each day is free.',
@@ -46,6 +47,35 @@ export const DAILY_TRY_COPY = {
     'Coins spent on a try are never refunded, even when the new try is slower.'
   ]
 } as const;
+
+/** The play scene (dailyPlayView.ts): the board, the keys line, the move buttons and the finish status. */
+export const DAILY_PLAY_COPY = {
+  boardLabel: 'Daily maze. Move with the arrow keys or W A S D, swipe on the board, or use the buttons.',
+  padLabel: 'Move buttons',
+  sending: 'Sending your finish…',
+  resendHint: 'Your finish did not get through yet. Your try is still running.',
+  resend: 'Send again',
+  timedOut: 'Time ran out on this try.',
+  unavailableTitle: 'The daily maze is not open yet',
+  unavailableHint: 'Come back soon. Nothing was started and no try was used.',
+  back: 'Back'
+} as const;
+
+export interface DailyPlayHudFacts {
+  readonly keysHeld: number;
+  readonly keysTotal: number;
+  readonly litCount: number;
+  readonly switchesTotal: number;
+  readonly moves: number;
+}
+/** The line above the board: keys, switches and moves so far. */
+export const dailyPlayHudLine = (f: DailyPlayHudFacts): string => (
+  [
+    f.keysTotal > 0 ? `Keys ${f.keysHeld}/${f.keysTotal}` : null,
+    f.switchesTotal > 0 ? `Switches ${f.litCount}/${f.switchesTotal}` : null,
+    `${f.moves} ${f.moves === 1 ? 'move' : 'moves'}`
+  ].filter((part): part is string => part !== null).join(' · ')
+);
 
 export const dailyTryOfLine = (tryNo: number): string => `Try ${tryNo} of ${DAILY_MAX_TRIES_PER_DAY}`;
 export const dailyBalanceLine = (spendable: number): string => `You have ${coins(spendable)}`;

@@ -9,7 +9,8 @@ import { describe, expect, it } from 'vitest';
  * this table in the same PR, so the decision is written down and reviewed instead of drifting.
  */
 const OFF_REASONS: Record<string, string> = {
-  DAILY_SERVER_BUILD_DEFAULT: 'daily SQL is applied (2026-12-24) but there is no daily play scene yet: Enter would burn the free try (MAZER-CHAL-001)'
+  DAILY_LAB_BUILD_DEFAULT: 'daily maze is built (play scene, results, share, leaderboard, coins) and waits for the owner go-live; flips together with DAILY_SERVER_BUILD_DEFAULT (MAZER-CHAL-001)',
+  DAILY_SERVER_BUILD_DEFAULT: 'daily SQL is applied (2026-12-24) and the play scene is built; the daily stays dark until the owner go-live, with DAILY_LAB_BUILD_DEFAULT (MAZER-CHAL-001)'
 };
 const EXPECTED_ON = [
   'ACCOUNT_DELETE_ENTRY_BUILD_DEFAULT',
@@ -48,6 +49,11 @@ describe('build-default flags sweep', () => {
   it('the daily server flag stays off while the daily play screen is still the "comes later" copy', () => {
     const copy = readFileSync(resolve(__dirname, '../../src/ui/daily/dailyTryCopy.ts'), 'utf8');
     if (/playLater:/.test(copy)) expect(found.get('DAILY_SERVER_BUILD_DEFAULT')).toBe('false');
+  });
+  it('the daily lab switch and the daily server flag go live together: a lab that is on by default must have the server on', () => {
+    // With the lab on and the server off a player would meet the "not open yet" screen, or (lab tools) sample results.
+    if (found.get('DAILY_LAB_BUILD_DEFAULT') === 'true') expect(found.get('DAILY_SERVER_BUILD_DEFAULT')).toBe('true');
+    if (found.get('DAILY_SERVER_BUILD_DEFAULT') === 'true') expect(found.get('DAILY_LAB_BUILD_DEFAULT')).toBe('true');
   });
   it('flags that ship off carry a reason and are really off', () => {
     for (const [name, reason] of Object.entries(OFF_REASONS)) {

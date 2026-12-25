@@ -1,6 +1,7 @@
 import { describe, expect, it, vi } from 'vitest';
 import {
   createDailyLabTapCounter,
+  DAILY_LAB_BUILD_DEFAULT,
   DAILY_LAB_STORAGE_KEY,
   DAILY_LAB_STORED_ON,
   DAILY_LAB_UNLOCK_TAPS,
@@ -21,6 +22,20 @@ const memoryStorage = (): DailyLabStorage & { data: Map<string, string> } => {
     setItem: (key, value) => { data.set(key, value); }
   };
 };
+
+describe('daily lab build default (the go-live switch)', () => {
+  it('ships OFF: no storage, no URL means off', () => {
+    expect(DAILY_LAB_BUILD_DEFAULT).toBe(false);
+    expect(resolveDailyLabState({ search: '', storage: memoryStorage() }).enabled).toBe(false);
+  });
+  it('a build default of ON enables it for everyone, and ?lab=off still turns it off for that load (and clears the stored switch)', () => {
+    const storage = memoryStorage();
+    expect(resolveDailyLabState({ buildDefault: true, search: '', storage }).enabled).toBe(true);
+    storage.setItem(DAILY_LAB_STORAGE_KEY, DAILY_LAB_STORED_ON);
+    expect(resolveDailyLabState({ buildDefault: true, search: '?lab=off', storage }).enabled).toBe(false);
+    expect(storage.getItem(DAILY_LAB_STORAGE_KEY)).toBeNull();
+  });
+});
 
 describe('daily lab switch', () => {
   it('is off with no query and nothing stored (the build default players get)', () => {

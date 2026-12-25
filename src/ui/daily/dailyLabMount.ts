@@ -10,8 +10,11 @@ import type { DailyTrySession } from '../../legacy-runtime/dailyTrySession';
 import { buildDailyLabModel, dailyDateLabels } from './dailyLabModel';
 import { buildDailyShareCard } from './dailyShareCard';
 import { createDailyScreen, type DailyScreenAction, type DailyScreenModel } from './dailyScreen';
-import { createDailyTryScreen, type DailySamplePace } from './dailyTryScreen';
+import { createDailyTryScreen, createDailyUnavailableScreen, type DailySamplePace } from './dailyTryScreen';
 import { dailyTimeLeftLine } from './dailyTryCopy';
+import { createDailyPlayView, type DailyPlayView } from './dailyPlayView';
+import { dailyPlayKey, resolveDailyScenePhase } from './dailyScenePhase';
+import { buildDailyResultShareCard, type DailyPlayedTry } from './dailyResultShare';
 
 /**
  * The daily RESULTS screen inside the real game (MAZER-CHAL-001 PR 3, look A "Card"), LAB ONLY: loaded on demand by
@@ -26,13 +29,13 @@ const VIEW_LABELS: Readonly<Record<DailyLabView, string>> = { out: '412th', top:
 export const DAILY_LAB_SAMPLE_TAG = 'Lab preview with sample results. Players do not see this.';
 export const DAILY_LAB_SERVER_TAG = 'Lab preview on the daily server. Players do not see this.';
 export const DAILY_LAB_STUB_TAG = 'Lab preview on a fake server. Players do not see this.';
-/** Sample finish pace (DEV only, no play scene yet): ms per move of the solver's route. */
+/** Sample finish pace (DEV only shortcut next to the play scene): ms per move of the solver's route. */
 const SAMPLE_MS_PER_MOVE: Readonly<Record<DailySamplePace, number>> = { fast: 120, slow: 900 };
 
 /** The daily server is on (flag `dailyServer`, dailyServerFlag.ts): the Enter / Try Again screen renders from it. */
 export interface DailyLabServerOptions {
   readonly session: DailyTrySession;
-  /** DEV build: sample-finish buttons stand in for the play scene. */
+  /** DEV build: sample-finish buttons next to the play scene (a shortcut for checking the server flow). */
   readonly dev: boolean;
   /** The fake server (dailyStubServer.ts) is answering. */
   readonly stub: boolean;
@@ -55,8 +58,16 @@ export interface DailyLabMountOptions {
   readonly onClose: () => void;
   /** "Lab off": the switch is cleared, then onClose. */
   readonly onLabOff?: () => void;
-  /** Absent (or the session fell back to `local`): today's sample results screen, unchanged. */
+  /** Absent (or the session fell back to `local`): today's sample results screen, unchanged (only while `allowSample`). */
   readonly server?: DailyLabServerOptions;
+  /**
+   * The lab tools: the sample results screen, the lab tag and "Lab off". True while the lab is a switch only testers flip
+   * (DAILY_LAB_BUILD_DEFAULT off); false once the daily is live, when a session that could not reach the server shows the
+   * calm "not open yet" screen instead of sample data. Default true.
+   */
+  readonly allowSample?: boolean;
+  /** Test seam: the play view (default: the canvas one, dailyPlayView.ts). */
+  readonly createPlayView?: typeof createDailyPlayView;
 }
 
 export interface DailyLabMountHandle {
@@ -80,6 +91,11 @@ export const mountDailyLab = (options: DailyLabMountOptions): DailyLabMountHandl
   layer.setAttribute('aria-label', 'Daily maze');
   let closed = false;
   const server = options.server ?? null;
+  const allowSample = options.allowSample ?? true;
+  /** The play scene of the running try: persistent across re-renders, keyed by the try (dailyPlayKey). */
+  let play: { readonly key: string; readonly view: DailyPlayView; readonly maze: ReturnType<typeof buildDailyMaze>; readonly tryNo: number } | null = null;
+  /** The route this session played last (share grid); null after a reload. */
+  let lastPlayed: DailyPlayedTry | null = null;
   let unsubscribe: (() => void) | null = null;
   let tick: unknown = null;
   /** The running try whose clock ran out and was already re-read (one re-read per try, never a loop). */
@@ -91,6 +107,8 @@ export const mountDailyLab = (options: DailyLabMountOptions): DailyLabMountHandl
     unsubscribe?.();
     if (tick !== null) (server?.clearInterval ?? ((id: unknown) => clearInterval(id as ReturnType<typeof setInterval>)))(tick);
     sheet?.close();
+    play?.view.destroy();
+    play = null;
     layer.remove();
   };
   const finish = (): void => {
@@ -99,23 +117,26 @@ export const mountDailyLab = (options: DailyLabMountOptions): DailyLabMountHandl
   };
 
   /** The picture was tapped: the shared share sheet (the same one the level share uses) with the daily card in it. */
-  const openShare = (model: DailyScreenModel): void => {
+  const openShareCard = (card: ShareCardModel): void => {
     if (sheet !== null || opening) return;
     opening = true;
+    void (options.loadShareSheet ?? (() => import('../shareCard/shareCardSheet')))().then(({ mountShareSheet }) => {
+      opening = false;
+      if (closed || sheet !== null) return;
+      sheet = mountShareSheet(card, { doc, onClose: () => { sheet = null; } });
+    }).catch(() => { opening = false; });
+  };
+
+  const openShare = (model: DailyScreenModel): void => {
     const r = model.result;
-    const card = buildDailyShareCard({
+    openShareCard(buildDailyShareCard({
       field: r.field ?? Math.max(1, r.rank ?? r.place ?? 1),
       moves: r.moves,
       rank: r.rank ?? r.place ?? 1,
       shareText: r.shareText,
       streak: model.streak,
       timeMs: r.timeMs
-    });
-    void (options.loadShareSheet ?? (() => import('../shareCard/shareCardSheet')))().then(({ mountShareSheet }) => {
-      opening = false;
-      if (closed || sheet !== null) return;
-      sheet = mountShareSheet(card, { doc, onClose: () => { sheet = null; } });
-    }).catch(() => { opening = false; });
+    }));
   };
 
   const segRow = <T extends string>(label: string, values: readonly T[], names: Readonly<Record<T, string>>, current: T, pick: (value: T) => void): HTMLElement => {
@@ -133,7 +154,7 @@ export const mountDailyLab = (options: DailyLabMountOptions): DailyLabMountHandl
     return row;
   };
 
-  /** DEV only (no play scene yet): finish the running try with the solver's route at a sample pace. */
+  /** DEV only shortcut: finish the running try with the solver's route at a sample pace. */
   const sampleFinish = (pace: DailySamplePace): void => {
     const attempt = server?.session.snapshot().attempt ?? null;
     if (server === null || attempt === null) return;
@@ -142,34 +163,100 @@ export const mountDailyLab = (options: DailyLabMountOptions): DailyLabMountHandl
   };
 
   /** The server screen, or null when the session fell back to the local sample screen. */
-  const serverScreen = (): HTMLElement | null => {
+  const dropPlay = (): void => {
+    play?.view.destroy();
+    play = null;
+  };
+
+  /** Keeps the one play view of the running try (created on first sight of the try, dropped when the try is gone). */
+  const syncPlay = (server: DailyLabServerOptions): { slot: HTMLElement | null; fresh: boolean } => {
+    const snapshot = server.session.snapshot();
+    const key = dailyPlayKey(snapshot);
+    if (key === null || snapshot.attempt === null) {
+      dropPlay();
+      return { fresh: false, slot: null };
+    }
+    let fresh = false;
+    if (play !== null && play.key !== key) dropPlay();
+    if (play === null) {
+      const { day, salt, tryNo } = snapshot.attempt;
+      const maze = buildDailyMaze(day, salt);
+      const view = (options.createPlayView ?? createDailyPlayView)({
+        doc,
+        maze,
+        onFinish: (moves, clientMs) => {
+          lastPlayed = { maze, moves, tryNo };
+          void server.session.submit(moves, clientMs);
+        }
+      });
+      play = { key, maze, tryNo, view };
+      fresh = true;
+    }
+    const phase = resolveDailyScenePhase({ localFinished: play.view.controller.finished(), remainingMs: server.session.remainingMs(), snapshot });
+    if (phase === 'playing' || phase === 'sending' || phase === 'resend' || phase === 'timed-out') {
+      play.view.setPhase(phase);
+      return { fresh, slot: play.view.element };
+    }
+    dropPlay();
+    return { fresh: false, slot: null };
+  };
+
+  /** The server screen, or null when the session fell back to the local sample screen. */
+  const serverScreen = (): { screen: HTMLElement; focusPlay: (() => void) | null } | null => {
     if (server === null) return null;
     const snapshot = server.session.snapshot();
     if (snapshot.mode === 'local') return null;
     const labels = dailyDateLabels(snapshot.day ?? dailyDateKeyForInstant(now()));
-    return createDailyTryScreen({
-      ...labels,
-      dev: server.dev,
-      doc,
-      handlers: {
-        onDone: finish,
-        onEnter: () => { void server.session.enter(); },
-        onRetry: () => { void server.session.retry(); },
-        onSample: sampleFinish
-      },
-      remainingMs: server.session.remainingMs(),
-      snapshot
-    });
+    const remainingMs = server.session.remainingMs();
+    // A try whose clock ran out shows as ended (Try Again): no board under it.
+    const timedOut = snapshot.attempt !== null && remainingMs !== null && remainingMs <= 0;
+    const { fresh, slot } = timedOut ? (dropPlay(), { fresh: false, slot: null }) : syncPlay(server);
+    const view = play?.view ?? null;
+    return {
+      focusPlay: fresh && view !== null ? () => view.focus() : null,
+      screen: createDailyTryScreen({
+        ...labels,
+        dev: server.dev,
+        doc,
+        handlers: {
+          onDone: finish,
+          onEnter: () => { void server.session.enter(); },
+          onRetry: () => { void server.session.retry(); },
+          onSample: sampleFinish,
+          onShare: () => {
+            const card = buildDailyResultShareCard(server.session.snapshot(), lastPlayed);
+            if (card !== null) openShareCard(card);
+          }
+        },
+        playSlot: slot,
+        remainingMs,
+        snapshot
+      })
+    };
   };
+
+  /** No sample data for players: the calm "not open yet" screen. */
+  const unavailableScreen = (): HTMLElement => createDailyUnavailableScreen({
+    ...dailyDateLabels(server?.session.snapshot().day ?? dailyDateKeyForInstant(now())),
+    doc,
+    onBack: finish
+  });
 
   const render = (): void => {
     const live = serverScreen();
-    const model = buildDailyLabModel({ nowMs: now(), streak: readStreak(), view: state.view });
-    model.onAction = (action: DailyScreenAction) => {
-      if (action === 'share') openShare(model);
-      else finish();
-    };
-    const screen = live ?? createDailyScreen(model);
+    let screen: HTMLElement;
+    if (live !== null) {
+      screen = live.screen;
+    } else if (allowSample) {
+      const model = buildDailyLabModel({ nowMs: now(), streak: readStreak(), view: state.view });
+      model.onAction = (action: DailyScreenAction) => {
+        if (action === 'share') openShare(model);
+        else finish();
+      };
+      screen = createDailyScreen(model);
+    } else {
+      screen = unavailableScreen();
+    }
     const bar = doc.createElement('div');
     bar.className = 'mazer-daily-lab__bar';
     const tag = doc.createElement('p');
@@ -187,10 +274,13 @@ export const mountDailyLab = (options: DailyLabMountOptions): DailyLabMountHandl
       close();
       (options.onLabOff ?? options.onClose)();
     });
-    exits.append(back, off);
-    bar.append(tag);
+    exits.append(back);
+    if (allowSample) {
+      exits.append(off);
+      bar.append(tag);
+    }
     // The sample place switch belongs to the sample screen only; the server screen shows the server's own rank.
-    if (live === null) {
+    if (live === null && allowSample) {
       bar.append(segRow('State', ['top', 'out'] as const, VIEW_LABELS, state.view, (view) => {
         state.view = view;
         render();
@@ -200,6 +290,7 @@ export const mountDailyLab = (options: DailyLabMountOptions): DailyLabMountHandl
     const scroll = layer.scrollTop;
     layer.replaceChildren(screen, bar);
     layer.scrollTop = scroll;
+    live?.focusPlay?.();
   };
 
   const stop = (event: Event): void => event.stopPropagation();
