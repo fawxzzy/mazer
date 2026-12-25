@@ -2,6 +2,8 @@
 
 Status: signed product contract (Reopening Gate), docs, manifest and tests only. It records owner decisions and enables nothing. No hazard, enemy, obstacle, objective or clock code exists or is added by this change, nothing a player sees changes, and the dormant switch `LEGACY_HAZARD_LAYER_ENABLED` stays a literal `false` (pinned by `tests/reset/legacy-hazard-handoff.test.ts` and `tests/architecture/hazard-contract-signed.test.ts`). It grants no merge, deploy, provider, database, credential or DNS authority. Every slice in section 3 still needs its own card, worktree, tests and review.
 
+> Removed 2026-12-24: the hazard layer runtime (`legacyHazardLayerFlag.ts`, `resolveHazardLayerEnabled()`, `HAZARD_LAYER_BUILD_DEFAULT`, the world clock, overlay, gate layer and `?lab=` switches) was deleted. Mentions of those names below are history; the signed manifests stay as the record.
+
 ## Signature record (MAZER-HAZ-002, MAZER-HAZ-003)
 
 - Signed by: Zac (owner), 2026-11-15, via chat.

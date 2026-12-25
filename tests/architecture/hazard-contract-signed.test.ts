@@ -4,7 +4,9 @@ import { describe, expect, test } from 'vitest';
 import { GEOMETRY_BUDGET_SATURATION_LEVEL } from '../../src/legacy-runtime/legacyGeometryBudget';
 import { resolveContinuousDifficulty } from '../../src/legacy-runtime/legacyGeometryBudget';
 // The runtime flag module (legacyHazardLayerFlag) was removed 2026-12-24 with the hazard layer; the signed manifests keep their recorded flag block as history.
-const MANIFEST_RECORDED_BUILD_DEFAULT = true;
+const MANIFEST_RECORDED_BUILD_DEFAULT: boolean = JSON.parse(
+  readFileSync(join(process.cwd(), 'docs/contracts/mazer-hazard-schedule.v3.json'), 'utf8')
+).flag.buildDefaultEnabled;
 
 const read = (path: string): string => readFileSync(join(process.cwd(), path), 'utf8').replace(/\r\n/g, '\n');
 const CONTRACT = 'docs/research/MAZER_HAZARD_CONTRACT_PHASE1_2026-11-14.md';

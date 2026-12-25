@@ -45,8 +45,7 @@ const shotFile = arg('shot', '');
 const SCENE_METHODS = [
   'update', 'drawDynamicBoard', 'drawLegacyContinuousPlayTrail', 'drawTrailCanvasSegments', 'drawPlayerGlowCanvas',
   'drawLegacyBleedOffGlow', 'drawLegacyEdgeLasers', 'drawLegacyEdgeMarkers', 'fillLegacyPlayerMarkerTile',
-  'fillPlayDynamicMarkerTile', 'drawHud', 'drawStaticBoard', 'drawBoardPaths', 'drawBackdrop', 'drawLegacyLevelAnnouncer',
-  'drawLegacyHazardGateLayer'
+  'fillPlayDynamicMarkerTile', 'drawHud', 'drawStaticBoard', 'drawBoardPaths', 'drawBackdrop', 'drawLegacyLevelAnnouncer'
 ];
 
 const INSTRUMENT = (methods) => {

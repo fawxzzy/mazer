@@ -48,7 +48,7 @@ vi.mock('../../src/render/coachMarkView', () => ({
 }));
 
 /*
- * H8 shards UI v1 in the REAL MenuScene methods on a stub scene (like legacy-hazard-gate-scene.test.ts): the flag
+ * H8 shards UI v1 in the REAL MenuScene methods on a stub scene (the pattern the removed Pulse Gate scene test used): the flag
  * gate, the locked end star in the move path, pause > Reset level, and the first-time hint's show-once record.
  */
 
@@ -216,7 +216,6 @@ describe('first-time shard hint is spent only when shards are on the board', () 
       player: { x: 0, y: 0 },
       shards: { active, requestFirstHint },
       resolveHazardOnboarding: () => onboarding,
-      resolveHazardMomentView: () => ({ clear: () => undefined, showCard: () => undefined, showPip: () => undefined }),
       playLegacySoundEffect: () => undefined
     });
     return { scene, onboarding, requestFirstHint };

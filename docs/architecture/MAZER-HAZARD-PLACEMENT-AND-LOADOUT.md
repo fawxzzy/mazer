@@ -159,8 +159,8 @@ The signed product contract replaces the draft schedule above for the shipped la
 | --- | --- |
 | Manifest v1 allocator (intro 10/20/35/60, tail every 15 levels, caps 6/4/2/5, exposure stage) | `src/mazer-core/hazards/schedule.ts` |
 | Overlay: allocate, place, validate, escape slack, degrade | `src/mazer-core/hazards/overlay.ts` |
-| Legacy maze entry point (`enabled` passed in, returns null when off) | `src/legacy-runtime/legacyHazardOverlay.ts` |
-| Census (timing and invariants over the ladder) | `scripts/analysis/hazard-overlay-census.ts` |
+| Legacy maze entry point (`enabled` passed in, returns null when off) | `src/legacy-runtime/legacyHazardOverlay.ts` (removed 2026-12-24) |
+| Census (timing and invariants over the ladder) | `scripts/analysis/hazard-overlay-census.ts` (removed 2026-12-24) |
 | Tests | `tests/core/hazards/schedule.test.ts`, `tests/core/hazards/overlay.test.ts`, `tests/reset/legacy-hazard-overlay.test.ts` |
 
 Both new core modules are now exported from `src/mazer-core/hazards/index.ts` (with `loadout` and `placement`, which were already there); the `mazer-core` barrel still does not export hazards.
