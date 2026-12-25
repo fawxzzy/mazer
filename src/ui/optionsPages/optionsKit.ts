@@ -102,7 +102,7 @@ export const createIntro = (title: string, paragraphs: readonly string[], theme:
   for (const text of paragraphs) intro.append(el('p', undefined, text));
   const link = el('a', 'oo-theme-link');
   link.href = `?theme=${theme === 'dark' ? 'default' : 'dark'}${only ? `&only=${only}` : ''}`;
-  link.textContent = `Theme: ${theme === 'dark' ? 'dark neon' : 'default'}. Switch to ${theme === 'dark' ? 'default' : 'dark neon'}.`;
+  link.textContent = `Theme: ${theme === 'dark' ? 'dark' : 'default'}. Switch to ${theme === 'dark' ? 'default' : 'dark'}.`;
   intro.append(link);
   return intro;
 };
