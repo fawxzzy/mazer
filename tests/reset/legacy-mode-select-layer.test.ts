@@ -52,7 +52,7 @@ describe('mode-select layer controller (MAZER-MODE-002 look D)', () => {
     expect(options.comingSoonLabel).toBe('Coming soon');
     expect(options.items.map((item) => item.id)).toEqual(['endless', 'daily']);
     expect(options.resolvePlay(options.items[0])).toEqual({ disabled: false, label: 'Enter Endless' });
-    expect(options.resolvePlay(options.items[1])).toEqual({ disabled: true, label: 'Coming soon' });
+    expect(options.resolvePlay(options.items[1])).toEqual({ disabled: false, label: 'Enter Daily' });
   });
 
   it('routes play / back / select to the latest show() callbacks', async () => {
