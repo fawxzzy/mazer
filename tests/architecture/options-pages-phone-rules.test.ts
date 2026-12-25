@@ -68,8 +68,8 @@ describe('docs/ops controls options page sliders are 44 px', () => {
  */
 describe('every options page control is a 44 px tap target', () => {
   const rule = (css: string, selector: string): string => {
-    const escaped = selector.replace(/[.*+?^${}()|[\]\]/g, '\$&');
-    const match = new RegExp(`(?:^|\n)${escaped} \{([^}]*)\}`).exec(css);
+    const escaped = selector.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+    const match = new RegExp(`(?:^|\\n)${escaped} \\{([^}]*)\\}`).exec(css);
     expect(match, `rule ${selector}`).not.toBeNull();
     return match?.[1] ?? '';
   };
