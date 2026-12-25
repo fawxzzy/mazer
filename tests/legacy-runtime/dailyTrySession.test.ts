@@ -16,9 +16,10 @@ const setup = (preset: DailyStubPreset = 'fresh', extra: { guest?: boolean; abse
   let clock = T0;
   const stub = createDailyStubServer({ now: () => clock, preset, ...(extra.guest ? { guest: true } : {}), ...(extra.absent ? { absent: true } : {}) });
   const onSpent = vi.fn();
+  const onEarned = vi.fn();
   // The device clock may be wrong: the session must use the server's.
-  const session = createDailyTrySession({ now: () => clock - (extra.skewMs ?? 0), onSpent, transport: stub });
-  return { advance: (ms: number) => { clock += ms; }, onSpent, session, stub };
+  const session = createDailyTrySession({ now: () => clock - (extra.skewMs ?? 0), onEarned, onSpent, transport: stub });
+  return { advance: (ms: number) => { clock += ms; }, onEarned, onSpent, session, stub };
 };
 const route = (): string => solveDailyMaze(buildDailyMaze('2026-12-20', DAILY_STUB_SALT)) ?? '';
 
@@ -157,6 +158,40 @@ describe('daily try session (fake server)', () => {
     await s2.submit(route(), 40_000);
     expect(s2.snapshot().notice?.kind).toBe('stale');
     expect(s2.snapshot().attempt?.tryNo).toBe(1);
+  });
+
+  // Review 2026-12-25: a finish paid coins on the server, but the device balance (the menu, the shop) was only refreshed
+  // after a paid retry. onEarned is the pull for the finish payout.
+  it('a finish that pays coins pulls the account coin balance once; one that pays nothing does not', async () => {
+    const paid = setup();
+    await paid.session.load();
+    await paid.session.enter();
+    expect(paid.onEarned).not.toHaveBeenCalled();
+    await paid.session.submit(route(), 40_000);
+    expect(paid.session.snapshot().last!.coinsFinish + paid.session.snapshot().last!.coinsStreak).toBeGreaterThan(0);
+    expect(paid.onEarned).toHaveBeenCalledTimes(1);
+    expect(paid.onEarned).toHaveBeenCalledWith(DAILY_STUB_USER_ID);
+    const slower = setup('ended');
+    await slower.session.load();
+    await slower.session.retry();
+    await slower.session.submit(route(), 90_000);
+    expect(slower.session.snapshot().last).toMatchObject({ coinsFinish: 0, coinsStreak: 0 });
+    expect(slower.onEarned).not.toHaveBeenCalled();
+  });
+
+  it('a kept (empty) finish and a failed pull never pull or break the finish', async () => {
+    const kept = setup();
+    await kept.session.load();
+    await kept.session.enter();
+    await kept.session.submit('', 40_000);
+    expect(kept.onEarned).not.toHaveBeenCalled();
+    const stub = createDailyStubServer({ now: () => T0, preset: 'fresh' });
+    const throwing = createDailyTrySession({ now: () => T0, onEarned: () => { throw new Error('pull'); }, transport: stub });
+    await throwing.load();
+    await throwing.enter();
+    await throwing.submit(route(), 40_000);
+    expect(throwing.snapshot().attempt).toBeNull();
+    expect(throwing.snapshot().best?.serverMs).toBe(40_000);
   });
 
   it('an empty finish is kept (422): the try still runs', async () => {

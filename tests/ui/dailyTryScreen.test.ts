@@ -145,6 +145,52 @@ describe('daily try screen', () => {
     expect(onBack).toHaveBeenCalledTimes(1);
   });
 
+  // Review 2026-12-25: a signed-out player is asked to sign in, never told the Daily is closed.
+  it('the unavailable screen by reason: sign-in and session ask to sign in, offline says so, closed is "not open yet"', () => {
+    const make = (kind?: 'sign-in' | 'session' | 'offline' | 'closed', onSignIn?: () => void, extra: { signInBusy?: boolean; notice?: string | null } = {}) =>
+      createDailyUnavailableScreen({ dateLabel: 'Dec 20', doc, onBack: vi.fn(), ...(kind ? { kind } : {}), ...(onSignIn ? { onSignIn } : {}), ...extra, weekdayLabel: 'Sunday' }) as unknown as FakeNode;
+    const guest = make('sign-in', vi.fn());
+    expect(guest.dataset.dailyReason).toBe('sign-in');
+    expect(text(guest)).toContain('Sign in to play the Daily');
+    expect(text(guest)).not.toMatch(/not open yet|Come back soon/);
+    expect(walk(guest).find((n) => n.dataset.dailyAction === 'sign-in')!.disabled).toBeFalsy();
+    const session = make('session', vi.fn());
+    expect(text(session)).toContain('Your session ended');
+    expect(walk(session).some((n) => n.dataset.dailyAction === 'sign-in')).toBe(true);
+    const offline = make('offline', vi.fn());
+    expect(text(offline)).toContain('Can’t reach the daily maze');
+    expect(walk(offline).some((n) => n.dataset.dailyAction === 'sign-in')).toBe(false);
+    const closed = make(undefined, vi.fn());
+    expect(closed.dataset.dailyReason).toBe('closed');
+    expect(text(closed)).toContain('The daily maze is not open yet');
+    expect(walk(closed).some((n) => n.dataset.dailyAction === 'sign-in')).toBe(false);
+    // No handler wired: no dead button, Back stays.
+    const bare = make('sign-in');
+    expect(walk(bare).some((n) => n.dataset.dailyAction === 'sign-in')).toBe(false);
+    expect(walk(bare).some((n) => n.dataset.dailyAction === 'done')).toBe(true);
+  });
+
+  it('showBack false leaves out the own Back button (the lab frame has one)', () => {
+    const root = createDailyUnavailableScreen({ dateLabel: 'Dec 20', doc, kind: 'sign-in', onBack: vi.fn(), onSignIn: vi.fn(), showBack: false, weekdayLabel: 'Sunday' }) as unknown as FakeNode;
+    expect(walk(root).some((n) => n.dataset.dailyAction === 'done')).toBe(false);
+    expect(walk(root).some((n) => n.dataset.dailyAction === 'sign-in')).toBe(true);
+  });
+
+  it('the Sign in button calls its handler, shows "Opening sign-in" and is disabled while busy, and a notice is an info banner', () => {
+    const onSignIn = vi.fn();
+    const idle = createDailyUnavailableScreen({ dateLabel: 'Dec 20', doc, kind: 'sign-in', onBack: vi.fn(), onSignIn, weekdayLabel: 'Sunday' }) as unknown as FakeNode;
+    for (const fn of walk(idle).find((n) => n.dataset.dailyAction === 'sign-in')!.listeners.click ?? []) fn({});
+    expect(onSignIn).toHaveBeenCalledTimes(1);
+    const busy = createDailyUnavailableScreen({ dateLabel: 'Dec 20', doc, kind: 'sign-in', onBack: vi.fn(), onSignIn, signInBusy: true, weekdayLabel: 'Sunday' }) as unknown as FakeNode;
+    const button = walk(busy).find((n) => n.dataset.dailyAction === 'sign-in')!;
+    expect(button.disabled).toBe(true);
+    expect(text(busy)).toContain('Opening sign-in');
+    const failed = createDailyUnavailableScreen({ dateLabel: 'Dec 20', doc, kind: 'sign-in', notice: 'Sign-in is unavailable right now.', onBack: vi.fn(), onSignIn, weekdayLabel: 'Sunday' }) as unknown as FakeNode;
+    const note = walk(failed).find((n) => n.dataset.dailyNote === 'sign-in-failed')!;
+    expect(text(note)).toContain('Sign-in is unavailable right now.');
+    expect(note.dataset.tone).toBe('info');
+  });
+
   it('ended view: the best time, Try Again with -5 and the shared claim coin, then Done', () => {
     const { action, root } = render(ENDED);
     expect(text(root)).toContain('Best today');

@@ -2,7 +2,7 @@ import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { DAILY_MAX_PAID_RETRIES, DAILY_MAX_TRIES_PER_DAY, DAILY_RETRY_COST_COINS } from '../../src/legacy-runtime/dailyRetryContract';
-import { DAILY_CAP_LINE, DAILY_TRY_COPY, dailyHoldPlaceLine, dailyNoticeLine, dailyRankLine, dailyTimeLeftLine } from '../../src/ui/daily/dailyTryCopy';
+import { DAILY_CAP_LINE, DAILY_TRY_COPY, DAILY_UNAVAILABLE_COPY, dailyHoldPlaceLine, dailyNoticeLine, dailyRankLine, dailyTimeLeftLine, dailyUnavailableKind } from '../../src/ui/daily/dailyTryCopy';
 
 // Lane DAILY-CLIENT (2026-12-20): one cost and one cap on every surface. The in-app copy is built from the contract,
 // and the ops doc and the player-message inventory must state the same numbers (so a contract change cannot leave
@@ -74,5 +74,24 @@ describe('dailyHoldPlaceLine', () => {
   });
   it('the message inventory lists the line', () => {
     expect(doc('docs/ops/MAZER-PLAYER-MESSAGE-INVENTORY-2026-11-05.md')).toContain('Hold this place at 00:00 UTC to earn {} coins');
+  });
+});
+
+// Review 2026-12-25: every reason the Daily screen cannot start has words that match the live state.
+describe('daily unavailable copy by reason', () => {
+  it('maps each fallback reason to the honest screen', () => {
+    expect(dailyUnavailableKind('guest')).toBe('sign-in');
+    expect(dailyUnavailableKind('account')).toBe('session');
+    expect(dailyUnavailableKind('network')).toBe('offline');
+    for (const reason of ['unavailable', 'payload', 'bad-answer', null, undefined] as const) expect(dailyUnavailableKind(reason)).toBe('closed');
+  });
+
+  it('only the closed screen says "not open yet"; sign-in reasons carry a Sign in action; nothing promises a later update or shows red', () => {
+    for (const [kind, copy] of Object.entries(DAILY_UNAVAILABLE_COPY)) {
+      expect(`${copy.title} ${copy.hint}`).not.toMatch(/later|soon update|comes in|error|failed|oops/i);
+      if (kind !== 'closed') expect(`${copy.title} ${copy.hint}`).not.toMatch(/not open yet/i);
+      expect(copy.action === 'Sign in').toBe(kind === 'sign-in' || kind === 'session');
+    }
+    expect(DAILY_UNAVAILABLE_COPY['sign-in'].title).toBe('Sign in to play the Daily');
   });
 });

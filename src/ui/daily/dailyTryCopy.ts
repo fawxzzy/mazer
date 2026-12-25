@@ -15,7 +15,7 @@ import {
   DAILY_RETRY_COST_TAG,
   DAILY_TRY_AGAIN_LABEL
 } from '../../legacy-runtime/dailyRetryContract';
-import type { DailyTryNoticeKind } from '../../legacy-runtime/dailyTrySession';
+import type { DailyTryNoticeKind, DailyTrySnapshot } from '../../legacy-runtime/dailyTrySession';
 import { ordinal } from './dailyLabModel';
 import { formatDailyTime } from './dailyShare';
 
@@ -59,8 +59,53 @@ export const DAILY_PLAY_COPY = {
   timedOut: 'Time ran out on this try.',
   unavailableTitle: 'The daily maze is not open yet',
   unavailableHint: 'Come back soon. Nothing was started and no try was used.',
+  signInOpening: 'Opening sign-in…',
   back: 'Back'
 } as const;
+
+/**
+ * The screen a player sees when the daily server could not be used, by WHY (the session's `localReason`). Every line says
+ * what is true now: the Daily is open, so only `closed` (the function is missing or the server answered something
+ * unreadable) says "not open yet". A guest and an ended session are asked to sign in (the app's own sign-in); offline
+ * says so. Calm in-flow text, never red; nothing was started and no try was used on any of them.
+ */
+export type DailyUnavailableKind = 'sign-in' | 'session' | 'offline' | 'closed';
+
+export interface DailyUnavailableCopy {
+  readonly title: string;
+  readonly hint: string;
+  /** The one primary action (the app's sign-in), or null when there is nothing to tap but Back. */
+  readonly action: string | null;
+}
+
+export const DAILY_UNAVAILABLE_COPY: Readonly<Record<DailyUnavailableKind, DailyUnavailableCopy>> = {
+  closed: { action: null, hint: DAILY_PLAY_COPY.unavailableHint, title: DAILY_PLAY_COPY.unavailableTitle },
+  offline: {
+    action: null,
+    hint: 'Check your connection, then open the Daily again. Nothing was started and no try was used.',
+    title: 'Can’t reach the daily maze'
+  },
+  session: {
+    action: 'Sign in',
+    hint: 'Sign in again to play the Daily. Your tries, coins and streak go with your account. Nothing was started and no try was used.',
+    title: 'Your session ended'
+  },
+  'sign-in': {
+    action: 'Sign in',
+    hint: 'One new maze every day, the same for every player. Your tries, coins and streak go with your account. Nothing was started and no try was used.',
+    title: 'Sign in to play the Daily'
+  }
+};
+
+/** Why the session could not use the server, as the screen to show. No reason (the server flag is off) is `closed`. */
+export const dailyUnavailableKind = (reason: DailyTrySnapshot['localReason'] | undefined): DailyUnavailableKind => {
+  switch (reason) {
+    case 'guest': return 'sign-in';
+    case 'account': return 'session';
+    case 'network': return 'offline';
+    default: return 'closed';
+  }
+};
 
 export interface DailyPlayHudFacts {
   readonly keysHeld: number;

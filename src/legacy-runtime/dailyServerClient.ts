@@ -43,7 +43,7 @@ export const DAILY_REQUEST_FAILED = 'request-failed';
 
 /**
  * What a failed call means:
- *  - `unavailable`: the function does not exist (SQL not applied or rolled back: PGRST202 / 42883) or no client. The
+ *  - `unavailable`: the function does not exist (SQL rolled back: PGRST202 / 42883) or no client. The
  *                   screen falls back to the local lab (exactly today's behaviour).
  *  - `account`:     28000 (the token is not this account) or no session. Stop; never retry under another account.
  *  - `payload`:     22023 (a bad argument). Stop: the same call fails the same way.

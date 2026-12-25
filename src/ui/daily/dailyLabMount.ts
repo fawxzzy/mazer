@@ -11,7 +11,7 @@ import { buildDailyLabModel, dailyDateLabels } from './dailyLabModel';
 import { buildDailyShareCard } from './dailyShareCard';
 import { createDailyScreen, type DailyScreenAction, type DailyScreenModel } from './dailyScreen';
 import { createDailyTryScreen, createDailyUnavailableScreen, type DailySamplePace } from './dailyTryScreen';
-import { dailyTimeLeftLine } from './dailyTryCopy';
+import { dailyTimeLeftLine, dailyUnavailableKind } from './dailyTryCopy';
 import { createDailyPlayView, type DailyPlayView } from './dailyPlayView';
 import { dailyPlayKey, resolveDailyScenePhase } from './dailyScenePhase';
 import { buildDailyResultShareCard, type DailyPlayedTry } from './dailyResultShare';
@@ -20,9 +20,10 @@ import { buildDailyResultShareCard, type DailyPlayedTry } from './dailyResultSha
  * The daily screen inside the real game (MAZER-CHAL-001 PR 3, look A "Card"), live since 2026-12-25 (the switch is on by
  * default; sample results and the lab bar are only for a tester with the build default off): loaded on demand by
  * src/legacy-runtime/legacyDailyLabHost.ts when the daily switch is on, straight from the Daily card's tap (D3-A: no
- * middle start screen). One fixed layer over the menu / mode selector. Sample data (the server is not live); the lab bar
- * under the screen switches the sample place, so the installed app (which cannot take a URL) can show both cases of the
- * Place ring. The streak is the menu badge's own account streak (D1-A). Tapping the picture opens the ONE shared share
+ * middle start screen). One fixed layer over the menu / mode selector. The screen reads the daily server (the SQL is
+ * applied); when the session cannot use it, a player sees a calm reason screen (a guest is asked to sign in), never sample
+ * data. Sample data is for a tester only (`allowSample`, build default off): its lab bar switches the sample place, so the
+ * installed app (which cannot take a URL) can show both cases of the Place ring. The streak is the menu badge's own account streak (D1-A). Tapping the picture opens the ONE shared share
  * sheet (D4-A). Keys stop at the layer.
  */
 export const DAILY_LAB_LAYER_CLASS = 'mazer-daily-lab';
@@ -62,11 +63,17 @@ export interface DailyLabMountOptions {
   /** Absent (or the session fell back to `local`): today's sample results screen, unchanged (only while `allowSample`). */
   readonly server?: DailyLabServerOptions;
   /**
-   * The lab tools: the sample results screen, the lab tag and "Lab off". True while the lab is a switch only testers flip
-   * (DAILY_LAB_BUILD_DEFAULT off); false once the daily is live, when a session that could not reach the server shows the
-   * calm "not open yet" screen instead of sample data. Default true.
+   * The lab tools: the sample results screen, the lab tag and "Lab off". True only for a tester while the lab is a switch
+   * only testers flip (DAILY_LAB_BUILD_DEFAULT off); false once the daily is live, when a session that could not use the
+   * server shows a calm reason screen (sign in, offline, not open yet) instead of sample data. Default false: a caller that
+   * forgets the option never shows a player sample results.
    */
   readonly allowSample?: boolean;
+  /**
+   * The app's own sign-in, for the "Sign in to play" screen (a guest, or a session that ended). Resolves with a calm line
+   * when the hand-off could not start, or null (the page is leaving for sign-in). Absent: the screen shows Back only.
+   */
+  readonly signIn?: () => Promise<string | null>;
   /** Test seam: the play view (default: the canvas one, dailyPlayView.ts). */
   readonly createPlayView?: typeof createDailyPlayView;
 }
@@ -92,7 +99,9 @@ export const mountDailyLab = (options: DailyLabMountOptions): DailyLabMountHandl
   layer.setAttribute('aria-label', 'Daily maze');
   let closed = false;
   const server = options.server ?? null;
-  const allowSample = options.allowSample ?? true;
+  const allowSample = options.allowSample ?? false;
+  /** The sign-in hand-off state of the reason screen: waiting, and the calm line when it could not start. */
+  const signInState: { busy: boolean; notice: string | null } = { busy: false, notice: null };
   /** The play scene of the running try: persistent across re-renders, keyed by the try (dailyPlayKey). */
   let play: { readonly key: string; readonly view: DailyPlayView; readonly maze: ReturnType<typeof buildDailyMaze>; readonly tryNo: number } | null = null;
   /** The route this session played last (share grid); null after a reload. */
@@ -236,11 +245,30 @@ export const mountDailyLab = (options: DailyLabMountOptions): DailyLabMountHandl
     };
   };
 
-  /** No sample data for players: the calm "not open yet" screen. */
+  const startSignIn = (): void => {
+    const run = options.signIn;
+    if (!run || signInState.busy || closed) return;
+    signInState.busy = true;
+    signInState.notice = null;
+    render();
+    void run().catch(() => 'Sign-in could not start. Try again in a minute.').then((notice) => {
+      signInState.busy = false;
+      signInState.notice = notice;
+      if (!closed) render();
+    });
+  };
+
+  /** No sample data for players: the calm reason screen (sign in for a guest, offline, or "not open yet"). */
   const unavailableScreen = (): HTMLElement => createDailyUnavailableScreen({
     ...dailyDateLabels(server?.session.snapshot().day ?? dailyDateKeyForInstant(now())),
     doc,
-    onBack: finish
+    kind: dailyUnavailableKind(server?.session.snapshot().localReason),
+    notice: signInState.notice,
+    onBack: finish,
+    // The frame's own Back sits right under this screen: one Back, not two.
+    showBack: false,
+    ...(options.signIn ? { onSignIn: startSignIn } : {}),
+    signInBusy: signInState.busy
   });
 
   const render = (): void => {

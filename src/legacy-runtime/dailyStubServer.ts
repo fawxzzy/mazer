@@ -32,7 +32,7 @@ export interface DailyStubOptions {
   readonly now?: () => number;
   /** Signed out: userId() answers null. */
   readonly guest?: boolean;
-  /** The function is missing (SQL not applied): every call answers PGRST202 / 404. */
+  /** The function is missing (SQL rolled back): every call answers PGRST202 / 404. */
   readonly absent?: boolean;
 }
 

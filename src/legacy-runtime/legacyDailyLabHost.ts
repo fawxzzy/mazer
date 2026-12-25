@@ -2,8 +2,9 @@
  * MAZER-CHAL-001 PR 3 (on by default since the 2026-12-25 go-live): opens the in-game daily screen (src/ui/daily/dailyLabMount.ts, loaded on demand
  * so the boot bundle does not grow) and makes the mode selector's Daily card playable while the lab switch is on
  * (legacyDailyLab.ts). One tap on the card goes straight in (picks D3-A, 2026-12-20: no middle start screen); the card
- * itself shows today's size, the account streak and the countdown (legacyDailyCard.ts). With the switch off (`?lab=off`) the Daily card stays
- * "Coming soon" and no chunk loads. No Phaser, no scene state.
+ * itself shows today's size, the account streak and the countdown (legacyDailyCard.ts). A guest who taps it lands on the
+ * "Sign in to play the Daily" screen (sign-in button = the app's own hand-off). With the switch off (`?lab=off`) the Daily
+ * card stays "Coming soon" and no chunk loads; `?lab=off` and `?dailyServer=off` act for ONE browser load only. No Phaser, no scene state.
  */
 import type { DailyLabMountHandle, DailyLabMountOptions, DailyLabServerOptions } from '../ui/daily/dailyLabMount';
 import { resolveDailyServerFlag, type DailyServerFlag } from './dailyServerFlag';
@@ -16,9 +17,11 @@ import {
   type DailyLabState,
   type DailyLabView
 } from './legacyDailyLab';
+import { beginMazerOAuthAuthorization } from './legacyAccountPortal';
 import { readAccountStreakDay } from './legacyAccountStreakDay';
 import { buildDailyCardStats, type DailyCardFacts } from './legacyDailyCard';
 import type { LegacyModeSelectItem } from './legacyModeSelectPlan';
+import { resolveLegacyOAuthFailureCopy } from './legacyPlayerMessage';
 
 type DailyLabMountModule = { mountDailyLab: (options: DailyLabMountOptions) => DailyLabMountHandle };
 
@@ -60,6 +63,8 @@ export interface OpenDailyLabOptions {
   readonly serverFlag?: DailyServerFlag;
   /** Test seam: the server connection for the flag's mode (default: the stub in DEV, else the live auth client). */
   readonly loadTransport?: (flag: DailyServerFlag) => Promise<DailyServerTransport>;
+  /** Test seam: the app's sign-in (default: the same OAuth hand-off the menu's Sign in button runs). */
+  readonly signIn?: () => Promise<string | null>;
 }
 
 const isDevBuild = (): boolean => {
@@ -80,10 +85,15 @@ const defaultTransport = async (flag: DailyServerFlag): Promise<DailyServerTrans
   return createDailyServerSupabaseTransport();
 };
 
+/** Pulls the account's coin balance after the server moved it (a paid retry, a finish payout). Best effort, never throws. */
+const pullAccountCoins = (userId: string): void => {
+  void import('./legacyCoinSync').then(({ findLegacyCoinAccountSync }) => findLegacyCoinAccountSync(userId)?.sync()).catch(() => undefined);
+};
+
 /**
  * Flag `dailyServer` (dailyServerFlag.ts, build default OFF): when on, the screen talks to the daily server. The session
- * is the capability probe: a guest, a missing function (SQL not applied) or a failed first read falls back to today's
- * sample screen. Off: null, and nothing new loads.
+ * is the capability probe: a guest, a missing function (SQL rolled back) or a failed first read falls back to `local`, which
+ * the mount shows as a reason screen (sign in, offline, not open yet), or as sample data only for a tester (`allowSample`). Off: null, and nothing new loads.
  */
 const prepareDailyServer = async (options: OpenDailyLabOptions): Promise<DailyLabServerOptions | null> => {
   const dev = isDevBuild();
@@ -93,10 +103,9 @@ const prepareDailyServer = async (options: OpenDailyLabOptions): Promise<DailyLa
     const transport = await (options.loadTransport ?? defaultTransport)(flag);
     const { createDailyTrySession } = await import('./dailyTrySession');
     const session = createDailyTrySession({
-      onSpent: (userId) => {
-        // A paid retry went through: pull the account's coin balance (never a local deduction).
-        void import('./legacyCoinSync').then(({ findLegacyCoinAccountSync }) => findLegacyCoinAccountSync(userId)?.sync()).catch(() => undefined);
-      },
+      // A paid retry went through, or a finish paid coins: pull the account's coin balance (never a local change).
+      onEarned: pullAccountCoins,
+      onSpent: pullAccountCoins,
       transport
     });
     void session.load();
@@ -104,6 +113,16 @@ const prepareDailyServer = async (options: OpenDailyLabOptions): Promise<DailyLa
   } catch {
     return null;
   }
+};
+
+/**
+ * The "Sign in to play the Daily" button: the SAME hand-off the menu's Sign in button and the leaderboard's Sign in run
+ * (beginMazerOAuthAuthorization, no continuation: the player lands back on the menu). Resolves with the app's own calm
+ * failure line when it could not start, or null (the page is leaving for the account host).
+ */
+const defaultSignIn = async (): Promise<string | null> => {
+  const result = await beginMazerOAuthAuthorization(undefined, { continueTo: null });
+  return result.status === 'failed' ? resolveLegacyOAuthFailureCopy(result.category) : null;
 };
 
 /** Opens the daily lab screen (no-op while it is already up). Resolves false when the chunk could not load. */
@@ -118,6 +137,7 @@ export const openDailyLab = async (options: OpenDailyLabOptions = {}): Promise<b
     mounted = mountDailyLab({
       ...(server ? { server } : {}),
       allowSample: !DAILY_LAB_BUILD_DEFAULT,
+      signIn: options.signIn ?? defaultSignIn,
       onClose: () => {
         mounted = null;
         options.onClose?.();
