@@ -9,14 +9,13 @@ import {
   drawMechanicIconBadge,
   drawMechanicIconGlyph,
   paintMechanicIconCanvas,
-  resolveHazardGlyphMechanicIcon,
   resolveMechanicIconAccentCss,
   type MechanicIconEnv,
   SWITCH_ICON,
   type MechanicIconId
 } from '../../src/render/mechanicIcons';
 import { SWITCH_ASLEEP, SWITCH_ASLEEP_COLOR, drawSwitchHalo } from '../../src/render/switchAsleepLook';
-import { CanvasIconGraphics, createIconLineContext, toIconRgba, type IconGraphics } from '../../src/render/iconGraphics';
+import { CanvasIconGraphics, toIconRgba, type IconGraphics } from '../../src/render/iconGraphics';
 import { drawLegacyGuideRowIcon, resolveLegacyGuideMechanicIcon } from '../../src/legacy-runtime/legacyGuideIconRoute';
 import { LEGACY_GUIDE_HAZARD_ROWS, LEGACY_GUIDE_ROWS, type LegacyGuideRow } from '../../src/legacy-runtime/legacyGuideContent';
 import { LEGACY_GUIDE_SHEET_SIZES } from '../../src/legacy-runtime/legacyGuideSheetPlan';
@@ -25,7 +24,6 @@ import { bakeBoardTiles, drawBoardMarkers } from '../../src/render/boardTileBake
 import { KEYLINE_BAND_PALETTES, KEYLINE_REFERENCE_BAND, KEYLINE_REFERENCE_LEVEL } from '../../src/render/boardKeylineTone';
 import { createRecordingSurface, inputFor, wrapDockMaze } from './support/boardTileFixtures';
 import { drawChipCell, resolveChipGridGeometry } from '../../src/render/chipTileGraphics';
-import { drawHazardGatesToCanvasContext } from '../../src/render/hazardGateLayer';
 import { PhaserGraphicsTileContext } from '../../src/render/phaserTileContext';
 import { drawLockedPadlock } from '../../src/render/lockedPadlock';
 import { drawShardGem, resolveShardToneAtStep, SHARD_LOOK, SHARD_TONE_REST } from '../../src/render/shardLook';
@@ -115,9 +113,9 @@ describe('Guide rows routed through the registry are the scene draw, call for ca
     });
   }
 
-  test('glyphs with no board thing still go to the scene draw (Move, Levels, Online, Menu, Update, In a maze, Sound, Sentry, Hunter)', () => {
+  test('glyphs with no board thing still go to the scene draw (Move, Levels, Online, Menu, Update, In a maze, Sound)', () => {
     const local = allGuideRows().filter((r) => resolveLegacyGuideMechanicIcon(r.icon.glyph) === null).map((r) => r.icon.glyph);
-    expect(local).toEqual(['touch-stick', 'level-numeral', 'online-count', 'menu-burger', 'update-refresh', 'mail-envelope', 'menu-pause', 'sound-speaker', 'hazard-sentry', 'hazard-hunter']);
+    expect(local).toEqual(['touch-stick', 'level-numeral', 'online-count', 'menu-burger', 'update-refresh', 'mail-envelope', 'menu-pause', 'sound-speaker']);
     const calls: string[] = [];
     const host = { drawLegacyGuideIcon: (icon: { glyph: string }) => { calls.push(icon.glyph); } };
     for (const glyph of local) drawLegacyGuideRowIcon(host as never, guideRow(glyph).icon, 0, 0, 0xffffff, createRecorder().g);
@@ -130,15 +128,12 @@ describe('Guide rows routed through the registry are the scene draw, call for ca
       expect(row.icon.status, row.id).toBe('shared-with-board');
       expect(row.icon.boardDraw, row.id).not.toBeNull();
     }
-    expect(guideRow('hazard-gate').icon.boardDraw).toEqual({ module: 'src/render/hazardGateLayer.ts', symbol: 'drawHazardGatesToCanvasContext' });
     expect(guideRow('hazard-shard').icon.boardDraw).toEqual({ module: 'src/render/shardLook.ts', symbol: 'drawShardGem' });
     expect(guideRow('locked-star').icon.boardDraw).toEqual({ module: 'src/render/lockedPadlock.ts', symbol: 'drawLockedPadlock' });
   });
 
-  test('the hazard intro card and the Guide pick the same icon for each hazard', () => {
-    for (const glyph of ['hazard-gate', 'hazard-sentry', 'hazard-hunter', 'hazard-shard'] as const) {
-      expect(resolveHazardGlyphMechanicIcon(glyph)).toBe(resolveLegacyGuideMechanicIcon(glyph));
-    }
+  test('the Key row picks the registry shard icon (the only hazard glyph left)', () => {
+    expect(resolveLegacyGuideMechanicIcon('hazard-shard')).toBe('shard');
   });
 });
 
@@ -344,38 +339,6 @@ describe('new registry icons are the board painters themselves', () => {
     expect(actual.length).toBeGreaterThan(goal.length);
   });
 
-  test('pulse gate = chip tile + drawHazardGatesToCanvasContext (closed, still) replayed through the line context', () => {
-    // What the board painter does on a real canvas context: the same strokes, colours and widths.
-    const strokes: Array<{ width: number; style: unknown; alpha: number; segments: number[][] }> = [];
-    let path: number[][] = [];
-    let last: number[] = [];
-    const ctx = {
-      lineCap: 'butt', lineWidth: 1, strokeStyle: '', globalAlpha: 1,
-      save: () => undefined, restore: () => undefined, setLineDash: () => undefined, clearRect: () => undefined,
-      beginPath: () => { path = []; },
-      moveTo: (x: number, y: number) => { last = [x, y]; },
-      lineTo: (x: number, y: number) => { path.push([...last, x, y].map((v) => round(v) as number)); last = [x, y]; },
-      stroke() { strokes.push({ width: round(this.lineWidth) as number, style: this.strokeStyle, alpha: this.globalAlpha, segments: path }); }
-    };
-    const source = { gateCount: 1, gateX: () => 0, gateY: () => 0, gateAxis: () => 0, isOpenAt: () => false };
-    const frame = { tileSize: cell, originX: cx - (cell / 2), originY: cy - (cell / 2), alpha: 1, tick: 0, rampStep: 0, reducedMotion: true };
-    drawHazardGatesToCanvasContext(ctx as unknown as CanvasRenderingContext2D, source, frame);
-    expect(strokes.length).toBeGreaterThan(0);
-
-    const calls = record((g) => drawMechanicIconGlyph(g, 'pulse-gate', cx, cy, BADGE_RADIUS, env));
-    const chipCalls = record(chip);
-    expect(calls.slice(0, chipCalls.length)).toEqual(chipCalls);
-    const gate = calls.slice(chipCalls.length);
-    const replayed: Array<{ width: number; segments: number[][] }> = [];
-    for (let i = 0; i < gate.length; i += 1) {
-      if (gate[i]![0] === 'lineStyle') replayed.push({ width: gate[i]![1] as number, segments: [] });
-      if (gate[i]![0] === 'moveTo' && gate[i + 1]?.[0] === 'lineTo') {
-        replayed[replayed.length - 1]!.segments.push([...(gate[i]!.slice(1) as number[]), ...(gate[i + 1]!.slice(1) as number[])]);
-      }
-    }
-    expect(replayed).toEqual(strokes.map((s) => ({ width: s.width, segments: s.segments })));
-  });
-
   test('every registry icon draws, and its accent is the board colour of the thing', () => {
     for (const id of MECHANIC_ICON_IDS) {
       expect(record((g) => drawMechanicIconGlyph(g, id, cx, cy, BADGE_RADIUS, env)).length, id).toBeGreaterThan(0);
@@ -383,7 +346,7 @@ describe('new registry icons are the board painters themselves', () => {
     }
     expect(resolveMechanicIconAccentCss('switch')).toBe(designTokens.color['semantic.info'].toUpperCase());
     expect(resolveMechanicIconAccentCss('shard')).toBe(designTokens.color['semantic.reward'].toUpperCase());
-    expect(resolveMechanicIconAccentCss('pulse-gate')).toBe('#FF4FD8');
+    expect(MECHANIC_ICON_IDS).not.toContain('pulse-gate');
     expect(resolveMechanicIconAccentCss('wrap')).toBe(designTokens.color['brand.mint'].toUpperCase());
   });
 
@@ -417,24 +380,6 @@ describe('icon graphics adapters', () => {
     g.fillPoints([{ x: 0, y: 0 }, { x: 1, y: 0 }, { x: 1, y: 1 }], true);
     expect(log.map((c) => c[0])).toEqual(['beginPath', 'arc', 'fill', 'beginPath', 'moveTo', 'lineTo', 'stroke', 'beginPath', 'moveTo', 'lineTo', 'lineTo', 'lineTo', 'fill']);
     expect(toIconRgba(0x03070b, 2)).toBe('rgba(3, 7, 11, 1)');
-  });
-
-  test('the line context splits dashed subpaths and applies globalAlpha to the stroke colour', () => {
-    const { g, calls } = createRecorder();
-    const ctx = createIconLineContext(g);
-    ctx.strokeStyle = 'rgba(255, 79, 216, 0.5)';
-    ctx.globalAlpha = 0.5;
-    ctx.lineWidth = 2;
-    ctx.save();
-    ctx.setLineDash([2, 2]);
-    ctx.beginPath();
-    ctx.moveTo(0, 0);
-    ctx.lineTo(8, 0);
-    ctx.stroke();
-    ctx.restore();
-    expect(calls[0]).toEqual(['lineStyle', 2, 0xff4fd8, 0.25]);
-    expect(calls.filter((c) => c[0] === 'moveTo').map((c) => c[1])).toEqual([0, 4]);
-    expect(ctx.lineWidth).toBe(2);
   });
 
   test('paintMechanicIconCanvas sizes the backing store to the device pixel ratio and paints through the board painters', () => {
