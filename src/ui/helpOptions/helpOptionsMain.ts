@@ -214,7 +214,7 @@ const buildForm = (idBase: string, spec: FormSpec): HTMLElement => {
     });
     form.append(topics.root);
   }
-  if (spec.email) form.append(createMazerField({ id: `${idBase}-email`, label: 'Your email', type: 'email', autoComplete: 'email', placeholder: 'you@example.com', description: 'We reply here.' }).root);
+  if (spec.email) form.append(createMazerField({ id: `${idBase}-email`, label: 'Your email', type: 'email', autoComplete: 'email', placeholder: 'Your email address', description: 'We reply here.' }).root);
   const label = el('label', 'hp-label', 'Message');
   const area = el('textarea', 'mazer-field__input hp-textarea');
   area.id = `${idBase}-msg`;
