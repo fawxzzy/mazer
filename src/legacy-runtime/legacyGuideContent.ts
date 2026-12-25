@@ -237,7 +237,7 @@ export const LEGACY_GUIDE_ROWS: readonly LegacyGuideRow[] = Object.freeze([
     },
     // The maze picker (Play opens it). Only what is true today: Endless and Daily (live 2026-12-25) are playable; no dates, no prices.
     id: 'modes',
-    text: 'Play opens the maze picker. Endless is ready to enter. Daily is one new maze a day for everyone; the first try is free.'
+    text: 'Play opens the maze picker: Endless, or Daily, one new maze a day. First try free.'
   },
   {
     heading: 'Online',

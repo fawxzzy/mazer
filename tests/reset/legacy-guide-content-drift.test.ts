@@ -386,7 +386,7 @@ describe('guide copy only names things that exist', () => {
     expect(incrementLegacyProgressionOrdinal('9')).toBe('10');
     expect(resolveLegacyProgressionDifficultyProfile(400).band).not.toBe(resolveLegacyProgressionDifficultyProfile(1).band);
     // The Modes row names the picker Play opens and the two playable modes (Endless, Daily), and promises no dates.
-    expect(row('modes').text).toBe('Play opens the maze picker. Endless is ready to enter. Daily is one new maze a day for everyone; the first try is free.');
+    expect(row('modes').text).toBe('Play opens the maze picker: Endless, or Daily, one new maze a day. First try free.');
     expect(row('modes').text).not.toMatch(/\d|Hazards|Sprint|coming soon/i);
     expect(LEGACY_MODE_SELECT_TITLE).toBe('Choose a maze');
     expect(LEGACY_MODE_SELECT_COMING_SOON_LABEL.toLowerCase()).toBe('coming soon');
