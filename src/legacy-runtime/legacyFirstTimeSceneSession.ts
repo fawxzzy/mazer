@@ -19,7 +19,7 @@ import type { LegacyAuthSessionSnapshot } from './legacyAuth';
 export interface LegacyFirstTimeSessionSceneView {
   readonly authSnapshot?: { userId?: string | null; status?: LegacyAuthSessionSnapshot['status'] } | null;
   resolveBrowserLocalStorage?(): TutorialStorage | undefined;
-  /** The hazard exposure record (auth-scoped); null/absent while the hazard layer is off. */
+  /** The hazard exposure record (auth-scoped); null/absent before the Key onboarding is built. */
   readonly hazardOnboarding?: { record(): { readonly introsShown: readonly HazardUnitKind[] } } | null;
 }
 

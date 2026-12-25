@@ -703,9 +703,9 @@ describe('board renderer', () => {
     renderer.clearTrail();
     renderer.drawMechanicTelegraphs([
       {
-        id: 'timed-gate',
-        kind: 'timed-gate',
-        label: 'Timed gate',
+        id: 'pressure-door',
+        kind: 'pressure-door',
+        label: 'Door',
         primaryTileIndex: 0,
         secondaryTileIndex: 1,
         pathCursor: 0,
@@ -730,9 +730,9 @@ describe('board renderer', () => {
 
     renderer.drawMechanicLegend([
       {
-        id: 'timed-gate',
-        kind: 'timed-gate',
-        label: 'Timed gate',
+        id: 'pressure-door',
+        kind: 'pressure-door',
+        label: 'Door',
         primaryTileIndex: 0,
         secondaryTileIndex: 1,
         pathCursor: 0,
@@ -745,8 +745,8 @@ describe('board renderer', () => {
 
     const guideText = texts.at(0);
     expect(guideText?.visible).toBe(true);
-    expect(guideText?.text).toContain('NEXT RISK: gate cycle');
-    expect(guideText?.text).toContain('G gate');
+    expect(guideText?.text).toContain('NEXT RISK: door link');
+    expect(guideText?.text).toContain('D door');
   });
 
   test('trims the mechanic guide copy in compact play mode', () => {
@@ -755,9 +755,9 @@ describe('board renderer', () => {
 
     renderer.drawMechanicLegend([
       {
-        id: 'timed-gate',
-        kind: 'timed-gate',
-        label: 'Timed gate',
+        id: 'pressure-door',
+        kind: 'pressure-door',
+        label: 'Door',
         primaryTileIndex: 0,
         secondaryTileIndex: 1,
         pathCursor: 0,
@@ -769,9 +769,9 @@ describe('board renderer', () => {
     ], { compact: true });
 
     const guideText = texts.at(0);
-    expect(guideText?.text).toContain('RISK: gate cycle');
-    expect(guideText?.text).toContain('G gate');
-    expect(guideText?.text).not.toContain('active/open');
+    expect(guideText?.text).toContain('RISK: door link');
+    expect(guideText?.text).toContain('D door');
+    expect(guideText?.text).not.toContain('active/linked');
   });
 
   test('clears the mechanic guide when no visible telegraphs remain', () => {
@@ -780,9 +780,9 @@ describe('board renderer', () => {
 
     renderer.drawMechanicLegend([
       {
-        id: 'timed-gate',
-        kind: 'timed-gate',
-        label: 'Timed gate',
+        id: 'pressure-door',
+        kind: 'pressure-door',
+        label: 'Door',
         primaryTileIndex: 0,
         secondaryTileIndex: 1,
         pathCursor: 0,

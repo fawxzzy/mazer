@@ -2,8 +2,8 @@
  * Shards in the play scene (H8 UI v1): the one object the scene talks to. It joins the run state
  * (legacyShardRun.ts), the board and HUD paint (shardSceneLayer.ts), the reusable coach mark
  * (coachMarkView.ts) and in-flow notice (legacyInFlowNoticeHost.ts), and the copy (legacyShardHint.ts).
- * MenuScene keeps only call sites; it builds this only while the hazard layer is on, so flag-off play
- * never constructs any of it.
+ * MenuScene keeps only call sites; it builds this for everyone (the hazard layer flag was removed
+ * 2026-12-24).
  *
  * Unlock notice (2026-12-01, Zac: it "pops up in every level", the pop-ups "don't stay long enough"):
  *  - Once per account (per-account cache, 2026-12-18; a guest once per session): the seen flag is injected (legacyShardNoticeStore.ts) and read from the scene's own storage,

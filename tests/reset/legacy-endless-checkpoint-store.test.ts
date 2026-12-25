@@ -146,7 +146,7 @@ describe('legacy endless checkpoint store transition table', () => {
 
 describe('legacy endless checkpoint store reset scopes', () => {
   test('attempt-consuming scopes bump the attempt and keep the checkpoint', () => {
-    for (const scope of ['player', 'enemy-contact'] as LegacyEndlessResetScope[]) {
+    for (const scope of ['player'] as LegacyEndlessResetScope[]) {
       const base = mustApply(started(), { event: 'complete', eventId: 'c' });
       const next = mustApply(base, { event: 'fail-current-attempt', eventId: `f-${scope}`, resetScope: scope });
       expect(next.lifecycle).toMatchObject({ attempt: 2, checkpointLevel: 0, currentLevel: 1 });
@@ -158,7 +158,7 @@ describe('legacy endless checkpoint store reset scopes', () => {
   test('close/reopen and offline reconnect resume without spending an attempt', () => {
     for (const scope of ['close-reopen', 'offline-reconnect'] as LegacyEndlessResetScope[]) {
       let record = mustApply(started(), { event: 'complete', eventId: 'c' });
-      record = mustApply(record, { event: 'fail-current-attempt', eventId: 'f', resetScope: 'enemy-contact' });
+      record = mustApply(record, { event: 'fail-current-attempt', eventId: 'f', resetScope: 'player' });
       const resumed = applyLegacyEndlessCheckpointEvent(record, { event: 'resume', eventId: `r-${scope}`, resetScope: scope });
       expect(resumed).toMatchObject({ effect: 'resume-current-attempt', outcome: 'applied' });
       if (resumed.outcome !== 'applied') throw new Error('unreachable');
@@ -173,6 +173,23 @@ describe('legacy endless checkpoint store reset scopes', () => {
     expect(applyLegacyEndlessCheckpointEvent(record, {
       event: 'fail-current-attempt', eventId: 'h', resetScope: 'hazard-contact' as never
     })).toMatchObject({ outcome: 'rejected', reason: 'scope-event-mismatch' });
+  });
+
+  test('the removed enemy-contact scope (2026-12-24) is rejected as a new event but a stored marker still reads, as player', () => {
+    expect(Object.keys(LEGACY_ENDLESS_RESET_SCOPE_CONTRACTS)).not.toContain('enemy-contact');
+    expect(applyLegacyEndlessCheckpointEvent(started(), {
+      event: 'fail-current-attempt', eventId: 'e', resetScope: 'enemy-contact' as never
+    })).toMatchObject({ outcome: 'rejected', reason: 'scope-event-mismatch' });
+
+    const failed = mustApply(started(), { event: 'fail-current-attempt', eventId: 'f', resetScope: 'player' });
+    const body = JSON.parse(serializeLegacyEndlessCheckpointRecord(failed));
+    expect(body.record.lastReset.scope).toBe('player');
+    // Captured shape of a record an older build wrote after an enemy-contact reset.
+    body.record.lastReset.scope = 'enemy-contact';
+    const parsed = parseLegacyEndlessCheckpointRecord(JSON.stringify(body));
+    expect(parsed.status).toBe('ok');
+    expect(parsed.record?.lastReset).toEqual({ ...failed.lastReset, scope: 'player' });
+    expect(parsed.record?.lifecycle).toEqual(failed.lifecycle);
   });
 
   test('scope contract matches the lifecycle resolver effect for every active scope', () => {
@@ -216,7 +233,7 @@ describe('legacy endless checkpoint store idempotency', () => {
     const log: LegacyEndlessCheckpointEventInput[] = [
       { event: 'start', eventId: '1' },
       { event: 'complete', eventId: '2' },
-      { event: 'fail-current-attempt', eventId: '3', resetScope: 'enemy-contact' },
+      { event: 'fail-current-attempt', eventId: '3', resetScope: 'player' },
       { event: 'abandon', eventId: '4' },
       { event: 'resume', eventId: '5', resetScope: 'offline-reconnect' },
       { event: 'complete', eventId: '6' }
@@ -341,7 +358,7 @@ describe('legacy endless checkpoint store persistence', () => {
     expect(first.apply({ event: 'start', eventId: 's' })).toMatchObject({ outcome: 'applied', persisted: true });
     first.apply({ event: 'complete', eventId: 'c1' });
     first.apply({ event: 'complete', eventId: 'c2' });
-    first.apply({ event: 'fail-current-attempt', eventId: 'f1', resetScope: 'enemy-contact' });
+    first.apply({ event: 'fail-current-attempt', eventId: 'f1', resetScope: 'player' });
 
     // "Close" the app: build a brand-new store over the same storage.
     const reopened = createLegacyEndlessCheckpointStore(storage, { fallbackRunId: 'ignored-run' });

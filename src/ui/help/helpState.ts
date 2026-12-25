@@ -136,7 +136,7 @@ export interface HelpFaqRow {
 }
 
 /**
- * The short answers ("Quick fixes"). The shard row shows only while shards can appear (the hazard layer).
+ * The short answers ("Quick fixes"). The shard row shows only while shards can appear.
  *
  * `name` and `age` (privacy lane, Zac 2026-12-18): plain restatements of the Mazer Privacy Policy on the account site
  * (FawxzzyWeb `src/config/legal.ts`, sections "Leaderboard and your name" and "Children"). They must say no more than that

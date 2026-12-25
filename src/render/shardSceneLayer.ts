@@ -1,6 +1,6 @@
 /**
  * Shard scene layer (H8 UI v1): draws what src/legacy-runtime/legacyShardRun.ts decides, in the live
- * play board. Built only while the hazard layer is on; the scene keeps `null` otherwise.
+ * play board. Built with the Key presenter for every Endless play board (the hazard layer flag was removed 2026-12-24).
  *
  *  - Board (`boardGraphics`, a child of the board zoom container under the crisp cast): the keys in order. Only the
  *    next key is alive (tone, breath, glow, sonar, mini ping); later keys wait in grey and stand still (keyQueuedLook.ts,

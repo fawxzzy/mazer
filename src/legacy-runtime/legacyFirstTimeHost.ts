@@ -277,7 +277,7 @@ export const resolveLegacyFirstTimeShardTouch = (
 
 /**
  * Pure (2026-12-01): the cell the Shard card rings when a level opens with keys to take, or null when this level has
- * none (no hazard layer, a failed placement, the star open). The card then fires at the level start instead of waiting
+ * none (a failed placement, the star open). The card then fires at the level start instead of waiting
  * for the first pickup (Zac: "not seeing the guide cards or tutorials if this is suppose to be first time appearence").
  */
 export const resolveLegacyFirstTimeShardLevelStart = (shards: LegacyFirstTimeShardView | null | undefined): LegacyPoint | null => (
@@ -316,7 +316,7 @@ export interface LegacyFirstTimeFrameInput {
   readonly litSwitchKeys?: ReadonlySet<string>;
   /** The opened border cell to ring for a Switch that just lit (the nearer of its two). */
   readonly resolveSwitchAnchor?: (key: string) => LegacyPoint | null;
-  /** The shard run on this board (absent while the hazard layer is off): a level with keys to take opens the Shard card. */
+  /** The shard run on this board (absent when its placement failed or there is no play board): a level with keys to take opens the Shard card. */
   readonly shards?: LegacyFirstTimeShardView | null;
 }
 

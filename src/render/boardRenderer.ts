@@ -195,25 +195,19 @@ const createEmptyTrailRenderDiagnostics = (): TrailRenderDiagnostics => ({
 const MECHANIC_KIND_ORDER: readonly DemoBoardTelegraph['kind'][] = [
   'key-item',
   'pressure-plate',
-  'pressure-door',
-  'timed-gate',
-  'patrol-lane'
+  'pressure-door'
 ];
 
 const MECHANIC_KIND_LABELS: Record<DemoBoardTelegraph['kind'], string> = {
   'key-item': 'key',
   'pressure-plate': 'plate',
-  'pressure-door': 'door',
-  'timed-gate': 'gate',
-  'patrol-lane': 'lane'
+  'pressure-door': 'door'
 };
 
 const MECHANIC_KIND_GLYPHS: Record<DemoBoardTelegraph['kind'], string> = {
   'key-item': 'K',
   'pressure-plate': 'P',
-  'pressure-door': 'D',
-  'timed-gate': 'G',
-  'patrol-lane': 'L'
+  'pressure-door': 'D'
 };
 
 interface MechanicGuideEntry {
@@ -242,10 +236,6 @@ const resolveMechanicStateLabel = (telegraph: DemoBoardTelegraph): string => {
       return `${prefix}/${telegraph.active ? 'pressed' : 'armed'}`;
     case 'pressure-door':
       return `${prefix}/${telegraph.active ? 'linked' : 'waiting'}`;
-    case 'timed-gate':
-      return `${prefix}/${telegraph.active ? 'open' : 'cycling'}`;
-    case 'patrol-lane':
-      return `${prefix}/${telegraph.active ? 'crossing' : 'watching'}`;
   }
 };
 
@@ -257,10 +247,6 @@ const resolveMechanicRiskLabel = (telegraph: DemoBoardTelegraph): string => {
       return 'plate link';
     case 'pressure-door':
       return 'door link';
-    case 'timed-gate':
-      return 'gate cycle';
-    case 'patrol-lane':
-      return 'patrol crossing';
   }
 };
 
@@ -268,9 +254,7 @@ const resolveMechanicRiskScore = (telegraph: DemoBoardTelegraph): number => {
   const kindBias = {
     'key-item': 0.12,
     'pressure-plate': 0.64,
-    'pressure-door': 0.74,
-    'timed-gate': 0.98,
-    'patrol-lane': 0.88
+    'pressure-door': 0.74
   }[telegraph.kind];
 
   return kindBias + (telegraph.active ? 0.24 : 0) + (telegraph.readiness * 0.44);
@@ -1455,16 +1439,10 @@ export class BoardRenderer {
         + (Math.sin((now * 0.0052) + (telegraph.pathCursor * 0.7)) * 0.08);
       const accentColor = telegraph.kind === 'key-item'
         ? colors.board.start
-        : telegraph.kind === 'pressure-plate' || telegraph.kind === 'pressure-door'
-          ? colors.board.route
-          : telegraph.kind === 'patrol-lane'
-            ? colors.board.goal
-            : colors.board.topHighlight;
+        : colors.board.route;
       const coreColor = telegraph.kind === 'key-item'
         ? colors.board.startCore
-        : telegraph.kind === 'patrol-lane'
-          ? colors.board.goalCore
-          : colors.board.playerCore;
+        : colors.board.playerCore;
       const primaryX = this.tileX(telegraph.primaryTileIndex);
       const primaryY = this.tileY(telegraph.primaryTileIndex);
       const primaryCenter = this.tileCenter(telegraph.primaryTileIndex);
@@ -1500,32 +1478,6 @@ export class BoardRenderer {
         this.signal.fillCircle(primaryCenter.x, primaryCenter.y, tileSize * 0.14);
         this.signal.lineStyle(Math.max(1, tileSize * 0.025), coreColor, 0.4 + (telegraph.readiness * 0.28));
         this.signal.strokeCircle(primaryCenter.x, primaryCenter.y, tileSize * (0.2 + (telegraph.readiness * 0.06)));
-        this.drawTileBrackets(this.signal, primaryX, primaryY, tileSize, bracketInset, bracketLength);
-        continue;
-      }
-
-      if (telegraph.kind === 'patrol-lane') {
-        const linkedCenter = this.tileCenter(telegraph.linkedTileIndex ?? telegraph.primaryTileIndex);
-        const endCenter = this.tileCenter(telegraph.secondaryTileIndex ?? telegraph.primaryTileIndex);
-        const laneSegments = Math.max(3, Math.round(tileSize / 16));
-        for (let segment = 0; segment < laneSegments; segment += 1) {
-          const segmentStart = segment / laneSegments;
-          const segmentEnd = Math.min(1, segmentStart + 0.55 / laneSegments);
-          this.signal.lineStyle(Math.max(1, tileSize * telegraphTuning.laneWidthRatio), accentColor, 0.48 + (telegraph.readiness * 0.28));
-          this.signal.lineBetween(
-            Phaser.Math.Linear(linkedCenter.x, endCenter.x, segmentStart),
-            Phaser.Math.Linear(linkedCenter.y, endCenter.y, segmentStart),
-            Phaser.Math.Linear(linkedCenter.x, endCenter.x, segmentEnd),
-            Phaser.Math.Linear(linkedCenter.y, endCenter.y, segmentEnd)
-          );
-        }
-        this.signal.lineStyle(Math.max(1, tileSize * 0.02), coreColor, 0.42 + (telegraph.readiness * 0.24));
-        this.signal.lineBetween(linkedCenter.x, linkedCenter.y, endCenter.x, endCenter.y);
-        this.signal.fillStyle(accentColor, 0.32);
-        this.signal.fillCircle(linkedCenter.x, linkedCenter.y, tileSize * 0.18);
-        this.signal.fillCircle(endCenter.x, endCenter.y, tileSize * 0.18);
-        this.signal.fillStyle(coreColor, 0.98);
-        this.signal.fillCircle(primaryCenter.x, primaryCenter.y, tileSize * 0.2);
         this.drawTileBrackets(this.signal, primaryX, primaryY, tileSize, bracketInset, bracketLength);
         continue;
       }
