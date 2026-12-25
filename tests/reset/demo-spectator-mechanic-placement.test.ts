@@ -55,8 +55,7 @@ const buildStraightPathEpisode = (pathLength: number): MazeEpisode => {
 };
 
 // Every tile a populated full-profile plan claims for a mechanic, tagged
-// with which mechanic claims it. The patrol lane contributes every tile in
-// its multi-tile range, not just its endpoints.
+// with which mechanic claims it.
 const collectMechanicTileOwners = (plan: DemoSpectatorPlan): Array<[string, number]> => {
   if (!plan.keyItem) {
     return [];
@@ -66,17 +65,12 @@ const collectMechanicTileOwners = (plan: DemoSpectatorPlan): Array<[string, numb
     ['key', plan.keyItem.tileIndex],
     ['plate', plan.pressurePlate!.tileIndex],
     ['door', plan.pressureDoor!.fromTileIndex],
-    ['door', plan.pressureDoor!.toTileIndex],
-    ...plan.patrolLane!.tileIndices.map((tileIndex): [string, number] => ['patrol', tileIndex]),
-    ['gate', plan.timedGate!.fromTileIndex],
-    ['gate', plan.timedGate!.toTileIndex]
+    ['door', plan.pressureDoor!.toTileIndex]
   ];
 };
 
-// Asserts no two distinct mechanic kinds ever share a tile index. Two
-// segments of the same mechanic (e.g. a door's from/to tiles, or the
-// patrol lane's own multi-tile range) are expected to be adjacent/overlap
-// with themselves and are not a violation.
+// Asserts no two distinct mechanic kinds ever share a tile index. The two
+// tiles of one door are expected to be adjacent and are not a violation.
 const expectNoCrossMechanicTileCollisions = (plan: DemoSpectatorPlan): void => {
   const owners = collectMechanicTileOwners(plan);
   const byTile = new Map<number, Set<string>>();
@@ -108,7 +102,6 @@ describe('demo spectator mechanic tile placement', () => {
       const episode = buildStraightPathEpisode(pathLength);
       const plan = createDemoSpectatorPlan(episode, 'full');
       expect(plan.keyItem).toBeNull();
-      expect(plan.patrolLane).toBeNull();
       expect(plan.riskWindows).toEqual([]);
     }
   });
@@ -116,8 +109,8 @@ describe('demo spectator mechanic tile placement', () => {
   test('real generated mazes at small scale never produce a full-profile plan with a mechanic tile collision', () => {
     // These exact (scale, seed) pairs were empirically confirmed (via a
     // throwaway probe script) to produce a colliding plan under the prior
-    // 6-segment floor: door and the patrol lane's leading tile landed on
-    // the same maze tile, and in some cases hazard did too. They now must
+    // 6-segment floor (door and a since-removed patrol lane landed on the same
+    // maze tile). They now must
     // either populate collision-free or safely fall back to core-only.
     const knownShortRouteCases: ReadonlyArray<{ scale: number; seed: number }> = [
       { scale: 15, seed: 29 },
@@ -144,13 +137,12 @@ describe('demo spectator mechanic tile placement', () => {
     // size "small" (legacyScale 25), seed 185 produces a 17-tile solution
     // path (segmentCount 16) -- one below the corrected 17-segment floor.
     // Under the old (buggy) 6-segment floor this populated a full plan
-    // with the door and patrol-lane mechanics sharing a tile.
+    // with two mechanics sharing a tile.
     const episode = generateMaze({ size: 'small', seed: 185 });
     expect(episode.raster.pathIndices.length - 1).toBe(16);
 
     const plan = createDemoSpectatorPlan(episode, 'full');
     expect(plan.keyItem).toBeNull();
-    expect(plan.patrolLane).toBeNull();
     expect(plan.pressureDoor).toBeNull();
     expect(plan.failureReasonTitle).toBe('Route clipped');
   });

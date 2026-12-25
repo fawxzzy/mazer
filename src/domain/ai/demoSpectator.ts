@@ -5,9 +5,7 @@ export type DemoSpectatorContentProfile = 'full' | 'core-only';
 export type DemoMechanicKind =
   | 'key-item'
   | 'pressure-plate'
-  | 'pressure-door'
-  | 'timed-gate'
-  | 'patrol-lane';
+  | 'pressure-door';
 
 export type DemoSegmentCue = 'explore' | 'anticipate' | 'reacquire';
 
@@ -58,48 +56,21 @@ export interface DemoDoorPlacement {
   landmarkId: string;
 }
 
-export interface DemoTimedGatePlacement {
-  id: string;
-  label: string;
-  fromTileIndex: number;
-  toTileIndex: number;
-  pathCursor: number;
-  connectorId: string;
-  landmarkId: string;
-  period: number;
-  activeResidues: readonly number[];
-}
-
-export interface DemoPatrolPlacement {
-  id: string;
-  label: string;
-  tileIndices: readonly number[];
-  fromTileIndex: number;
-  toTileIndex: number;
-  pathCursor: number;
-}
-
 export interface DemoSpectatorPlan {
   pathLength: number;
   segmentCount: number;
   keyItem: DemoKeyItemPlacement | null;
   pressurePlate: DemoPressurePlatePlacement | null;
   pressureDoor: DemoDoorPlacement | null;
-  timedGate: DemoTimedGatePlacement | null;
-  patrolLane: DemoPatrolPlacement | null;
   riskWindows: readonly DemoRiskWindow[];
   failureReasonTitle: string;
   failureReasonSubtitle: string;
 }
 
-// Below this segment count the six full-profile mechanics (key, plate, door,
-// patrol lane, hazard, gate) cannot be spread across the path without at
-// least two of them landing on the exact same tile: door and the patrol
-// lane's leading edge collide for every segmentCount from 6 through 16
-// (verified by exhaustive enumeration), and the patrol lane's trailing edge
-// can additionally collide with the hazard tile in that same range. 17 is
-// the smallest segmentCount where every mechanic's cursor bound clears the
-// previous mechanic's full occupied tile range, eliminating the overlap.
+// The full profile (key, plate, door) keeps the 17-segment floor it had when the
+// Pulse Gate and Sentry stand-ins (the timed gate and the patrol lane, removed
+// 2026-12-24) shared the path: key, plate and door cursors are unchanged, so a
+// plan for the same maze places them on the same tiles as before.
 const DEMO_SPECTATOR_FULL_PROFILE_MINIMUM_SEGMENT_COUNT = 17;
 
 const buildCoreOnlySpectatorPlan = (
@@ -113,8 +84,6 @@ const buildCoreOnlySpectatorPlan = (
   keyItem: null,
   pressurePlate: null,
   pressureDoor: null,
-  timedGate: null,
-  patrolLane: null,
   riskWindows: [],
   failureReasonTitle,
   failureReasonSubtitle
@@ -135,28 +104,12 @@ const buildConnectorId = (prefix: string, fromTileIndex: number, toTileIndex: nu
 
 const buildLandmarkId = (prefix: string, tileIndex: number): string => `${prefix}:${tileIndex}`;
 
-const buildRiskWindows = (
-  plateCursor: number,
-  gateCursor: number,
-  patrolCursor: number
-): DemoRiskWindow[] => [
+const buildRiskWindows = (plateCursor: number): DemoRiskWindow[] => [
   {
     mechanicId: 'pressure-door',
     segmentIndex: plateCursor,
     weight: 1.18,
     cue: 'reacquire'
-  },
-  {
-    mechanicId: 'patrol-lane',
-    segmentIndex: patrolCursor,
-    weight: 1.22,
-    cue: 'anticipate'
-  },
-  {
-    mechanicId: 'timed-gate',
-    segmentIndex: gateCursor,
-    weight: 1.36,
-    cue: 'anticipate'
   }
 ];
 
@@ -187,14 +140,8 @@ export const createDemoSpectatorPlan = (
   const keyCursor = resolveCursor(segmentCount, 0.18, 1, Math.max(1, segmentCount - 5));
   const plateCursor = resolveCursor(segmentCount, 0.36, Math.max(2, keyCursor + 1), Math.max(2, segmentCount - 4));
   const doorCursor = clamp(plateCursor + 1, Math.max(2, plateCursor), Math.max(2, segmentCount - 3));
-  const patrolCursor = resolveCursor(segmentCount, 0.52, Math.max(3, doorCursor), Math.max(3, segmentCount - 3));
-  const gateCursor = resolveCursor(segmentCount, 0.82, Math.max(5, patrolCursor + 3), Math.max(5, segmentCount - 1));
-  const patrolEndCursor = clamp(patrolCursor + 1, patrolCursor, Math.max(patrolCursor, segmentCount - 1));
-  const patrolTileIndices = Array.from(path.slice(patrolCursor, patrolEndCursor + 2));
   const doorFromTileIndex = path[doorCursor];
   const doorToTileIndex = path[Math.min(path.length - 1, doorCursor + 1)];
-  const gateFromTileIndex = path[gateCursor];
-  const gateToTileIndex = path[Math.min(path.length - 1, gateCursor + 1)];
 
   return {
     pathLength: path.length,
@@ -222,27 +169,8 @@ export const createDemoSpectatorPlan = (
       connectorId: buildConnectorId('plate-door', doorFromTileIndex, doorToTileIndex),
       landmarkId: buildLandmarkId('door-post', doorFromTileIndex)
     },
-    timedGate: {
-      id: 'timed-gate',
-      label: 'Gate',
-      fromTileIndex: gateFromTileIndex,
-      toTileIndex: gateToTileIndex,
-      pathCursor: gateCursor,
-      connectorId: buildConnectorId('timed-gate', gateFromTileIndex, gateToTileIndex),
-      landmarkId: buildLandmarkId('gate-post', gateFromTileIndex),
-      period: 5,
-      activeResidues: [2, 3]
-    },
-    patrolLane: {
-      id: 'line-patrol',
-      label: 'Patrol lane',
-      tileIndices: patrolTileIndices,
-      fromTileIndex: patrolTileIndices[0] ?? path[patrolCursor],
-      toTileIndex: patrolTileIndices.at(-1) ?? path[patrolCursor],
-      pathCursor: patrolCursor
-    },
-    riskWindows: buildRiskWindows(plateCursor, gateCursor, patrolCursor),
-    failureReasonTitle: 'Timing missed',
-    failureReasonSubtitle: 'The gate cycle was readable, but the commit landed inside the live window.'
+    riskWindows: buildRiskWindows(plateCursor),
+    failureReasonTitle: 'Route missed',
+    failureReasonSubtitle: 'The door link was readable, but the commit landed too late.'
   };
 };

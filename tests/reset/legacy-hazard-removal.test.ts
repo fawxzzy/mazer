@@ -86,6 +86,15 @@ describe('Endless keeps only Keys and Switches', () => {
     expect(hits.map((file) => file.slice(ROOT.length + 1))).toEqual([]);
   });
 
+  test('src names no removed demo telegraph kind or reset scope (timed-gate, patrol-lane); a stored enemy-contact marker is read as player only', () => {
+    const banned = /'timed-gate'|'patrol-lane'|DemoTimedGatePlacement|DemoPatrolPlacement/;
+    const hits = walk(join(ROOT, 'src')).filter((file) => banned.test(readFileSync(file, 'utf8')));
+    expect(hits.map((file) => file.slice(ROOT.length + 1))).toEqual([]);
+    // The one place the old scope name may still appear is the read-side alias in the checkpoint store.
+    const scopeHits = walk(join(ROOT, 'src')).filter((file) => /enemy-contact/.test(readFileSync(file, 'utf8')));
+    expect(scopeHits.map((file) => file.slice(ROOT.length + 1).split('\\').join('/'))).toEqual(['src/legacy-runtime/legacyEndlessCheckpointStore.ts']);
+  });
+
   test('Keys are still placed with no flag and no lab: real play boards at L10, L30, L100 and L200 get keys', () => {
     const phone = SHARD_SWEEP_VIEWPORTS[0]!;
     for (const level of [10, 30, 100, 200]) {

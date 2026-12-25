@@ -30,12 +30,9 @@ Phase is derived: `fresh` (no applied events), `active`, or `abandoned`.
 | Scope | Event | Spends an attempt | State |
 | --- | --- | --- | --- |
 | `player` | fail-current-attempt | yes | active |
-| `enemy-contact` | fail-current-attempt | yes | active |
 | `close-reopen` | resume | no | active |
 | `offline-reconnect` | resume | no | active |
-| `hazard-contact` | fail-current-attempt | yes | reserved (future) |
-
-`hazard-contact` is a documented future value. Hazards do not exist yet, so applying it is rejected with `scope-reserved` until a later packet flips the contract state to `active`.
+The `enemy-contact` and `hazard-contact` scopes were removed 2026-12-24 with the hazard units: applying either is rejected (`scope-event-mismatch`). A stored marker that still says `enemy-contact` (same contract as `player`) reads as `player`, so an older record is not quarantined.
 
 ## Invariants
 
@@ -57,5 +54,5 @@ The store holds per-completion input facts only (`level`, `attemptsUsed`, `event
 - No persistence migration. The store uses its own key, `mazer.endless-checkpoint.v1`, and does not read or write the progression storage key/version, `targetComplexity`/rank fields, the completion outbox, or any server RPC.
 - No remote sync or monotonic-merge integration with account progression.
 - No result receipts or leaderboard authority.
-- Hazard and enemy gameplay do not exist; `enemy-contact` and `hazard-contact` are only reset-scope labels.
+- Hazard and enemy gameplay do not exist; the old `enemy-contact` and `hazard-contact` reset-scope labels were removed (see Reset scopes).
 - The migration table is an empty stub; the first schema change adds an entry there.

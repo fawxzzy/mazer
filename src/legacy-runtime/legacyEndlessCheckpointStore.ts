@@ -34,12 +34,11 @@ export interface LegacyEndlessCheckpointStorage {
 }
 
 /**
- * Why the current attempt was reset (or resumed). (The reserved 'hazard-contact' scope was removed 2026-12-24 with
- * the hazard units.)
+ * Why the current attempt was reset (or resumed). (The reserved 'hazard-contact' scope and the 'enemy-contact' scope
+ * were removed 2026-12-24 with the hazard units; a stored 'enemy-contact' marker still reads, as 'player'.)
  */
 export type LegacyEndlessResetScope =
   | 'player'
-  | 'enemy-contact'
   | 'close-reopen'
   | 'offline-reconnect';
 
@@ -59,12 +58,18 @@ export const LEGACY_ENDLESS_RESET_SCOPE_CONTRACTS: Readonly<
   Record<LegacyEndlessResetScope, LegacyEndlessResetScopeContract>
 > = {
   player: { consumesAttempt: true, event: 'fail-current-attempt', preservesCheckpoint: true, state: 'active' },
-  'enemy-contact': { consumesAttempt: true, event: 'fail-current-attempt', preservesCheckpoint: true, state: 'active' },
   'close-reopen': { consumesAttempt: false, event: 'resume', preservesCheckpoint: true, state: 'active' },
   'offline-reconnect': { consumesAttempt: false, event: 'resume', preservesCheckpoint: true, state: 'active' }
 };
 
 const RESET_SCOPES = Object.keys(LEGACY_ENDLESS_RESET_SCOPE_CONTRACTS) as LegacyEndlessResetScope[];
+
+/**
+ * Scopes a stored marker may still carry from an older build. The removed 'enemy-contact' scope had the same contract
+ * as 'player' (fail-current-attempt, spends an attempt, keeps the checkpoint), so it reads as 'player' instead of
+ * sending the whole record to quarantine. It is never written and never accepted as a new event.
+ */
+const RETIRED_RESET_SCOPE_ALIASES: Readonly<Record<string, LegacyEndlessResetScope>> = { 'enemy-contact': 'player' };
 
 export type LegacyEndlessCheckpointPhase = 'fresh' | 'active' | 'abandoned';
 
@@ -407,11 +412,16 @@ const parseResetMarker = (value: unknown): LegacyEndlessResetMarker | null | und
     || !isSafeNonNegativeInteger(level)
     || !isSafeNonNegativeInteger(sequence)
     || typeof scope !== 'string'
-    || !RESET_SCOPES.includes(scope as LegacyEndlessResetScope)
   ) {
     return undefined;
   }
-  return { attempt, eventId, level, scope: scope as LegacyEndlessResetScope, sequence };
+  const resolvedScope = Object.prototype.hasOwnProperty.call(RETIRED_RESET_SCOPE_ALIASES, scope)
+    ? RETIRED_RESET_SCOPE_ALIASES[scope]
+    : scope;
+  if (!RESET_SCOPES.includes(resolvedScope as LegacyEndlessResetScope)) {
+    return undefined;
+  }
+  return { attempt, eventId, level, scope: resolvedScope as LegacyEndlessResetScope, sequence };
 };
 
 const parseScoreInputs = (value: unknown): LegacyEndlessScoreInputs | null => {

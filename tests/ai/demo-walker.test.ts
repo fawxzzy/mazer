@@ -1332,8 +1332,6 @@ describe('createDemoSpectatorPlan', () => {
     expect(plan.keyItem).toBeNull();
     expect(plan.pressurePlate).toBeNull();
     expect(plan.pressureDoor).toBeNull();
-    expect(plan.timedGate).toBeNull();
-    expect(plan.patrolLane).toBeNull();
     expect(plan.riskWindows).toEqual([]);
     expect(plan.failureReasonTitle).toBe('Route reset');
     expect(plan.pathLength).toBe(40);
@@ -1351,10 +1349,9 @@ describe('createDemoSpectatorPlan', () => {
   });
 
   test('full profile still falls back to core-only for every segmentCount from 6 through 16 (mechanics would otherwise overlap)', () => {
-    // segmentCount 6..16 (pathLength 7..17) cannot fit all six full-profile
-    // mechanics without at least two landing on the same tile -- see the
-    // DEMO_SPECTATOR_FULL_PROFILE_MINIMUM_SEGMENT_COUNT comment in
-    // src/domain/ai/demoSpectator.ts. Confirmed by exhaustive enumeration.
+    // segmentCount 6..16 (pathLength 7..17) stay below the 17-segment floor the plan
+    // kept from the six-mechanic era -- see the DEMO_SPECTATOR_FULL_PROFILE_MINIMUM_SEGMENT_COUNT
+    // comment in src/domain/ai/demoSpectator.ts.
     for (let pathLength = 7; pathLength <= 17; pathLength += 1) {
       const episode = buildDemoSpectatorEpisode(pathLength);
       const plan = createDemoSpectatorPlan(episode, 'full');
@@ -1378,10 +1375,7 @@ describe('createDemoSpectatorPlan', () => {
       ['key', plan.keyItem!.tileIndex],
       ['plate', plan.pressurePlate!.tileIndex],
       ['door', plan.pressureDoor!.fromTileIndex],
-      ['door', plan.pressureDoor!.toTileIndex],
-      ...plan.patrolLane!.tileIndices.map((tileIndex): [string, number] => ['patrol', tileIndex]),
-      ['gate', plan.timedGate!.fromTileIndex],
-      ['gate', plan.timedGate!.toTileIndex]
+      ['door', plan.pressureDoor!.toTileIndex]
     ];
     const mechanicsByTile = new Map<number, Set<string>>();
     for (const [mechanic, tileIndex] of tileOwners) {
@@ -1404,15 +1398,11 @@ describe('createDemoSpectatorPlan', () => {
     expect(plan.keyItem).not.toBeNull();
     expect(plan.pressurePlate).not.toBeNull();
     expect(plan.pressureDoor).not.toBeNull();
-    expect(plan.timedGate).not.toBeNull();
-    expect(plan.patrolLane).not.toBeNull();
 
     const cursors = [
       plan.keyItem!.pathCursor,
       plan.pressurePlate!.pathCursor,
-      plan.pressureDoor!.pathCursor,
-      plan.patrolLane!.pathCursor,
-      plan.timedGate!.pathCursor
+      plan.pressureDoor!.pathCursor
     ];
     for (let i = 1; i < cursors.length; i += 1) {
       expect(cursors[i]).toBeGreaterThanOrEqual(cursors[i - 1]);
@@ -1440,34 +1430,13 @@ describe('createDemoSpectatorPlan', () => {
     const doorTo = plan.pressureDoor!.toTileIndex;
     expect(plan.pressureDoor!.connectorId).toBe(`plate-door:${Math.min(doorFrom, doorTo)}:${Math.max(doorFrom, doorTo)}`);
     expect(plan.pressureDoor!.landmarkId).toBe(`door-post:${doorFrom}`);
-
-    const gateFrom = plan.timedGate!.fromTileIndex;
-    const gateTo = plan.timedGate!.toTileIndex;
-    expect(plan.timedGate!.connectorId).toBe(`timed-gate:${Math.min(gateFrom, gateTo)}:${Math.max(gateFrom, gateTo)}`);
-    expect(plan.timedGate!.landmarkId).toBe(`gate-post:${gateFrom}`);
-
-    expect(plan.timedGate!.period).toBe(5);
-    expect(plan.timedGate!.activeResidues).toEqual([2, 3]);
   });
 
-  test('patrol lane tile indices are a real, non-empty slice of the path bracketing its cursor', () => {
-    const episode = buildDemoSpectatorEpisode(60);
-    const plan = createDemoSpectatorPlan(episode, 'full');
-    const path = Array.from(episode.raster.pathIndices);
-
-    expect(plan.patrolLane!.tileIndices.length).toBeGreaterThan(0);
-    expect(plan.patrolLane!.fromTileIndex).toBe(plan.patrolLane!.tileIndices[0]);
-    expect(plan.patrolLane!.toTileIndex).toBe(plan.patrolLane!.tileIndices.at(-1));
-    for (const tileIndex of plan.patrolLane!.tileIndices) {
-      expect(path).toContain(tileIndex);
-    }
-  });
-
-  test('riskWindows contains exactly the three expected mechanics with their fixed weights and cues, indexed to the correct cursors', () => {
+  test('riskWindows contains exactly the one expected mechanic (the door) with its fixed weight and cue, indexed to the plate cursor', () => {
     const episode = buildDemoSpectatorEpisode(60);
     const plan = createDemoSpectatorPlan(episode, 'full');
 
-    expect(plan.riskWindows).toHaveLength(3);
+    expect(plan.riskWindows).toHaveLength(1);
     const byMechanic = new Map(plan.riskWindows.map((window) => [window.mechanicId, window]));
 
     expect(byMechanic.get('pressure-door')).toMatchObject({
@@ -1475,16 +1444,8 @@ describe('createDemoSpectatorPlan', () => {
       weight: 1.18,
       cue: 'reacquire'
     });
-    expect(byMechanic.get('patrol-lane')).toMatchObject({
-      segmentIndex: plan.patrolLane!.pathCursor,
-      weight: 1.22,
-      cue: 'anticipate'
-    });
-    expect(byMechanic.get('timed-gate')).toMatchObject({
-      segmentIndex: plan.timedGate!.pathCursor,
-      weight: 1.36,
-      cue: 'anticipate'
-    });
+    expect(byMechanic.has('patrol-lane')).toBe(false);
+    expect(byMechanic.has('timed-gate')).toBe(false);
   });
 
   test('does not mutate the input episode', () => {
