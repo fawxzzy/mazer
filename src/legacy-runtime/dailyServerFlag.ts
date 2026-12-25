@@ -13,8 +13,10 @@
  *  - `?dailyServer=off`  clear it.
  *  - `?dailyServer=stub` DEV builds only: an in-memory fake server (dailyStubServer.ts) for visual checks and tests;
  *                        `dailyStub=fresh|poor|cap|best|ended` picks its starting day;
- *                        `dailyStub=absent|guest|resend` are the failing modes: every call missing (the "not open yet" screen), a signed-out
- *                        player (same screen), and a first finish that gets no answer (the "Send again" screen). Never stored, ignored in production.
+ *                        `dailyStub=absent|guest|session|offline|resend` are the failing modes, one per screen: every call missing (the
+ *                        "not open yet" screen), a signed-out player ("Sign in to play the Daily"), an account the server refuses
+ *                        (28000, "Your session ended"), a first read that gets no answer ("Can't reach the daily maze") and a first
+ *                        finish that gets no answer (the "Send again" screen). Never stored, ignored in production.
  *
  * Pure: the search, storage and the DEV bit come in. Every storage access is inside try/catch.
  */
@@ -27,8 +29,8 @@ export const DAILY_SERVER_STORAGE_KEY = 'mazer.lab.dailyServer.v1';
 export const DAILY_STUB_PRESET_PARAM = 'dailyStub';
 
 export type DailyServerMode = 'off' | 'live' | 'stub';
-export type DailyStubPreset = 'fresh' | 'poor' | 'cap' | 'best' | 'ended' | 'absent' | 'guest' | 'resend';
-export const DAILY_STUB_PRESETS: readonly DailyStubPreset[] = ['fresh', 'ended', 'poor', 'cap', 'best', 'absent', 'guest', 'resend'];
+export type DailyStubPreset = 'fresh' | 'poor' | 'cap' | 'best' | 'ended' | 'absent' | 'guest' | 'session' | 'offline' | 'resend';
+export const DAILY_STUB_PRESETS: readonly DailyStubPreset[] = ['fresh', 'ended', 'poor', 'cap', 'best', 'absent', 'guest', 'session', 'offline', 'resend'];
 
 export interface DailyServerFlag {
   readonly mode: DailyServerMode;

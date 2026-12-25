@@ -24,5 +24,10 @@ export const MAZER_IDLE_PREFETCH_CHUNKS: readonly MazerLazyChunk[] = [
   // render/levelStarsPresenter.ts: the star rating line on the pause screen (on for everyone since 2026-12-19).
   { id: 'stars-line', load: () => import('../ui/stars/levelStarsLine') },
   // legacyAgeGateController.ts: the age check sheet, asked once a session on the first leaderboard open (only after the server probe says so).
-  { id: 'age-gate', load: () => import('../ui/ageGate/ageGateMount') }
+  { id: 'age-gate', load: () => import('../ui/ageGate/ageGateMount') },
+  // legacyDailyLabHost.ts: the Daily screen and its server session, opened by a tap on the Daily card (on for every player
+  // since the 2026-12-25 go-live; a guest gets its Sign in screen from the same chunk). About 49 KB before compression.
+  { id: 'daily', load: () => import('../ui/daily/dailyLabMount') },
+  { id: 'daily-session', load: () => import('../legacy-runtime/dailyTrySession') },
+  { id: 'daily-server', load: () => import('../legacy-runtime/dailyServerClient') }
 ];

@@ -1,5 +1,5 @@
 /**
- * Browser-tab tutorial, look B "Guided + card" (lab, default off; switch and rules in
+ * Browser-tab tutorial, look B "Guided + card" (build default ON since 2026-12-20; switch and rules in
  * src/legacy-runtime/legacyBrowserTutorialLab.ts). Loaded on demand at boot, only when the tutorial runs.
  *
  * Ported from the 2026-12-18 options lab (src/lab/tutorialFlowLab.ts on the options branch, never merged):

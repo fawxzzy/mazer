@@ -3,8 +3,9 @@ import { buildDailyMaze, solveDailyMaze } from '../../src/legacy-runtime/dailyMa
 import { DAILY_MAX_TRIES_PER_DAY, DAILY_RETRY_COST_COINS } from '../../src/legacy-runtime/dailyRetryContract';
 import type { DailyServerTransport } from '../../src/legacy-runtime/dailyServerClient';
 import { createDailyStubServer, DAILY_STUB_SALT, DAILY_STUB_TRY_MS, DAILY_STUB_USER_ID } from '../../src/legacy-runtime/dailyStubServer';
-import type { DailyStubPreset } from '../../src/legacy-runtime/dailyServerFlag';
+import { DAILY_STUB_PRESETS, type DailyStubPreset } from '../../src/legacy-runtime/dailyServerFlag';
 import { createDailyTrySession } from '../../src/legacy-runtime/dailyTrySession';
+import { DAILY_UNAVAILABLE_COPY, dailyUnavailableKind, type DailyUnavailableKind } from '../../src/ui/daily/dailyTryCopy';
 
 // Lane DAILY-CLIENT (2026-12-20): the Enter / Try Again session against the fake server (same answer shapes as the
 // README "Client contract"). Pins: Enter is free, Try Again costs the contract price, a request id is reused ONLY after a
@@ -230,6 +231,31 @@ describe('daily try session (fake server)', () => {
     expect(session.snapshot().notice?.kind).toBe('network');
     await session.submit(route(), 40_000);
     expect(session.snapshot().attempt).toBeNull();
+  });
+
+  it('the DEV presets session and offline reach the ended-session and offline screens', async () => {
+    const ended = setup('session');
+    await ended.session.load();
+    expect(ended.session.snapshot()).toMatchObject({ localReason: 'account', mode: 'local' });
+    const offline = setup('offline');
+    await offline.session.load();
+    expect(offline.session.snapshot()).toMatchObject({ localReason: 'network', mode: 'local' });
+    // Only the first read is dropped: a reopen (a new session on the same stub) reaches the server.
+    const again = createDailyTrySession({ now: () => T0, transport: offline.stub });
+    await again.load();
+    expect(again.snapshot().mode).toBe('server');
+  });
+
+  it('every reason screen of the daily (dailyUnavailableKind) has a DEV stub preset that reaches it', async () => {
+    // Pattern guard (2026-12-25): #929 added the session-ended and offline screens with no preset, so only unit tests saw them.
+    const reached = new Set<DailyUnavailableKind>();
+    for (const preset of DAILY_STUB_PRESETS) {
+      const { session } = setup(preset);
+      await session.load();
+      const s = session.snapshot();
+      if (s.mode === 'local') reached.add(dailyUnavailableKind(s.localReason ?? undefined));
+    }
+    expect([...reached].sort()).toEqual((Object.keys(DAILY_UNAVAILABLE_COPY) as DailyUnavailableKind[]).sort());
   });
 
   it('load resumes a running try (the clock keeps going)', async () => {

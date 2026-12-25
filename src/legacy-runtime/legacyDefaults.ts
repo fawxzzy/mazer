@@ -13,7 +13,7 @@ export interface LegacySettings {
   wallColor: LegacyLinearColor;
   darkMode: boolean;
   hapticsEnabled: boolean;
-  /** Settings > Sound effects (MAZER-AUDIO-003): small synthesized chirps; default off. */
+  /** Settings > Sound effects (MAZER-AUDIO-003): small synthesized chirps; default on since MAZER-AUDIO-004 (was off). */
   soundEnabled: boolean;
   /** Settings > Reduce Motion "On": true forces reduced motion on; false defers to the device (or to `reducedMotionOff`). */
   toggleReducedMotion: boolean;

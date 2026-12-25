@@ -8,7 +8,9 @@ import type { DailyTrySnapshot } from '../../legacy-runtime/dailyTrySession';
  *                          |           |
  *                          |           +-> resend   (the finish did not go through, the try still runs: tap to send again)
  *                          +-> timed-out -> results (the server's clock ran out; Try Again closes the try)
- *   unavailable: the session fell back to `local` (guest, server not ready): calm "not open yet" screen, never sample data
+ *   unavailable: the session fell back to `local`: a calm reason screen picked by `dailyUnavailableKind` (dailyTryCopy.ts):
+ *                a guest is asked to sign in, an ended session to sign in again, a failed first read says it can't reach the
+ *                daily, and only a missing server function or a bad answer says "not open yet"; never sample data
  *
  * The scene never decides a result: `sending` ends only when the server's answer arrives in the snapshot (attempt cleared,
  * `last` set). A try that was reloaded mid-run comes back from the server as `playing` with a fresh board position.

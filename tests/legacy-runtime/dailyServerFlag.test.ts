@@ -37,6 +37,10 @@ describe('daily server flag', () => {
     expect(resolveDailyServerFlag({ dev: false, buildDefault: false, search: '?dailyServer=stub', storage }).mode).toBe('off');
     expect(resolveDailyServerFlag({ dev: true, search: '?dailyServer=stub&dailyStub=absent' })).toEqual({ mode: 'stub', preset: 'absent' });
     expect(resolveDailyServerFlag({ dev: true, search: '?dailyServer=stub&dailyStub=bogus' }).preset).toBe('fresh');
+    for (const preset of ['session', 'offline'] as const) {
+      expect(resolveDailyServerFlag({ dev: true, search: `?dailyServer=stub&dailyStub=${preset}` })).toEqual({ mode: 'stub', preset });
+      expect(resolveDailyServerFlag({ dev: false, search: `?dailyServer=stub&dailyStub=${preset}` }).mode).toBe('live');
+    }
   });
 
   it('a throwing storage never breaks the switch', () => {

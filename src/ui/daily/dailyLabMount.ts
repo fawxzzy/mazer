@@ -22,7 +22,7 @@ import { buildDailyResultShareCard, type DailyPlayedTry } from './dailyResultSha
  * src/legacy-runtime/legacyDailyLabHost.ts when the daily switch is on, straight from the Daily card's tap (D3-A: no
  * middle start screen). One fixed layer over the menu / mode selector. The screen reads the daily server (the SQL is
  * applied); when the session cannot use it, a player sees a calm reason screen (a guest is asked to sign in), never sample
- * data. Sample data is for a tester only (`allowSample`, build default off): its lab bar switches the sample place, so the
+ * data. Sample data is for a tester only (`allowSample`, true only with the build default off): its lab bar switches the sample place, so the
  * installed app (which cannot take a URL) can show both cases of the Place ring. The streak is the menu badge's own account streak (D1-A). Tapping the picture opens the ONE shared share
  * sheet (D4-A). Keys stop at the layer.
  */

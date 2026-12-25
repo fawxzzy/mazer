@@ -12441,7 +12441,7 @@ export class MenuScene extends Phaser.Scene {
         this.colourBlindAccountId !== null,
         this.colourBlindEnabled
       ),
-      // Privacy lane 2026-12-18: default off (ACCOUNT_DELETE_ENTRY_BUILD_DEFAULT); signed-in menu sheet only.
+      // Privacy lane 2026-12-18: on by default (ACCOUNT_DELETE_ENTRY_BUILD_DEFAULT); signed-in menu sheet only.
       accountDeleteRow: context === 'menu'
         && this.authSnapshot.status === 'authenticated'
         && resolveAccountDeleteEntry({ search: typeof window === 'undefined' ? '' : window.location.search }).enabled
