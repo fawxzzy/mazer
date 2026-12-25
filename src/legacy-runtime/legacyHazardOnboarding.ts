@@ -4,7 +4,7 @@
  *
  * Everything that decides is pure and lives here: which card a level start shows, what is marked shown,
  * whether the Guide lists the Key row, and the guarded read/write of the local exposure record. The scene
- * only asks at level start / clear and draws what it gets (src/render/hazardMomentRenderer.ts).
+ * only asks at level start / clear and shows what it gets as the in-flow Key notice.
  *
  * The exposure STAGE (and its storage key) keeps its old name: Key counts and the lock roll still read it,
  * so mazes stay a pure function of (seed, level, stage).
