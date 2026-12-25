@@ -78,6 +78,21 @@
 .sh-card { background: var(--mazer-token-color-bg-panel); border: 1px solid var(--mazer-token-color-line-active); border-radius: var(--mazer-token-radius-panel); display: grid; font-size: .875rem; gap: 8px; padding: 12px; width: 100%; }
 .sh-hint-host > .sh-card:not(.sh-guide) { bottom: 8%; left: 6%; position: absolute; width: 88%; z-index: 4; }
 
-@media (prefers-reduced-motion: reduce) {
-  .sh-next, .sh-pip-next, .sh-coach::before, .sh-spark, .sh-fly, .oo-c[data-moment] .oo-end, .oo-c[data-moment]::before { animation: none !important; }
-}
+/* Reduce Motion: gated on the one published value (tests/render/reduced-motion-sources.test.ts). */
+:root[data-mazer-motion='reduced'] .end-C::after,
+:root[data-mazer-motion='reduced'] .end-C::before,
+:root[data-mazer-motion='reduced'] .end-D .oo-end,
+:root[data-mazer-motion='reduced'] .end-E::after,
+:root[data-mazer-motion='reduced'] .end-E::before,
+:root[data-mazer-motion='reduced'] .oo-c[data-moment="A"] .oo-end,
+:root[data-mazer-motion='reduced'] .oo-c[data-moment="B"]::before,
+:root[data-mazer-motion='reduced'] .oo-c[data-moment="C"] .oo-end,
+:root[data-mazer-motion='reduced'] .oo-c[data-moment="D"] .oo-end,
+:root[data-mazer-motion='reduced'] .oo-c[data-moment="E"] .oo-end,
+:root[data-mazer-motion='reduced'] .oo-c[data-moment] .oo-end,
+:root[data-mazer-motion='reduced'] .oo-c[data-moment]::before,
+:root[data-mazer-motion='reduced'] .sh-coach::before,
+:root[data-mazer-motion='reduced'] .sh-fly,
+:root[data-mazer-motion='reduced'] .sh-next,
+:root[data-mazer-motion='reduced'] .sh-pip-next,
+:root[data-mazer-motion='reduced'] .sh-spark { animation: none !important; }

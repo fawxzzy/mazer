@@ -87,9 +87,10 @@ html.oo-page body { margin: 0; }
 @keyframes oo-spin { to { transform: rotate(360deg); } }
 @keyframes oo-twinkle { 0%, 100% { opacity: .55; transform: scale(.8); } 50% { opacity: 1; transform: scale(1.05); } }
 
-@media (prefers-reduced-motion: reduce) {
-  .oo-start, .oo-end, .oo-trail { animation: none; }
-}
+/* Reduce Motion: gated on the one published value (tests/render/reduced-motion-sources.test.ts). */
+:root[data-mazer-motion='reduced'] .oo-end,
+:root[data-mazer-motion='reduced'] .oo-start,
+:root[data-mazer-motion='reduced'] .oo-trail { animation: none !important; }
 
 /* base.css sizes every canvas to the viewport for the game; icon canvases here are small and fixed. */
 .oo-page canvas.oo-icon { display: block; flex: none; height: var(--oo-icon-size) !important; max-height: none !important; max-width: none !important; width: var(--oo-icon-size) !important; }

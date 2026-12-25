@@ -17,6 +17,7 @@ import { applyFeedbackTheme } from '../feedback/feedbackTheme';
 import { GOAL_STAR_SPIN } from '../../render/goalStarSpin';
 import { paintButtonIcon, resolveButtonIconColours, type ButtonIconId, type ButtonIconState } from '../../render/buttonIcons';
 import { diamondPoints, goalStarPoints, hexPoints, polygonCss, sparkKitePoints, sparklePoints } from './optionsGeometry';
+import { publishMazerDeviceMotionAtBoot } from '../../render/reducedMotionDom';
 
 export const el = <K extends keyof HTMLElementTagNameMap>(tag: K, className?: string, text?: string): HTMLElementTagNameMap[K] => {
   const node = document.createElement(tag);
@@ -35,6 +36,7 @@ export const bootOptionsPage = (): { theme: PageTheme; only: string | null; para
   const theme: PageTheme = params.get('theme') === 'dark' ? 'dark' : 'default';
   const root = document.documentElement;
   root.classList.add('oo-page');
+  publishMazerDeviceMotionAtBoot(window);
   applyFeedbackTheme(root, theme);
   const vars: Record<string, string> = {
     '--oo-floor': hex(STARLIT_BEVEL_TILE.floor),
