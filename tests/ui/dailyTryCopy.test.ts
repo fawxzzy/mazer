@@ -94,4 +94,12 @@ describe('daily unavailable copy by reason', () => {
     }
     expect(DAILY_UNAVAILABLE_COPY['sign-in'].title).toBe('Sign in to play the Daily');
   });
+
+  it('the guest invite does not say "no try was used" (a signed-out player never had one); the other screens still reassure', () => {
+    expect(DAILY_UNAVAILABLE_COPY['sign-in'].hint).not.toMatch(/no try was used|Nothing was started/);
+    expect(DAILY_UNAVAILABLE_COPY['sign-in'].hint).toContain('go with your account');
+    for (const kind of ['closed', 'offline', 'session'] as const) {
+      expect(DAILY_UNAVAILABLE_COPY[kind].hint).toContain('no try was used');
+    }
+  });
 });

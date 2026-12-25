@@ -21,6 +21,14 @@ describe('Share last level row (pick 2D: menu row always)', () => {
     expect(resolveLegacyMenuRowIds('play', { shareRow: null })).toEqual(LEGACY_PLAY_MENU_ROW_IDS);
   });
 
+  it('is left out, with Main menu, while the first-maze tutorial runs (nothing cleared, nowhere to go back to)', () => {
+    expect(resolveLegacyMenuRowIds('play', { helpAvailable: true, shareRow: { available: false }, tutorial: true })).toEqual(['reset-level', 'settings', 'help']);
+    expect(buildLegacyPlayMenuRows({ ...play, helpAvailable: true, shareRow: { available: false }, tutorial: true }).map((r) => r.id)).toEqual(['reset-level', 'settings', 'help']);
+    // Off (or absent) is today's list; the main menu never reads the flag.
+    expect(resolveLegacyMenuRowIds('play', { shareRow: { available: true }, tutorial: false })).toEqual([LEGACY_SHARE_MENU_ROW_ID, ...LEGACY_PLAY_MENU_ROW_IDS]);
+    expect(resolveLegacyMenuRowIds('main', { tutorial: true })).toEqual(resolveLegacyMenuRowIds('main'));
+  });
+
   it('never appears on the main menu', () => {
     expect(resolveLegacyMenuRowIds('main', { shareRow: { available: true } })).not.toContain('share');
   });

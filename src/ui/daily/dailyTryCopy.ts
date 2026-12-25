@@ -67,7 +67,7 @@ export const DAILY_PLAY_COPY = {
  * The screen a player sees when the daily server could not be used, by WHY (the session's `localReason`). Every line says
  * what is true now: the Daily is open, so only `closed` (the function is missing or the server answered something
  * unreadable) says "not open yet". A guest and an ended session are asked to sign in (the app's own sign-in); offline
- * says so. Calm in-flow text, never red; nothing was started and no try was used on any of them.
+ * says so. Calm in-flow text, never red. Every one except the guest sign-in invite also says nothing was started and no try was used (a guest never had a try to lose).
  */
 export type DailyUnavailableKind = 'sign-in' | 'session' | 'offline' | 'closed';
 
@@ -92,7 +92,7 @@ export const DAILY_UNAVAILABLE_COPY: Readonly<Record<DailyUnavailableKind, Daily
   },
   'sign-in': {
     action: 'Sign in',
-    hint: 'One new maze every day, the same for every player. Your tries, coins and streak go with your account. Nothing was started and no try was used.',
+    hint: 'One new maze every day, the same for every player. Your tries, coins and streak go with your account.',
     title: 'Sign in to play the Daily'
   }
 };

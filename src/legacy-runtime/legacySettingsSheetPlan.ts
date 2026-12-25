@@ -295,7 +295,7 @@ const settingRow = (
  * describes (REDUCED_MOTION_SETTING_NOTE). Pinned by tests: non-empty, <= LEGACY_SETTINGS_DESCRIPTION_MAX_CHARS.
  */
 export const LEGACY_SETTINGS_DESCRIPTIONS = Object.freeze({
-  haptics: 'Buzzes on steps, wall bumps and wins. Silent with Reduce motion, and on iPhone.',
+  haptics: 'Buzzes on steps, wall bumps and wins, on phones that allow it. iPhone does not, so it does nothing there. Silent with Reduce motion.',
   resetProgress: 'Sets your level back to 1. Asks you to confirm first.',
   signOut: 'Signs this device out. Your progress stays on your account.'
 });
