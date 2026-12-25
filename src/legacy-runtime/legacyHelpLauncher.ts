@@ -28,7 +28,7 @@ export interface LegacyHelpOpenHooks {
   allTipsLabel?: string | null;
   /** Pressed "All tips": the sheet is already gone; the scene opens the Guide showing every tip. */
   onAllTips?: () => void;
-  /** The shard answer shows only while shards can appear (the hazard layer). */
+  /** The key answer shows only once the player has met a Key. */
   includeShards?: boolean;
   /** The Streak and Coins answers show only while their own board exists (the leaderboard capability probe answered). */
   boards?: readonly string[];
