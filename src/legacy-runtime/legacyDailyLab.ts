@@ -19,8 +19,8 @@
 
 /**
  * The build default of the daily switch: OFF. The daily play scene, results and share are built (2026-12-24) and
- * ship behind this and DAILY_SERVER_BUILD_DEFAULT (dailyServerFlag.ts); the top-100 leaderboard and client coin-rule parity are
- * still pending PR 2. Going live flips both in one PR once that lands (docs/ops/MAZER-DAILY-MAZE.md
+ * ship behind this and DAILY_SERVER_BUILD_DEFAULT (dailyServerFlag.ts); the top-100 leaderboard and client coin rules
+ * (dailyCoinRules.ts, pinned to the applied SQL) are built too. Going live flips both in one owner PR (docs/ops/MAZER-DAILY-MAZE.md
  * flip checklist; tests/legacy-runtime/build-default-flags-sweep.test.ts pins them). `?lab=off` still turns it off for a load.
  */
 export const DAILY_LAB_BUILD_DEFAULT = false;

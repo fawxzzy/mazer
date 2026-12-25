@@ -6,6 +6,7 @@
  *
  * Notices are calm in-flow lines (info / success banners), never red text. Pure: no DOM.
  */
+import { dailyHoldPlaceCoins, type DailyPlaceFacts } from '../../legacy-runtime/dailyCoinRules';
 import {
   DAILY_ENTER_LABEL,
   DAILY_MAX_PAID_RETRIES,
@@ -99,6 +100,16 @@ export const dailyRankLine = (rank: number, finishers: number, settled: boolean)
     ? `You finished ${ordinal(rank)} of ${finishers.toLocaleString('en-US')}`
     : `Right now you are ${ordinal(rank)} of ${finishers.toLocaleString('en-US')}`
 );
+
+/**
+ * The offer under the place line (Zac 2026-12-24): what holding today's place until 00:00 UTC pays. Only for a rank-eligible
+ * account in a paid band on a day that is not settled yet; null otherwise (no line, never "0 coins"). The amounts are
+ * dailyCoinRules.ts, pinned to the applied SQL.
+ */
+export const dailyHoldPlaceLine = (facts: DailyPlaceFacts): string | null => {
+  const n = dailyHoldPlaceCoins(facts);
+  return n > 0 ? `Hold this place at 00:00 UTC to earn ${coins(n)}` : null;
+};
 
 /** Why the Try Again button is off, or the note beside it. */
 export const dailyNotEnoughLine = (have: number): string => `${DAILY_TRY_AGAIN_LABEL} costs ${coins(DAILY_RETRY_COST_COINS)}. You have ${coins(have)}.`;

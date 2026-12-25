@@ -14,6 +14,9 @@ import { dailyDateKeyForInstant } from './dailyMazeCore';
 import type { LegacyLeaderboardEntry, LegacyLeaderboardSelfRank } from './legacyLeaderboard';
 import type { LegacyLeaderboardBoardAnswer } from './legacyLeaderboardBoards';
 
+/** Rows the Daily tab shows: the server's own top (c_top = 100 in mazer_daily_leaderboard_v1), pinned to the SQL by a test. */
+export const LEGACY_LEADERBOARD_DAILY_TOP_N = 100;
+
 /** The server function. */
 export const DAILY_BOARD_RPC = 'mazer_daily_leaderboard_v1';
 

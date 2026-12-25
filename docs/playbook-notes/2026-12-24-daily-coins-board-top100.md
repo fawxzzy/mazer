@@ -1,0 +1,7 @@
+# Daily maze PR 2: top 100 board, tie ranks, client coin rules (MAZER-CHAL-001)
+
+- WHAT changed: new `src/legacy-runtime/dailyCoinRules.ts` (finish 10, streak min(10, 2 * (streak - 1)), rank bands [1,3,10,100] -> [50,30,20,10]) with `tests/legacy-runtime/dailyCoinRules.test.ts`, which parses the applied `docs/ops/sql-proposals/mazer-daily-maze-20261220-v3/apply.sql` and fails if either side drifts. The Daily leaderboard tab lists 100 rows (`LEGACY_LEADERBOARD_DAILY_TOP_N`, pinned to SQL `c_top`; other boards keep 50) with own rank pinned below the list; the dev fixture now has 100 rows, tie groups and an own rank 412. The results screen shows "Hold this place at 00:00 UTC to earn N coins" only for a rank-eligible account in a paid place on an unsettled day. The dev stub server pays the same coins as the real one (streak day 4 = 6, was 5). Both build switches stay OFF.
+- WHY it changed: Zac's picks 2026-12-24 (top 100 + own rank, ties share a rank, coins for top players by rank band, account based). The sheet capped every board at 50, and the client had no copy of the coin numbers to check.
+- Rule: a client copy of server-owned numbers ships with a test that parses the applied SQL file, never with numbers copied from a plan.
+- Evidence: tests for ties (1, 2, 2, 4), own rank outside 100, coin bands, eligibility, stub parity; typecheck clean; real-browser check of the lab results and the Daily tab at 390x844.
+- Status: source and lab only; no SQL applied, no flag flipped, no real phone check.

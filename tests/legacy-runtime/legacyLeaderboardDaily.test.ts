@@ -1,12 +1,21 @@
+import { readFileSync } from 'node:fs';
+import { resolve } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import {
   buildDailyBoardRpcArgs,
   DAILY_BOARD_RPC,
   formatDailyBoardTime,
+  LEGACY_LEADERBOARD_DAILY_TOP_N,
   parseLegacyLeaderboardDailyAnswer
 } from '../../src/legacy-runtime/legacyLeaderboardDaily';
-import { LEGACY_LEADERBOARD_BOARDS } from '../../src/legacy-runtime/legacyLeaderboardBoards';
-import { buildLegacyLeaderboardViewModel, type LegacyLeaderboardViewState } from '../../src/legacy-runtime/legacyLeaderboardView';
+import {
+  fillLegacyLeaderboardDailyFixture,
+  LEGACY_LEADERBOARD_BOARDS,
+  LEGACY_LEADERBOARD_DAILY_FIXTURE_OUTSIDE_RANK,
+  reValueLegacyLeaderboardFixture
+} from '../../src/legacy-runtime/legacyLeaderboardBoards';
+import { buildLegacyLeaderboardFixtureData } from '../../src/legacy-runtime/legacyLeaderboardFixture';
+import { buildLegacyLeaderboardViewModel, LEGACY_LEADERBOARD_TOP_N, type LegacyLeaderboardViewState } from '../../src/legacy-runtime/legacyLeaderboardView';
 
 // Picks D2-A (2026-12-20): the Daily tab of the leaderboard sheet. The server function is a SQL PROPOSAL (not applied), so
 // these tests pin the CONTRACT in docs/ops/sql-proposals/mazer-daily-maze-20261220-v3 and the sheet's states, not a live answer.
@@ -126,5 +135,93 @@ describe('daily tab on the sheet', () => {
   it('the other boards still paint grouped counts (no Daily formatter leaks)', () => {
     const view = buildLegacyLeaderboardViewModel(state({ entries: [{ isRequestingUser: false, playerLevel: '12480', rank: '1', username: 'a' }] }), { board: 'coins' });
     expect(view.rows[0]!.levelText).toBe('12,480');
+  });
+});
+
+// Top 100 + own rank + ties (Zac 2026-12-24). The server answers at most 100 rows and the caller's own row; the sheet lists all
+// of them for the Daily tab (the other boards keep their 50) and pins the player's own place below the list.
+describe('daily top 100, own rank and ties', () => {
+  const sqlTop = Number(/c_top constant integer := (\d+);/.exec(
+    readFileSync(resolve(__dirname, '../../docs/ops/sql-proposals/mazer-daily-maze-20261220-v3/apply.sql'), 'utf8')
+  )![1]);
+
+  // Competition ranking: the 2nd and 3rd rows tie at 2, the next player is 4th.
+  const rankOf = (position: number): number => (position === 3 ? 2 : position);
+  const serverTop = (count: number, selfPosition: number | null = null) => Array.from({ length: count }, (_, i) => ({
+    isSelf: selfPosition === i + 1,
+    moves: 40 + i,
+    name: `p${i + 1}`,
+    rank: rankOf(i + 1),
+    serverMs: 20_000 + rankOf(i + 1) * 100
+  }));
+  const state = (entries: ReturnType<typeof parseLegacyLeaderboardDailyAnswer>['entries'], selfRank: LegacyLeaderboardViewState['selfRank'], patch: Partial<LegacyLeaderboardViewState> = {}): LegacyLeaderboardViewState => ({
+    entries, errorMessage: null, online: true, selfRank, selfUsername: 'me', signedIn: true, status: 'ready', usernameGate: 'ok', ...patch
+  });
+
+  it('the Daily tab lists as many rows as the server sends, up to the SQL top; the other boards keep 50', () => {
+    expect(LEGACY_LEADERBOARD_DAILY_TOP_N).toBe(sqlTop);
+    expect(LEGACY_LEADERBOARD_DAILY_TOP_N).toBe(100);
+    const entries = parseLegacyLeaderboardDailyAnswer({ top: serverTop(100) }).entries;
+    expect(entries).toHaveLength(100);
+    const daily = buildLegacyLeaderboardViewModel(state(entries, null), { board: 'daily' });
+    expect(daily.rows).toHaveLength(100);
+    expect(daily.rows[99]!.rankText).toBe('100');
+    expect(buildLegacyLeaderboardViewModel(state(entries, null), { board: 'coins' }).rows).toHaveLength(LEGACY_LEADERBOARD_TOP_N);
+    expect(buildLegacyLeaderboardViewModel(state(entries, null), { board: 'level' }).rows).toHaveLength(LEGACY_LEADERBOARD_TOP_N);
+  });
+
+  it('never paints more than 100 even if a server sent more', () => {
+    const entries = parseLegacyLeaderboardDailyAnswer({ top: serverTop(130) }).entries;
+    expect(buildLegacyLeaderboardViewModel(state(entries, null), { board: 'daily' }).rows).toHaveLength(100);
+  });
+
+  it('tied rows share a rank and the next rank skips (1, 2, 2, 4); no row is keyed by rank', () => {
+    const entries = parseLegacyLeaderboardDailyAnswer({ top: serverTop(5) }).entries;
+    const view = buildLegacyLeaderboardViewModel(state(entries, null), { board: 'daily' });
+    expect(view.rows.map((r) => r.rankText)).toEqual(['1', '2', '2', '4', '5']);
+    expect(view.rows.map((r) => r.usernameText)).toEqual(['p1', 'p2', 'p3', 'p4', 'p5']);
+    expect(view.rows[1]!.levelText).toBe(view.rows[2]!.levelText);
+  });
+
+  it('own rank outside the top 100 is pinned below the list with the real rank and time, not in it', () => {
+    const entries = parseLegacyLeaderboardDailyAnswer({ top: serverTop(100) }).entries;
+    const self = parseLegacyLeaderboardDailyAnswer({
+      self: { hasUsername: true, moves: 90, rank: 412, rankEligible: true, serverMs: 83_005, status: 'finished' }, top: serverTop(100)
+    }).selfRank;
+    expect(self).toEqual({ hasUsername: true, playerLevel: '83005', rank: '412' });
+    const view = buildLegacyLeaderboardViewModel(state(entries, self), { board: 'daily' });
+    expect(view.rows).toHaveLength(100);
+    expect(view.rows.some((r) => r.isOwn)).toBe(false);
+    expect(view.selfRow).toMatchObject({ inList: false, levelText: '1:23.005', ranked: true, rankText: '412', usernameText: 'me' });
+    expect(view.selfRow?.accessibilityLabel).toBe('You are at position 412, finished in 1:23.005.');
+  });
+
+  it('own rank inside the list is highlighted in the list and still pinned (inList)', () => {
+    const answer = { self: { hasUsername: true, moves: 41, rank: 2, rankEligible: true, serverMs: 20_200, status: 'finished' }, top: serverTop(100, 2) };
+    const parsed = parseLegacyLeaderboardDailyAnswer(answer);
+    const view = buildLegacyLeaderboardViewModel(state(parsed.entries, parsed.selfRank), { board: 'daily' });
+    expect(view.rows[1]!.isOwn).toBe(true);
+    expect(view.rows.filter((r) => r.isOwn)).toHaveLength(1);
+    expect(view.selfRow).toMatchObject({ inList: true, rankText: '2' });
+  });
+
+  it('a player who is not rank-eligible has no rank from the server: the pinned row is the dash, never a made-up place', () => {
+    const parsed = parseLegacyLeaderboardDailyAnswer({
+      self: { hasUsername: true, moves: 41, rank: null, rankEligible: false, serverMs: 20_200, status: 'finished' }, top: serverTop(3)
+    });
+    expect(parsed.selfRank).toBeNull();
+    const view = buildLegacyLeaderboardViewModel(state(parsed.entries, parsed.selfRank), { board: 'daily' });
+    expect(view.selfRow).toMatchObject({ ranked: false, rankText: '–' });
+  });
+
+  it('the fixture fills the board to 100 with tie groups and puts a player the Level fixture left outside past rank 100', () => {
+    const level = buildLegacyLeaderboardFixtureData('rank57');
+    const out = fillLegacyLeaderboardDailyFixture(reValueLegacyLeaderboardFixture('daily', level));
+    expect(out.entries).toHaveLength(100);
+    expect(out.entries.slice(0, 4).map((e) => e.rank)).toEqual(['1', '2', '2', '4']);
+    expect(out.selfRank?.rank).toBe(String(LEGACY_LEADERBOARD_DAILY_FIXTURE_OUTSIDE_RANK));
+    expect(Number(out.selfRank!.rank)).toBeGreaterThan(100);
+    const inside = fillLegacyLeaderboardDailyFixture(reValueLegacyLeaderboardFixture('daily', buildLegacyLeaderboardFixtureData('top3')));
+    expect(inside.selfRank?.rank).toBe('2');
   });
 });

@@ -8,6 +8,7 @@ import {
   DAILY_TRY_COPY,
   dailyBalanceLine,
   dailyCoinsEarnedLine,
+  dailyHoldPlaceLine,
   dailyNoticeLine,
   dailyRankLine,
   dailyRetriesLeftLine,
@@ -165,6 +166,8 @@ export const createDailyTryScreen = (o: DailyTryScreenOptions): HTMLElement => {
     const self = s.board?.self ?? null;
     if (s.board && self && self.rank !== null) {
       card.append(el('p', 'mazer-daily__result-place mazer-daily__place', dailyRankLine(self.rank, s.board.finishers, s.board.settled)));
+      const hold = dailyHoldPlaceLine({ rank: self.rank, rankEligible: self.rankEligible, settled: s.board.settled });
+      if (hold !== null) card.append(fine(hold, 'mazer-daily__hold'));
       // Done image B "Place ring": the way into the shared share sheet when the mount can open it.
       const ring = createDailyDoneImage({ result: { field: Math.max(1, s.board.finishers), rank: self.rank }, streak: s.streak >= 1 ? s.streak : null }, doc);
       if (o.handlers.onShare) {

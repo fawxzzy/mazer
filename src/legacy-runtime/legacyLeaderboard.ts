@@ -8,6 +8,7 @@ import {
   readLegacyLeaderboardFixtureShape
 } from './legacyLeaderboardFixture';
 import {
+  fillLegacyLeaderboardDailyFixture,
   parseLegacyLeaderboardBoardAnswer,
   reValueLegacyLeaderboardFixture,
   resolveLegacyLeaderboardBoard,
@@ -193,7 +194,8 @@ export const fetchLegacyLeaderboardBoard = async (
       };
     }
     if (shape === null) return { entries: [], error: null, selfRank: null };
-    return { error: null, ...reValueLegacyLeaderboardFixture(board, buildLegacyLeaderboardFixtureData(shape)) };
+    const revalued = reValueLegacyLeaderboardFixture(board, buildLegacyLeaderboardFixtureData(shape));
+    return { error: null, ...(board === 'daily' ? fillLegacyLeaderboardDailyFixture(revalued) : revalued) };
   }
   const client = await getLegacyAuthClient();
   if (!client) {

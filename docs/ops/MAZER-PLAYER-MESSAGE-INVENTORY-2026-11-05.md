@@ -474,6 +474,7 @@ Every line is built in `src/ui/daily/dailyTryCopy.ts` from the retry contract (`
 | `src/ui/daily/dailyTryCopy.ts` | `You used all 4 tries today. A new maze comes tomorrow.` | banner (info) | button off: cap |
 | `src/ui/daily/dailyTryCopy.ts` | `Your best try is 1st today. A new try only counts if it is faster.` | banner (info) | button stays on |
 | `src/ui/daily/dailyTryCopy.ts` | `Right now you are {} of {}` / `You finished {} of {}` | static | live rank today; finished once a day is settled |
+| `src/ui/daily/dailyTryCopy.ts` | `Hold this place at 00:00 UTC to earn {} coins` (`dailyHoldPlaceLine`; 50 for 1st, 30 for 2nd-3rd, 20 for 4th-10th, 10 for 11th-100th, read from the applied SQL) | static | under the place line, only for a rank-eligible account in a paid place on a day that is not settled; never `0 coins` |
 | `src/ui/daily/dailyTryCopy.ts` | `Today’s board lists players with a username.` | static | no own row on the board |
 | `src/ui/daily/dailyTryCopy.ts` | `New best today` / `Your best try still counts` / `This try ended without a finish` / `+{} coins` | banner (success / info) | after a finish |
 | `src/ui/daily/dailyTryCopy.ts` | `How does Try Again work?` + 5 lines (free first try, 5 coins, 3 paid tries so 4 in all, best finished try counts, coins never refunded) | static | help fold |

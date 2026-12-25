@@ -145,9 +145,11 @@ describe('board answer parsing', () => {
       const out = reValueLegacyLeaderboardFixture(board, level);
       const values = out.entries.map((e) => Number(e.playerLevel));
       if (board === 'daily') {
-        // Daily is a time, so it RISES (the fastest is first) with no ties.
+        // Daily is a time, so it RISES (the fastest is first); positions 2 and 3 tie (same time, same rank: 1, 2, 2).
         expect(values).toEqual([...values].sort((a, b) => a - b));
-        expect(new Set(values).size).toBe(values.length);
+        expect(out.entries.map((e) => e.rank)).toEqual(['1', '2', '2']);
+        expect(values[1]).toBe(values[2]);
+        expect(values[0]).toBeLessThan(values[1]!);
       } else {
         expect(values).toEqual([...values].sort((a, b) => b - a));
         // positions 2 and 3 tie: same value, same (first) rank, like the server's rank()
