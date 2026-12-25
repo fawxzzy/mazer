@@ -170,6 +170,12 @@ describe('daily try screen', () => {
     expect(walk(bare).some((n) => n.dataset.dailyAction === 'done')).toBe(true);
   });
 
+  it('showBack false leaves out the own Back button (the lab frame has one)', () => {
+    const root = createDailyUnavailableScreen({ dateLabel: 'Dec 20', doc, kind: 'sign-in', onBack: vi.fn(), onSignIn: vi.fn(), showBack: false, weekdayLabel: 'Sunday' }) as unknown as FakeNode;
+    expect(walk(root).some((n) => n.dataset.dailyAction === 'done')).toBe(false);
+    expect(walk(root).some((n) => n.dataset.dailyAction === 'sign-in')).toBe(true);
+  });
+
   it('the Sign in button calls its handler, shows "Opening sign-in" and is disabled while busy, and a notice is an info banner', () => {
     const onSignIn = vi.fn();
     const idle = createDailyUnavailableScreen({ dateLabel: 'Dec 20', doc, kind: 'sign-in', onBack: vi.fn(), onSignIn, weekdayLabel: 'Sunday' }) as unknown as FakeNode;

@@ -211,6 +211,8 @@ export interface DailyUnavailableScreenOptions {
   readonly dateLabel: string;
   readonly weekdayLabel: string;
   readonly onBack: () => void;
+  /** Show this screen's own Back (default true). The lab frame under the screen already has one, so the mount turns it off. */
+  readonly showBack?: boolean;
   readonly doc?: Document;
   /** Why the server could not be used (default `closed`): picks the words (dailyTryCopy.ts) and whether Sign in shows. */
   readonly kind?: DailyUnavailableKind;
@@ -255,10 +257,12 @@ export const createDailyUnavailableScreen = (o: DailyUnavailableScreenOptions): 
     signIn.addEventListener('click', o.onSignIn);
     actions.append(signIn);
   }
-  const back = createMazerButton({ label: DAILY_PLAY_COPY.back, tone: 'secondary' }, doc);
-  back.dataset.dailyAction = 'done';
-  back.addEventListener('click', o.onBack);
-  actions.append(back);
+  if (o.showBack !== false) {
+    const back = createMazerButton({ label: DAILY_PLAY_COPY.back, tone: 'secondary' }, doc);
+    back.dataset.dailyAction = 'done';
+    back.addEventListener('click', o.onBack);
+    actions.append(back);
+  }
   card.append(note, el('p', 'mazer-daily__fine', copy.hint));
   if (o.notice) {
     const failure = createStatusBanner({ message: o.notice, tone: 'info' }, doc);

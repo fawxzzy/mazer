@@ -284,6 +284,7 @@ describe('daily lab mount: server mode (flag dailyServer)', () => {
     };
     const words = (m: { all: () => FakeNode[] }): string => m.all().map((n) => n.textContent).join(' | ');
     const view = (m: { all: () => FakeNode[] }): FakeNode => m.all().find((n) => n.dataset.dailyView)!;
+    const frameBack = (m: { all: () => FakeNode[] }): FakeNode | undefined => m.all().find((n) => n.dataset.dailyLab === 'back');
 
     it('a guest is asked to sign in, never told the Daily is "not open yet", and sees no sample data', async () => {
       const signIn = vi.fn(async () => null);
@@ -294,7 +295,9 @@ describe('daily lab mount: server mode (flag dailyServer)', () => {
       expect(words(m)).toContain('Sign in to play the Daily');
       expect(words(m)).not.toMatch(/not open yet|Come back soon/);
       expect(m.action('sign-in')).toBeDefined();
-      expect(m.action('done')).toBeDefined();
+      // One Back on the screen: the frame's own (the card's duplicate is off).
+      expect(frameBack(m)).toBeDefined();
+      expect(m.action('done')).toBeUndefined();
       notSample(m);
       click(m.action('sign-in')!);
       expect(signIn).toHaveBeenCalledTimes(1);
@@ -331,13 +334,13 @@ describe('daily lab mount: server mode (flag dailyServer)', () => {
     it('a guest with no sign-in wired still gets Back, no dead Sign in button', async () => {
       const m = await mount({ guest: true }, true, { allowSample: false });
       expect(m.action('sign-in')).toBeUndefined();
-      expect(m.action('done')).toBeDefined();
+      expect(frameBack(m)).toBeDefined();
       expect(words(m)).toContain('Sign in to play the Daily');
     });
 
     it('Back leaves the guest screen', async () => {
       const m = await mount({ guest: true }, true, { allowSample: false, signIn: async () => null });
-      click(m.action('done')!);
+      click(frameBack(m)!);
       expect(m.handle.isClosed()).toBe(true);
     });
 

@@ -265,6 +265,8 @@ export const mountDailyLab = (options: DailyLabMountOptions): DailyLabMountHandl
     kind: dailyUnavailableKind(server?.session.snapshot().localReason),
     notice: signInState.notice,
     onBack: finish,
+    // The frame's own Back sits right under this screen: one Back, not two.
+    showBack: false,
     ...(options.signIn ? { onSignIn: startSignIn } : {}),
     signInBusy: signInState.busy
   });
