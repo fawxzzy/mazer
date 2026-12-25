@@ -1,6 +1,6 @@
 /**
  * Play streak badge, pure model (Zac's picks 2026-12-18: symbol C "Star spark", coins B "tap to claim", no border on the
- * claim). Lab only, build default OFF (legacyStreakLab.ts): nothing here runs for a player until the switch is on.
+ * claim). Build default ON (legacyStreakLab.ts, `live` mode: the account's real server streak); `?lab=off` turns it off for a load.
  *
  * Owns three things and no DOM:
  *  - the tier of a streak (the badge grows with the day count),

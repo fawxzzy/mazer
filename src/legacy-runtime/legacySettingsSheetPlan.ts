@@ -332,7 +332,7 @@ export const LEGACY_SETTINGS_GROUP_ROWS: readonly LegacySettingsSettingRowModel[
   })
 ]);
 
-/** MAZER-A11Y-001: the shipping group plus the Colour-blind mode row (default-off lab), built once. */
+/** MAZER-A11Y-001: the shipping group plus the Colour-blind mode row (on by default since 2026-12-18), built once. */
 const COLOUR_BLIND_SETTINGS_GROUP_ROWS: readonly LegacySettingsSettingRowModel[] = Object.freeze([
   ...LEGACY_SETTINGS_GROUP_ROWS,
   settingRow('colour-blind', 'toggle', COLOUR_BLIND_SETTING_LABEL, COLOUR_BLIND_SETTING_DESCRIPTION, {
@@ -489,7 +489,7 @@ export const buildLegacySettingsSheetModel = (
         title: null
       },
       // MAZER-UI-100: no Account section. Sign out and Reset progress live only on the account page (Profile). The one
-      // exception is the default-off Delete account hand-off row (option A, 2026-12-18), which draws no account screen.
+      // exception is the Delete account hand-off row (option A, 2026-12-18; on by default), which draws no account screen.
       ...accountDeleteSections(options),
       ...buildStampSections(options.buildStamp)
     ],

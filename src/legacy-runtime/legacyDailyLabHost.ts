@@ -91,7 +91,7 @@ const pullAccountCoins = (userId: string): void => {
 };
 
 /**
- * Flag `dailyServer` (dailyServerFlag.ts, build default OFF): when on, the screen talks to the daily server. The session
+ * Flag `dailyServer` (dailyServerFlag.ts, build default ON since the 2026-12-25 go-live): when on, the screen talks to the daily server. The session
  * is the capability probe: a guest, a missing function (SQL rolled back) or a failed first read falls back to `local`, which
  * the mount shows as a reason screen (sign in, offline, not open yet), or as sample data only for a tester (`allowSample`). Off: null, and nothing new loads.
  */

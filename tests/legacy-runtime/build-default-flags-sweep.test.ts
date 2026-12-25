@@ -22,7 +22,8 @@ const EXPECTED_ON = [
   'LEGACY_ACCOUNT_SYNC_BUILD_DEFAULT',
   'LEGACY_HUD_STYLE_BUILD_DEFAULT',
   'LEVEL_STARS_BUILD_DEFAULT',
-  'STREAK_BUILD_DEFAULT'
+  'STREAK_BUILD_DEFAULT',
+  'TUTORIAL_BUILD_DEFAULT_ON'
 ];
 const NON_BOOLEAN = ['LEGACY_LEVEL_ONE_BUILD_DEFAULT'];
 
@@ -32,9 +33,12 @@ const walk = (dir: string): string[] =>
   );
 
 const found = new Map<string, string>();
+const sources = new Map<string, string>();
 for (const file of walk(resolve(__dirname, '../../src'))) {
   const text = readFileSync(file, 'utf8');
-  for (const m of text.matchAll(/^export const ([A-Z0-9_]+_BUILD_DEFAULT)\s*(?::[^=]+)?=\s*([^;\r\n]+?)(?:\s+as const)?;/gm)) {
+  sources.set(file, text);
+  // `_BUILD_DEFAULT_ON` too: TUTORIAL_BUILD_DEFAULT_ON hid from the old pattern (2026-12-25 sweep).
+  for (const m of text.matchAll(/^export const ([A-Z0-9_]+_BUILD_DEFAULT(?:_ON)?)\s*(?::[^=]+)?=\s*([^;\r\n]+?)(?:\s+as const)?;/gm)) {
     found.set(m[1], m[2].trim());
   }
 }
@@ -55,6 +59,21 @@ describe('build-default flags sweep', () => {
     // With the lab on and the server off a player would meet the "not open yet" screen, or (lab tools) sample results.
     if (found.get('DAILY_LAB_BUILD_DEFAULT') === 'true') expect(found.get('DAILY_SERVER_BUILD_DEFAULT')).toBe('true');
     if (found.get('DAILY_SERVER_BUILD_DEFAULT') === 'true') expect(found.get('DAILY_LAB_BUILD_DEFAULT')).toBe('true');
+  });
+  it('while no build-default flag ships off, no source comment still says a lab or build default is off', () => {
+    // Pattern guard (2026-12-25): eight comments kept saying "lab, default off" / "build default OFF" after their flag
+    // flipped (daily host, streak badge, tutorial, colour-blind prompt, delete row). Conditional prose ("with the build
+    // default off", "was default off") stays allowed; player preferences that default off do not use these phrases.
+    if (Object.keys(OFF_REASONS).length > 0) return;
+    const STALE = /build default off|\blab(?: only)?, (?:build )?default off|default-off lab|Default OFF: with the lab flag/i;
+    const ALLOWED = /with (?:the )?build default off|was default off/i;
+    const hits: string[] = [];
+    for (const [file, text] of sources) {
+      text.split(/\r?\n/).forEach((line, i) => {
+        if (STALE.test(line) && !ALLOWED.test(line)) hits.push(`${file.replace(/\\/g, '/').split('/src/')[1]}:${i + 1}: ${line.trim()}`);
+      });
+    }
+    expect(hits).toEqual([]);
   });
   it('flags that ship off carry a reason and are really off', () => {
     for (const [name, reason] of Object.entries(OFF_REASONS)) {
