@@ -103,7 +103,7 @@ describe('daily try screen', () => {
     const board = { day: '2026-12-20', finishers: 11, self: null, settled: false };
     const { action, root } = render({ ...ENDED, board }, null, false, null, true);
     expect(action('share')).toBeUndefined();
-    expect(walk(root).some((n) => /^Place d+ of|^Top d+ percent/.test(n.attrs['aria-label'] ?? ''))).toBe(false);
+    expect(walk(root).some((n) => /^Place \d+ of|^Top \d+ percent/.test(n.attrs['aria-label'] ?? ''))).toBe(false);
   });
 
   it('the unavailable screen is calm, has one Back button and shows no result', () => {

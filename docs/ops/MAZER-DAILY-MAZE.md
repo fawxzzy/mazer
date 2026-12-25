@@ -37,10 +37,10 @@ Checked against the picks (done image B Place ring, Daily leaderboard tab, coins
 - 40 ms floor, rank bands, top-player coins | server only (SQL v3 / payout) | applied and read back | client only displays the server's place and coin line; nothing to build
 - Enter / Try Again -5 | `dailyTryScreen.ts`, `dailyTrySession.ts` | built behind `dailyServer` | none
 - Duplicates removed (D1-D4) | `legacyDailyLabHost.ts` | built (card plays straight in, one streak, shared share sheet) | none
-- Daily PLAY scene | `dailyPlayView.ts`, `dailyPlayController.ts`, `dailyPlayState.ts` | BUILT 2026-12-24 (lane DAILY-SCENE), behind both OFF switches | owner go-live flips the two build defaults
+- Daily PLAY scene | `dailyPlayView.ts`, `dailyPlayController.ts`, `dailyPlayState.ts` | BUILT 2026-12-24 (lane DAILY-SCENE), behind both OFF switches | go-live flips the two build defaults once the top-100 leaderboard and client coin-rule parity (PR 2) land
 - Lab sample data | `dailyLabModel.ts`, `dailyLabMount.ts` | sample results only while `allowSample` (lab default off); with `DAILY_LAB_BUILD_DEFAULT` on the production path never shows them | none
 
-Flip checklist (owner go-live, nothing else to build for the scene): set `DAILY_SERVER_BUILD_DEFAULT = true` AND `DAILY_LAB_BUILD_DEFAULT = true` together (`tests/legacy-runtime/build-default-flags-sweep.test.ts` fails if only one is on), add the release entry, update `OFF_REASONS` in that test, then a real-phone check of the play scene (swipe, d-pad, finish, results, share).
+Flip checklist (owner go-live; the play scene itself needs nothing more, but the top-100 leaderboard and client coin-rule parity are still pending PR 2 and must land first): set `DAILY_SERVER_BUILD_DEFAULT = true` AND `DAILY_LAB_BUILD_DEFAULT = true` together (`tests/legacy-runtime/build-default-flags-sweep.test.ts` fails if only one is on), add the release entry, update `OFF_REASONS` in that test, then a real-phone check of the play scene (swipe, d-pad, finish, results, share).
 
 ## Core contract
 - Zero imports, no clock, no random source: every output is a pure function of the UTC date key (`YYYY-MM-DD`). A test pins this, so the server copy can run the same bytes.

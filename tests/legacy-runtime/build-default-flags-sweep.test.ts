@@ -9,7 +9,7 @@ import { describe, expect, it } from 'vitest';
  * this table in the same PR, so the decision is written down and reviewed instead of drifting.
  */
 const OFF_REASONS: Record<string, string> = {
-  DAILY_LAB_BUILD_DEFAULT: 'daily maze is built (play scene, results, share, leaderboard, coins) and waits for the owner go-live; flips together with DAILY_SERVER_BUILD_DEFAULT (MAZER-CHAL-001)',
+  DAILY_LAB_BUILD_DEFAULT: 'daily maze play scene, results and share are built; the top-100 leaderboard and client coin-rule parity are pending PR 2, then the owner go-live; flips together with DAILY_SERVER_BUILD_DEFAULT (MAZER-CHAL-001)',
   DAILY_SERVER_BUILD_DEFAULT: 'daily SQL is applied (2026-12-24) and the play scene is built; the daily stays dark until the owner go-live, with DAILY_LAB_BUILD_DEFAULT (MAZER-CHAL-001)'
 };
 const EXPECTED_ON = [
