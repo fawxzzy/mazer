@@ -42,7 +42,6 @@ runVitest([
   '--exclude', CWD_MUTATING_FIXTURE,
   ...EXCLUDED_FILES.flatMap((file) => ['--exclude', file]),
   '--maxWorkers', '1',
-  '--pool=threads',
-  '--poolOptions.threads.singleThread'
+  '--pool=threads'
 ]);
 runVitest([CWD_MUTATING_FIXTURE, '--maxWorkers', '1']);

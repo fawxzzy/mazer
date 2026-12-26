@@ -1,11 +1,11 @@
 {
   "contract_version": "atlas.project-board.owner-export.v1",
-  "export_id": "pbe_mazer_owner_registry_6461fae2957b",
+  "export_id": "pbe_mazer_owner_registry_cb4c3e058e6e",
   "project_id": "mazer",
   "board_id": "discordos:project-feedback:mazer",
   "owner": "mazer",
   "adapter_id": "mazer-owner-registry-v1",
-  "source_revision": "sha256:6461fae2957b2ad797afe0b4988b99e2df72ca75b1a42703ecbcec2cbe66f32b",
+  "source_revision": "sha256:cb4c3e058e6eed81b6cc589cb2e87baf83f67961d620c39ce357b5b3fbe22133",
   "generated_at": "2026-12-25T03:37:40.000Z",
   "sources": [
     {
@@ -21,7 +21,7 @@
       "kind": "markdown",
       "repository": "mazer",
       "path": "repos/mazer/docs/current-truth.md",
-      "revision": "sha256:0711eac40bfefe3b09ad1ca24a6d7087edb11c3ba3ee305077327ea4d9cb0fbc",
+      "revision": "sha256:383ed3334d56c89f739bdf62e9dc0b189a3605a6a0e901c40b6d0c74fe6f6ac5",
       "observed_at": "2026-12-25T03:37:40.000Z"
     },
     {

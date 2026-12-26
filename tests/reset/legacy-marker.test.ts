@@ -69,7 +69,6 @@ describe('Mazer completion markers', () => {
     expect(testVerifyScript).toContain("'tests/reset/legacy-unreal-source-fixture.test.ts'");
     expect(testVerifyScript).toContain("'--exclude', CWD_MUTATING_FIXTURE");
     expect(testVerifyScript).toContain("'--pool=threads'");
-    expect(testVerifyScript).toContain("'--poolOptions.threads.singleThread'");
     expect(currentTruth).toContain('Current `verify` means:');
     expect(currentTruth).toContain('- `npm run test:verify`');
     expect(currentTruth).toContain('- `npm run build`');
@@ -82,7 +81,7 @@ describe('Mazer completion markers', () => {
     expect(currentTruth).toContain('- `tests/scenes/menu-render-frame.test.ts`');
     expect(currentTruth).toContain('- `tests/analysis/maze-cycle-telemetry-report.test.mjs`');
     expect(currentTruth).toContain('- `tests/analysis/ai-run-corpus-audit.test.mjs`');
-    expect(currentTruth).toContain('`--maxWorkers 1 --pool=threads --poolOptions.threads.singleThread`');
+    expect(currentTruth).toContain('`--maxWorkers 1 --pool=threads`');
     expect(currentTruth).toContain('`legacy-unreal-source-fixture.test.ts` runs in the fork pool');
     expect(currentTruth).toContain('npm run lint');
     expect(systemMap).toContain('docs/research/MAZER_MECHANICS_MOBILE_COMPLETION_MARKER.md');
@@ -97,7 +96,7 @@ describe('Mazer completion markers', () => {
     expect(systemMap).toContain('- `tests/scenes/menu-render-frame.test.ts`');
     expect(systemMap).toContain('- `tests/analysis/maze-cycle-telemetry-report.test.mjs`');
     expect(systemMap).toContain('- `tests/analysis/ai-run-corpus-audit.test.mjs`');
-    expect(systemMap).toContain('`--maxWorkers 1 --pool=threads --poolOptions.threads.singleThread`');
+    expect(systemMap).toContain('`--maxWorkers 1 --pool=threads`');
     expect(systemMap).toContain('`legacy-unreal-source-fixture.test.ts` runs in the fork pool');
     expect(systemMap).toContain('scale-`149` smoke');
   });
