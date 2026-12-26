@@ -2,9 +2,9 @@
  * The age check sheet's flag (README decision 6 = option A; Zac's "ALL NINE = option A (recommended)" 2026-12-20).
  *
  * Default ON, and safe because the sheet only ever opens after the capability probe (legacyAgeConfirmSync.ts) read a clean
- * `{confirmed: false}` from `mazer_age_confirmation_state_v1`. While the SQL is not applied (the function is missing) the probe
- * answers "unavailable" and nothing shows, no error, no request repeated for the session. So shipping this build before the
- * SQL changes nothing for any player; applying the SQL (Zac's box) turns the sheet on with no new build.
+ * `{confirmed: false}` from `mazer_age_confirmation_state_v1`. The age SQL was applied 2026-12-24
+ * (docs/ops/sql-proposals/mazer-minage-names-20261219), so the sheet is live. If the function is ever missing (a rollback) the probe
+ * answers "unavailable" and nothing shows, no error, no request repeated for the session.
  *
  * URL switches (this load only; nothing is stored):
  *   ?ageGate=off      never ask (a kill switch without a deploy)

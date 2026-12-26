@@ -1,7 +1,7 @@
 /**
  * Daily maze server client (MAZER-CHAL-001, lane DAILY-CLIENT 2026-12-20): the transport seam and the answer parsers for
  * the four RPCs and the submit Edge Function of the daily SQL proposal (docs/ops/sql-proposals/mazer-daily-maze-20261218,
- * README "Client contract"; NOT applied). Built against the contract draft of commit 034140de, re-read at 7d4ccf4b.
+ * README "Client contract"; applied to production 2026-12-24 as package mazer-daily-maze-20261220-v3). Built against the contract draft of commit 034140de, re-read at 7d4ccf4b.
  *
  * Rules:
  *  - Never throws: a missing client, a thrown fetch or an RPC error come back as `{ data: null, error }`.

@@ -1,7 +1,6 @@
 // Leaderboard boards, live: the capability probe that decides whether the Streak, Coins and Daily tabs exist at all.
 //
-// The boards read server functions that are a SQL PROPOSAL until the owner applies them
-// (docs/ops/sql-proposals/mazer-boards-20261219). The build default is ON (legacyLeaderboardBoards.ts), so this module
+// The boards read server functions from docs/ops/sql-proposals/mazer-boards-20261219 (applied 2026-12-24). The build default is ON (legacyLeaderboardBoards.ts), so this module
 // is what keeps that safe: a board gets its tab ONLY when its function answered a one-row probe. An absent function
 // (PostgREST PGRST202 / Postgres 42883 / "could not find the function" / "does not exist") means NO tab, the sheet is the
 // old Level-only sheet, and nothing is ever shown as an error. Any other failure (offline, auth, a 500) is "unknown":

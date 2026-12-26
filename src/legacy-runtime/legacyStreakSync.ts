@@ -1,7 +1,7 @@
 /**
  * Play streak + daily claim, account sync (Zac 2026-12-19: streaks ON once the S2 proposal is applied). A signed-in
- * player's streak lives on the server only (docs/ops/sql-proposals/mazer-streak-claim-20261219, a PROPOSAL until Zac's
- * box): three functions, each answering the same state object.
+ * player's streak lives on the server only (docs/ops/sql-proposals/mazer-streak-claim-20261219, applied 2026-12-19):
+ * three functions, each answering the same state object.
  *   mazer_streak_state_v1   read (writes nothing)
  *   mazer_streak_play_v1    "a level was finished today" (idempotent per UTC day, rolls the streak)
  *   mazer_streak_claim_v1   the daily claim (once per UTC day, only after a play today); answer adds `status`

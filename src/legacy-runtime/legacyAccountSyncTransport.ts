@@ -17,9 +17,9 @@ import { getLegacyAuthClient } from './legacyAuth';
 export const LEGACY_COIN_SYNC_RPC = 'mazer_coin_sync_v1';
 export const LEGACY_COIN_STATE_RPC = 'mazer_coin_state_v1';
 export const LEGACY_SEEN_SYNC_RPC = 'mazer_seen_sync_v1';
-/** Mail read-state sync (MAZER-DATA-013): proposed in docs/ops/sql-proposals/mazer-mail-state-20261217, not applied until Zac's box. */
+/** Mail read-state sync (MAZER-DATA-013): docs/ops/sql-proposals/mazer-mail-state-20261217, applied 2026-12-17 (docs/ops/MAZER-MAIL-STATE-SYNC-APPLIED-2026-12-17.md). */
 export const LEGACY_MAIL_STATE_SYNC_RPC = 'mazer_mail_state_sync_v1';
-/** Star ratings sync (pick 4 B, 2026-12-18): proposed in docs/ops/sql-proposals/mazer-level-stars-20261218, not applied until Zac's box. */
+/** Star ratings sync (pick 4 B, 2026-12-18): docs/ops/sql-proposals/mazer-level-stars-20261218, applied 2026-12-19. */
 export const LEGACY_LEVEL_STARS_SYNC_RPC = 'mazer_level_stars_sync_v1';
 /**
  * Play streak + daily claim (2026-12-19): docs/ops/sql-proposals/mazer-streak-claim-20261219, applied (live since the streak
@@ -31,8 +31,8 @@ export const LEGACY_STREAK_STATE_RPC = 'mazer_streak_state_v1';
 export const LEGACY_STREAK_PLAY_RPC = 'mazer_streak_play_v1';
 export const LEGACY_STREAK_CLAIM_RPC = 'mazer_streak_claim_v1';
 /**
- * Minimum age 13 + leaderboard name rules (Zac 2026-12-18, proposal docs/ops/sql-proposals/mazer-minage-names-20261219, not
- * applied until Zac's box). Age: `p_expected_user_id` (+ `p_policy_version` for the confirm), authenticated only
+ * Minimum age 13 + leaderboard name rules (Zac 2026-12-18, docs/ops/sql-proposals/mazer-minage-names-20261219, applied
+ * 2026-12-24). Age: `p_expected_user_id` (+ `p_policy_version` for the confirm), authenticated only
  * (legacyAgeConfirmSync.ts). Precheck: `p_username` only, anon + authenticated, reads just the word list
  * (legacyNamePrecheck.ts).
  */

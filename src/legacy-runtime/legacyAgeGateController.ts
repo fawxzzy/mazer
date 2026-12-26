@@ -4,7 +4,7 @@
  *
  * It asks only when ALL of these hold: the flag is on (legacyAgeGateFlag.ts), a real account is signed in (not a Level Preview,
  * not the diagnostics fixture), no sheet is open, this account was not already asked or answered this session, and the capability
- * probe read a clean "not confirmed yet" from the server. Everything else is silent: the SQL not applied (function missing),
+ * probe read a clean "not confirmed yet" from the server. Everything else is silent: the function missing (a rolled-back SQL),
  * no network, any server surprise. The sheet and its CSS load on demand (a dynamic import); nothing joins the boot bundle.
  *
  * The answer is never blocking: Not now closes the sheet and the game goes on; it asks again next session.

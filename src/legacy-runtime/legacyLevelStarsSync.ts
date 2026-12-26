@@ -1,7 +1,7 @@
 /**
  * Star ratings account sync (pick 4 B, Zac 2026-12-18): a signed-in player's best stars per level
  * (`mazer.stars.v1:user:<id>`, legacyLevelStarsStore.ts) are pushed to and pulled from mazer_level_stars_sync_v1
- * (docs/ops/sql-proposals/mazer-level-stars-20261218, a PROPOSAL until Zac's box). One call sends levels this device holds
+ * (docs/ops/sql-proposals/mazer-level-stars-20261218, applied 2026-12-19). One call sends levels this device holds
  * a better record for and answers every level of the account. Guests never reach this file.
  *
  * Merge rule, both sides: the better record wins whole (more stars, then fewer moves, then lower par). So two devices, a
