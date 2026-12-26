@@ -410,6 +410,7 @@ import { createLegacyFeedbackLauncher } from '../legacy-runtime/legacyFeedbackLa
 import { createLegacyHelpLauncher } from '../legacy-runtime/legacyHelpLauncher';
 import { createLegacyAgeGateController } from '../legacy-runtime/legacyAgeGateController';
 import { createMenuMailHook } from '../legacy-runtime/legacyMailHook'; // MAIL HOOK
+import { LOOK_DEMO_LEVEL_CAPTION, readLookFlags, resolveLookDemoLevelMode, resolveLookMailGapExtraPx } from '../legacy-runtime/lookFlags';
 import type { LegacyDomSheetShellHooks } from '../legacy-runtime/legacyDomSheetShell'; // MAIL HOOK
 import {
   mazerUpdateReady,
@@ -10295,7 +10296,10 @@ export class MenuScene extends Phaser.Scene {
   // branch of its own beyond picking which track's level to show.
   private drawLegacyLevelAnnouncer(time: number): void {
     const { alpha, scale, revealProgress } = this.resolveLegacyLevelAnnouncerVisualState(time);
-    if (alpha <= 0) {
+    // Look flag lookDemoLevel (lookFlags.ts): only the menu demo's number is ever touched; the player's own number never is.
+    const trackId = this.resolveActiveLegacyProgressionTrackId();
+    const demoLevelMode = trackId === 'ai-runner' ? resolveLookDemoLevelMode(readLookFlags().demoLevel) : 'today';
+    if (alpha <= 0 || demoLevelMode === 'hidden') {
       this.levelAnnouncerLabelText.setVisible(false);
       this.levelAnnouncerNumberGraphics.setVisible(false);
       // Bug fix: every call site that hides the level-announcer's number
@@ -10309,8 +10313,7 @@ export class MenuScene extends Phaser.Scene {
       return;
     }
 
-    const trackId = this.resolveActiveLegacyProgressionTrackId();
-    const track = this.progressionState.tracks[trackId];
+    const track = this.progressionState.tracks[demoLevelMode === 'player' ? 'player' : trackId];
     const centerX = this.layout.width / 2;
     const centerY = this.layout.height / 2;
     const numberFontSize = Math.round(Math.min(this.layout.width, this.layout.height) * 0.16);
@@ -10336,6 +10339,19 @@ export class MenuScene extends Phaser.Scene {
     const cellSize = Math.max(2, Math.round(numberFontSize / 9));
     const glyphLayout = resolveLegacyGlyphWordLayout(levelDigits, 0, 0, cellSize);
     this.drawLegacyLevelAnnouncerNumberGlyph(this.levelAnnouncerNumberGraphics, glyphLayout, time, revealProgress);
+    if (demoLevelMode === 'caption') {
+      // lookDemoLevel=b: a small tile-glyph caption under the demo's number (same chip material and rainbow as the digits).
+      const captionCell = Math.max(2, Math.round(cellSize * 0.4));
+      const captionCenterY = (glyphLayout.height / 2) + (cellSize * 2) + ((7 * captionCell) / 2);
+      this.drawLegacyGlyphWordTileBlock(
+        this.levelAnnouncerNumberGraphics,
+        resolveLegacyGlyphWordLayout(LOOK_DEMO_LEVEL_CAPTION, 0, captionCenterY, captionCell),
+        time,
+        1,
+        revealProgress,
+        false
+      );
+    }
     this.levelAnnouncerNumberGraphics
       .setPosition(centerX, centerY)
       .setScale(scale)
@@ -15437,7 +15453,7 @@ export class MenuScene extends Phaser.Scene {
     return this.menuDropdown.buildButtons({
       items,
       quick: buildMenuQuickInput<LegacyMainMenuRowId>({ soundEnabled: this.settings.soundEnabled }),
-      toggle: { mailPulseStart: (timeMs) => this.mailHook.pulseStart(timeMs), mailSymbol: this.mailHook.symbol(), updateBadge: this.menuUpdateReadyShown }, // MAIL HOOK
+      toggle: { mailGapExtraPx: resolveLookMailGapExtraPx(readLookFlags().mailGap), mailPulseStart: (timeMs) => this.mailHook.pulseStart(timeMs), mailSymbol: this.mailHook.symbol(), updateBadge: this.menuUpdateReadyShown }, // MAIL HOOK
       safeArea: this.layout.headerSafeInset,
       toggleFrame: frame,
       toggleHit: createVisualRect(hit.left, hit.top, hit.width, hit.height),

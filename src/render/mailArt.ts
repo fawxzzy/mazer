@@ -66,6 +66,8 @@ export const resolveMailSymbolPlan = (input: {
    * on its row, clear of the block and its ring (the old corner spot overlapped the toggle; MAZER-UI-095 follow-up).
    */
   readonly plateSize?: number;
+  /** Look flag lookMailGap (lookFlags.ts): extra clear space left of the Beacon, in css px. Absent = today (0). Only with `plateSize`. */
+  readonly extraGapPx?: number;
 }): MailSymbolPlan => {
   const progress = Math.min(1, Math.max(0, input.openProgress));
   const alpha = input.panelOpen ? 0 : 1 - progress;
@@ -76,7 +78,7 @@ export const resolveMailSymbolPlan = (input: {
     visible: alpha > 0.01,
     x: input.plateSize === undefined
       ? Math.round(input.centerX + (input.size * (input.side === 'left' ? -0.42 : 0.42)))
-      : Math.round(input.centerX - (input.plateSize / 2) - MENU_TOGGLE_RING_REACH_PX - MAIL_SYMBOL_PLATE_GAP_PX - MAIL_SYMBOL_RIGHT_EXTENT_PX),
+      : Math.round(input.centerX - (input.plateSize / 2) - MENU_TOGGLE_RING_REACH_PX - MAIL_SYMBOL_PLATE_GAP_PX - (input.extraGapPx ?? 0) - MAIL_SYMBOL_RIGHT_EXTENT_PX),
     y: input.plateSize === undefined ? Math.round(input.centerY - (input.size * 0.34)) : Math.round(input.centerY)
   };
 };

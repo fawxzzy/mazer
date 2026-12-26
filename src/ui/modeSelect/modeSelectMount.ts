@@ -4,6 +4,7 @@ import './modeSelectEmblem.css';
 import { palette } from '../../render/palette';
 import { DARK_THEME_TOKENS } from '../../theme/themes';
 import { applyFeedbackTheme, feedbackDarkTokenMap } from '../feedback/feedbackTheme';
+import { readLookFlags } from '../../legacy-runtime/lookFlags';
 import { createModeSelectBackdrop } from './modeSelectBackdrop';
 import { startModeSelectFx } from './modeSelectFx';
 import { createModeSelectRail, type ModeSelectRailHandle, type ModeSelectRailOptions } from './modeSelectRail';
@@ -62,6 +63,9 @@ export const mountModeSelect = (options: ModeSelectMountOptions): ModeSelectMoun
   const host = options.host ?? doc.body;
   const layer = doc.createElement('div');
   layer.className = MODE_SELECT_LAYER_CLASS;
+  // Look flag lookModePeek (lookFlags.ts): b, c or d is a CSS-only variant of the rail (modeSelect.css); a = today sets nothing.
+  const lookPeek = readLookFlags().modePeek;
+  if (lookPeek !== 'a') layer.dataset.lookPeek = lookPeek;
   layer.setAttribute('role', 'dialog');
   layer.setAttribute('aria-modal', 'true');
   layer.setAttribute('aria-label', options.title);

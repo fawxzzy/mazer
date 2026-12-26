@@ -29,7 +29,7 @@ const fake = (): Record<string, unknown> => {
   return proxy;
 };
 
-const firstHitRect = (mailSymbol: boolean, options: { readonly open?: boolean; readonly updateBadge?: boolean } = {}) => {
+const firstHitRect = (mailSymbol: boolean, options: { readonly mailGapExtraPx?: number; readonly open?: boolean; readonly updateBadge?: boolean } = {}) => {
   const rectangle = vi.fn(() => fake());
   const add = { graphics: fake, image: fake, rectangle, text: fake };
   const host: MenuDropdownHost<LegacyMainMenuRowId> = {
@@ -53,7 +53,7 @@ const firstHitRect = (mailSymbol: boolean, options: { readonly open?: boolean; r
   controller.buildButtons({
     items: buildLegacyMenuRows('main', { helpAvailable: true, profileAvailable: true, soundEnabled: true }),
     quick: buildMenuQuickInput<LegacyMainMenuRowId>({ soundEnabled: true }),
-    toggle: { mailSymbol, updateBadge: options.updateBadge === true },
+    toggle: { mailGapExtraPx: options.mailGapExtraPx, mailSymbol, updateBadge: options.updateBadge === true },
     toggleFrame: TOGGLE_FRAME,
     toggleHit: TOGGLE_HIT,
     viewport: { height: 844, width: 390 }
@@ -95,5 +95,19 @@ describe('the Mail envelope is part of the Menu tap target', () => {
     expect(both.left).toBe(mailOnly.left);
     expect(both.right).toBe(mailOnly.right);
     expect(firstHitRect(false, { updateBadge: true }).left).toBe(TOGGLE_HIT.left);
+  });
+
+  test('look flag lookMailGap: the extra gap moves the envelope and the zone left by exactly that much, and never the right edge', () => {
+    const today = firstHitRect(true);
+    for (const extra of [4, 8, 12]) {
+      const moved = firstHitRect(true, { mailGapExtraPx: extra });
+      expect(moved.left).toBe(today.left - extra);
+      expect(moved.right).toBe(today.right);
+      const plan = resolveMailSymbolPlan({ centerX, centerY, extraGapPx: extra, openProgress: 0, panelOpen: false, plateSize: MENU_TOGGLE_PLATE_PX, size: 36 });
+      expect(plan.x).toBe(envelope.x - extra);
+      expect(moved.left).toBeLessThanOrEqual(plan.x - MAIL_SYMBOL_LEFT_EXTENT_PX);
+    }
+    expect(firstHitRect(true, { mailGapExtraPx: 0 }).left).toBe(today.left);
+    expect(firstHitRect(false, { mailGapExtraPx: 12 }).left).toBe(TOGGLE_HIT.left);
   });
 });
