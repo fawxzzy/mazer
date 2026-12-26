@@ -231,3 +231,19 @@ describe('MenuScene interactive-zone inventory', () => {
     expect(sites).toEqual(['createToggle', 'createQuickButton', 'createScrim', 'createRow']);
   });
 });
+
+// Audit 2026-12-26: the install steps / boot-error screen's Privacy and Terms links measured 49x18 and 70x18 (14 px text,
+// no padding). They are the only link-only row on a player-facing Mazer screen; each link is now 44 px tall with the
+// height given back by a negative block margin, so the layout does not move.
+describe('Auth Surface Privacy | Terms links', () => {
+  test('each link is at least the 44 px minimum tall without growing the row', () => {
+    const css = readFileSync(resolve(process.cwd(), 'src/styles/base.css'), 'utf8').replace(/\r\n/g, '\n');
+    const rule = css.slice(css.indexOf('.mazer-surface-legal a {'), css.indexOf('.mazer-surface-legal a + a::before'));
+    expect(LEGACY_MIN_HIT_TARGET_PX).toBe(44);
+    expect(rule).toContain(`min-height: ${LEGACY_MIN_HIT_TARGET_PX}px;`);
+    expect(rule).toContain('display: inline-flex;');
+    expect(rule).toContain('margin-block: -13px;');
+    // The short-screen block shrinks the text to 12 px, so it gives back one more pixel each side.
+    expect(css).toMatch(/\.mazer-surface-legal a \{\n\s+margin-block: -14px;\n\s+\}/);
+  });
+});
