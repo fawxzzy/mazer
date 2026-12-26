@@ -121,6 +121,9 @@ export const HELP_COPY = Object.freeze({
   receiptReply: HELP_REPLY_COPY['account-email'].receipt,
   // The server could not use the account email (no usable address): the notice carries the Contact us address.
   accountEmailUnusable: 'We could not use your account email. Your message is still here.',
+  // Signed-out (guest or tutorial) player: there is no account email at all, so say what a reply needs instead.
+  guestReplying: 'Sign in to get a reply.',
+  guestEmailUnusable: 'We can only reply to a signed-in account. Your message is still here.',
   messageEmpty: 'Write a message first.',
   messageTooLong: 'Your message is too long. Keep it under 2000 characters.',
   failed: 'Could not send. Check your connection and try again.',
@@ -293,11 +296,11 @@ const notice = (message: string, extra: Partial<Omit<HelpNotice, 'message'>> = {
 });
 
 /** One result into one notice. rate_limited always carries the Contact us fallback. */
-export const resolveHelpResultNotice = (result: HelpSubmitResult): HelpNotice => {
+export const resolveHelpResultNotice = (result: HelpSubmitResult, signedIn = true): HelpNotice => {
   switch (result.status) {
     case 'saved': return notice(HELP_COPY.receiptTitle, { tone: 'success' });
     case 'rate_limited': return notice(HELP_COPY.rateLimited(result.retryAfterSeconds), { contact: true });
-    case 'bad_email': return notice(HELP_COPY.accountEmailUnusable, { contact: true });
+    case 'bad_email': return notice(signedIn ? HELP_COPY.accountEmailUnusable : HELP_COPY.guestEmailUnusable, { contact: true });
     case 'message_empty': return notice(HELP_COPY.messageEmpty);
     case 'message_too_long': return notice(HELP_COPY.messageTooLong);
     case 'offline': return notice(HELP_COPY.failed, { retry: true });
@@ -345,7 +348,7 @@ export const reduceHelpDraft = (draft: HelpDraft, event: HelpEvent): HelpDraft =
         };
       }
       // bad_email (the account email cannot be used) keeps the message and points to the Contact us address.
-      return { ...draft, phase: 'editing', notice: resolveHelpResultNotice(result) };
+      return { ...draft, phase: 'editing', notice: resolveHelpResultNotice(result, draft.signedIn) };
     }
   }
 };
@@ -423,7 +426,10 @@ export const resolveHelpViewModel = (
       ? { label: options.allTipsLabel, lede: HELP_COPY.allTipsLede }
       : null,
     category: draft.category,
-    replyingLine: draft.notice?.message === HELP_COPY.accountEmailUnusable ? null : reply.replying,
+    // Guests have no account email: they get the sign-in line (and the Contact us address) instead of a promise the server cannot keep.
+    replyingLine: draft.notice?.message === HELP_COPY.accountEmailUnusable || draft.notice?.message === HELP_COPY.guestEmailUnusable
+      ? null
+      : (draft.signedIn ? reply.replying : HELP_COPY.guestReplying),
     // After a failed send the primary button itself is the retry ("Try again"); the banner carries no second button, so
     // its message keeps the full width on a 390px phone.
     sendLabel: draft.phase === 'sending' ? HELP_COPY.sending : (draft.notice?.retry ? HELP_COPY.tryAgain : HELP_COPY.send),
@@ -435,7 +441,7 @@ export const resolveHelpViewModel = (
       ? { ref: draft.ref, line: reply.receipt(draft.ref !== null) }
       : null,
     notice: draft.view === 'form' && !sent ? draft.notice : null,
-    contactFallback: draft.view === 'form' && !sent && draft.notice?.contact === true
+    contactFallback: draft.view === 'form' && !sent && (draft.notice?.contact === true || !draft.signedIn)
       ? { lede: HELP_COPY.contactFallbackLede, email: HELP_CONTACT_EMAIL, href: HELP_CONTACT_HREF }
       : null
   };

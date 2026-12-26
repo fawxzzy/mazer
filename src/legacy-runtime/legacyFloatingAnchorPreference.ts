@@ -22,6 +22,9 @@ export const LEGACY_FLOATING_ANCHOR_STORAGE_KEY = 'mazer.floating-anchor.v1';
 export const LEGACY_FLOATING_ANCHOR_LABEL = 'Floating anchor';
 export const LEGACY_FLOATING_ANCHOR_DESCRIPTION =
   'When you drag far, your touch point follows your finger, so turning back is short. Follows your account.';
+/** Signed-out players have no account to follow: the switch lasts for this visit only (see the header note). */
+export const LEGACY_FLOATING_ANCHOR_DESCRIPTION_GUEST =
+  'When you drag far, your touch point follows your finger, so turning back is short. Lasts for this visit.';
 
 export const readLegacyFloatingAnchorPreference = (
   storage: Pick<Storage, 'getItem'> | null | undefined,

@@ -47,9 +47,14 @@ const read = (path: string): string => readFileSync(resolve(ROOT, path), 'utf8')
 const run = (events: readonly HelpEvent[], from: HelpDraft = createHelpDraft()): HelpDraft => (
   events.reduce((draft, event) => reduceHelpDraft(draft, event), from)
 );
+// Signed in unless a test says guest: the account-email copy is the signed-in copy (guest copy is pinned in 'guest help copy').
 const filled = (): HelpDraft => run([
   { type: 'open-form' },
   { type: 'message', message: '  The star will not open.  ' }
+], createHelpDraft({ signedIn: true }));
+const guestFilled = (): HelpDraft => run([
+  { type: 'open-form' },
+  { type: 'message', message: 'The star will not open.' }
 ]);
 const sending = (): HelpDraft => reduceHelpDraft(filled(), { type: 'submit' });
 const signedInSending = (): HelpDraft => run([
@@ -175,7 +180,7 @@ describe('help draft reducer', () => {
     expect(model.receipt).toEqual({ line: 'We reply to your account email. Quote the reference if you write again.', ref: 'MZ-4K7P2X' });
     expect(model.secondaryLabel).toBe(HELP_COPY.done);
     // Back from the receipt (the old path) starts clean, keeping who is signed in.
-    expect(reduceHelpDraft(sent, { type: 'back' })).toEqual(createHelpDraft());
+    expect(reduceHelpDraft(sent, { type: 'back' })).toEqual(createHelpDraft({ signedIn: true }));
   });
 
   it('saved without a usable ref: no reference row, a shorter reply line, never an invented code', () => {
@@ -487,6 +492,30 @@ describe('reply channel (MAZER-FB-003): the sheet promises only the channel repl
   });
 });
 
+describe('guest help copy (2026-12-25 playthrough: no account email to reply to)', () => {
+  it('a signed-out form never promises an account-email reply; it asks for sign-in and shows the Contact us address', () => {
+    const guest = resolveHelpViewModel(guestFilled());
+    expect(guest.replyingLine).toBe('Sign in to get a reply.');
+    expect(guest.replyingLine).not.toMatch(/account email/i);
+    expect(guest.contactFallback).toMatchObject({ email: HELP_CONTACT_EMAIL });
+    // Both reply channels: a guest has neither an account email nor a Mail inbox.
+    expect(resolveHelpViewModel(guestFilled(), { replyChannel: 'mail' }).replyingLine).toBe('Sign in to get a reply.');
+    // Signed in keeps the promise and the address stays out of the way.
+    expect(resolveHelpViewModel(filled()).replyingLine).toBe("We'll reply to your account email.");
+    expect(resolveHelpViewModel(filled()).contactFallback).toBeNull();
+  });
+
+  it('a rejected guest send says it needs an account, not "your account email", and withdraws the line', () => {
+    const rejected = reduceHelpDraft(reduceHelpDraft(guestFilled(), { type: 'submit' }), { type: 'result', result: { status: 'bad_email' } });
+    expect(rejected.notice?.message).toBe(HELP_COPY.guestEmailUnusable);
+    expect(rejected.notice?.message).not.toMatch(/your account email/i);
+    expect(rejected.message).toBe('The star will not open.');
+    expect(resolveHelpViewModel(rejected).replyingLine).toBeNull();
+    expect(resolveHelpViewModel(rejected).contactFallback).not.toBeNull();
+    expect(resolveHelpResultNotice({ status: 'bad_email' }).message).toBe(HELP_COPY.accountEmailUnusable);
+  });
+});
+
 describe('help receipt Copy', () => {
   it('copies the server reference; no clipboard, a refusal or no ref is a quiet "failed"', async () => {
     const writeText = vi.fn(async (_text: string) => {});
@@ -585,13 +614,13 @@ describe('help popup (fake document): tiles, chips, no email box, receipt Copy a
     expect(buildHelpPayload(onSubmit.mock.calls[0]![0] as HelpDraft, CONTEXT)).toMatchObject({ p_category: 'bug', p_email: null });
   });
 
-  it('a guest sees the same form: no email box, no sent-with line, the same account line', () => {
+  it('a guest sees the form without an email box or sent-with line, and a sign-in line instead of the account-email promise', () => {
     const { popup, root } = mount({});
     popup.dispatch({ type: 'open-form' });
     expect(hasClass(root, 'mazer-help__email')).toBe(false);
     expect(hasClass(root, 'mazer-help__attached')).toBe(false);
     expect(root.find('mazer-help__replying').hidden).toBe(false);
-    expect(root.find('mazer-help__replying').textContent).toBe("We'll reply to your account email.");
+    expect(root.find('mazer-help__replying').textContent).toBe('Sign in to get a reply.');
   });
 
   it('an unusable account email shows the Contact us address in the form and keeps the message', () => {
