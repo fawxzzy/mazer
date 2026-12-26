@@ -258,7 +258,8 @@ describe('help stays out of the boot bundle (source pins)', () => {
   });
 
   it('the scene passes its real session state and its game mode id (never the menu/play screen state)', () => {
-    expect(menu).toMatch(/createLegacyHelpLauncher\(\{[\s\S]*?isSignedIn: \(\) => this\.authSnapshot\.status === 'authenticated',/);
+    // Signed in outside the tutorial / preview sandbox only (audit 2026-12-26, legacy-level-preview.test.ts).
+    expect(menu).toMatch(/createLegacyHelpLauncher\(\{[\s\S]*?isSignedIn: \(\) => this\.isLegacyPlayerSignedIn\(\),/);
     expect(menu).toContain('this.helpLauncher.open({ gameMode: this.runGameModeId, level:');
   });
 

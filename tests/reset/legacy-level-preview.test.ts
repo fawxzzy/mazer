@@ -1,3 +1,5 @@
+import { readFileSync } from 'node:fs';
+import { resolve } from 'node:path';
 import { describe, expect, test, vi } from 'vitest';
 import { GEOMETRY_BUDGET_FELT_SATURATION_LEVEL, LAST_BUDGET_LEVEL } from '../../src/legacy-runtime/legacyGeometryBudget';
 import { createLegacyMaze } from '../../src/legacy-runtime/legacyMaze';
@@ -12,6 +14,7 @@ import {
   formatLegacyLevelPreviewBadge,
   isLegacyLevelPreviewRoute,
   resolveLegacyLevelPreviewLevel,
+  resolveLegacyPlayerSignedIn,
   stepLegacyLevelPreviewLevel
 } from '../../src/legacy-runtime/legacyLevelPreview';
 import {
@@ -177,5 +180,30 @@ describe('level preview sandbox storage and session', () => {
     const snapshot = createLegacyLevelPreviewAuthSnapshot();
     expect(snapshot.status).toBe('authenticated');
     expect(isLegacyRemoteAccountProviderEligible(snapshot)).toBe(false);
+  });
+});
+
+// Audit 2026-12-26: the browser tutorial runs as the preview snapshot (status 'authenticated'), so a brand-new guest saw
+// "Follows your account." in Settings and "We'll reply to your account email." in Help. Account copy, account rows and
+// presence ask resolveLegacyPlayerSignedIn, which is false inside the sandbox.
+describe('signed in outside the preview sandbox only', () => {
+  const guest = { status: 'guest' as const };
+  test('the sandbox snapshot never counts as signed in; a real session outside the sandbox does', () => {
+    expect(resolveLegacyPlayerSignedIn(createLegacyLevelPreviewAuthSnapshot(), true)).toBe(false);
+    expect(resolveLegacyPlayerSignedIn({ status: 'authenticated' }, true)).toBe(false);
+    expect(resolveLegacyPlayerSignedIn({ status: 'authenticated' }, false)).toBe(true);
+    expect(resolveLegacyPlayerSignedIn(guest, false)).toBe(false);
+    expect(resolveLegacyPlayerSignedIn(guest, true)).toBe(false);
+  });
+
+  test('MenuScene routes Help, Settings, the Delete account row and presence through it', () => {
+    const scene = readFileSync(resolve(process.cwd(), 'src/scenes/MenuScene.ts'), 'utf8').replace(/\r\n/g, '\n');
+    expect(scene).toContain('return resolveLegacyPlayerSignedIn(this.authSnapshot, this.levelPreviewLevel !== null);');
+    expect(scene).toContain('isSignedIn: () => this.isLegacyPlayerSignedIn(),');
+    expect(scene).toContain('signedIn: this.isLegacyPlayerSignedIn(),');
+    expect(scene).toMatch(/accountDeleteRow: context === 'menu'\n\s+&& this\.isLegacyPlayerSignedIn\(\)/);
+    expect(scene).toContain('this.presence.setSignedIn(this.isLegacyPlayerSignedIn());');
+    // The bare session check must not come back on Help (the gates below it take sandbox themselves).
+    expect(scene).not.toMatch(/isSignedIn: \(\) => this\.authSnapshot\.status === 'authenticated'/);
   });
 });

@@ -377,8 +377,14 @@ canvas:focus-visible {
   margin-top: 14px;
 }
 
+/* Each link is a 44 px tall touch target (repo minimum, LEGACY_MIN_HIT_TARGET_PX) around its ~18 px text line; the
+   negative block margin gives the extra height back, so the row still takes one text line and nothing moves. */
 .mazer-surface-legal a {
+  align-items: center;
   color: color-mix(in srgb, var(--mazer-token-color-text-primary, #f1faf6) 60%, transparent);
+  display: inline-flex;
+  margin-block: -13px;
+  min-height: 44px;
   pointer-events: auto;
   text-decoration: none;
 }
@@ -493,6 +499,10 @@ canvas:focus-visible {
   .mazer-surface-legal {
     font-size: 12px;
     margin-top: 8px;
+  }
+
+  .mazer-surface-legal a {
+    margin-block: -14px;
   }
 
   .mazer-surface-dock {

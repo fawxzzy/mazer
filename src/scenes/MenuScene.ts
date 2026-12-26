@@ -294,6 +294,7 @@ import {
   createLegacyLevelPreviewStorage,
   formatLegacyLevelPreviewBadge,
   resolveLegacyLevelPreviewLevel,
+  resolveLegacyPlayerSignedIn,
   type LegacyLevelPreviewStorage
 } from '../legacy-runtime/legacyLevelPreview';
 import { holdBrowserTutorialAtGoal, isBrowserTutorialActive } from '../legacy-runtime/legacyBrowserTutorialHold';
@@ -2112,7 +2113,8 @@ export class MenuScene extends Phaser.Scene {
   // not built, the same as the rating popup.
   private readonly helpLauncher = createLegacyHelpLauncher({
     isDarkTheme: () => this.darkModeEnabled,
-    isSignedIn: () => this.authSnapshot.status === 'authenticated',
+    // A guest in the tutorial / preview sandbox gets the guest copy and the contact address (isLegacyPlayerSignedIn).
+    isSignedIn: () => this.isLegacyPlayerSignedIn(),
     onClosed: () => { this.uiDirty = true; this.noteFrontDoorSurfaceClosed(); }
   });
   // Minimum age 13 (README decision 6 = option A): the age check sheet, asked once a session on the first leaderboard open,
@@ -10710,8 +10712,14 @@ export class MenuScene extends Phaser.Scene {
   // MAZER-UI-024: presence runs only while signed in (menu or play), whatever is open, so the count is known before
   // the Leaderboard sheet opens. Zac 2026-12-08: the one counter lives on that sheet's header (no Menu row any more)
   // and repaints IN PLACE here: never a UI rebuild for a count step (it would tear down the list's scroll gesture).
+  /** Signed in for account copy, account rows and presence: false in the preview sandbox (legacyLevelPreview.ts). */
+  private isLegacyPlayerSignedIn(): boolean {
+    return resolveLegacyPlayerSignedIn(this.authSnapshot, this.levelPreviewLevel !== null);
+  }
+
   private tickLegacyPresence(time: number): void {
-    this.presence.setSignedIn(this.authSnapshot.status === 'authenticated');
+    // A tutorial / preview-sandbox guest is not online: no presence session for the sandbox's stand-in identity.
+    this.presence.setSignedIn(this.isLegacyPlayerSignedIn());
     this.refreshLegacyLeaderboardOnlineCounter(time);
   }
 
@@ -12449,7 +12457,7 @@ export class MenuScene extends Phaser.Scene {
         currentLandscape: isLegacyLandscapeViewport(this.layout.width, this.layout.height),
         originLandscape: this.orientationFlipOriginLandscape
       }),
-      signedIn: this.authSnapshot.status === 'authenticated',
+      signedIn: this.isLegacyPlayerSignedIn(),
       width: this.layout.width,
       // MAZER-FLOW-019: build stamp from the page's own bundle name + the build-time sha, no network call.
       buildStamp: resolveLegacyBuildStampText(),
@@ -12460,7 +12468,7 @@ export class MenuScene extends Phaser.Scene {
       ),
       // Privacy lane 2026-12-18: on by default (ACCOUNT_DELETE_ENTRY_BUILD_DEFAULT); signed-in menu sheet only.
       accountDeleteRow: context === 'menu'
-        && this.authSnapshot.status === 'authenticated'
+        && this.isLegacyPlayerSignedIn()
         && resolveAccountDeleteEntry({ search: typeof window === 'undefined' ? '' : window.location.search }).enabled
     });
     this.overlayMovementSpeedSliderBounds = null;
