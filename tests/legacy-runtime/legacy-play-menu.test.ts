@@ -471,7 +471,8 @@ describe('MAZER-UI-095 MenuScene wiring (source)', () => {
     // The tick keeps presence running whatever is open (so the count is known when the sheet opens) and repaints the
     // one counter in place: never a UI rebuild for a count step (it would tear down the list's scroll gesture).
     const tick = sceneMethod('private tickLegacyPresence(');
-    expect(tick).toContain("this.presence.setSignedIn(this.authSnapshot.status === 'authenticated');");
+    // Audit 2026-12-26: a tutorial / preview-sandbox guest is not online (resolveLegacyPlayerSignedIn).
+    expect(tick).toContain('this.presence.setSignedIn(this.isLegacyPlayerSignedIn());');
     expect(tick).toContain('this.refreshLegacyLeaderboardOnlineCounter(time);');
     expect(tick).not.toContain('uiDirty');
     const refresh = sceneMethod('private refreshLegacyLeaderboardOnlineCounter(');

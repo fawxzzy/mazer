@@ -176,6 +176,20 @@ export const createLegacyLevelPreviewAuthSnapshot = (): LegacyAuthSessionSnapsho
   userId: LEGACY_RUNTIME_DIAGNOSTICS_AUTH_FIXTURE_USER_ID
 });
 
+/**
+ * Whether the person playing counts as signed in, for account copy, account rows and account-only side effects.
+ *
+ * The preview sandbox (`sandbox` = the scene has a level-preview level: the browser tutorial and `?previewLevel`) runs as
+ * the snapshot above, status 'authenticated', only so play can start. The person behind it is a guest: a new player in
+ * the tutorial has no account, so "Follows your account." (Settings) and "We'll reply to your account email." (Help)
+ * must not show there, and nothing account-only may start (audit 2026-12-26). Outside the sandbox this is the plain
+ * session check, so the `?runtimeDiagnostics=1&authFixture=authenticated` QA fixture still reads as signed in.
+ */
+export const resolveLegacyPlayerSignedIn = (
+  snapshot: Pick<LegacyAuthSessionSnapshot, 'status'>,
+  sandbox: boolean
+): boolean => snapshot.status === 'authenticated' && !sandbox;
+
 /** The same URL with the preview param removed (other params and the hash are kept). */
 export const buildLegacyLevelPreviewExitUrl = (href: string): string => {
   const url = new URL(href);
