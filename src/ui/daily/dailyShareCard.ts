@@ -1,5 +1,5 @@
 import { SHARE_URL, type ShareCardModel } from '../shareCard/shareCardModel';
-import { dailyPlaceRingFacts } from './dailyDoneImage';
+import { dailyBeatCopy, dailyPlaceRingFacts } from './dailyDoneImage';
 import { formatDailyTime } from './dailyShare';
 
 /**
@@ -34,11 +34,12 @@ export const buildDailyShareCard = (input: DailyShareCardInput): ShareCardModel 
   const rank = Math.min(Math.max(1, Math.floor(input.rank)), field);
   const timeText = formatDailyTime(input.timeMs);
   const movesText = `${moves} ${moves === 1 ? 'move' : 'moves'}`;
-  const faster = `Faster than ${Math.floor(beat * 100)}%`;
+  const copy = dailyBeatCopy(input.rank, input.field);
+  const faster = copy.badge;
   const streak = input.streak !== null && input.streak >= 1 ? Math.floor(input.streak) : null;
   const place = inTop ? `place ${rank} of ${field}` : `top ${topPercent} percent, place ${rank}`;
   return {
-    alt: `Mazer daily maze: ${timeText}, ${movesText}, ${place}, ${faster.toLowerCase()} of today's players${streak !== null ? `, ${dailyStreakCaption(streak).toLowerCase()}` : ''}`,
+    alt: `Mazer daily maze: ${timeText}, ${movesText}, ${place}, ${copy.caption.toLowerCase()}${streak !== null ? `, ${dailyStreakCaption(streak).toLowerCase()}` : ''}`,
     badge: faster,
     cells: [],
     dots: streak === null ? null : { label: dailyStreakCaption(streak), lit: Math.min(STREAK_DOTS, streak), total: STREAK_DOTS },

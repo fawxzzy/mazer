@@ -7,6 +7,14 @@ import { SHARE_URL } from '../../src/ui/shareCard/shareCardModel';
 const base = { field: 1_310, moves: 61, rank: 7, shareText: 'Mazer daily 20 Dec 2026\n0:33.9', streak: 3, timeMs: 33_900 };
 
 describe('daily share card model', () => {
+  it('rank 1 says first place, not Faster than 100%', () => {
+    const m = buildDailyShareCard({ ...base, field: 11, rank: 1 });
+    expect(m.badge).toBe('First place');
+    expect(m.alt).toContain("first place among today's players");
+    expect(m.alt).not.toContain('100%');
+    expect(m.ringFill).toBe(1);
+  });
+
   it('top 100: gold ring "#7 of 1,310", fills by the share of the field beaten, streak dots', () => {
     const m = buildDailyShareCard(base);
     expect(m).toMatchObject({

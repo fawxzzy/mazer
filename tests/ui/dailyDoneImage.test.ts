@@ -1,7 +1,7 @@
 import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { describe, expect, it } from 'vitest';
-import { createDailyDoneImage, dailyPlaceRingFacts, dailyStreakLabel } from '../../src/ui/daily/dailyDoneImage';
+import { createDailyDoneImage, dailyBeatCopy, dailyPlaceRingFacts, dailyStreakLabel } from '../../src/ui/daily/dailyDoneImage';
 import { buildDailyLabModel } from '../../src/ui/daily/dailyLabModel';
 
 // MAZER-CHAL-001 PR 3: the daily done image is B "Place ring" (Zac's pick 2026-12-18). The route / ticket candidates
@@ -23,6 +23,19 @@ const fakeDoc = (): Document => {
 const walk = (node: FakeNode): FakeNode[] => [node, ...node.children.flatMap(walk)];
 const texts = (root: FakeNode): string[] => walk(root).map((n) => n.textContent).filter(Boolean);
 const NOW = Date.UTC(2026, 11, 18, 15, 0, 0);
+
+describe('beat copy', () => {
+  it('rank 1 reads as first place, never "Faster than 100%"; other ranks keep the percentage', () => {
+    for (const field of [1, 2, 11, 1_310]) {
+      const c = dailyBeatCopy(1, field);
+      expect(c.badge).toBe('First place');
+      expect(c.caption).toBe("First place among today's players");
+      expect(c.badge + c.caption).not.toMatch(/100%/);
+    }
+    expect(dailyBeatCopy(7, 1_310)).toEqual({ badge: 'Faster than 99%', caption: "Faster than 99% of today's players" });
+    expect(dailyBeatCopy(11, 11).badge).toBe('Faster than 0%');
+  });
+});
 
 describe('place ring numbers', () => {
   it('fills with the share of the field beaten and clamps odd inputs', () => {

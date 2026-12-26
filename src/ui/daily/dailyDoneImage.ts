@@ -49,6 +49,13 @@ export const dailyPlaceRingFacts = (rank: number, field: number): DailyPlaceRing
   return { beat, inTop: safeRank <= 100, topPercent: Math.max(1, Math.ceil((safeRank / safeField) * 100)) };
 };
 
+/** Honest comparison copy: rank 1 is first place, never "Faster than 100%" (you cannot be faster than yourself). */
+export const dailyBeatCopy = (rank: number, field: number): { readonly badge: string; readonly caption: string } => {
+  if (Math.floor(rank) <= 1) return { badge: 'First place', caption: "First place among today's players" };
+  const pct = Math.floor(dailyPlaceRingFacts(rank, field).beat * 100);
+  return { badge: `Faster than ${pct}%`, caption: `Faster than ${pct}% of today's players` };
+};
+
 export const dailyStreakLabel = (streak: number): string => (
   streak >= 2 ? `${streak}-day streak` : streak === 1 ? 'Streak started' : 'Play tomorrow to start a streak'
 );
@@ -100,7 +107,7 @@ export const createDailyDoneImage = (m: DailyDoneImageInput, doc: Document = doc
   small.textContent = inTop ? `of ${field.toLocaleString('en-US')}` : `#${rank}`;
   pic.append(big, small);
   const cap = el(doc, 'figcaption', 'mazer-daily-done__cap');
-  cap.append(el(doc, 'b', '', `Faster than ${Math.floor(beat * 100)}% of today's players`));
+  cap.append(el(doc, 'b', '', dailyBeatCopy(rank, field).caption));
   // No known account streak = no streak row (never a made-up number).
   box.append(pic, cap);
   if (m.streak !== null) box.append(streakRow(doc, m.streak));
