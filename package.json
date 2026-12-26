@@ -103,6 +103,7 @@
   "overrides": {
     "@rollup/plugin-terser": {
       "serialize-javascript": "^7.1.3"
-    }
+    },
+    "glob": "^15.0.15"
   }
 }
