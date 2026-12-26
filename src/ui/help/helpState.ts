@@ -37,7 +37,7 @@ export const HELP_MESSAGE_MAX = 2000;
 export const HELP_REF_PATTERN = /^MZ-[ABCDEFGHJKMNPQRSTUVWXYZ23456789]{6}$/;
 
 /** The "Contact us" fallback outside the form (Zac approved this address, 2026-11-28). */
-export const HELP_CONTACT_EMAIL = 'fawxzzy@gmail.com';
+export const HELP_CONTACT_EMAIL = 'support@fawxzzy.com';
 export const HELP_CONTACT_HREF = `mailto:${HELP_CONTACT_EMAIL}`;
 
 export type HelpCategory = 'bug' | 'question' | 'idea' | 'other';

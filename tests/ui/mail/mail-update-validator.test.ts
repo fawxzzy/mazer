@@ -100,7 +100,7 @@ describe('validateUpdateEntry', () => {
       'Visit www.example',
       'Go to mazer.fawxzzy.com',
       'Open fawxzzy.com today',
-      'mailto:fawxzzy@gmail.com',
+      'mailto:support@fawxzzy.com',
       'javascript:alert(1)',
       'Write to someone@example',
       'data:text/html,hi'

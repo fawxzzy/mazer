@@ -1,0 +1,9 @@
+{
+  "id": "2026-12-26-b",
+  "releasedOn": "2026-12-26",
+  "headline": "New support address",
+  "lines": [
+    "Help now shows a new support address for when sending fails.",
+    "Mail to it reaches us the same as before."
+  ]
+}
