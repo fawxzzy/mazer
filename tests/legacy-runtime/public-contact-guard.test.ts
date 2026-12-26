@@ -68,7 +68,7 @@ describe('public contact address stays in one place', () => {
     expect(gmail.map((file) => relative(ROOT, file))).toEqual([]);
   });
 
-  // Flip this to a real test when Zac names the fawxzzy.com support address and the mailbox exists (README: swap list):
-  // expect(HELP_CONTACT_EMAIL).toMatch(/@fawxzzy\.com$/i)
-  it.todo('the in-app contact address is a fawxzzy.com address (blocked: no fawxzzy.com mailbox exists yet)');
+  it('the in-app contact address is the fawxzzy.com support address (Cloudflare Email Routing live 2026-12-26)', () => {
+    expect(HELP_CONTACT_EMAIL).toBe('support@fawxzzy.com');
+  });
 });

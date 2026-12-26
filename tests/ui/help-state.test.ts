@@ -236,8 +236,8 @@ describe('help notices', () => {
         lede: HELP_COPY.contactFallbackLede
       });
     }
-    expect(HELP_CONTACT_EMAIL).toBe('fawxzzy@gmail.com');
-    expect(HELP_CONTACT_HREF).toBe('mailto:fawxzzy@gmail.com');
+    expect(HELP_CONTACT_EMAIL).toBe('support@fawxzzy.com');
+    expect(HELP_CONTACT_HREF).toBe('mailto:support@fawxzzy.com');
   });
 
   it('failed offers Try again plus the address; offline offers Try again only; an unusable account email offers the address only; message errors offer neither', () => {
@@ -631,7 +631,7 @@ describe('help popup (fake document): tiles, chips, no email box, receipt Copy a
     popup.dispatch({ type: 'result', result: { status: 'bad_email' } });
     expect(popup.getDraft()).toMatchObject({ message: 'hi', phase: 'editing' });
     expect(root.find('mazer-help__contact').shown()).toBe(true);
-    expect(root.find('mazer-help__contact-link').textContent).toBe('fawxzzy@gmail.com');
+    expect(root.find('mazer-help__contact-link').textContent).toBe('support@fawxzzy.com');
     expect(root.find('mazer-help__notice-slot').children).toHaveLength(1);
     expect(root.find('mazer-help__send').disabled).toBe(false);
   });

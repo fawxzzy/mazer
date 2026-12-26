@@ -8,7 +8,7 @@ Source only. Nothing here is applied, deployed or merged. No SQL was written, ap
 |---|---|---|
 | Privacy policy text (and Terms) | FawxzzyWeb, not Mazer | `src/config/legal.ts` `legalCenter.documents.mazerPrivacy`; served at `account.fawxzzy.com/legal/mazer/privacy`. Mazer only links to it (`buildMazerLegalUrl`). |
 | Delete account (backend + screen) | FawxzzyWeb + shared Supabase | account page `/account` Delete account row -> `account_api.account_delete_self` -> `account_private.delete_account_v2` (applied 2026-11-16, `DELETE_ACCOUNT_LIVE = true`, password proof + typed confirm). |
-| In-app contact address | Mazer | ONE constant: `src/ui/help/helpState.ts` `HELP_CONTACT_EMAIL` (`fawxzzy@gmail.com`, approved by Zac 2026-11-28). |
+| In-app contact address | Mazer | ONE constant: `src/ui/help/helpState.ts` `HELP_CONTACT_EMAIL` (`support@fawxzzy.com`, swapped 2026-12-26 from the Gmail address approved 2026-11-28; Cloudflare Email Routing forwards it to the owner inbox). |
 
 I did not edit FawxzzyWeb. The exact change is the patch next to this file.
 
@@ -29,7 +29,7 @@ Minimum age is **13**. It is not invented: the existing legal-facts record alrea
 3. (Turned ON by default 2026-12-24, see `docs/playbook-notes/2026-12-24-delete-account-on.md`.) The entry was **default off** (`ACCOUNT_DELETE_ENTRY_BUILD_DEFAULT = false`; only the per-load word `?lab=accountdelete` turns it on, nothing remembered). It is **not wired into the Settings sheet or MenuScene yet**: that is a visible, owner-rule-sensitive change, and the options-first rule says Zac picks the delete flow screens first. Proposed options for that page (not built): A) a Settings row "Delete account" -> confirm sheet -> account page; B) no Mazer row at all, a plain link "Delete your account" inside Help; C) keep it only on the account page and add a line in Help. Recommendation: A, because a player looking to delete expects to find it in Settings, and it adds no new account screen (it hands off).
 4. Optional later: an `accountAction=account-deleted` hand-back so Mazer clears its local session when the host deleted the account (what Mazer does today after a host-side delete was not traced; UNVERIFIED). Needs a FawxzzyWeb change plus a closed-set entry in `legacyAccountActionHandoff.ts`; not built.
 
-## (d) Contact address: fawxzzy.com instead of Gmail (BLOCKED on Zac)
+## (d) Contact address: fawxzzy.com instead of Gmail (Mazer side DONE 2026-12-26; FawxzzyWeb legal.ts text still to swap)
 
 - The repo and docs name no fawxzzy.com support address, and `fawxzzy.com` has **no MX record** (checked 2026-12-18), so mail to any `@fawxzzy.com` address would bounce. I did not invent one.
 - Needs from Zac: the address (for example `support@fawxzzy.com`) and mail routing for it (forwarding to his inbox). Then the swap is:
