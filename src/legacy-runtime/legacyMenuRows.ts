@@ -141,11 +141,16 @@ export interface LegacyMenuRowsState {
   readonly mailRow?: { readonly unread: boolean } | null;
   /** In a game only: the Share last level row leads the list, dim and inert while not `available`. Absent/null = no row. */
   readonly shareRow?: { readonly available: boolean } | null;
+  /**
+   * In a game only: the browser-tab tutorial is running (the first maze). Share last level (nothing cleared yet) and
+   * Main menu (the tutorial has no menu to go back to; the tap only closed the sheet) are left out. Default false.
+   */
+  readonly tutorial?: boolean;
 }
 
 type LegacyRowAvailability = Pick<
   LegacyMenuRowsState,
-  'profileAvailable' | 'helpAvailable' | 'updateReady' | 'mailRow' | 'shareRow'
+  'profileAvailable' | 'helpAvailable' | 'updateReady' | 'mailRow' | 'shareRow' | 'tutorial'
 >;
 export function resolveLegacyMenuRowIds(screen: 'main', state?: LegacyRowAvailability): readonly LegacyMainMenuRowId[];
 export function resolveLegacyMenuRowIds(screen: 'play', state?: LegacyRowAvailability): readonly LegacyPlayMenuRowId[];
@@ -154,13 +159,15 @@ export function resolveLegacyMenuRowIds(
   state: LegacyRowAvailability = {}
 ): readonly LegacyMenuRowId[] {
   const ids: readonly LegacyMenuRowId[] = screen === 'play' ? LEGACY_PLAY_MENU_ROW_IDS : LEGACY_MAIN_MENU_ROW_IDS;
-  const shown = ids.filter((id) => id !== 'profile' || screen === 'play' || state.profileAvailable !== false);
+  const tutorialPlay = screen === 'play' && state.tutorial === true;
+  const profileShown = ids.filter((id) => id !== 'profile' || screen === 'play' || state.profileAvailable !== false);
+  const shown = tutorialPlay ? profileShown.filter((id) => id !== 'main-menu') : profileShown;
   // Help sits directly below Settings, the last row.
   const withHelp = state.helpAvailable !== true ? shown : [...shown, LEGACY_HELP_MENU_ROW_ID];
   // MAZER-MSG-003: the Mail row leads the shared rows (Update ready, when shown, still sits above it). Main menu only.
   const withMail = screen === 'main' && state.mailRow ? [LEGACY_MAIL_MENU_ROW_ID as LegacyMenuRowId, ...withHelp] : withHelp;
   // Share last level: the in-game dropdown's first row (never on the main menu).
-  if (screen === 'play' && state.shareRow) {
+  if (screen === 'play' && state.shareRow && !tutorialPlay) {
     return [LEGACY_SHARE_MENU_ROW_ID, ...withMail];
   }
   // The update notice: main menu only, always first, only while a new version is waiting.

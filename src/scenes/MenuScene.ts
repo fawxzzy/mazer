@@ -8077,7 +8077,8 @@ export class MenuScene extends Phaser.Scene {
         sizeScale: this.layout.headerIconScale,
         width: this.layout.width
       },
-      pauseView: this.isLegacyPlayMenuDropdownView(),
+      // The first-maze tutorial has no level number to show: the paused line would read "Level 5" for a new player.
+      pauseView: this.isLegacyPlayMenuDropdownView() && !isBrowserTutorialActive(),
       overlayUp: this.overlay !== 'none',
       reducedMotion: this.prefersLegacyReducedMotion()
     });
@@ -15342,7 +15343,8 @@ export class MenuScene extends Phaser.Scene {
         }),
         helpAvailable: this.helpLauncher.isEnabled(),
         shareRow: this.shareResult ? { available: this.shareResult.shareAvailable() } : null,
-        soundEnabled: this.settings.soundEnabled
+        soundEnabled: this.settings.soundEnabled,
+        tutorial: isBrowserTutorialActive()
       }),
       panelWidth: LEGACY_PLAY_MENU_PANEL_WIDTH_PX,
       quick: buildMenuQuickInput<LegacyPlayMenuRowId>({ soundEnabled: this.settings.soundEnabled }),

@@ -79,6 +79,8 @@ export interface LegacyPlayMenuRowsInput {
   readonly helpAvailable?: boolean;
   /** Share last level: the first row, dim until a level was cleared this session. Absent/null = no row. */
   readonly shareRow?: { readonly available: boolean } | null;
+  /** The browser-tab tutorial is running: no Share last level and no Main menu row (legacyMenuRows.ts). Default false. */
+  readonly tutorial?: boolean;
 }
 
 export const buildLegacyPlayMenuRows = (
