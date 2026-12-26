@@ -1,0 +1,5 @@
+- WHAT changed: Daily result copy at rank 1 now reads "First place" (done image caption, share card badge and alt) instead of "Faster than 100%"; new `dailyBeatCopy` helper. The superseded 20261218 SQL proposal README now says SUPERSEDED, never applied; its SHA256SUMS entry refreshed.
+- WHY it changed: audit 2026-12-25 follow-ups (honest copy; stale status header).
+- Rule: result copy derived from a percentile must special-case rank 1; superseded proposal folders say so in the header.
+- Evidence: tests/ui/dailyDoneImage.test.ts, tests/ui/dailyShareCard.test.ts; make-sums.mjs --check all OK.
+- Status: space-grotesk preload kept on purpose (font is used by base.css and boot font readiness).
