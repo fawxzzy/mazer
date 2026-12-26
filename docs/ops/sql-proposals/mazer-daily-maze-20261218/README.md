@@ -1,4 +1,6 @@
-# Daily maze database proposal (MAZER-CHAL-001) - PROPOSED, NOT APPLIED
+# Daily maze database proposal (MAZER-CHAL-001) - SUPERSEDED, never applied (history only)
+
+**Status (corrected 2026-12-26): this folder was NEVER applied and must not be. It is superseded by `../mazer-daily-maze-20261220-v3/`, whose package was APPLIED to production 2026-12-24 (see that README and `docs/ops/MAZER-DAILY-MAZE.md`). The text below is the original 2026-12-18 to 2026-12-19 proposal, kept unchanged as history; its "Zac's box" wording is obsolete.**
 
 Process: `docs/ops/MAZER-SQL-CHANGE-PROCESS.md`. Nothing here has touched the live database and the Edge Function was
 never deployed. The apply needs Zac's box on the exact `apply.sql` sha256 below, after the open items in the checklist.
