@@ -18,6 +18,10 @@ import {
   type LegacySettingsSheetPlan
 } from '../../src/legacy-runtime/legacySettingsSheetPlan';
 import { ACCOUNT_DELETE_COPY } from '../../src/legacy-runtime/legacyAccountDelete';
+import {
+  LEGACY_FLOATING_ANCHOR_DESCRIPTION,
+  LEGACY_FLOATING_ANCHOR_DESCRIPTION_GUEST
+} from '../../src/legacy-runtime/legacyFloatingAnchorPreference';
 import { LEGACY_UI_MIN_TOUCH_TARGET } from '../../src/legacy-runtime/legacyUiStandards';
 import { REDUCED_MOTION_SETTING_NOTE } from '../../src/render/reducedMotion';
 import { designTokens } from '../../src/theme/tokens';
@@ -49,9 +53,31 @@ const plan = (
 });
 
 describe('settings sheet model', () => {
+  test('guests do not read "Follows your account": the floating-anchor line says it lasts for this visit, in both sheets and with the colour-blind row', () => {
+    for (const context of ['menu', 'pause'] as const) {
+      for (const colourBlindRow of [false, true]) {
+        const rows = (signedIn: boolean | undefined) => buildLegacySettingsSheetModel(context, { colourBlindRow, signedIn })
+          .sections.find((section) => section.id === 'settings')!.rows;
+        const anchor = (signedIn: boolean | undefined) => rows(signedIn).find((r) => r.id === 'floating-anchor')!;
+        for (const guest of [false, undefined]) {
+          expect(anchor(guest).description, `${context} ${String(guest)}`).toBe(LEGACY_FLOATING_ANCHOR_DESCRIPTION_GUEST);
+          expect(anchor(guest).description).not.toMatch(/account/i);
+          // Only that one description differs: id, label, control and settingKey are the signed-in row's.
+          expect({ ...anchor(guest), description: '' }).toEqual({ ...anchor(true), description: '' });
+          expect(rows(guest).length).toBe(rows(true).length);
+        }
+        expect(anchor(true).description).toBe(LEGACY_FLOATING_ANCHOR_DESCRIPTION);
+      }
+    }
+    // No other Settings description promises an account to a guest.
+    const guestDescriptions = buildLegacySettingsSheetModel('menu', { colourBlindRow: true, signedIn: false })
+      .sections.flatMap((section) => section.rows).map((r) => (r.role === 'setting' ? r.description : ''));
+    expect(guestDescriptions.filter((d) => /baccountb/i.test(d))).toEqual([]);
+  });
+
   test('both sheets show the same three Settings row objects; How to play and Sound moved to the Menu dropdowns (MAZER-UI-095/096)', () => {
     const menu = buildLegacySettingsSheetModel('menu', { signedIn: true });
-    const pause = buildLegacySettingsSheetModel('pause');
+    const pause = buildLegacySettingsSheetModel('pause', { signedIn: true });
     const menuGroup = menu.sections.find((section) => section.id === 'settings')!;
     const pauseGroup = pause.sections.find((section) => section.id === 'settings')!;
     expect(menuGroup.rows).toBe(LEGACY_SETTINGS_GROUP_ROWS);

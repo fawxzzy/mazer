@@ -61,6 +61,7 @@ import { COLOUR_BLIND_SETTING_DESCRIPTION, COLOUR_BLIND_SETTING_LABEL } from './
 import { designTokens } from '../theme/tokens';
 import {
   LEGACY_FLOATING_ANCHOR_DESCRIPTION,
+  LEGACY_FLOATING_ANCHOR_DESCRIPTION_GUEST,
   LEGACY_FLOATING_ANCHOR_LABEL
 } from './legacyFloatingAnchorPreference';
 import { LEGACY_ROTATE_PROMPT_LABEL } from './legacyOrientationFlip';
@@ -209,7 +210,7 @@ export interface LegacySettingsLevelPreviewOptions {
 }
 
 export interface LegacySettingsModelOptions {
-  /** Menu only: whether a signed-in account exists. Accepted but unused since MAZER-UI-100 (no Sign out row). */
+  /** Whether a signed-in account exists (both contexts). Only the floating-anchor description reads it: guests get "Lasts for this visit." */
   signedIn?: boolean;
   /** Pause only: adds the Level Preview section (dev/QA route). Absent = default sheet, unchanged. */
   levelPreview?: LegacySettingsLevelPreviewOptions;
@@ -341,8 +342,21 @@ const COLOUR_BLIND_SETTINGS_GROUP_ROWS: readonly LegacySettingsSettingRowModel[]
     settingKey: 'colourBlind'
   })
 ]);
+/**
+ * Guest copy (2026-12-25 playthrough): a signed-out player has no account for a setting to follow, so the floating-anchor
+ * row swaps "Follows your account." for "Lasts for this visit." Same row id, label, control and settingKey; only the muted
+ * line differs. `signedIn` is the menu scene's real auth state; anything but true counts as signed out.
+ */
+const withGuestSettingCopy = (
+  rows: readonly LegacySettingsSettingRowModel[],
+  options: LegacySettingsModelOptions
+): readonly LegacySettingsSettingRowModel[] => (
+  options.signedIn === true
+    ? rows
+    : rows.map((entry) => (entry.id === 'floating-anchor' ? { ...entry, description: LEGACY_FLOATING_ANCHOR_DESCRIPTION_GUEST } : entry))
+);
 const settingsGroupRows = (options: LegacySettingsModelOptions): readonly LegacySettingsSettingRowModel[] => (
-  options.colourBlindRow === true ? COLOUR_BLIND_SETTINGS_GROUP_ROWS : LEGACY_SETTINGS_GROUP_ROWS
+  withGuestSettingCopy(options.colourBlindRow === true ? COLOUR_BLIND_SETTINGS_GROUP_ROWS : LEGACY_SETTINGS_GROUP_ROWS, options)
 );
 
 /** MAZER-UI-095/096: the rows that left both Settings sheets for the Menu dropdowns (the Guide and Sound icon buttons there). */
@@ -457,7 +471,7 @@ export const buildLegacySettingsSheetModel = (
           collapsedByDefault: false,
           collapsible: false,
           id: 'settings',
-          rows: options.colourBlindRow === true ? settingsGroupRows(options) : LEGACY_PAUSE_SETTINGS_GROUP_ROWS,
+          rows: options.colourBlindRow === true ? settingsGroupRows(options) : withGuestSettingCopy(LEGACY_PAUSE_SETTINGS_GROUP_ROWS, options),
           title: null
         },
         ...buildStampSections(options.buildStamp)
