@@ -97,6 +97,30 @@ describe('daily try session (fake server)', () => {
     expect(s.best?.serverMs).toBe(52_300);
   });
 
+  // Live 2026-12-26 (QA account, build 6771d056c9d7): a paid retry of a finished day showed "+10 coins" while the balance
+  // only fell by 5, because the record answer repeats the DAY's coins on every finish. The stub now answers like the live
+  // SQL (day-row coins on every finish), so this pins the session: only the day's first finish shows or pulls coins.
+  it('a faster retry of a finished day shows no coins and pulls no coin sync, though the answer repeats the day coins', async () => {
+    const { onEarned, session } = setup('ended');
+    await session.load();
+    const before = session.snapshot().spendable!;
+    await session.retry();
+    await session.submit(route(), 30_000);
+    const s = session.snapshot();
+    expect(s.last).toMatchObject({ improved: true, coinsFinish: 0, coinsStreak: 0, serverMs: 30_000 });
+    expect(s.spendable).toBe(before - DAILY_RETRY_COST_COINS);
+    expect(onEarned).not.toHaveBeenCalled();
+  });
+
+  it('the first finish of the day keeps the coins it paid and pulls the coin sync once', async () => {
+    const { onEarned, session } = setup();
+    await session.load();
+    await session.enter();
+    await session.submit(route(), 40_000);
+    expect(session.snapshot().last!.coinsFinish).toBeGreaterThan(0);
+    expect(onEarned).toHaveBeenCalledTimes(1);
+  });
+
   it('a network drop reuses the SAME request id on the next tap, so the retry is bought once', async () => {
     const { session, stub } = setup('ended');
     await session.load();

@@ -328,7 +328,11 @@ export const createDailyTrySession = (options: DailyTrySessionOptions): DailyTry
         if (snap.notice === null) set({ notice: { kind: 'stale', spendable: null } });
         return;
       }
-      const o = answer.outcome;
+      // The record answer's coinsFinish / coinsStreak are the DAY's coins (the live SQL reads them off the day row), so a
+      // later finish of an already finished day repeats them although it paid nothing. Only the day's first finish paid:
+      // keep the numbers there, zero them on every later finish (no "+10 coins" banner, no coin pull for a paid retry).
+      const firstFinish = snap.dayStatus !== 'finished';
+      const o = firstFinish ? answer.outcome : { ...answer.outcome, coinsFinish: 0, coinsStreak: 0 };
       set({
         attempt: null,
         best: o.bestServerMs !== null ? { moves: o.bestMoves, serverMs: o.bestServerMs } : snap.best,

@@ -210,9 +210,11 @@ export const createDailyStubServer = (options: DailyStubOptions = {}): DailyStub
     const after = best()!;
     const firstFinish = !coinsPaid;
     coinsPaid = true;
-    const coinsFinish = firstFinish ? dailyFinishCoins() : 0;
-    const coinsStreak = firstFinish ? dailyStreakCoins(DAILY_STUB_STREAK_DAYS) : 0;
-    spendable += coinsFinish + coinsStreak;
+    // Like the live record answer (mazer_daily_record_v1 reads coins_finish / coins_streak off the DAY row), every finished
+    // try reports the day's coins, not what this try paid: the coins are credited once, on the day's first finish.
+    const coinsFinish = dailyFinishCoins();
+    const coinsStreak = dailyStreakCoins(DAILY_STUB_STREAK_DAYS);
+    if (firstFinish) spendable += coinsFinish + coinsStreak;
     return {
       data: {
         bestMoves: after.moves,
