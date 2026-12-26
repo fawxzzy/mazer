@@ -151,6 +151,8 @@ export interface MenuDropdownToggleOptions {
    * notable update began, or null for none (always null under Reduced Motion).
    */
   readonly mailSymbol?: boolean;
+  /** Look flag lookMailGap: extra css px between the envelope and the Beacon (0 = today). */
+  readonly mailGapExtraPx?: number;
   readonly mailPulseStart?: (timeMs: number) => number | null;
 }
 
@@ -348,7 +350,7 @@ export class LegacyMenuDropdownController<TId extends string = LegacyMenuDropdow
     // While closed with the Mail envelope showing, the envelope is part of the Menu target too (it used to sit on the toggle's
     // corner; it now sits left of the Beacon, inside the front door's no-start margin, so an uncovered tap there did nothing).
     const mailHitLeft = input.toggle?.mailSymbol === true && !this.state.open
-      ? Math.floor(resolveMailSymbolPlan({ centerX, centerY, openProgress: 0, panelOpen: false, plateSize: MENU_TOGGLE_PLATE_PX, size }).x
+      ? Math.floor(resolveMailSymbolPlan({ centerX, centerY, extraGapPx: input.toggle?.mailGapExtraPx, openProgress: 0, panelOpen: false, plateSize: MENU_TOGGLE_PLATE_PX, size }).x
         - MAIL_SYMBOL_LEFT_EXTENT_PX) - MAIL_HIT_PAD_PX
       : null;
     const baseHit = mailHitLeft !== null && mailHitLeft < input.toggleHit.left
@@ -429,6 +431,7 @@ export class LegacyMenuDropdownController<TId extends string = LegacyMenuDropdow
         const base = {
           centerX,
           centerY,
+          extraGapPx: input.toggle?.mailGapExtraPx,
           openProgress: progress,
           panelOpen: this.state.open,
           // The envelope always sits left of the Beacon (plateSize), so it never meets the Update-ready badge on the right.
