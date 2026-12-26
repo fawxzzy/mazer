@@ -1,0 +1,5 @@
+# 2026-12-26 - Look picks made final: the three flags are gone
+
+- WHAT changed: Zac picked Q1 mail gap c (+8 px between the Mail envelope and the Menu button; `MAIL_SYMBOL_PLATE_GAP_PX` is now 10), Q2 mode peek d (centre card unchanged, 12 px tighter gap between mode cards on portrait phones; `.mms-slot` margin `0 -4px` under `min-height: 561px`), Q3 demo level b (a small "DEMO LEVEL" caption under the home big number while the menu demo, not the player, is on the board). They are the only behaviour now.
+- Deleted per the rule in `2026-12-26-look-flags.md`: `src/legacy-runtime/lookFlags.ts`, its CSS block, `tests/architecture/look-flags-contained.test.ts` and `tests/legacy-runtime/lookFlags.test.ts`. `?lookMailGap`, `?lookModePeek` and `?lookDemoLevel` no longer do anything; the old default-off `a` look is gone.
+- Rule: a pending look decision lives behind a flag in one module; the pick deletes the module, its CSS block and its containment test in the same PR that hard-codes the winner.

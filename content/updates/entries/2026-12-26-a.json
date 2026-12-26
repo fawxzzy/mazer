@@ -1,0 +1,10 @@
+{
+  "id": "2026-12-26-a",
+  "releasedOn": "2026-12-26",
+  "headline": "A few small look tweaks",
+  "lines": [
+    "The Mail envelope sits a little further from the Menu button.",
+    "The maze picker shows more of the next card.",
+    "The demo maze on the home screen now says DEMO LEVEL under its number."
+  ]
+}

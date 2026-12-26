@@ -410,7 +410,6 @@ import { createLegacyFeedbackLauncher } from '../legacy-runtime/legacyFeedbackLa
 import { createLegacyHelpLauncher } from '../legacy-runtime/legacyHelpLauncher';
 import { createLegacyAgeGateController } from '../legacy-runtime/legacyAgeGateController';
 import { createMenuMailHook } from '../legacy-runtime/legacyMailHook'; // MAIL HOOK
-import { LOOK_DEMO_LEVEL_CAPTION, readLookFlags, resolveLookDemoLevelMode, resolveLookMailGapExtraPx } from '../legacy-runtime/lookFlags';
 import type { LegacyDomSheetShellHooks } from '../legacy-runtime/legacyDomSheetShell'; // MAIL HOOK
 import {
   mazerUpdateReady,
@@ -1750,6 +1749,8 @@ const LEGACY_TILE_FONT_GLYPH_POOL_SIZE = 8;
 // asset (see drawLegacyMenuPathTitle) instead of the maze-path dot-cell
 // glyph it used to be drawn from exclusively.
 const LEGACY_TITLE_WORD = 'MAZER';
+/** Caption under the home screen's big number while the menu demo is on the board (tile-glyph letters only). */
+const DEMO_LEVEL_CAPTION = 'DEMO LEVEL';
 // MAZER-UI-050: the front-door play label sits this far above the old Start spot
 // (px, whole numbers so Images stay pixel-aligned). Design batch B raised it (legacyFrontDoorLabelReveal.ts).
 const LEGACY_MENU_PLAY_LABEL_RISE_PX = LEGACY_PHONE_PLAY_LABEL_RISE_PX;
@@ -10296,10 +10297,7 @@ export class MenuScene extends Phaser.Scene {
   // branch of its own beyond picking which track's level to show.
   private drawLegacyLevelAnnouncer(time: number): void {
     const { alpha, scale, revealProgress } = this.resolveLegacyLevelAnnouncerVisualState(time);
-    // Look flag lookDemoLevel (lookFlags.ts): only the menu demo's number is ever touched; the player's own number never is.
-    const trackId = this.resolveActiveLegacyProgressionTrackId();
-    const demoLevelMode = trackId === 'ai-runner' ? resolveLookDemoLevelMode(readLookFlags().demoLevel) : 'today';
-    if (alpha <= 0 || demoLevelMode === 'hidden') {
+    if (alpha <= 0) {
       this.levelAnnouncerLabelText.setVisible(false);
       this.levelAnnouncerNumberGraphics.setVisible(false);
       // Bug fix: every call site that hides the level-announcer's number
@@ -10313,7 +10311,8 @@ export class MenuScene extends Phaser.Scene {
       return;
     }
 
-    const track = this.progressionState.tracks[demoLevelMode === 'player' ? 'player' : trackId];
+    const trackId = this.resolveActiveLegacyProgressionTrackId();
+    const track = this.progressionState.tracks[trackId];
     const centerX = this.layout.width / 2;
     const centerY = this.layout.height / 2;
     const numberFontSize = Math.round(Math.min(this.layout.width, this.layout.height) * 0.16);
@@ -10339,13 +10338,14 @@ export class MenuScene extends Phaser.Scene {
     const cellSize = Math.max(2, Math.round(numberFontSize / 9));
     const glyphLayout = resolveLegacyGlyphWordLayout(levelDigits, 0, 0, cellSize);
     this.drawLegacyLevelAnnouncerNumberGlyph(this.levelAnnouncerNumberGraphics, glyphLayout, time, revealProgress);
-    if (demoLevelMode === 'caption') {
-      // lookDemoLevel=b: a small tile-glyph caption under the demo's number (same chip material and rainbow as the digits).
+    if (trackId === 'ai-runner') {
+      // Zac's pick 2026-12-26: while the menu demo (not the player) is on the board, a small tile-glyph caption sits under its
+      // number (same chip material and rainbow as the digits). The player's own number never gets one.
       const captionCell = Math.max(2, Math.round(cellSize * 0.4));
       const captionCenterY = (glyphLayout.height / 2) + (cellSize * 2) + ((7 * captionCell) / 2);
       this.drawLegacyGlyphWordTileBlock(
         this.levelAnnouncerNumberGraphics,
-        resolveLegacyGlyphWordLayout(LOOK_DEMO_LEVEL_CAPTION, 0, captionCenterY, captionCell),
+        resolveLegacyGlyphWordLayout(DEMO_LEVEL_CAPTION, 0, captionCenterY, captionCell),
         time,
         1,
         revealProgress,
@@ -15453,7 +15453,7 @@ export class MenuScene extends Phaser.Scene {
     return this.menuDropdown.buildButtons({
       items,
       quick: buildMenuQuickInput<LegacyMainMenuRowId>({ soundEnabled: this.settings.soundEnabled }),
-      toggle: { mailGapExtraPx: resolveLookMailGapExtraPx(readLookFlags().mailGap), mailPulseStart: (timeMs) => this.mailHook.pulseStart(timeMs), mailSymbol: this.mailHook.symbol(), updateBadge: this.menuUpdateReadyShown }, // MAIL HOOK
+      toggle: { mailPulseStart: (timeMs) => this.mailHook.pulseStart(timeMs), mailSymbol: this.mailHook.symbol(), updateBadge: this.menuUpdateReadyShown }, // MAIL HOOK
       safeArea: this.layout.headerSafeInset,
       toggleFrame: frame,
       toggleHit: createVisualRect(hit.left, hit.top, hit.width, hit.height),

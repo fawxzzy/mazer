@@ -249,13 +249,10 @@
 .mazer-mode-select.is-reduced-motion .mms-item,
 .mazer-mode-select.is-reduced-motion .mms-name { transform: none; }
 
-/* Look flag lookModePeek (legacy-runtime/lookFlags.ts, set by modeSelectMount.ts; a = today sets no attribute): how much of the
-   next card peeks in at a portrait phone. b and c shrink the tiles (more of the neighbour shows), d keeps the tile size and pulls
-   the neighbours 12 px closer (the slot margin goes from 8 to -4). Landscape keeps its own sizes. */
+/* Tighter gap between cards on a portrait phone (Zac's pick 2026-12-26): the next card peeks in 12 px more, the centred card is unchanged.
+   Landscape (max-height 560) keeps the 8 px margin. */
 @media (min-height: 561px) {
-  .mazer-mode-select[data-look-peek="b"] { --mms-item-w: min(56cqw, 250px, 34vh); }
-  .mazer-mode-select[data-look-peek="c"] { --mms-item-w: min(50cqw, 250px, 34vh); }
-  .mazer-mode-select[data-look-peek="d"] .mms-slot { margin: 0 -4px; }
+  .mms-slot { margin: 0 -4px; }
 }
 
 /* Short screens (a phone on its side): smaller tiles, tighter spacing; the layer scrolls if it still does not fit. */
