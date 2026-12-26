@@ -330,7 +330,7 @@ describe('stars sync', () => {
   });
 });
 
-// The SQL proposal (docs/ops/sql-proposals/mazer-level-stars-20261218, NOT applied) must match what this client sends.
+// The SQL proposal (docs/ops/sql-proposals/mazer-level-stars-20261218, applied 2026-12-19) must match what this client sends.
 describe('level stars client <-> SQL proposal parity', () => {
   const sql = readFileSync(resolve(__dirname, '../../docs/ops/sql-proposals/mazer-level-stars-20261218/apply.sql'), 'utf8');
   it('same function, argument names, item keys and batch cap', () => {

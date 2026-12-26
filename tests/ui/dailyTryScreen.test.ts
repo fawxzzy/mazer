@@ -1,3 +1,5 @@
+import { readFileSync } from 'node:fs';
+import { resolve } from 'node:path';
 import { describe, expect, it, vi } from 'vitest';
 import type { DailyTrySnapshot } from '../../src/legacy-runtime/dailyTrySession';
 import { createDailyTryScreen, createDailyUnavailableScreen, dailyTimedOutView, resolveDailyTryScreenView } from '../../src/ui/daily/dailyTryScreen';
@@ -224,5 +226,14 @@ describe('daily try screen', () => {
     const board = { day: '2026-12-20', finishers: 11, self: { moves: 61, rank: 5, rankEligible: true, serverMs: 52_300 }, settled: false };
     expect(text(render({ ...ENDED, board }).root)).toContain('Right now you are 5th of 11');
     expect(text(render({ ...ENDED, board: { ...board, self: null } }).root)).toContain('Today’s board lists players with a username.');
+  });
+});
+
+describe('the Try Again help row is a full touch target', () => {
+  it('its summary row is at least 44 px tall (audit 2026-12-25: it was 32 px)', () => {
+    const css = readFileSync(resolve(__dirname, '../../src/ui/daily/dailyScreen.css'), 'utf8');
+    const rule = css.match(/\.mazer-daily__help-title\s*\{([^}]*)\}/u)?.[1] ?? '';
+    expect(rule).toMatch(/min-height:\s*var\(--mazer-token-touch-target-min,\s*44px\)/u);
+    expect(rule).not.toMatch(/min-height:\s*\d+px/u);
   });
 });

@@ -1,6 +1,6 @@
 /**
  * Minimum age 13, account side (Zac 2026-12-18; README decision 6 = option A, 2026-12-20). The server keeps ONE row per
- * account that said it is at least 13 (docs/ops/sql-proposals/mazer-minage-names-20261219, a PROPOSAL until Zac's box):
+ * account that said it is at least 13 (docs/ops/sql-proposals/mazer-minage-names-20261219, applied 2026-12-24):
  *   mazer_age_confirmation_state_v1(p_expected_user_id)                {minimumAge, confirmed, confirmedMinimumAge, policyVersion, confirmedAt}
  *   mazer_age_confirm_v1(p_expected_user_id, p_policy_version)         idempotent; answers the same state object
  * No birth date and no age are stored, and an under-age answer stores nothing (that case never reaches this file).

@@ -67,7 +67,8 @@
 .mazer-daily__try-no, .mazer-daily__place { color: var(--mazer-token-color-text-primary); }
 .mazer-daily__hold { color: var(--mazer-token-color-text-muted); }
 .mazer-daily__help { background: var(--mazer-token-color-bg-panel); border: 1px solid var(--mazer-token-color-line-subtle); border-radius: 12px; padding: 10px 14px; }
-.mazer-daily__help-title { cursor: pointer; font-weight: 600; min-height: 32px; }
+/* A 44 px row (the card keeps its look: the negative margin takes back the extra height). */
+.mazer-daily__help-title { cursor: pointer; font-weight: 600; margin: -6px 0; min-height: var(--mazer-token-touch-target-min, 44px); padding: 12px 0; }
 .mazer-daily__help-list { color: var(--mazer-token-color-text-muted); display: grid; font-size: 14px; gap: 6px; margin: 8px 0 0; padding-left: 18px; }
 /* The play scene (dailyPlayView.ts): the board on a canvas, the keys line, four move buttons, the finish status. */
 .mazer-daily-play { display: grid; gap: 10px; justify-items: center; }

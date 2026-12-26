@@ -1,7 +1,7 @@
 /**
  * Daily maze paid retry: the ONE client copy of the numbers and names the server contract fixes (MAZER-CHAL-001, lane
  * DAILY-CLIENT 2026-12-20). The server half is the SQL proposal in docs/ops/sql-proposals/mazer-daily-maze-20261218 (its
- * README section "Client contract"; NOT applied). The canonical constants file is
+ * README section "Client contract"; the applied package is mazer-daily-maze-20261220-v3, live since 2026-12-24). The canonical constants file is
  * `tests/fixtures/daily-maze-retry-contract.v1.json`, created by the server lane; this client keeps a copy at
  * `tests/fixtures/daily-maze-retry-contract.client-copy.v1.json`, and tests/legacy-runtime/dailyRetryContract.test.ts
  * pins these constants to the copy (and to the canonical file once it is on main).
