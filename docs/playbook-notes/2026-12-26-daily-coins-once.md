@@ -1,0 +1,5 @@
+# 2026-12-26 - Daily: a paid retry no longer shows "+10 coins"
+
+- WHAT broke (live check, build 6771d056c9d7, QA account): after Try Again on an already finished day, the result card showed "Success +10 coins" while the balance went 10 -> 5 (only the -5 retry cost happened). The record answer (`mazer_daily_record_v1`, read by the `mazer-daily-submit` Edge Function) reads `coinsFinish` / `coinsStreak` off the DAY row, so every finish repeats the day's coins; the client treated them as "what this finish paid". The stub server answered 0 on later finishes, so the tests agreed with the client and not with the live server.
+- Fix: `dailyTrySession.submit` keeps the coins only on the day's first finish (`dayStatus` was not `finished` before the submit) and zeroes them otherwise, so no banner and no coin pull for a paid retry. The stub now answers like the live SQL (day coins on every finish, credited once), and `tests/legacy-runtime/dailyTrySession.test.ts` pins both sides.
+- Rule: a stub server mirrors the LIVE answer shape and meaning field by field (read the applied SQL, not the README table); when a field is a day total, the client derives "paid now" itself.
