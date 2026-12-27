@@ -187,7 +187,8 @@ describe('same-class sweep: no canvas button acts on the press (source pin)', ()
     expect(scene).toContain("this.legacySceneTap.press(pointer.id, 'overlay-scrim', point.x, point.y);");
     expect(scene).toContain("this.legacySceneTap.press(pointer.id, 'front-door-anywhere', point.x, point.y);");
     expect(scene).toContain('if (this.handleLegacySceneTapRelease(pointer, currentlyOver.length)) {');
-    expect(scene).not.toContain('if (this.handleFrontDoorTapAnywhere(pointer, currentlyOver.length)) {');
+    // Absence pin as a regex: the press-time start call is gone in any form.
+    expect(scene).not.toMatch(/handleFrontDoorTapAnywhere\(\s*pointer\s*,\s*currentlyOver\.length\s*\)/);
     // The play Menu button (fixed touch control): arm on press, open on the release, on both the Phaser and DOM paths.
     expect(scene).toContain("this.legacySceneTap.press(pointerId ?? -1, 'play-pause', x, y);");
     expect(scene).toContain('if (this.releaseLegacyPlayPauseTap(pointer.id, point.x, point.y, pointer.wasCanceled === true)) {');
