@@ -8408,7 +8408,8 @@ export class MenuScene extends Phaser.Scene {
         this.noteHazardMomentsLevelCleared();
         const starsResult = this.levelStars?.complete(this.prefersLegacyReducedMotion()) ?? null;
         this.shareResult?.complete({ timeMs: this.resolveLegacyPlayElapsedMs(), stars: starsResult });
-        // Play streak: one "played today" per finished level (signed-in accounts only; preview never reaches the server).
+        // Login streak: a finish only re-sends an owed sign-in (or the old play call while the login SQL is missing);
+        // signed-in accounts only, preview never reaches the server.
         this.streakBadge?.notePlayCompleted({ snapshot: this.authSnapshot, preview: this.levelPreviewStorage !== null });
       }
       this.recordMazeCycleCompletion('play');

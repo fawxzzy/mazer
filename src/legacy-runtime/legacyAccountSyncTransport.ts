@@ -31,6 +31,12 @@ export const LEGACY_STREAK_STATE_RPC = 'mazer_streak_state_v1';
 export const LEGACY_STREAK_PLAY_RPC = 'mazer_streak_play_v1';
 export const LEGACY_STREAK_CLAIM_RPC = 'mazer_streak_claim_v1';
 /**
+ * Login streak (Zac 2026-12-27: the streak counts days signed in, nothing else): records "signed in today" on the same
+ * streak row and answers the same state object. PROPOSED, docs/ops/sql-proposals/mazer-streak-login-20261227; until it is
+ * applied the call answers "function missing" and the sync falls back to the state read (legacyStreakSync.ts).
+ */
+export const LEGACY_STREAK_LOGIN_RPC = 'mazer_streak_login_v1';
+/**
  * Minimum age 13 + leaderboard name rules (Zac 2026-12-18, docs/ops/sql-proposals/mazer-minage-names-20261219, applied
  * 2026-12-24). Age: `p_expected_user_id` (+ `p_policy_version` for the confirm), authenticated only
  * (legacyAgeConfirmSync.ts). Precheck: `p_username` only, anon + authenticated, reads just the word list
@@ -49,6 +55,7 @@ export type LegacyAccountSyncRpcName =
   | typeof LEGACY_STREAK_STATE_RPC
   | typeof LEGACY_STREAK_PLAY_RPC
   | typeof LEGACY_STREAK_CLAIM_RPC
+  | typeof LEGACY_STREAK_LOGIN_RPC
   | typeof LEGACY_AGE_STATE_RPC
   | typeof LEGACY_AGE_CONFIRM_RPC
   | typeof LEGACY_NAME_PRECHECK_RPC;

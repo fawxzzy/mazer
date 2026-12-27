@@ -54,12 +54,12 @@ describe('streak badge slot: the empty top-left header slot, level with the gear
 
 describe('streak copy', () => {
   test('screen reader labels', () => {
-    expect(buildStreakLabel(0)).toBe('Play streak broken');
-    expect(buildStreakLabel(0, true)).toBe('No play streak yet. Finish a level to start one');
-    expect(buildStreakLabel(3, true)).toBe('Play streak 3 days');
-    expect(buildStreakLabel(1)).toBe('Play streak 1 day');
-    expect(buildStreakLabel(7)).toBe('Play streak 7 days');
-    expect(buildStreakLabel(Number.NaN)).toBe('Play streak broken');
+    expect(buildStreakLabel(0)).toBe('Login streak broken');
+    expect(buildStreakLabel(0, true)).toBe('No login streak yet. Sign in to start one');
+    expect(buildStreakLabel(3, true)).toBe('Login streak 3 days');
+    expect(buildStreakLabel(1)).toBe('Login streak 1 day');
+    expect(buildStreakLabel(7)).toBe('Login streak 7 days');
+    expect(buildStreakLabel(Number.NaN)).toBe('Login streak broken');
     expect(buildStreakClaimLabel()).toBe(`Claim ${STREAK_CLAIM_COINS} coins`);
     expect(buildStreakClaimedAnnouncement()).toBe(`${STREAK_CLAIM_COINS} coins claimed`);
     expect(buildStreakClaimText()).toBe('+3');

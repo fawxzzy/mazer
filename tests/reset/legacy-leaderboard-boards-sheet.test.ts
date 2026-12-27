@@ -64,7 +64,7 @@ describe('boards lab view', () => {
   test('Streak and Coins: own column, caption and spoken unit (singular at 1)', () => {
     const streak = buildLegacyLeaderboardViewModel(state(), { board: 'streak' });
     expect(streak.columns?.level).toBe('DAYS');
-    expect(streak.modeHeader?.caption).toBe('Best daily maze streak');
+    expect(streak.modeHeader?.caption).toBe('Best login streak');
     expect(streak.modeHeader?.eyebrow).toBe('STREAK');
     expect(streak.rows[0]?.accessibilityLabel).toBe('Position 1, player1, 90 days');
     expect(streak.selfRow?.accessibilityLabel).toBe('You are at position 57, 1 day.');

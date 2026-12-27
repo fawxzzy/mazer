@@ -22,6 +22,16 @@ const headLine = (day: string, size: number | null, hasSwitch: boolean): string 
   `Mazer Daily ${day}${size !== null ? ` · ${size}x${size}` : ''}${hasSwitch ? ' · Switch' : ''}`
 );
 
+/**
+ * The snapshot as the screens show it: `streak` is the account's ONE login streak (the menu badge's number, picks D1-A;
+ * Zac 2026-12-27 "the streak is a login streak, nothing else"), never the Daily server's back-to-back-finishes count.
+ * That count still decides the Daily's own streak coins on the server; it is just never painted as "the streak".
+ * Null (guest, no answer yet) = no streak row, never 0.
+ */
+export const withAccountLoginStreak = (s: DailyTrySnapshot, accountStreak: number | null): DailyTrySnapshot => (
+  { ...s, streak: accountStreak !== null && accountStreak >= 1 ? Math.floor(accountStreak) : 0 }
+);
+
 /** The share text for the best finish; the grid only when `played` is the best try. */
 export const buildDailyResultShareText = (s: DailyTrySnapshot, played: DailyPlayedTry | null): string | null => {
   const best = s.best;

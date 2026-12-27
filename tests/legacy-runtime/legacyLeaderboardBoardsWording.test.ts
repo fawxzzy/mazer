@@ -18,7 +18,7 @@ const readme = readFileSync(join(process.cwd(), 'docs/ops/sql-proposals/mazer-bo
 describe('board notes: tab, Help row and proposal README say the same sentence', () => {
   test('exact sentences', () => {
     expect(LEGACY_LEADERBOARD_COINS_NOTE).toBe('Counts every coin you have ever earned. Spending coins never lowers it.');
-    expect(LEGACY_LEADERBOARD_STREAK_NOTE).toBe('Your longest run of daily mazes finished on back-to-back days, shown in days.');
+    expect(LEGACY_LEADERBOARD_STREAK_NOTE).toBe('Your longest run of days signed in back to back, shown in days.');
   });
 
   test.each([

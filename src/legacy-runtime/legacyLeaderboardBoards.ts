@@ -114,7 +114,7 @@ export type LegacyLeaderboardBoardId = 'level' | 'streak' | 'coins' | 'daily';
  * so the tab can never promise something the Help row or the SQL does not.
  */
 export const LEGACY_LEADERBOARD_COINS_NOTE = 'Counts every coin you have ever earned. Spending coins never lowers it.';
-export const LEGACY_LEADERBOARD_STREAK_NOTE = 'Your longest run of daily mazes finished on back-to-back days, shown in days.';
+export const LEGACY_LEADERBOARD_STREAK_NOTE = 'Your longest run of days signed in back to back, shown in days.';
 
 export interface LegacyLeaderboardBoardDef {
   readonly id: LegacyLeaderboardBoardId;
@@ -140,7 +140,7 @@ export interface LegacyLeaderboardBoardDef {
 
 export const LEGACY_LEADERBOARD_BOARDS: readonly LegacyLeaderboardBoardDef[] = Object.freeze([
   { caption: 'Highest level reached', column: 'LEVEL', emptyBody: null, formatValue: null, id: 'level', label: 'Level', note: null, rpc: null, speak: (v: string) => `level ${v}`, topN: null },
-  { caption: 'Best daily maze streak', column: 'DAYS', emptyBody: 'Finish a daily maze to start a streak.', formatValue: null, id: 'streak', label: 'Streak', note: LEGACY_LEADERBOARD_STREAK_NOTE, rpc: 'mazer_leaderboard_streak_v1', speak: (v: string) => `${v} ${v === '1' ? 'day' : 'days'}`, topN: null },
+  { caption: 'Best login streak', column: 'DAYS', emptyBody: 'Sign in on back-to-back days to build a streak.', formatValue: null, id: 'streak', label: 'Streak', note: LEGACY_LEADERBOARD_STREAK_NOTE, rpc: 'mazer_leaderboard_streak_v1', speak: (v: string) => `${v} ${v === '1' ? 'day' : 'days'}`, topN: null },
   { caption: 'Coins earned, all time', column: 'COINS', emptyBody: 'Collect a coin in a maze to get on the board.', formatValue: null, id: 'coins', label: 'Coins', note: LEGACY_LEADERBOARD_COINS_NOTE, rpc: 'mazer_leaderboard_coins_v1', speak: (v: string) => `${v} ${v === '1' ? 'coin' : 'coins'}`, topN: null },
   { caption: "Today's fastest times", column: 'TIME', emptyBody: "Be the first to finish today's maze.", formatValue: formatDailyBoardTime, id: 'daily', label: 'Daily', note: null, rpc: DAILY_BOARD_RPC, speak: (v: string) => `finished in ${v}`, topN: LEGACY_LEADERBOARD_DAILY_TOP_N }
 ]);

@@ -104,11 +104,14 @@ export const resolveStreakBadgeSlot = (input: StreakBadgeHeaderInput): StreakBad
   };
 };
 
-/** Screen reader label of the symbol. `neverStarted`: the account has not finished a level yet (day 0, not a broken streak). */
+/**
+ * Screen reader label of the symbol. The streak counts days signed in (Zac 2026-12-27), so a live signed-in badge is
+ * always day 1 or more; day 0 only appears in the URL sample (`neverStarted` = no streak yet, not a broken one).
+ */
 export const buildStreakLabel = (day: number, neverStarted = false): string => {
   const d = Math.max(0, Math.trunc(Number.isFinite(day) ? day : 0));
-  if (d <= 0) return neverStarted ? 'No play streak yet. Finish a level to start one' : 'Play streak broken';
-  return `Play streak ${d} ${d === 1 ? 'day' : 'days'}`;
+  if (d <= 0) return neverStarted ? 'No login streak yet. Sign in to start one' : 'Login streak broken';
+  return `Login streak ${d} ${d === 1 ? 'day' : 'days'}`;
 };
 
 export const buildStreakClaimLabel = (coins: number = STREAK_CLAIM_COINS): string => `Claim ${coins} coins`;

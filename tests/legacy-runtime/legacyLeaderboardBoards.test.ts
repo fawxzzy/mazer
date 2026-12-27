@@ -72,7 +72,7 @@ describe('boards', () => {
     expect(LEGACY_LEADERBOARD_FIRST_BOARD).toBe('level');
     expect(LEGACY_LEADERBOARD_BOARDS[0]!.id).toBe(LEGACY_LEADERBOARD_FIRST_BOARD);
     expect(LEGACY_LEADERBOARD_BOARDS.map((b) => b.caption)).toEqual([
-      'Highest level reached', 'Best daily maze streak', 'Coins earned, all time', "Today's fastest times"
+      'Highest level reached', 'Best login streak', 'Coins earned, all time', "Today's fastest times"
     ]);
     expect(LEGACY_LEADERBOARD_BOARDS.map((b) => b.column)).toEqual(['LEVEL', 'DAYS', 'COINS', 'TIME']);
     expect(LEGACY_LEADERBOARD_BOARDS.map((b) => b.rpc)).toEqual([null, 'mazer_leaderboard_streak_v1', 'mazer_leaderboard_coins_v1', 'mazer_daily_leaderboard_v1']);
