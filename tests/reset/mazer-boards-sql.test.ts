@@ -3,8 +3,10 @@ import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { describe, expect, test } from 'vitest';
 
-// The coins / streak / level boards SQL proposal (docs/ops/sql-proposals/mazer-boards-20261219) is NOT applied.
-// These source pins keep it three read-only, authenticated-only ranking functions with the live board's population rule
+// The coins / streak / level boards SQL (docs/ops/sql-proposals/mazer-boards-20261219) is APPLIED to production
+// (2026-12-24 01:02 ET, apply.sql sha256 09e997ce..., exit 0; readback: the 3 function body md5s equal this folder's;
+// evidence: that folder's README status line, PR #913). These pins now guard the reviewed bytes of what is live, so a
+// later edit to the folder cannot drift from the applied SQL. These source pins keep it three read-only, authenticated-only ranking functions with the live board's population rule
 // (QA hidden), SHARED ranks on equal values (Zac 2026-12-19: competition ranking 1, 2, 2, 4), server-set sources only,
 // a bounded N, and reviewed bytes that match the hash list.
 const dir = resolve(__dirname, '../../docs/ops/sql-proposals/mazer-boards-20261219');
@@ -17,7 +19,7 @@ const body = (fn: string) => {
   return code.slice(start, code.indexOf('$$;', code.indexOf('as $$', start) + 5));
 };
 
-describe('boards SQL proposal (not applied)', () => {
+describe('boards SQL (applied 2026-12-24)', () => {
   test('new objects only, read-only: no table, no DML, nothing replaced or dropped', () => {
     expect(code).not.toMatch(/create or replace/i);
     expect(code).not.toMatch(/\b(create|alter|drop)\s+(table|index|trigger|policy)\b/i);

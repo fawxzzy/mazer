@@ -94,10 +94,19 @@ describe('every options page control is a 44 px tap target', () => {
     expect(read('src/ui/feedback/feedbackOptionsMain.ts')).toMatch(/link\.style\.cssText = '[^']*min-height:44px/);
   });
 
-  test('the real-browser audit script exists and measures both engines at both phone widths', () => {
+  test('the real-browser audit script exists and measures both engines at three phone widths', () => {
     const script = read('scripts/visual/options-tap-audit.mjs');
-    expect(script).toContain('[320, 640], [390, 844]');
+    expect(script).toContain('[320, 640], [360, 780], [390, 844]');
     expect(script).toContain("['chromium', chromium], ['webkit', webkit]");
-    expect(script).toContain('box.width < 44 || box.height < 44');
+    expect(script).toContain("import { collectControls, findingsFor } from './options-audit-checks.mjs'");
+    // The check logic (tap size and text overflow) lives in the module; options-tap-audit-checks.test.ts runs it.
+    const checks = read('scripts/visual/options-audit-checks.mjs');
+    expect(checks).toContain('record.width < TAP_MIN_PX || record.height < TAP_MIN_PX');
+    expect(checks).toContain('record.scrollWidth > record.clientWidth + OVERFLOW_TOLERANCE_PX');
+  });
+
+  test('trail-cost bench: a "(note)" in a pick label goes on its own small line so it fits a 64 px cell', () => {
+    expect(read('trail-perf-options.html')).toMatch(/#trail-perf-bar button \.sub \{ display: block; font-size: 11px;/);
+    expect(read('src/render/trailPerf/trailPerfOptionsMain.ts')).toContain("sub.className = 'sub';");
   });
 });
