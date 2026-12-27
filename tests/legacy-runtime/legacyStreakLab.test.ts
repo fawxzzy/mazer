@@ -27,7 +27,7 @@ describe('streak mode (build default ON = live server data, Zac 2026-12-19)', ()
 
   test('nothing asks for anything: live (never sample), and nothing is written', () => {
     const storage = memory();
-    expect(resolveStreakLabState({ search: '', storage })).toEqual({ claimReady: false, day: STREAK_LAB_DEFAULT_DAY, enabled: true, mode: 'live' });
+    expect(resolveStreakLabState({ search: '', storage })).toEqual({ claimMode: 'auto', claimReady: false, day: STREAK_LAB_DEFAULT_DAY, enabled: true, mode: 'live' });
     expect(storage.values.size).toBe(0);
     expect(resolveStreakLabStateFromWindow().mode).toBe('live');
   });
@@ -54,8 +54,8 @@ describe('streak mode (build default ON = live server data, Zac 2026-12-19)', ()
     const storage = memory({ [STREAK_LAB_STORAGE_KEY]: 'on' });
     expect(resolveStreakLabState({ search: '', storage }).mode).toBe('live');
     expect(resolveStreakLabState({ search: '?streakDay=30', storage }).mode).toBe('live');
-    expect(resolveStreakLabState({ search: '?lab=streak&streakDay=30', storage })).toEqual({ claimReady: true, day: 30, enabled: true, mode: 'sample' });
-    expect(resolveStreakLabState({ search: '?lab=streak&streakClaim=off', storage })).toEqual({ claimReady: false, day: STREAK_LAB_DEFAULT_DAY, enabled: true, mode: 'sample' });
+    expect(resolveStreakLabState({ search: '?lab=streak&streakDay=30', storage })).toEqual({ claimMode: 'auto', claimReady: true, day: 30, enabled: true, mode: 'sample' });
+    expect(resolveStreakLabState({ search: '?lab=streak&streakClaim=off', storage })).toEqual({ claimMode: 'auto', claimReady: false, day: STREAK_LAB_DEFAULT_DAY, enabled: true, mode: 'sample' });
   });
 
   test('other labs ride along as repeated lab params', () => {
@@ -65,13 +65,13 @@ describe('streak mode (build default ON = live server data, Zac 2026-12-19)', ()
   test('the sample day and claim are per load only and never stored', () => {
     const storage = memory();
     const state = resolveStreakLabState({ search: '?lab=streak&streakDay=30&streakClaim=off', storage });
-    expect(state).toEqual({ claimReady: false, day: 30, enabled: true, mode: 'sample' });
+    expect(state).toEqual({ claimMode: 'auto', claimReady: false, day: 30, enabled: true, mode: 'sample' });
     expect([...storage.values.values()]).toEqual(['on']);
     expect(resolveStreakLabState({ search: '?lab=streak&streakDay=100', storage }).claimReady).toBe(true);
   });
 
   test('a broken streak (day 0) has nothing to claim; junk days fall back to the default; the day is capped', () => {
-    expect(resolveStreakLabState({ search: '?lab=streak&streakDay=0', storage: memory() })).toEqual({ claimReady: false, day: 0, enabled: true, mode: 'sample' });
+    expect(resolveStreakLabState({ search: '?lab=streak&streakDay=0', storage: memory() })).toEqual({ claimMode: 'auto', claimReady: false, day: 0, enabled: true, mode: 'sample' });
     expect(resolveStreakLabState({ search: '?lab=streak&streakDay=abc', storage: memory() }).day).toBe(STREAK_LAB_DEFAULT_DAY);
     expect(resolveStreakLabState({ search: '?lab=streak&streakDay=-3', storage: memory() }).day).toBe(STREAK_LAB_DEFAULT_DAY);
     expect(resolveStreakLabState({ search: '?lab=streak&streakDay=999', storage: memory() }).day).toBe(STREAK_LAB_MAX_DAY);
@@ -79,6 +79,16 @@ describe('streak mode (build default ON = live server data, Zac 2026-12-19)', ()
 
   test('live mode never carries a sample claim', () => {
     expect(resolveStreakLabState({ search: '', storage: memory() }).claimReady).toBe(false);
+  });
+
+  test('the daily coin is collected on its own unless ?streakCoin=tap (bug 2026-12-27); the choice is per load, never stored', () => {
+    const storage = memory();
+    expect(resolveStreakLabState({ search: '', storage }).claimMode).toBe('auto');
+    expect(resolveStreakLabState({ search: '?streakCoin=tap', storage }).claimMode).toBe('tap');
+    expect(resolveStreakLabState({ search: '?lab=streak&streakDay=5&streakCoin=tap', storage }).claimMode).toBe('tap');
+    expect(resolveStreakLabState({ search: '?streakCoin=junk', storage }).claimMode).toBe('auto');
+    expect(resolveStreakLabState({ search: '', storage }).claimMode).toBe('auto');
+    expect([...storage.values.keys()].some((key) => key.toLowerCase().includes('coin'))).toBe(false);
   });
 
   test('throwing storage never breaks the load; the query still counts', () => {

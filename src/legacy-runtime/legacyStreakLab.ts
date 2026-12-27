@@ -12,6 +12,9 @@
 //             and/or `streakClaim=off` (the coin already claimed). The claim then only flips the screen: no call, no coin.
 //  - `off`:   `?lab=off` (this load), or a build with STREAK_BUILD_DEFAULT = false and no lab switch.
 //
+// Claim (bug 2026-12-27, the "+ coin" stayed forever): by default the menu collects a waiting coin itself and shows "+N"
+// for a few seconds (STREAK_LAB_COIN_PARAM below); `?streakCoin=tap` brings back the coin that waits for a tap.
+//
 // `?lab=streak` alone still remembers the SWITCH in localStorage (`mazer.lab.streak.v1`); the switch now means "on" (live,
 // even in a build whose default is off), never sample data, so a device that once opened a demo link never keeps showing a
 // fake streak. `?lab=off` clears the switch. Other labs ride the same URL as repeated `lab` params. Sample params are
@@ -33,6 +36,14 @@ export const STREAK_LAB_STORAGE_KEY = 'mazer.lab.streak.v1';
 export const STREAK_LAB_DAY_PARAM = 'streakDay';
 export const STREAK_LAB_CLAIM_PARAM = 'streakClaim';
 export const STREAK_LAB_STORED_ON = 'on';
+/**
+ * How the daily coin is collected (bug 2026-12-27, the "+ coin" stayed forever): `auto` (default) = the first sight of the
+ * menu with a claim waiting collects it and shows "+N" for a few seconds; `tap` (`?streakCoin=tap`, this load only) = the
+ * 2026-12-18 tap-to-claim coin that waits on screen until it is tapped. Both pay through the same server claim.
+ */
+export const STREAK_LAB_COIN_PARAM = 'streakCoin';
+export type StreakClaimMode = 'auto' | 'tap';
+export const STREAK_CLAIM_MODE_DEFAULT: StreakClaimMode = 'auto';
 /** Sample streak when the URL gives none (a 7-day streak, the "Day 7-13" look). */
 export const STREAK_LAB_DEFAULT_DAY = 7;
 export const STREAK_LAB_MAX_DAY = 999;
@@ -49,6 +60,8 @@ export interface StreakLabState {
   readonly day: number;
   /** Per-load sample: a daily coin is waiting to be claimed. `sample` mode only (false otherwise). */
   readonly claimReady: boolean;
+  /** How the daily coin is collected (`auto` unless `?streakCoin=tap`). Live and sample alike. */
+  readonly claimMode: StreakClaimMode;
 }
 
 const toParams = (search?: string | URLSearchParams | null): URLSearchParams => {
@@ -115,7 +128,8 @@ export const resolveStreakLabState = (options: StreakLabResolveOptions = {}): St
       : (switchOn || (options.buildDefault ?? STREAK_BUILD_DEFAULT)) ? 'live' : 'off';
   // A broken streak has nothing to claim.
   const claimReady = mode === 'sample' && day > 0 && claimRaw !== 'off';
-  return { claimReady, day, enabled: mode !== 'off', mode };
+  const claimMode: StreakClaimMode = params.get(STREAK_LAB_COIN_PARAM) === 'tap' ? 'tap' : STREAK_CLAIM_MODE_DEFAULT;
+  return { claimMode, claimReady, day, enabled: mode !== 'off', mode };
 };
 
 /** Reads the real window (guarded); off in node. */

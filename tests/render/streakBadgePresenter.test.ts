@@ -12,7 +12,13 @@ import {
   type LegacyAccountSyncRpcResult,
   type LegacyAccountSyncTransport
 } from '../../src/legacy-runtime/legacyAccountSyncTransport';
-import { createLegacyStreakAccountSync, resetLegacyStreakAccountSyncsForTests, type StreakServerState } from '../../src/legacy-runtime/legacyStreakSync';
+import {
+  createLegacyStreakAccountSync,
+  resetLegacyStreakAccountSyncsForTests,
+  type LegacyStreakAccountSync,
+  type StreakClaimOutcome,
+  type StreakServerState
+} from '../../src/legacy-runtime/legacyStreakSync';
 import { StreakBadgePresenter, signedInStreakDay, type StreakBadgeAccountInput } from '../../src/render/streakBadgePresenter';
 import type { StreakBadgeHandle, StreakBadgeProps } from '../../src/ui/streak/streakBadge';
 import { readAccountStreakDay } from '../../src/legacy-runtime/legacyAccountStreakDay';
@@ -59,7 +65,7 @@ describe('StreakBadgePresenter (lab, sample data)', () => {
     f.mounted[0]!.onClaim?.();
     presenter.frame({ header: HEADER, visible: true });
     expect(f.updates.at(-1)?.claimReady).toBe(false);
-    expect(presenter.describe()).toEqual({ claimReady: false, claims: 1, day: 7, hiddenReason: null, lastClaim: null, mode: 'sample', shown: true });
+    expect(presenter.describe()).toEqual({ claimMode: 'tap', claimReady: false, claims: 1, day: 7, earned: 'show', hiddenReason: null, lastClaim: null, mode: 'sample', shown: true });
   });
 
   test('hides when the menu title is not showing, shows again after; a destroyed presenter is inert', async () => {
@@ -442,6 +448,204 @@ describe('StreakBadgePresenter (live, server state only)', () => {
     presenter.frame({ account: guest, header: HEADER, visible: true });
     expect(f.calls.at(-1)).toBe('hide');
     expect(presenter.describe().shown).toBe(false);
+  });
+});
+
+describe('the daily "+ coin" never stays (owner bug 2026-12-27: it sat next to the streak forever)', () => {
+  const USER_A = '11111111-2222-4333-8444-555555555555';
+  const USER_B = '66666666-7777-4888-8999-aaaaaaaaaaaa';
+  const account = (userId: string): StreakBadgeAccountInput => ({ preview: false, snapshot: { status: 'authenticated', userId } });
+  const AUTO = { claimMode: 'auto' as const, claimReady: false, day: 7, mode: 'live' as const };
+  const day = (today: string, claimable: boolean): StreakServerState => ({
+    bestStreak: 6, claimCoins: 3, claimable, claimedCoinsTotal: claimable ? 0 : 3, currentStreak: 6, lastClaimDay: claimable ? null : today,
+    lastPlayDay: today, playedToday: true, today
+  });
+  /** A hand-driven account sync: the test decides each server answer. */
+  const fakeSync = (userId: string, initial: StreakServerState, answer: StreakClaimOutcome = 'claimed') => {
+    const sync = {
+      answer,
+      claim: vi.fn(async (): Promise<StreakClaimOutcome> => {
+        sync.claiming = true;
+        await Promise.resolve();
+        sync.claiming = false;
+        if (sync.answer === 'claimed' && sync.state) sync.state = { ...sync.state, claimable: false, lastClaimDay: sync.state.today };
+        return sync.answer;
+      }),
+      claiming: false,
+      recordPlay: vi.fn(async () => undefined),
+      refresh: vi.fn(async () => undefined),
+      state: initial as StreakServerState | null,
+      stoppedBy: null as string | null,
+      userId
+    };
+    return sync;
+  };
+  const clock = () => {
+    const c = { t: 1000, now: () => c.t };
+    return c;
+  };
+  const setup = (syncs: Record<string, ReturnType<typeof fakeSync>>, claimMode: 'auto' | 'tap' = 'auto') => {
+    const f = fakeBadge();
+    const c = clock();
+    const pullCoins = vi.fn(async () => true);
+    const presenter = new StreakBadgePresenter({ ...AUTO, claimMode }, {
+      loadBadge: f.loadBadge,
+      now: c.now,
+      pullCoins,
+      resolveSync: (a) => (syncs[a.snapshot?.userId ?? ''] as unknown as LegacyStreakAccountSync) ?? null
+    });
+    const menu = (userId = USER_A, visible = true) => presenter.frame({ account: account(userId), header: HEADER, visible });
+    const last = (): StreakBadgeProps | undefined => f.updates.at(-1) ?? f.mounted.at(-1);
+    return { c, f, last, menu, presenter, pullCoins };
+  };
+
+  test('auto: the first menu frame collects the waiting coin once; "+3" shows, fades at 4 s, is gone at 4.4 s and stays gone', async () => {
+    const a = fakeSync(USER_A, day('2026-12-27', true));
+    const { c, last, menu, presenter, pullCoins } = setup({ [USER_A]: a });
+    menu();
+    menu();
+    expect(a.claim).toHaveBeenCalledTimes(1);
+    await flush();
+    menu();
+    await flush();
+    expect(pullCoins).toHaveBeenCalledWith(USER_A, 'claimed');
+    expect(last()).toMatchObject({ claimReady: false, earned: { coins: 3, fading: false } });
+    c.t += 3999;
+    menu();
+    expect(last()?.earned).toEqual({ coins: 3, fading: false });
+    c.t += 1;
+    menu();
+    expect(last()?.earned).toEqual({ coins: 3, fading: true });
+    expect(presenter.describe().earned).toBe('fade');
+    c.t += 400;
+    menu();
+    expect(last()?.earned).toBeNull();
+    // Never again for this claim, however long the menu stays up or how often it comes back.
+    c.t += 60_000;
+    menu(USER_A, false);
+    menu();
+    expect(last()?.earned).toBeNull();
+    expect(last()?.claimReady).toBe(false);
+    expect(a.claim).toHaveBeenCalledTimes(1);
+  });
+
+  test('leaving the menu drops the "+3" at once; coming back does not bring it back', async () => {
+    const a = fakeSync(USER_A, day('2026-12-27', true));
+    const { f, last, menu } = setup({ [USER_A]: a });
+    menu();
+    await flush();
+    menu();
+    expect(last()?.earned).toEqual({ coins: 3, fading: false });
+    menu(USER_A, false);
+    expect(f.calls.at(-1)).toBe('hide');
+    menu();
+    expect(last()?.earned).toBeNull();
+  });
+
+  test('a claim answered after the player left shows nothing (the coins are still pulled)', async () => {
+    const a = fakeSync(USER_A, day('2026-12-27', true));
+    const { last, menu, pullCoins } = setup({ [USER_A]: a });
+    menu();
+    menu(USER_A, false);
+    await flush();
+    menu();
+    expect(pullCoins).toHaveBeenCalledWith(USER_A, 'claimed');
+    expect(last()?.earned ?? null).toBeNull();
+  });
+
+  test('same claim, reload or another device: the server says claimed, so no call and nothing to show', async () => {
+    const a = fakeSync(USER_A, day('2026-12-27', false));
+    const { last, menu } = setup({ [USER_A]: a });
+    menu();
+    await flush();
+    menu();
+    expect(a.claim).not.toHaveBeenCalled();
+    expect(last()).toMatchObject({ claimReady: false, earned: null });
+  });
+
+  test('already claimed elsewhere a moment before (already_claimed): no "+3", no tap coin', async () => {
+    const a = fakeSync(USER_A, day('2026-12-27', true), 'already_claimed');
+    a.claim.mockImplementation(async () => { a.state = { ...a.state!, claimable: false, lastClaimDay: '2026-12-27' }; return 'already_claimed'; });
+    const { last, menu } = setup({ [USER_A]: a });
+    menu();
+    await flush();
+    menu();
+    expect(last()).toMatchObject({ claimReady: false, earned: null });
+  });
+
+  test('a new claim day is a new claim: tomorrow "+3" shows again', async () => {
+    const a = fakeSync(USER_A, day('2026-12-27', true));
+    const { c, last, menu } = setup({ [USER_A]: a });
+    menu();
+    await flush();
+    c.t += 10_000;
+    menu();
+    expect(last()?.earned).toBeNull();
+    a.state = day('2026-12-28', true);
+    menu();
+    await flush();
+    menu();
+    expect(a.claim).toHaveBeenCalledTimes(2);
+    expect(last()?.earned).toEqual({ coins: 3, fading: false });
+  });
+
+  test('account scoped: account A\'s claim never stands for account B; B\'s own claim shows for B', async () => {
+    const a = fakeSync(USER_A, day('2026-12-27', true));
+    const b = fakeSync(USER_B, day('2026-12-27', true));
+    const { c, last, menu, pullCoins } = setup({ [USER_A]: a, [USER_B]: b });
+    menu(USER_A);
+    await flush();
+    c.t += 10_000;
+    menu(USER_B);
+    await flush();
+    menu(USER_B);
+    expect(b.claim).toHaveBeenCalledTimes(1);
+    expect(pullCoins).toHaveBeenLastCalledWith(USER_B, 'claimed');
+    expect(last()?.earned).toEqual({ coins: 3, fading: false });
+  });
+
+  test('an automatic claim that fails falls back to the tap coin: no retry loop, no "+3", nothing lost', async () => {
+    const a = fakeSync(USER_A, day('2026-12-27', true), 'failed');
+    const { last, menu } = setup({ [USER_A]: a });
+    menu();
+    await flush();
+    for (let i = 0; i < 5; i += 1) menu();
+    expect(a.claim).toHaveBeenCalledTimes(1);
+    expect(last()).toMatchObject({ claimReady: true, earned: null });
+    last()!.onClaim?.();
+    a.answer = 'claimed';
+    await flush();
+    menu();
+    expect(a.claim).toHaveBeenCalledTimes(2);
+    expect(last()).toMatchObject({ claimReady: false, earned: { coins: 3, fading: false } });
+  });
+
+  test('tap mode (?streakCoin=tap) keeps the waiting coin until tapped; a paid tap flashes "+3" and it goes the same way', async () => {
+    const a = fakeSync(USER_A, day('2026-12-27', true));
+    const { c, last, menu } = setup({ [USER_A]: a }, 'tap');
+    menu();
+    await flush();
+    c.t += 60_000;
+    menu();
+    expect(a.claim).not.toHaveBeenCalled();
+    expect(last()).toMatchObject({ claimReady: true, earned: null });
+    last()!.onClaim?.();
+    await flush();
+    menu();
+    expect(last()).toMatchObject({ claimReady: false, earned: { coins: 3, fading: false } });
+    c.t += 4400;
+    menu();
+    expect(last()?.earned).toBeNull();
+  });
+
+  test('sample auto: the URL sample claim flips at once and flashes "+3" with no call', async () => {
+    const f = fakeBadge();
+    const c = clock();
+    const presenter = new StreakBadgePresenter({ claimMode: 'auto', claimReady: true, day: 7, mode: 'sample' }, { loadBadge: f.loadBadge, now: c.now });
+    presenter.frame({ header: HEADER, visible: true });
+    await flush();
+    expect(f.mounted[0]).toMatchObject({ claimReady: false, earned: { coins: 3, fading: false } });
+    expect(presenter.describe()).toMatchObject({ claimMode: 'auto', claims: 1, earned: 'show' });
   });
 });
 
