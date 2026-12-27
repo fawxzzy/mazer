@@ -8,7 +8,7 @@ import {
   type LegacyTapPointer
 } from '../../src/legacy-runtime/legacyTapGesture';
 
-// Live audit 2026-12-27: a scroll or drag that started on the Menu button, a Menu row or a sheet button fired it,
+// Live audit 2026-12-26: a scroll or drag that started on the Menu button, a Menu row or a sheet button fired it,
 // because every canvas button acted on pointerdown. A tap is now press + release within the slop.
 
 type Listener = (pointer: LegacyTapPointer) => void;

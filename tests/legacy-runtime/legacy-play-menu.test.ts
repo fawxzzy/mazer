@@ -423,7 +423,7 @@ describe('MAZER-UI-095 MenuScene wiring (source)', () => {
     expect(SCENE).not.toContain('drawLegacySettingsCogControl');
     expect(SCENE).toContain('this.drawLegacyPlayMenuControl(controls.pause, time);');
     // the touch route that opens it is the existing pause control (src/input-human/touch.ts is untouched)
-    // Since 2026-12-27 the press arms it and the release of a real tap opens it (legacyTapGesture.ts).
+    // Since 2026-12-26 the press arms it and the release of a real tap opens it (legacyTapGesture.ts).
     expect(SCENE).toContain("this.legacySceneTap.press(pointerId ?? -1, 'play-pause', x, y);");
     expect(sceneMethod('private releaseLegacyPlayPauseTap(')).toContain("this.openOverlay('pause');");
     expect(sceneMethod('private drawLegacyPlayMenuControl(')).toContain('this.prefersLegacyReducedMotion()');

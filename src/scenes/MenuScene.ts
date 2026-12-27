@@ -467,6 +467,7 @@ import { LegacyTapGesture, bindLegacyTap, resolveLegacyTapGesture } from '../leg
 import { resolveLegacyFrontDoorHitZone, shouldFrontDoorTapAnywhereStartRun } from '../legacy-runtime/legacyFrontDoorHitZone';
 import { createSurfaceCloseEdge, isFrontDoorStartBlocked } from '../legacy-runtime/legacyFrontDoorStartGate';
 import {
+  LegacyRecoveredTapMemory,
   resolveLegacyTapRecoveryTarget,
   shouldRecoverLegacyTapAfterUiRebuild
 } from '../legacy-runtime/legacyUiTapRecovery';
@@ -1887,6 +1888,8 @@ export class MenuScene extends Phaser.Scene {
   // hit-test list lags a rebuild by a step (see legacyUiTapRecovery.ts), so a
   // tap processed right after one is routed by recoverTapAfterUiRebuild.
   private uiRebuiltAtFrame: number | null = null;
+  // Target a recovered press went to, so a release that is also unrouted replays pointerup to it.
+  private readonly recoveredTapMemory = new LegacyRecoveredTapMemory<Phaser.GameObjects.GameObject>();
   // See create()'s boot-mode handling -- true only when the URL asked to
   // launch straight into play (e.g. the "Play Mazer" home-screen shortcut)
   // but boot deferred that until the real auth session resolves instead of
@@ -2445,7 +2448,7 @@ export class MenuScene extends Phaser.Scene {
   private overlayScrollPointerStartOffset = 0;
   private overlayScrollPointerHasMoved = false;
   // Taps on no button (the scrim outside a sheet card, the front-door tap-anywhere start) act on the release, never
-  // the press, so a scroll or drag that starts there does nothing (legacyTapGesture.ts, live audit 2026-12-27).
+  // the press, so a scroll or drag that starts there does nothing (legacyTapGesture.ts, live audit 2026-12-26).
   private readonly legacySceneTap = new LegacyTapGesture();
   private overlayScrollGestureLockPointerId: number | null = null;
   // Momentum/flick scrolling -- a drag-release used to stop the content
@@ -4701,6 +4704,7 @@ export class MenuScene extends Phaser.Scene {
     }
 
     target.background.emit('pointerdown', pointer, pointer.x, pointer.y, pointer.event);
+    this.recoveredTapMemory.remember(pointer.id, target.background);
     return true;
   }
 
@@ -4741,6 +4745,11 @@ export class MenuScene extends Phaser.Scene {
       this.handleLegacyPlayPointerMove(pointer);
     });
     this.input.on('pointerup', (pointer: Phaser.Input.Pointer, currentlyOver: Phaser.GameObjects.GameObject[] = []) => {
+      const recoveredTarget = this.recoveredTapMemory.take(pointer.id, currentlyOver.length);
+      if (recoveredTarget !== null) {
+        recoveredTarget.emit('pointerup', pointer, pointer.x, pointer.y, pointer.event);
+        return;
+      }
       if (this.handleLegacySceneTapRelease(pointer, currentlyOver.length)) {
         return;
       }
@@ -4750,6 +4759,7 @@ export class MenuScene extends Phaser.Scene {
       this.handleLegacyPlayPointerUp(pointer);
     });
     this.input.on('pointerupoutside', (pointer: Phaser.Input.Pointer) => {
+      this.recoveredTapMemory.forget(pointer.id);
       this.legacySceneTap.forget(pointer.id);
       if (this.handleOverlayScrollPointerUp(pointer)) {
         return;
@@ -4765,6 +4775,7 @@ export class MenuScene extends Phaser.Scene {
       this.handleOverlayScrollWheel(pointer, deltaY);
     });
     this.input.on('gameout', () => {
+      this.recoveredTapMemory.forget();
       this.releaseOverlayScrollPointer();
       this.overlayScrollGestureLockPointerId = null;
       this.playPointerStart = null;
@@ -5719,7 +5730,7 @@ export class MenuScene extends Phaser.Scene {
 
     if (control === 'pause') {
       // The press arms the Menu button; the release opens it (handleLegacySceneTapRelease / releaseLegacyPlayPauseTap),
-      // so a steering drag that lands on it first does not pause the run (live audit 2026-12-27).
+      // so a steering drag that lands on it first does not pause the run (live audit 2026-12-26).
       this.legacySceneTap.press(pointerId ?? -1, 'play-pause', x, y);
       return true;
     }

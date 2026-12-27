@@ -1,5 +1,5 @@
 /**
- * Tap activation for the canvas buttons (live audit 2026-12-27: a scroll or drag that began on the Menu button, a
+ * Tap activation for the canvas buttons (live audit 2026-12-26: a scroll or drag that began on the Menu button, a
  * Menu row or a sheet button fired it). Every canvas button used to act on `pointerdown`, so a finger that landed on a
  * button and then moved (a scroll, a swipe, a pull) had already triggered it before the move was known. A tap is now
  * press AND release on the same button, with the finger never travelling past the slop, and not cancelled.

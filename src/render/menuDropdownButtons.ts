@@ -380,11 +380,14 @@ export class LegacyMenuDropdownController<TId extends string = LegacyMenuDropdow
     let pressedUntil = 0;
     background.on('pointerover', () => { active = true; });
     background.on('pointerout', () => { active = false; });
-    // Live audit 2026-12-27: acts on a tap (press + release within the slop), never on the press, so a scroll or drag
+    // Live audit 2026-12-26: acts on a tap (press + release within the slop), never on the press, so a scroll or drag
     // that starts on the toggle does nothing (legacyTapGesture.ts).
     bindLegacyTap(scene, background, 'menu-toggle', () => {
       pressedUntil = this.host.now() + MENU_TOGGLE_PRESS_FLASH_MS;
       this.toggle();
+    }, {
+      // The pressed look shows on touch-down (it never acts): the flash then covers the tap that follows.
+      onPress: () => { pressedUntil = this.host.now() + MENU_TOGGLE_PRESS_FLASH_MS; }
     });
     const updateFrame = (time: number): void => {
       this.host.tick?.(time);
@@ -512,6 +515,12 @@ export class LegacyMenuDropdownController<TId extends string = LegacyMenuDropdow
       if (this.state.open) {
         pressedUntil = this.host.now() + MENU_TOGGLE_PRESS_FLASH_MS;
         this.pick(item.id);
+      }
+    }, {
+      onPress: () => {
+        if (this.state.open) {
+          pressedUntil = this.host.now() + MENU_TOGGLE_PRESS_FLASH_MS;
+        }
       }
     });
     let drawnKey = '';

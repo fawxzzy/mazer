@@ -3,6 +3,7 @@ import { resolve } from 'node:path';
 import { describe, expect, test } from 'vitest';
 import {
   LEGACY_UI_TAP_RECOVERY_FRAMES,
+  LegacyRecoveredTapMemory,
   resolveLegacyTapRecoveryTarget,
   shouldRecoverLegacyTapAfterUiRebuild
 } from '../../src/legacy-runtime/legacyUiTapRecovery';
@@ -68,5 +69,33 @@ describe('tap recovery after a UI rebuild (Wave 5C)', () => {
     expect(pointerDown.indexOf('this.recoverTapAfterUiRebuild('))
       .toBeLessThan(pointerDown.indexOf('this.handleOverlayScrimPointerDown(pointer, currentlyOver.length)'));
     expect(source).toContain("target.background.emit('pointerdown', pointer, pointer.x, pointer.y, pointer.event);");
+  });
+
+  test('replays the release to the recovered target when the release is also unrouted (a tap is press + release)', () => {
+    const memory = new LegacyRecoveredTapMemory<string>();
+    memory.remember(1, 'start-button');
+    expect(memory.take(1, 0)).toBe('start-button');
+    // Consumed once.
+    expect(memory.take(1, 0)).toBeNull();
+    // A release Phaser did route (overCount > 0) goes the normal way and still clears the memory.
+    memory.remember(2, 'start-button');
+    expect(memory.take(2, 1)).toBeNull();
+    expect(memory.take(2, 0)).toBeNull();
+    // Another pointer's release never borrows it; forget drops it.
+    memory.remember(3, 'start-button');
+    expect(memory.take(4, 0)).toBeNull();
+    memory.forget(3);
+    expect(memory.take(3, 0)).toBeNull();
+  });
+
+  test('MenuScene remembers the recovered target and replays pointerup to it before the other release handlers', () => {
+    const source = normalizeSourceLineEndings(
+      readFileSync(resolve(process.cwd(), 'src/scenes/MenuScene.ts'), 'utf8')
+    );
+    expect(source).toContain('this.recoveredTapMemory.remember(pointer.id, target.background);');
+    const up = source.slice(source.indexOf("this.input.on('pointerup',"), source.indexOf("this.input.on('pointerupoutside'"));
+    expect(up).toContain("this.recoveredTapMemory.take(pointer.id, currentlyOver.length)");
+    expect(up).toContain("recoveredTarget.emit('pointerup'");
+    expect(up.indexOf('recoveredTapMemory.take(')).toBeLessThan(up.indexOf('this.handleLegacySceneTapRelease('));
   });
 });

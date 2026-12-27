@@ -4,6 +4,6 @@
   "headline": "Buttons wait for a tap",
   "lines": [
     "A swipe or scroll that starts on a button no longer presses it.",
-    "The Menu button no longer opens when your thumb slides over it while steering."
+    "A swipe that starts on the Menu button no longer opens it."
   ]
 }
