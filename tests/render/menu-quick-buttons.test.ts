@@ -132,8 +132,10 @@ describe('dropdown controller with header quick buttons', () => {
     const { build, controller, select } = setup(true);
     const press = (button: { background: unknown }) => {
       const background = button.background as FakeObject;
-      const handler = background.calls.find((call) => call[0] === 'on' && call[1] === 'pointerdown')![2] as () => void;
-      handler();
+      // A tap is press + release (legacyTapGesture.ts, 2026-12-27).
+      const on = (event: string) => background.calls.find((call) => call[0] === 'on' && call[1] === event)![2] as (pointer: unknown) => void;
+      on('pointerdown')({ id: 1, x: 0, y: 0 });
+      on('pointerup')({ id: 1, x: 0, y: 0 });
     };
     controller.open();
     const buttons = build();

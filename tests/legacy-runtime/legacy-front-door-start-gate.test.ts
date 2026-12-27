@@ -123,8 +123,9 @@ describe('rating popup: only a popup that is on screen blocks Start', () => {
 describe('front-door Start gate wiring in MenuScene (source pin)', () => {
   const source = readFileSync('src/scenes/MenuScene.ts', 'utf8');
 
-  test('the Start/Login pointerdown handler asks the gate before acting', () => {
-    expect(source).toMatch(/background\.on\('pointerdown', options\.explicitHitZone === true\s*\?\s*\(\) => \{\s*if \(!this\.isFrontDoorStartBlocked\(\)\) \{\s*onClick\(\);/);
+  test('the Start/Login tap handler asks the gate before acting', () => {
+    // Since 2026-12-27 buttons act on a tap (press + release, legacyTapGesture.ts), not on pointerdown.
+    expect(source).toMatch(/bindLegacyTap\(this, background, `button:\$\{options\.semanticAction \?\? text\}`, options\.explicitHitZone === true\s*\?\s*\(\) => \{\s*if \(!this\.isFrontDoorStartBlocked\(\)\) \{\s*onClick\(\);/);
   });
 
   test('tap-anywhere start and the Enter key use the same gate', () => {

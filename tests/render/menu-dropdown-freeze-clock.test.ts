@@ -87,7 +87,10 @@ describe('dropdown animation follows the real clock while the world frame time i
     controller.open();
     setNow(1000 + 5000);
     const chip = build().at(-1)!;
-    handlers.get(chip.background as unknown as object)!.pointerdown!();
+    // A tap is press + release (legacyTapGesture.ts, 2026-12-27).
+    const chipHandlers = handlers.get(chip.background as unknown as object) as Record<string, (pointer: unknown) => void>;
+    chipHandlers.pointerdown!({ id: 1, x: 0, y: 0 });
+    chipHandlers.pointerup!({ id: 1, x: 0, y: 0 });
     chip.updateFrame?.(FROZEN_FRAME_TIME);
     expect(drawIcon.mock.calls.at(-1)![6]).toBe(true);
     setNow(1000 + 5000 + 5000);

@@ -241,8 +241,11 @@ describe('main-menu dropdown controller with the update row and badge', () => {
     build(true);
     const rowHit = created.filter((obj) => obj.kind === 'rectangle')[2]!;
     const down = rowHit.calls.find((call) => call[0] === 'on' && call[1] === 'pointerdown');
+    const up = rowHit.calls.find((call) => call[0] === 'on' && call[1] === 'pointerup');
     expect(down).toBeDefined();
-    (down![2] as () => void)();
+    // A tap is press + release (legacyTapGesture.ts, 2026-12-27).
+    (down![2] as (pointer: unknown) => void)({ id: 1, x: 0, y: 0 });
+    (up![2] as (pointer: unknown) => void)({ id: 1, x: 0, y: 0 });
     expect(host.select).toHaveBeenCalledWith('update');
   });
 });

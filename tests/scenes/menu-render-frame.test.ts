@@ -2134,7 +2134,7 @@ describe('resolveLegacyMenuPathRenderFrame', () => {
     // Design A (2026-12-19): the exit control takes an onActivate callback (Settings passes the back-to-dropdown route);
     // the Leaderboard passes the same back-to-dropdown route (2026-12-19, X replaced by the back arrow).
     expect(menuSceneSource).toContain('onActivate: () => void = () => this.handleBackAction()');
-    expect(menuSceneSource).toContain("background.on('pointerdown', onActivate);");
+    expect(menuSceneSource).toContain('bindLegacyTap(this, background, `sheet-exit:${kind}`, () => onActivate());'); // a tap, not a press (2026-12-27)
     expect(overlaySource).toContain('headerControl,');
     expect(overlaySource).toContain('this.overlayScrimCloseBounds = createVisualRect(plan.card.left');
     expect(overlaySource).toContain('this.applyLegacySheetScroll(');

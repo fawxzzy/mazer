@@ -37,6 +37,7 @@ import { toCyberArcadeCssHex } from './cyberArcadeMaterial';
 import { themeIconColor } from '../theme/themes';
 import { resolveButtonIconPressedTextureKey } from './buttonIcons';
 import { drawPresenceDot } from './presenceCounterView';
+import { bindLegacyTap } from '../legacy-runtime/legacyTapGesture';
 import {
   UPDATE_READY_ACCENT,
   drawUpdateReadyBadge,
@@ -379,7 +380,9 @@ export class LegacyMenuDropdownController<TId extends string = LegacyMenuDropdow
     let pressedUntil = 0;
     background.on('pointerover', () => { active = true; });
     background.on('pointerout', () => { active = false; });
-    background.on('pointerdown', () => {
+    // Live audit 2026-12-27: acts on a tap (press + release within the slop), never on the press, so a scroll or drag
+    // that starts on the toggle does nothing (legacyTapGesture.ts).
+    bindLegacyTap(scene, background, 'menu-toggle', () => {
       pressedUntil = this.host.now() + MENU_TOGGLE_PRESS_FLASH_MS;
       this.toggle();
     });
@@ -505,7 +508,7 @@ export class LegacyMenuDropdownController<TId extends string = LegacyMenuDropdow
     let pressedUntil = 0;
     background.on('pointerover', () => { active = true; });
     background.on('pointerout', () => { active = false; });
-    background.on('pointerdown', () => {
+    bindLegacyTap(scene, background, `menu-quick:${item.id}`, () => {
       if (this.state.open) {
         pressedUntil = this.host.now() + MENU_TOGGLE_PRESS_FLASH_MS;
         this.pick(item.id);
@@ -560,11 +563,13 @@ export class LegacyMenuDropdownController<TId extends string = LegacyMenuDropdow
     if (this.state.open) {
       background.setInteractive();
     }
-    background.on('pointerdown', (pointer: Phaser.Input.Pointer) => {
+    // Read at the release (a drag that starts outside the panel no longer closes the menu).
+    bindLegacyTap(scene, background, 'menu-scrim', (tapPointer) => {
       if (!this.state.open) {
         return;
       }
-      const tap = resolveLegacyMenuDropdownTap<TId>(layout, { x: pointer.worldX, y: pointer.worldY });
+      const pointer = tapPointer as Partial<Pick<Phaser.Input.Pointer, 'worldX' | 'worldY'>> & { x: number; y: number };
+      const tap = resolveLegacyMenuDropdownTap<TId>(layout, { x: pointer.worldX ?? pointer.x, y: pointer.worldY ?? pointer.y });
       if (tap.kind === 'row') {
         this.pick(tap.id);
       } else if (tap.kind !== 'panel') {
@@ -682,7 +687,7 @@ export class LegacyMenuDropdownController<TId extends string = LegacyMenuDropdow
     };
     background.on('pointerover', () => setHighlight(true));
     background.on('pointerout', () => setHighlight(false));
-    background.on('pointerdown', () => {
+    bindLegacyTap(scene, background, `menu-row:${row.item.id}`, () => {
       if (this.state.open && !inert) {
         this.pick(row.item.id);
       }
