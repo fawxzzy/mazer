@@ -17,8 +17,9 @@ import {
 import { buildLegacyLeaderboardFixtureData } from '../../src/legacy-runtime/legacyLeaderboardFixture';
 import { buildLegacyLeaderboardViewModel, LEGACY_LEADERBOARD_TOP_N, type LegacyLeaderboardViewState } from '../../src/legacy-runtime/legacyLeaderboardView';
 
-// Picks D2-A (2026-12-20): the Daily tab of the leaderboard sheet. The server function is a SQL PROPOSAL (not applied), so
-// these tests pin the CONTRACT in docs/ops/sql-proposals/mazer-daily-maze-20261220-v3 and the sheet's states, not a live answer.
+// Picks D2-A (2026-12-20): the Daily tab of the leaderboard sheet. The server function is in the daily maze v3 SQL
+// (docs/ops/sql-proposals/mazer-daily-maze-20261220-v3, APPLIED to production 2026-12-24 00:51 ET per its README); these
+// tests pin that CONTRACT and the sheet's states, not a live answer.
 describe('daily board rpc call', () => {
   it('asks for one UTC day, never the local date', () => {
     expect(DAILY_BOARD_RPC).toBe('mazer_daily_leaderboard_v1');
@@ -123,7 +124,7 @@ describe('daily tab on the sheet', () => {
     expect(view.boardTabs).not.toBeNull();
   });
 
-  it('server not set up (the SQL is not applied today) shows the designed "not ready" state, with tabs', () => {
+  it('server not set up (function missing, e.g. a rolled-back database) shows the designed "not ready" state, with tabs', () => {
     const view = buildLegacyLeaderboardViewModel(
       state({ entries: [], errorMessage: 'The leaderboard is not set up yet.', selfRank: null, status: 'error' }),
       { board: 'daily' }

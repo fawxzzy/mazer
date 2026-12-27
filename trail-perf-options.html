@@ -17,6 +17,8 @@
       #trail-perf-bar .row { display: grid; grid-template-columns: repeat(auto-fit, minmax(64px, 1fr)); gap: 6px; align-items: stretch; }
       #trail-perf-bar button { font: inherit; font-size: 13px; line-height: 1.15; color: #cfe8ff; background: #0b1b2b; border: 1px solid #2a4a66;
         border-radius: 6px; padding: 4px 6px; min-height: 44px; min-width: 44px; text-align: center; touch-action: manipulation; }
+      /* A "(note)" in a label (e.g. withdrawn) sits on its own smaller line so it fits a 64 px cell (2026-12-26 audit). */
+      #trail-perf-bar button .sub { display: block; font-size: 11px; opacity: 0.8; }
       #trail-perf-bar button[aria-pressed="true"] { background: #1d4f7a; border-color: #7cc4ff; color: #fff; }
       #trail-perf-bar .look { margin-top: 4px; opacity: 0.85; }
       #trail-perf-bar .nums { margin-top: 2px; font-variant-numeric: tabular-nums; }
