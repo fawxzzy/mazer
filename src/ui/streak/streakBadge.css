@@ -91,6 +91,26 @@
   filter: drop-shadow(0 0 3px var(--mzs-claim-glow)) drop-shadow(0 0 8px var(--mzs-claim-glow));
 }
 
+/* The paid "+N" (bug 2026-12-27): the claim's coin and text on the same pixels, but not a button and no pulse. The presenter
+   shows it for 4 s, adds .is-fading for the last 400 ms, then drops it: it never stays. */
+.mzs-earned {
+  align-items: center;
+  color: var(--mzs-claim);
+  display: inline-flex;
+  filter: drop-shadow(0 0 4px var(--mzs-claim-glow));
+  font-size: 14px;
+  font-weight: 700;
+  gap: 3px;
+  height: 26px;
+  margin: 0 0 0 6px;
+  padding: 0 10px 0 5px;
+  pointer-events: none;
+}
+
+.mzs-earned.is-fading {
+  animation: mzsEarnedOut 0.4s ease-out forwards;
+}
+
 .mzs-coin {
   flex: none;
   height: 18px;
@@ -103,7 +123,9 @@
 }
 
 .mazer-streak-badge.is-fit-coin .mzs-claim,
-.mazer-streak-badge.is-fit-small .mzs-claim {
+.mazer-streak-badge.is-fit-small .mzs-claim,
+.mazer-streak-badge.is-fit-coin .mzs-earned,
+.mazer-streak-badge.is-fit-small .mzs-earned {
   padding-right: 4px;
 }
 
@@ -211,6 +233,17 @@
   }
 }
 
+/* The paid "+N" goes: a short fade, nothing moves. */
+@keyframes mzsEarnedOut {
+  from {
+    opacity: 1;
+  }
+
+  to {
+    opacity: 0;
+  }
+}
+
 /* Reduce Motion (the effective value on :root): every animated part holds still. Each selector is named so the source scan
    in tests/render/reduced-motion-sources.test.ts can see it is gated. */
 :root[data-mazer-motion='reduced'] .mzs-star,
@@ -224,4 +257,10 @@
 :root[data-mazer-motion='reduced'] .mzs-claim {
   animation: none;
   filter: drop-shadow(0 0 4px var(--mzs-claim-glow));
+}
+
+/* Reduce Motion: the paid "+N" does not fade, it is simply gone when its time is up. */
+:root[data-mazer-motion='reduced'] .mzs-earned.is-fading {
+  animation: none;
+  opacity: 0;
 }

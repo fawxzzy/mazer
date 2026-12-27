@@ -70,6 +70,17 @@ describe('streak badge markup', () => {
     expect(buildStreakBadgeMarkup({ claimCoins: 3, claimReady: false, day: 0, uid: '1' })).toContain('>0</b>');
   });
 
+  test('a paid claim: the "+3" flash is the coin and text, not a button, hidden from readers (the live region says it)', () => {
+    const html = buildStreakBadgeMarkup({ claimCoins: 3, claimReady: false, day: 7, earned: { coins: 3, fading: false }, uid: '1' });
+    expect(html).toContain(`<span class="mzs-earned" aria-hidden="true">${buildClaimCoinSvg()}<span class="mzs-claim-text">+3</span></span>`);
+    expect(html).not.toContain('<button');
+    expect(buildStreakBadgeMarkup({ claimCoins: 3, claimReady: false, day: 7, earned: { coins: 3, fading: true }, uid: '1' })).toContain('class="mzs-earned is-fading"');
+    // Gone = no element at all (no empty slot left behind).
+    expect(buildStreakBadgeMarkup({ claimCoins: 3, claimReady: false, day: 7, earned: null, uid: '1' })).not.toContain('mzs-earned');
+    // Never both: a waiting tap coin wins over a flash.
+    expect(buildStreakBadgeMarkup({ claimCoins: 3, claimReady: true, day: 7, earned: { coins: 3, fading: false }, uid: '1' })).not.toContain('mzs-earned');
+  });
+
   test('junk day counts print 0, never NaN or a negative', () => {
     expect(buildStreakBadgeMarkup({ claimCoins: 3, claimReady: false, day: Number.NaN, uid: '1' })).toContain('>0</b>');
     expect(buildStreakBadgeMarkup({ claimCoins: 3, claimReady: false, day: -4, uid: '1' })).toContain('>0</b>');
@@ -119,6 +130,18 @@ describe('streak badge css (Zac: NO border around the coin and "+N")', () => {
   test('the badge never takes taps except the claim button', () => {
     expect(rule('.mazer-streak-badge')).toMatch(/pointer-events:\s*none;/);
     expect(rule('.mzs-claim')).toMatch(/pointer-events:\s*auto;/);
+    expect(rule('.mzs-earned')).toMatch(/pointer-events:\s*none;/);
+  });
+
+  test('the paid "+N" (bug 2026-12-27): no pulse, no box, a 0.4 s fade that holds at 0; Reduce Motion skips the fade', () => {
+    const earned = rule('.mzs-earned');
+    expect(earned).not.toMatch(/animation|border|box-shadow|background/);
+    expect(rule('.mzs-earned.is-fading')).toMatch(/animation:\s*mzsEarnedOut 0\.4s ease-out forwards;/);
+    expect(css).toContain('@keyframes mzsEarnedOut');
+    const reduced = rule(":root[data-mazer-motion='reduced'] .mzs-earned.is-fading");
+    expect(reduced).toMatch(/animation:\s*none;/);
+    expect(reduced).toMatch(/opacity:\s*0;/);
+    expect(css).not.toMatch(/\.mzs-earned[^{]*\{[^}]*infinite/);
   });
 });
 

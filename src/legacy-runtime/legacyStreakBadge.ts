@@ -125,3 +125,20 @@ export const buildStreakClaimLabel = (coins: number = STREAK_CLAIM_COINS): strin
 export const buildStreakClaimedAnnouncement = (coins: number = STREAK_CLAIM_COINS): string => `${coins} coins claimed`;
 /** The visible chip text. */
 export const buildStreakClaimText = (coins: number = STREAK_CLAIM_COINS): string => `+${coins}`;
+
+/**
+ * The "+N" a claim just paid (Zac's bug 2026-12-27: the "+ coin" next to the streak stayed forever). It is a moment, not a
+ * state: on screen for STREAK_EARNED_SHOW_MS, then a STREAK_EARNED_FADE_MS fade (Reduce Motion: no fade, it just goes),
+ * then gone. Leaving the menu drops it at once and it never comes back for that claim: the claim itself (the server's
+ * last claim day for the account) is the "already seen" marker, so another device or a reload has nothing to show.
+ */
+export const STREAK_EARNED_SHOW_MS = 4000;
+export const STREAK_EARNED_FADE_MS = 400;
+export type StreakEarnedPhase = 'show' | 'fade' | 'gone';
+
+/** Pure: where the "+N" flash is, `elapsedMs` after the claim answer arrived. A clock that went backwards reads as `show`. */
+export const resolveStreakEarnedPhase = (elapsedMs: number): StreakEarnedPhase => {
+  if (!Number.isFinite(elapsedMs)) return 'gone';
+  if (elapsedMs < STREAK_EARNED_SHOW_MS) return 'show';
+  return elapsedMs < STREAK_EARNED_SHOW_MS + STREAK_EARNED_FADE_MS ? 'fade' : 'gone';
+};
