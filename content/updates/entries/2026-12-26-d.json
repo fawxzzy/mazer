@@ -1,0 +1,9 @@
+{
+  "id": "2026-12-26-d",
+  "releasedOn": "2026-12-26",
+  "headline": "Buttons wait for a tap",
+  "lines": [
+    "A swipe or scroll that starts on a button no longer presses it.",
+    "A swipe that starts on the Menu button no longer opens it."
+  ]
+}

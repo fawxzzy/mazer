@@ -151,11 +151,16 @@ describe('MenuScene wiring: pause card', () => {
     // Back to menu is painted by paintLegacySettingsItem like every other action row (its CLOSE_OVERLAY command runs
     // through the same handleBackAction as Escape); the scrim-close rect is the menu card only.
     expect(sheet).toContain("this.overlayScrimCloseBounds = context === 'menu'");
-    const scrim = methodSource('private handleOverlayScrimPointerDown(pointer: Phaser.Input.Pointer, objectsUnderPointer: number): boolean');
+    // Since 2026-12-27 the press only arms the scrim close and the release closes (legacyTapGesture.ts).
+    const scrim = methodSource('private isOverlayScrimTapPoint(pointer: Phaser.Input.Pointer, objectsUnderPointer: number): boolean');
     expect(scrim).toContain("this.overlay !== 'options'");
     expect(scrim).toContain('this.settingsGuideOpen');
     expect(scrim).toContain('objectsUnderPointer > 0');
-    expect(scrim).toContain('this.handleBackAction();');
+    expect(methodSource('private handleOverlayScrimPointerDown(pointer: Phaser.Input.Pointer, objectsUnderPointer: number): boolean'))
+      .toContain("this.legacySceneTap.press(pointer.id, 'overlay-scrim'");
+    const release = methodSource('private handleLegacySceneTapRelease(pointer: Phaser.Input.Pointer, objectsUnderPointer: number): boolean');
+    expect(release).toContain("key === 'overlay-scrim' && this.isOverlayScrimTapPoint(pointer, objectsUnderPointer)");
+    expect(release).toContain('this.handleBackAction();');
     expect(scene).toContain('this.handleOverlayScrimPointerDown(pointer, currentlyOver.length)');
     expect(buildLegacySettingsSheetPlan({ context: 'menu', height: 844, signedIn: true, width: 390 }).items[0]?.model)
       .toMatchObject({ command: { type: 'CLOSE_OVERLAY' }, emphasis: 'primary', id: 'back-to-menu', label: 'Back to menu' });

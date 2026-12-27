@@ -17,6 +17,7 @@ import {
   shouldSettleLegacyStaticDrawStage
 } from '../../src/legacy-runtime/legacyPlayLifecycle';
 import { createLegacyPlayMoveFlags } from '../../src/legacy-runtime/legacyPlayStep';
+import { LegacyTapGesture } from '../../src/legacy-runtime/legacyTapGesture';
 import {
   INTRO_LASER_MS,
   INTRO_REDUCED_MOTION_MS,
@@ -119,6 +120,7 @@ type FakeScene = Record<string, any>;
 const REAL_METHODS = [
   'handleLegacyKeyboardDown',
   'handleLegacyPlayTouchControl',
+  'releaseLegacyPlayPauseTap',
   'resolveLegacyGenerationInputLockNow',
   'releaseLegacyGenerationInputLockIfStuck',
   'resolveLegacyPlayMovementDirection',
@@ -156,6 +158,7 @@ const makeScene = (overrides: FakeScene = {}): FakeScene => {
     playKeyboardRepeatGate: { reset: vi.fn() },
     playDirectionalIntent: { reset: vi.fn() },
     pauseHit: false,
+    legacySceneTap: new LegacyTapGesture(),
     prefersLegacyReducedMotion() { return this.reducedMotion; },
     openOverlay: vi.fn(function openOverlay(this: FakeScene, kind: string) { this.overlay = kind; }),
     closeOverlay: vi.fn(function closeOverlay(this: FakeScene) { this.overlay = 'none'; }),
@@ -267,7 +270,10 @@ describe('MenuScene generation input lock (real methods, fake scene)', () => {
   test('pause and Esc stay usable during generation and do not touch the intro clock', () => {
     const scene = makeScene({ pauseHit: true });
     scene.time.now = 900;
+    // The press arms the Menu button; the tap release opens pause (a drag across it does not).
     expect(scene.handleLegacyPlayTouchControl(370, 20, 1)).toBe(true);
+    expect(scene.overlay).toBe('none');
+    expect(scene.releaseLegacyPlayPauseTap(1, 371, 21, false)).toBe(true);
     expect(scene.overlay).toBe('pause');
     scene.overlay = 'none';
     expect(scene.handleLegacyKeyboardDown(keyEvent('p'))).toBe(true);

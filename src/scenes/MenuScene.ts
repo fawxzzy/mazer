@@ -463,9 +463,11 @@ import {
 import { drawMenuPlayLabelBorder, resolveMenuPlayLabelBorderBox } from '../render/menuPlayLabelBorder';
 import { primeLegacyUiButtonFrame } from '../legacy-runtime/legacyUiButtonFrame';
 import { resolveLegacyMinHitRect } from '../legacy-runtime/legacyHitTarget';
+import { LegacyTapGesture, bindLegacyTap, resolveLegacyTapGesture } from '../legacy-runtime/legacyTapGesture';
 import { resolveLegacyFrontDoorHitZone, shouldFrontDoorTapAnywhereStartRun } from '../legacy-runtime/legacyFrontDoorHitZone';
 import { createSurfaceCloseEdge, isFrontDoorStartBlocked } from '../legacy-runtime/legacyFrontDoorStartGate';
 import {
+  LegacyRecoveredTapMemory,
   resolveLegacyTapRecoveryTarget,
   shouldRecoverLegacyTapAfterUiRebuild
 } from '../legacy-runtime/legacyUiTapRecovery';
@@ -1886,6 +1888,8 @@ export class MenuScene extends Phaser.Scene {
   // hit-test list lags a rebuild by a step (see legacyUiTapRecovery.ts), so a
   // tap processed right after one is routed by recoverTapAfterUiRebuild.
   private uiRebuiltAtFrame: number | null = null;
+  // Target a recovered press went to, so a release that is also unrouted replays pointerup to it.
+  private readonly recoveredTapMemory = new LegacyRecoveredTapMemory<Phaser.GameObjects.GameObject>();
   // See create()'s boot-mode handling -- true only when the URL asked to
   // launch straight into play (e.g. the "Play Mazer" home-screen shortcut)
   // but boot deferred that until the real auth session resolves instead of
@@ -2443,6 +2447,9 @@ export class MenuScene extends Phaser.Scene {
   private overlayScrollPointerStartY = 0;
   private overlayScrollPointerStartOffset = 0;
   private overlayScrollPointerHasMoved = false;
+  // Taps on no button (the scrim outside a sheet card, the front-door tap-anywhere start) act on the release, never
+  // the press, so a scroll or drag that starts there does nothing (legacyTapGesture.ts, live audit 2026-12-26).
+  private readonly legacySceneTap = new LegacyTapGesture();
   private overlayScrollGestureLockPointerId: number | null = null;
   // Momentum/flick scrolling -- a drag-release used to stop the content
   // dead in place, unlike literally every native scroll view, which was
@@ -4697,6 +4704,7 @@ export class MenuScene extends Phaser.Scene {
     }
 
     target.background.emit('pointerdown', pointer, pointer.x, pointer.y, pointer.event);
+    this.recoveredTapMemory.remember(pointer.id, target.background);
     return true;
   }
 
@@ -4719,24 +4727,40 @@ export class MenuScene extends Phaser.Scene {
       if (this.handleOverlayScrollPointerDown(pointer)) {
         return;
       }
-      if (this.handleFrontDoorTapAnywhere(pointer, currentlyOver.length)) {
+      if (this.armFrontDoorTapAnywhere(pointer, currentlyOver.length)) {
         return;
       }
       this.handleLegacyPlayPointerDown(pointer);
     });
     this.input.on('pointermove', (pointer: Phaser.Input.Pointer) => {
+      const tapPoint = this.resolveLegacyInputPointerPoint(pointer);
+      this.legacySceneTap.move(pointer.id, tapPoint.x, tapPoint.y);
       if (this.handleOverlayScrollPointerMove(pointer)) {
+        if (this.overlayScrollPointerHasMoved) {
+          // A sheet scroll took this finger: the button it started on never taps.
+          resolveLegacyTapGesture(this).cancel(pointer.id);
+        }
         return;
       }
       this.handleLegacyPlayPointerMove(pointer);
     });
-    this.input.on('pointerup', (pointer: Phaser.Input.Pointer) => {
+    this.input.on('pointerup', (pointer: Phaser.Input.Pointer, currentlyOver: Phaser.GameObjects.GameObject[] = []) => {
+      const recoveredTarget = this.recoveredTapMemory.take(pointer.id, currentlyOver.length);
+      if (recoveredTarget !== null) {
+        recoveredTarget.emit('pointerup', pointer, pointer.x, pointer.y, pointer.event);
+        return;
+      }
+      if (this.handleLegacySceneTapRelease(pointer, currentlyOver.length)) {
+        return;
+      }
       if (this.handleOverlayScrollPointerUp(pointer)) {
         return;
       }
       this.handleLegacyPlayPointerUp(pointer);
     });
     this.input.on('pointerupoutside', (pointer: Phaser.Input.Pointer) => {
+      this.recoveredTapMemory.forget(pointer.id);
+      this.legacySceneTap.forget(pointer.id);
       if (this.handleOverlayScrollPointerUp(pointer)) {
         return;
       }
@@ -4751,6 +4775,7 @@ export class MenuScene extends Phaser.Scene {
       this.handleOverlayScrollWheel(pointer, deltaY);
     });
     this.input.on('gameout', () => {
+      this.recoveredTapMemory.forget();
       this.releaseOverlayScrollPointer();
       this.overlayScrollGestureLockPointerId = null;
       this.playPointerStart = null;
@@ -4944,7 +4969,9 @@ export class MenuScene extends Phaser.Scene {
         return;
       }
 
-      if (!this.releaseLegacyPlayTouchPointer(event.pointerId)) {
+      const releasePoint = this.resolveLegacyPlayTouchClientPoint(event.clientX, event.clientY);
+      const releasedPause = this.releaseLegacyPlayPauseTap(event.pointerId, releasePoint.x, releasePoint.y, event.type === 'pointercancel');
+      if (!releasedPause && !this.releaseLegacyPlayTouchPointer(event.pointerId)) {
         return;
       }
 
@@ -5010,6 +5037,7 @@ export class MenuScene extends Phaser.Scene {
 
   private handleLegacyPlayTouchControlClientMove(clientX: number, clientY: number, pointerId: number | null = null): boolean {
     const point = this.resolveLegacyPlayTouchClientPoint(clientX, clientY);
+    this.legacySceneTap.move(pointerId ?? -1, point.x, point.y);
     return this.handleLegacyPlayTouchControlMove(point.x, point.y, pointerId);
   }
 
@@ -5137,7 +5165,54 @@ export class MenuScene extends Phaser.Scene {
   // Menu dropdown; Escape and the scrim dismiss to the bare menu, like Esc in a paused run (batch D). Only the
   // un-covered scrim counts (nothing under the pointer, outside the card), and
   // never the Guide sub-view, which keeps its own Got it exit.
+  // Arms the scrim close; it runs at the release (handleLegacySceneTapRelease), so a drag from outside the card is not a close.
   private handleOverlayScrimPointerDown(pointer: Phaser.Input.Pointer, objectsUnderPointer: number): boolean {
+    if (!this.isOverlayScrimTapPoint(pointer, objectsUnderPointer)) {
+      return false;
+    }
+    const point = this.resolveLegacyInputPointerPoint(pointer);
+    this.legacySceneTap.press(pointer.id, 'overlay-scrim', point.x, point.y);
+    return true;
+  }
+
+  // A release that completes a scene-level tap (scrim close, tap-anywhere start) acts here, the conditions re-read.
+  private handleLegacySceneTapRelease(pointer: Phaser.Input.Pointer, objectsUnderPointer: number): boolean {
+    const key = this.legacySceneTap.pressedKey(pointer.id);
+    if (key === null) {
+      return false;
+    }
+    const point = this.resolveLegacyInputPointerPoint(pointer);
+    if (this.releaseLegacyPlayPauseTap(pointer.id, point.x, point.y, pointer.wasCanceled === true)) {
+      return true;
+    }
+    if (!this.legacySceneTap.release(pointer.id, key, point.x, point.y, pointer.wasCanceled === true)) {
+      return true;
+    }
+    if (key === 'overlay-scrim' && this.isOverlayScrimTapPoint(pointer, objectsUnderPointer)) {
+      this.handleBackAction();
+    } else if (key === 'front-door-anywhere') {
+      this.handleFrontDoorTapAnywhere(pointer, objectsUnderPointer);
+    }
+    return true;
+  }
+
+  // The play Menu button (fixed touch control) opens on the release of a tap that it armed (handleLegacyPlayTouchControl).
+  private releaseLegacyPlayPauseTap(pointerId: number, x: number, y: number, cancelled: boolean): boolean {
+    if (this.legacySceneTap.pressedKey(pointerId) !== 'play-pause') {
+      return false;
+    }
+    if (
+      this.legacySceneTap.release(pointerId, 'play-pause', x, y, cancelled)
+      && this.mode === 'play'
+      && this.overlay === 'none'
+      && !hasPendingLegacyResetRequest(this.pendingResetRequest)
+    ) {
+      this.openOverlay('pause');
+    }
+    return true;
+  }
+
+  private isOverlayScrimTapPoint(pointer: Phaser.Input.Pointer, objectsUnderPointer: number): boolean {
     if (
       (this.overlay !== 'options' && this.overlay !== 'leaderboard')
       || this.settingsGuideOpen
@@ -5147,11 +5222,7 @@ export class MenuScene extends Phaser.Scene {
       return false;
     }
     const point = this.resolveLegacyInputPointerPoint(pointer);
-    if (this.isPointInVisualRect(this.overlayScrimCloseBounds, point.x, point.y)) {
-      return false;
-    }
-    this.handleBackAction();
-    return true;
+    return !this.isPointInVisualRect(this.overlayScrimCloseBounds, point.x, point.y);
   }
 
   private handleLegacyQaStartGuestPlayMode(): LegacyQaOverlayResult {
@@ -5409,8 +5480,26 @@ export class MenuScene extends Phaser.Scene {
 
   // Tap anywhere on the front door starts a run, except within a margin of any other UI button.
   private handleFrontDoorTapAnywhere(pointer: Phaser.Input.Pointer, objectsUnderPointer: number): boolean {
+    if (!this.isFrontDoorTapAnywherePoint(pointer, objectsUnderPointer)) {
+      return false;
+    }
+    this.requestLegacyPlayStart();
+    return true;
+  }
+
+  // The press only arms the start; the release starts the run (handleLegacySceneTapRelease), so a swipe on the menu does not.
+  private armFrontDoorTapAnywhere(pointer: Phaser.Input.Pointer, objectsUnderPointer: number): boolean {
+    if (!this.isFrontDoorTapAnywherePoint(pointer, objectsUnderPointer)) {
+      return false;
+    }
+    const point = this.resolveLegacyInputPointerPoint(pointer);
+    this.legacySceneTap.press(pointer.id, 'front-door-anywhere', point.x, point.y);
+    return true;
+  }
+
+  private isFrontDoorTapAnywherePoint(pointer: Phaser.Input.Pointer, objectsUnderPointer: number): boolean {
     const start = this.uiButtons.find((button) => button.semanticAction === 'Start');
-    if (!shouldFrontDoorTapAnywhereStartRun({
+    return shouldFrontDoorTapAnywhereStartRun({
       hasStartButton: start !== undefined,
       levelPreviewActive: this.levelPreviewLevel !== null,
       menuOpen: this.isFrontDoorStartBlocked(),
@@ -5421,11 +5510,7 @@ export class MenuScene extends Phaser.Scene {
       playAccess: this.mode === 'menu' && this.hasLegacyPlayAccess(),
       point: this.resolveLegacyInputPointerPoint(pointer),
       viewport: this.layout
-    })) {
-      return false;
-    }
-    this.requestLegacyPlayStart();
-    return true;
+    });
   }
 
   private handleLegacyPlayPointerDown(pointer: Phaser.Input.Pointer): boolean {
@@ -5644,7 +5729,9 @@ export class MenuScene extends Phaser.Scene {
     const control = resolveTouchControlKindAtPoint(touchControlLayout, x, y);
 
     if (control === 'pause') {
-      this.openOverlay('pause');
+      // The press arms the Menu button; the release opens it (handleLegacySceneTapRelease / releaseLegacyPlayPauseTap),
+      // so a steering drag that lands on it first does not pause the run (live audit 2026-12-26).
+      this.legacySceneTap.press(pointerId ?? -1, 'play-pause', x, y);
       return true;
     }
 
@@ -13035,7 +13122,6 @@ export class MenuScene extends Phaser.Scene {
       knobGraphics.strokeCircle(0, 0, knobRadius);
     };
     drawKnob(false);
-    let pressStart: { x: number; y: number } | null = null;
 
     const setActive = (active: boolean): void => {
       drawPanel(active);
@@ -13049,23 +13135,9 @@ export class MenuScene extends Phaser.Scene {
     };
 
     background.on('pointerover', () => setActive(true));
-    background.on('pointerout', () => {
-      setActive(false);
-      pressStart = null;
-    });
-    background.on('pointerdown', (pointer: Phaser.Input.Pointer) => {
-      pressStart = { x: pointer.x, y: pointer.y };
-    });
-    background.on('pointerup', (pointer: Phaser.Input.Pointer) => {
-      if (pressStart === null) {
-        return;
-      }
-      const dragDistance = Math.hypot(pointer.x - pressStart.x, pointer.y - pressStart.y);
-      pressStart = null;
-      if (dragDistance <= 8) {
-        input.onClick();
-      }
-    });
+    background.on('pointerout', () => setActive(false));
+    // Tap = press + release within the slop and no travel past it on the way (legacyTapGesture.ts).
+    bindLegacyTap(this, background, `settings-row:${input.label}`, () => input.onClick());
 
     return {
       background,
@@ -13753,7 +13825,7 @@ export class MenuScene extends Phaser.Scene {
     const y = hit.top + (hit.height / 2);
     const background = this.add.rectangle(x, y, hit.width, hit.height, 0, 0.001).setDepth(7);
     background.setInteractive({ useHandCursor: true });
-    background.on('pointerdown', onActivate);
+    bindLegacyTap(this, background, `sheet-exit:${kind}`, () => onActivate());
     const label = this.add.text(x, y, '', { fontSize: '1px' }).setVisible(false);
     this.uiTexts.push(label);
     return {
@@ -13781,7 +13853,7 @@ export class MenuScene extends Phaser.Scene {
     const y = rect.top + (rect.height / 2);
     const background = this.add.rectangle(x, y, rect.width, rect.height, 0, 0.001).setDepth(7);
     background.setInteractive({ useHandCursor: true });
-    background.on('pointerdown', () => this.selectLegacyLeaderboardBoard(resolveLegacyLeaderboardBoard(tab.id).id));
+    bindLegacyTap(this, background, `board-tab:${tab.id}`, () => this.selectLegacyLeaderboardBoard(resolveLegacyLeaderboardBoard(tab.id).id));
     const label = this.add.text(x, y, '', { fontSize: '1px' }).setVisible(false);
     this.uiTexts.push(label);
     return {
@@ -14761,7 +14833,7 @@ export class MenuScene extends Phaser.Scene {
     if (!inert) {
       background.on('pointerover', () => setActive(true));
       background.on('pointerout', () => setActive(false));
-      background.on('pointerdown', onClick);
+      bindLegacyTap(this, background, `action:${text}`, () => onClick());
     }
 
     return {
@@ -15031,13 +15103,14 @@ export class MenuScene extends Phaser.Scene {
     background.on('pointerover', () => setActive(true));
     background.on('pointerout', () => setActive(false));
     // The front-door primary action (TAP TO PLAY / Login) is off while a dropdown or sub menu is up (legacyFrontDoorStartGate.ts).
-    background.on('pointerdown', options.explicitHitZone === true
+    // Acts on a tap, never the press: a scroll or drag that starts on a button does nothing (legacyTapGesture.ts).
+    bindLegacyTap(this, background, `button:${options.semanticAction ?? text}`, options.explicitHitZone === true
       ? () => {
         if (!this.isFrontDoorStartBlocked()) {
           onClick();
         }
       }
-      : onClick);
+      : () => onClick());
 
     // Rebuild-frame snap fix: a button built mid-frame shows its current frame at once (legacyUiButtonFrame.ts).
     return primeLegacyUiButtonFrame<UiButton>({

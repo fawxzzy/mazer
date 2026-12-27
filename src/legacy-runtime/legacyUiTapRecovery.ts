@@ -75,3 +75,31 @@ export const resolveLegacyTapRecoveryTarget = (
   }
   return best === null ? null : best.index;
 };
+
+/**
+ * Remembers the target a recovered press was replayed to, per pointer. A tap is press + release now, so when the
+ * release also lands in the stale hit-list window (Phaser routes it to no object, overCount 0) it has to be replayed
+ * to the same target or the tap is lost.
+ */
+export class LegacyRecoveredTapMemory<T> {
+  private readonly targets = new Map<number, T>();
+
+  remember(pointerId: number, target: T): void {
+    this.targets.set(pointerId, target);
+  }
+
+  /** Consumes the memory; returns the target only when this release was routed to no object (overCount 0). */
+  take(pointerId: number, overCount: number): T | null {
+    const target = this.targets.get(pointerId);
+    this.targets.delete(pointerId);
+    return target !== undefined && overCount === 0 ? target : null;
+  }
+
+  forget(pointerId?: number): void {
+    if (pointerId === undefined) {
+      this.targets.clear();
+    } else {
+      this.targets.delete(pointerId);
+    }
+  }
+}
