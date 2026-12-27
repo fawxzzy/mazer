@@ -1,0 +1,1040 @@
+{
+ "schema": "mazer.options-tap-audit-records.v1",
+ "source": "node scripts/visual/options-tap-audit.mjs --dump, trail-perf-options.html, 2026-12-26; bar controls only",
+ "before": [
+  {
+   "engine": "chromium",
+   "width": 320,
+   "records": [
+    {
+     "tag": "button",
+     "label": "Before",
+     "selector": "#trail-perf-bar > div.row:nth-of-type(1) > button:nth-of-type(1)",
+     "width": 71.5,
+     "height": 44,
+     "scrollWidth": 70,
+     "clientWidth": 70,
+     "textInside": true
+    },
+    {
+     "tag": "button",
+     "label": "A. Light bloom",
+     "selector": "#trail-perf-bar > div.row:nth-of-type(1) > button:nth-of-type(2)",
+     "width": 71.5,
+     "height": 44,
+     "scrollWidth": 70,
+     "clientWidth": 70,
+     "textInside": true
+    },
+    {
+     "tag": "button",
+     "label": "B. Calm sparkles",
+     "selector": "#trail-perf-bar > div.row:nth-of-type(1) > button:nth-of-type(3)",
+     "width": 71.5,
+     "height": 44,
+     "scrollWidth": 70,
+     "clientWidth": 70,
+     "textInside": true
+    },
+    {
+     "tag": "button",
+     "label": "C. Cached tail",
+     "selector": "#trail-perf-bar > div.row:nth-of-type(1) > button:nth-of-type(4)",
+     "width": 71.5,
+     "height": 44,
+     "scrollWidth": 70,
+     "clientWidth": 70,
+     "textInside": true
+    },
+    {
+     "tag": "button",
+     "label": "C + A (withdrawn)",
+     "selector": "#trail-perf-bar > div.row:nth-of-type(1) > button:nth-of-type(5)",
+     "width": 71.5,
+     "height": 44,
+     "scrollWidth": 74,
+     "clientWidth": 70,
+     "textInside": true
+    },
+    {
+     "tag": "button",
+     "label": "Long trail",
+     "selector": "#trail-perf-bar > div.row:nth-of-type(1) > button:nth-of-type(6)",
+     "width": 71.5,
+     "height": 44,
+     "scrollWidth": 70,
+     "clientWidth": 70,
+     "textInside": true
+    },
+    {
+     "tag": "button",
+     "label": "Walk",
+     "selector": "#trail-perf-bar > div.row:nth-of-type(1) > button:nth-of-type(7)",
+     "width": 71.5,
+     "height": 44,
+     "scrollWidth": 70,
+     "clientWidth": 70,
+     "textInside": true
+    },
+    {
+     "tag": "button",
+     "label": "Info",
+     "selector": "#trail-perf-bar > div.row:nth-of-type(1) > button:nth-of-type(8)",
+     "width": 71.5,
+     "height": 44,
+     "scrollWidth": 70,
+     "clientWidth": 70,
+     "textInside": true
+    }
+   ]
+  },
+  {
+   "engine": "chromium",
+   "width": 360,
+   "records": [
+    {
+     "tag": "button",
+     "label": "Before",
+     "selector": "#trail-perf-bar > div.row:nth-of-type(1) > button:nth-of-type(1)",
+     "width": 64,
+     "height": 54.8,
+     "scrollWidth": 62,
+     "clientWidth": 62,
+     "textInside": true
+    },
+    {
+     "tag": "button",
+     "label": "A. Light bloom",
+     "selector": "#trail-perf-bar > div.row:nth-of-type(1) > button:nth-of-type(2)",
+     "width": 64,
+     "height": 54.8,
+     "scrollWidth": 62,
+     "clientWidth": 62,
+     "textInside": true
+    },
+    {
+     "tag": "button",
+     "label": "B. Calm sparkles",
+     "selector": "#trail-perf-bar > div.row:nth-of-type(1) > button:nth-of-type(3)",
+     "width": 64,
+     "height": 54.8,
+     "scrollWidth": 62,
+     "clientWidth": 62,
+     "textInside": true
+    },
+    {
+     "tag": "button",
+     "label": "C. Cached tail",
+     "selector": "#trail-perf-bar > div.row:nth-of-type(1) > button:nth-of-type(4)",
+     "width": 64,
+     "height": 54.8,
+     "scrollWidth": 62,
+     "clientWidth": 62,
+     "textInside": true
+    },
+    {
+     "tag": "button",
+     "label": "C + A (withdrawn)",
+     "selector": "#trail-perf-bar > div.row:nth-of-type(1) > button:nth-of-type(5)",
+     "width": 64,
+     "height": 54.8,
+     "scrollWidth": 74,
+     "clientWidth": 62,
+     "textInside": true
+    },
+    {
+     "tag": "button",
+     "label": "Long trail",
+     "selector": "#trail-perf-bar > div.row:nth-of-type(1) > button:nth-of-type(6)",
+     "width": 64,
+     "height": 44,
+     "scrollWidth": 62,
+     "clientWidth": 62,
+     "textInside": true
+    },
+    {
+     "tag": "button",
+     "label": "Walk",
+     "selector": "#trail-perf-bar > div.row:nth-of-type(1) > button:nth-of-type(7)",
+     "width": 64,
+     "height": 44,
+     "scrollWidth": 62,
+     "clientWidth": 62,
+     "textInside": true
+    },
+    {
+     "tag": "button",
+     "label": "Info",
+     "selector": "#trail-perf-bar > div.row:nth-of-type(1) > button:nth-of-type(8)",
+     "width": 64,
+     "height": 44,
+     "scrollWidth": 62,
+     "clientWidth": 62,
+     "textInside": true
+    }
+   ]
+  },
+  {
+   "engine": "chromium",
+   "width": 390,
+   "records": [
+    {
+     "tag": "button",
+     "label": "Before",
+     "selector": "#trail-perf-bar > div.row:nth-of-type(1) > button:nth-of-type(1)",
+     "width": 70,
+     "height": 54.8,
+     "scrollWidth": 68,
+     "clientWidth": 68,
+     "textInside": true
+    },
+    {
+     "tag": "button",
+     "label": "A. Light bloom",
+     "selector": "#trail-perf-bar > div.row:nth-of-type(1) > button:nth-of-type(2)",
+     "width": 70,
+     "height": 54.8,
+     "scrollWidth": 68,
+     "clientWidth": 68,
+     "textInside": true
+    },
+    {
+     "tag": "button",
+     "label": "B. Calm sparkles",
+     "selector": "#trail-perf-bar > div.row:nth-of-type(1) > button:nth-of-type(3)",
+     "width": 70,
+     "height": 54.8,
+     "scrollWidth": 68,
+     "clientWidth": 68,
+     "textInside": true
+    },
+    {
+     "tag": "button",
+     "label": "C. Cached tail",
+     "selector": "#trail-perf-bar > div.row:nth-of-type(1) > button:nth-of-type(4)",
+     "width": 70,
+     "height": 54.8,
+     "scrollWidth": 68,
+     "clientWidth": 68,
+     "textInside": true
+    },
+    {
+     "tag": "button",
+     "label": "C + A (withdrawn)",
+     "selector": "#trail-perf-bar > div.row:nth-of-type(1) > button:nth-of-type(5)",
+     "width": 70,
+     "height": 54.8,
+     "scrollWidth": 74,
+     "clientWidth": 68,
+     "textInside": true
+    },
+    {
+     "tag": "button",
+     "label": "Long trail",
+     "selector": "#trail-perf-bar > div.row:nth-of-type(1) > button:nth-of-type(6)",
+     "width": 70,
+     "height": 44,
+     "scrollWidth": 68,
+     "clientWidth": 68,
+     "textInside": true
+    },
+    {
+     "tag": "button",
+     "label": "Walk",
+     "selector": "#trail-perf-bar > div.row:nth-of-type(1) > button:nth-of-type(7)",
+     "width": 70,
+     "height": 44,
+     "scrollWidth": 68,
+     "clientWidth": 68,
+     "textInside": true
+    },
+    {
+     "tag": "button",
+     "label": "Info",
+     "selector": "#trail-perf-bar > div.row:nth-of-type(1) > button:nth-of-type(8)",
+     "width": 70,
+     "height": 44,
+     "scrollWidth": 68,
+     "clientWidth": 68,
+     "textInside": true
+    }
+   ]
+  },
+  {
+   "engine": "webkit",
+   "width": 320,
+   "records": [
+    {
+     "tag": "button",
+     "label": "Before",
+     "selector": "#trail-perf-bar > div.row:nth-of-type(1) > button:nth-of-type(1)",
+     "width": 71.5,
+     "height": 54.8,
+     "scrollWidth": 70,
+     "clientWidth": 70,
+     "textInside": true
+    },
+    {
+     "tag": "button",
+     "label": "A. Light bloom",
+     "selector": "#trail-perf-bar > div.row:nth-of-type(1) > button:nth-of-type(2)",
+     "width": 71.5,
+     "height": 54.8,
+     "scrollWidth": 70,
+     "clientWidth": 70,
+     "textInside": true
+    },
+    {
+     "tag": "button",
+     "label": "B. Calm sparkles",
+     "selector": "#trail-perf-bar > div.row:nth-of-type(1) > button:nth-of-type(3)",
+     "width": 71.5,
+     "height": 54.8,
+     "scrollWidth": 70,
+     "clientWidth": 70,
+     "textInside": true
+    },
+    {
+     "tag": "button",
+     "label": "C. Cached tail",
+     "selector": "#trail-perf-bar > div.row:nth-of-type(1) > button:nth-of-type(4)",
+     "width": 71.5,
+     "height": 54.8,
+     "scrollWidth": 70,
+     "clientWidth": 70,
+     "textInside": true
+    },
+    {
+     "tag": "button",
+     "label": "C + A (withdrawn)",
+     "selector": "#trail-perf-bar > div.row:nth-of-type(1) > button:nth-of-type(5)",
+     "width": 71.5,
+     "height": 44,
+     "scrollWidth": 73,
+     "clientWidth": 70,
+     "textInside": true
+    },
+    {
+     "tag": "button",
+     "label": "Long trail",
+     "selector": "#trail-perf-bar > div.row:nth-of-type(1) > button:nth-of-type(6)",
+     "width": 71.5,
+     "height": 44,
+     "scrollWidth": 70,
+     "clientWidth": 70,
+     "textInside": true
+    },
+    {
+     "tag": "button",
+     "label": "Walk",
+     "selector": "#trail-perf-bar > div.row:nth-of-type(1) > button:nth-of-type(7)",
+     "width": 71.5,
+     "height": 44,
+     "scrollWidth": 70,
+     "clientWidth": 70,
+     "textInside": true
+    },
+    {
+     "tag": "button",
+     "label": "Info",
+     "selector": "#trail-perf-bar > div.row:nth-of-type(1) > button:nth-of-type(8)",
+     "width": 71.5,
+     "height": 44,
+     "scrollWidth": 70,
+     "clientWidth": 70,
+     "textInside": true
+    }
+   ]
+  },
+  {
+   "engine": "webkit",
+   "width": 360,
+   "records": [
+    {
+     "tag": "button",
+     "label": "Before",
+     "selector": "#trail-perf-bar > div.row:nth-of-type(1) > button:nth-of-type(1)",
+     "width": 64,
+     "height": 54.8,
+     "scrollWidth": 62,
+     "clientWidth": 62,
+     "textInside": true
+    },
+    {
+     "tag": "button",
+     "label": "A. Light bloom",
+     "selector": "#trail-perf-bar > div.row:nth-of-type(1) > button:nth-of-type(2)",
+     "width": 64,
+     "height": 54.8,
+     "scrollWidth": 62,
+     "clientWidth": 62,
+     "textInside": true
+    },
+    {
+     "tag": "button",
+     "label": "B. Calm sparkles",
+     "selector": "#trail-perf-bar > div.row:nth-of-type(1) > button:nth-of-type(3)",
+     "width": 64,
+     "height": 54.8,
+     "scrollWidth": 62,
+     "clientWidth": 62,
+     "textInside": true
+    },
+    {
+     "tag": "button",
+     "label": "C. Cached tail",
+     "selector": "#trail-perf-bar > div.row:nth-of-type(1) > button:nth-of-type(4)",
+     "width": 64,
+     "height": 54.8,
+     "scrollWidth": 62,
+     "clientWidth": 62,
+     "textInside": true
+    },
+    {
+     "tag": "button",
+     "label": "C + A (withdrawn)",
+     "selector": "#trail-perf-bar > div.row:nth-of-type(1) > button:nth-of-type(5)",
+     "width": 64,
+     "height": 54.8,
+     "scrollWidth": 73,
+     "clientWidth": 62,
+     "textInside": true
+    },
+    {
+     "tag": "button",
+     "label": "Long trail",
+     "selector": "#trail-perf-bar > div.row:nth-of-type(1) > button:nth-of-type(6)",
+     "width": 64,
+     "height": 44,
+     "scrollWidth": 62,
+     "clientWidth": 62,
+     "textInside": true
+    },
+    {
+     "tag": "button",
+     "label": "Walk",
+     "selector": "#trail-perf-bar > div.row:nth-of-type(1) > button:nth-of-type(7)",
+     "width": 64,
+     "height": 44,
+     "scrollWidth": 62,
+     "clientWidth": 62,
+     "textInside": true
+    },
+    {
+     "tag": "button",
+     "label": "Info",
+     "selector": "#trail-perf-bar > div.row:nth-of-type(1) > button:nth-of-type(8)",
+     "width": 64,
+     "height": 44,
+     "scrollWidth": 62,
+     "clientWidth": 62,
+     "textInside": true
+    }
+   ]
+  },
+  {
+   "engine": "webkit",
+   "width": 390,
+   "records": [
+    {
+     "tag": "button",
+     "label": "Before",
+     "selector": "#trail-perf-bar > div.row:nth-of-type(1) > button:nth-of-type(1)",
+     "width": 70,
+     "height": 54.8,
+     "scrollWidth": 68,
+     "clientWidth": 68,
+     "textInside": true
+    },
+    {
+     "tag": "button",
+     "label": "A. Light bloom",
+     "selector": "#trail-perf-bar > div.row:nth-of-type(1) > button:nth-of-type(2)",
+     "width": 70,
+     "height": 54.8,
+     "scrollWidth": 68,
+     "clientWidth": 68,
+     "textInside": true
+    },
+    {
+     "tag": "button",
+     "label": "B. Calm sparkles",
+     "selector": "#trail-perf-bar > div.row:nth-of-type(1) > button:nth-of-type(3)",
+     "width": 70,
+     "height": 54.8,
+     "scrollWidth": 68,
+     "clientWidth": 68,
+     "textInside": true
+    },
+    {
+     "tag": "button",
+     "label": "C. Cached tail",
+     "selector": "#trail-perf-bar > div.row:nth-of-type(1) > button:nth-of-type(4)",
+     "width": 70,
+     "height": 54.8,
+     "scrollWidth": 68,
+     "clientWidth": 68,
+     "textInside": true
+    },
+    {
+     "tag": "button",
+     "label": "C + A (withdrawn)",
+     "selector": "#trail-perf-bar > div.row:nth-of-type(1) > button:nth-of-type(5)",
+     "width": 70,
+     "height": 54.8,
+     "scrollWidth": 73,
+     "clientWidth": 68,
+     "textInside": true
+    },
+    {
+     "tag": "button",
+     "label": "Long trail",
+     "selector": "#trail-perf-bar > div.row:nth-of-type(1) > button:nth-of-type(6)",
+     "width": 70,
+     "height": 44,
+     "scrollWidth": 68,
+     "clientWidth": 68,
+     "textInside": true
+    },
+    {
+     "tag": "button",
+     "label": "Walk",
+     "selector": "#trail-perf-bar > div.row:nth-of-type(1) > button:nth-of-type(7)",
+     "width": 70,
+     "height": 44,
+     "scrollWidth": 68,
+     "clientWidth": 68,
+     "textInside": true
+    },
+    {
+     "tag": "button",
+     "label": "Info",
+     "selector": "#trail-perf-bar > div.row:nth-of-type(1) > button:nth-of-type(8)",
+     "width": 70,
+     "height": 44,
+     "scrollWidth": 68,
+     "clientWidth": 68,
+     "textInside": true
+    }
+   ]
+  }
+ ],
+ "after": [
+  {
+   "engine": "chromium",
+   "width": 320,
+   "records": [
+    {
+     "tag": "button",
+     "label": "Before",
+     "selector": "#trail-perf-bar > div.row:nth-of-type(1) > button:nth-of-type(1)",
+     "width": 71.5,
+     "height": 44,
+     "scrollWidth": 70,
+     "clientWidth": 70,
+     "textInside": true
+    },
+    {
+     "tag": "button",
+     "label": "A. Light bloom",
+     "selector": "#trail-perf-bar > div.row:nth-of-type(1) > button:nth-of-type(2)",
+     "width": 71.5,
+     "height": 44,
+     "scrollWidth": 70,
+     "clientWidth": 70,
+     "textInside": true
+    },
+    {
+     "tag": "button",
+     "label": "B. Calm sparkles",
+     "selector": "#trail-perf-bar > div.row:nth-of-type(1) > button:nth-of-type(3)",
+     "width": 71.5,
+     "height": 44,
+     "scrollWidth": 70,
+     "clientWidth": 70,
+     "textInside": true
+    },
+    {
+     "tag": "button",
+     "label": "C. Cached tail",
+     "selector": "#trail-perf-bar > div.row:nth-of-type(1) > button:nth-of-type(4)",
+     "width": 71.5,
+     "height": 44,
+     "scrollWidth": 70,
+     "clientWidth": 70,
+     "textInside": true
+    },
+    {
+     "tag": "button",
+     "label": "C + A (withdrawn)",
+     "selector": "#trail-perf-bar > div.row:nth-of-type(1) > button:nth-of-type(5)",
+     "width": 71.5,
+     "height": 44,
+     "scrollWidth": 70,
+     "clientWidth": 70,
+     "textInside": true
+    },
+    {
+     "tag": "button",
+     "label": "Long trail",
+     "selector": "#trail-perf-bar > div.row:nth-of-type(1) > button:nth-of-type(6)",
+     "width": 71.5,
+     "height": 44,
+     "scrollWidth": 70,
+     "clientWidth": 70,
+     "textInside": true
+    },
+    {
+     "tag": "button",
+     "label": "Walk",
+     "selector": "#trail-perf-bar > div.row:nth-of-type(1) > button:nth-of-type(7)",
+     "width": 71.5,
+     "height": 44,
+     "scrollWidth": 70,
+     "clientWidth": 70,
+     "textInside": true
+    },
+    {
+     "tag": "button",
+     "label": "Info",
+     "selector": "#trail-perf-bar > div.row:nth-of-type(1) > button:nth-of-type(8)",
+     "width": 71.5,
+     "height": 44,
+     "scrollWidth": 70,
+     "clientWidth": 70,
+     "textInside": true
+    }
+   ]
+  },
+  {
+   "engine": "chromium",
+   "width": 360,
+   "records": [
+    {
+     "tag": "button",
+     "label": "Before",
+     "selector": "#trail-perf-bar > div.row:nth-of-type(1) > button:nth-of-type(1)",
+     "width": 64,
+     "height": 54.8,
+     "scrollWidth": 62,
+     "clientWidth": 62,
+     "textInside": true
+    },
+    {
+     "tag": "button",
+     "label": "A. Light bloom",
+     "selector": "#trail-perf-bar > div.row:nth-of-type(1) > button:nth-of-type(2)",
+     "width": 64,
+     "height": 54.8,
+     "scrollWidth": 62,
+     "clientWidth": 62,
+     "textInside": true
+    },
+    {
+     "tag": "button",
+     "label": "B. Calm sparkles",
+     "selector": "#trail-perf-bar > div.row:nth-of-type(1) > button:nth-of-type(3)",
+     "width": 64,
+     "height": 54.8,
+     "scrollWidth": 62,
+     "clientWidth": 62,
+     "textInside": true
+    },
+    {
+     "tag": "button",
+     "label": "C. Cached tail",
+     "selector": "#trail-perf-bar > div.row:nth-of-type(1) > button:nth-of-type(4)",
+     "width": 64,
+     "height": 54.8,
+     "scrollWidth": 62,
+     "clientWidth": 62,
+     "textInside": true
+    },
+    {
+     "tag": "button",
+     "label": "C + A (withdrawn)",
+     "selector": "#trail-perf-bar > div.row:nth-of-type(1) > button:nth-of-type(5)",
+     "width": 64,
+     "height": 54.8,
+     "scrollWidth": 62,
+     "clientWidth": 62,
+     "textInside": true
+    },
+    {
+     "tag": "button",
+     "label": "Long trail",
+     "selector": "#trail-perf-bar > div.row:nth-of-type(1) > button:nth-of-type(6)",
+     "width": 64,
+     "height": 44,
+     "scrollWidth": 62,
+     "clientWidth": 62,
+     "textInside": true
+    },
+    {
+     "tag": "button",
+     "label": "Walk",
+     "selector": "#trail-perf-bar > div.row:nth-of-type(1) > button:nth-of-type(7)",
+     "width": 64,
+     "height": 44,
+     "scrollWidth": 62,
+     "clientWidth": 62,
+     "textInside": true
+    },
+    {
+     "tag": "button",
+     "label": "Info",
+     "selector": "#trail-perf-bar > div.row:nth-of-type(1) > button:nth-of-type(8)",
+     "width": 64,
+     "height": 44,
+     "scrollWidth": 62,
+     "clientWidth": 62,
+     "textInside": true
+    }
+   ]
+  },
+  {
+   "engine": "chromium",
+   "width": 390,
+   "records": [
+    {
+     "tag": "button",
+     "label": "Before",
+     "selector": "#trail-perf-bar > div.row:nth-of-type(1) > button:nth-of-type(1)",
+     "width": 70,
+     "height": 54.8,
+     "scrollWidth": 68,
+     "clientWidth": 68,
+     "textInside": true
+    },
+    {
+     "tag": "button",
+     "label": "A. Light bloom",
+     "selector": "#trail-perf-bar > div.row:nth-of-type(1) > button:nth-of-type(2)",
+     "width": 70,
+     "height": 54.8,
+     "scrollWidth": 68,
+     "clientWidth": 68,
+     "textInside": true
+    },
+    {
+     "tag": "button",
+     "label": "B. Calm sparkles",
+     "selector": "#trail-perf-bar > div.row:nth-of-type(1) > button:nth-of-type(3)",
+     "width": 70,
+     "height": 54.8,
+     "scrollWidth": 68,
+     "clientWidth": 68,
+     "textInside": true
+    },
+    {
+     "tag": "button",
+     "label": "C. Cached tail",
+     "selector": "#trail-perf-bar > div.row:nth-of-type(1) > button:nth-of-type(4)",
+     "width": 70,
+     "height": 54.8,
+     "scrollWidth": 68,
+     "clientWidth": 68,
+     "textInside": true
+    },
+    {
+     "tag": "button",
+     "label": "C + A (withdrawn)",
+     "selector": "#trail-perf-bar > div.row:nth-of-type(1) > button:nth-of-type(5)",
+     "width": 70,
+     "height": 54.8,
+     "scrollWidth": 68,
+     "clientWidth": 68,
+     "textInside": true
+    },
+    {
+     "tag": "button",
+     "label": "Long trail",
+     "selector": "#trail-perf-bar > div.row:nth-of-type(1) > button:nth-of-type(6)",
+     "width": 70,
+     "height": 44,
+     "scrollWidth": 68,
+     "clientWidth": 68,
+     "textInside": true
+    },
+    {
+     "tag": "button",
+     "label": "Walk",
+     "selector": "#trail-perf-bar > div.row:nth-of-type(1) > button:nth-of-type(7)",
+     "width": 70,
+     "height": 44,
+     "scrollWidth": 68,
+     "clientWidth": 68,
+     "textInside": true
+    },
+    {
+     "tag": "button",
+     "label": "Info",
+     "selector": "#trail-perf-bar > div.row:nth-of-type(1) > button:nth-of-type(8)",
+     "width": 70,
+     "height": 44,
+     "scrollWidth": 68,
+     "clientWidth": 68,
+     "textInside": true
+    }
+   ]
+  },
+  {
+   "engine": "webkit",
+   "width": 320,
+   "records": [
+    {
+     "tag": "button",
+     "label": "Before",
+     "selector": "#trail-perf-bar > div.row:nth-of-type(1) > button:nth-of-type(1)",
+     "width": 71.5,
+     "height": 54.8,
+     "scrollWidth": 70,
+     "clientWidth": 70,
+     "textInside": true
+    },
+    {
+     "tag": "button",
+     "label": "A. Light bloom",
+     "selector": "#trail-perf-bar > div.row:nth-of-type(1) > button:nth-of-type(2)",
+     "width": 71.5,
+     "height": 54.8,
+     "scrollWidth": 70,
+     "clientWidth": 70,
+     "textInside": true
+    },
+    {
+     "tag": "button",
+     "label": "B. Calm sparkles",
+     "selector": "#trail-perf-bar > div.row:nth-of-type(1) > button:nth-of-type(3)",
+     "width": 71.5,
+     "height": 54.8,
+     "scrollWidth": 70,
+     "clientWidth": 70,
+     "textInside": true
+    },
+    {
+     "tag": "button",
+     "label": "C. Cached tail",
+     "selector": "#trail-perf-bar > div.row:nth-of-type(1) > button:nth-of-type(4)",
+     "width": 71.5,
+     "height": 54.8,
+     "scrollWidth": 70,
+     "clientWidth": 70,
+     "textInside": true
+    },
+    {
+     "tag": "button",
+     "label": "C + A (withdrawn)",
+     "selector": "#trail-perf-bar > div.row:nth-of-type(1) > button:nth-of-type(5)",
+     "width": 71.5,
+     "height": 44,
+     "scrollWidth": 70,
+     "clientWidth": 70,
+     "textInside": true
+    },
+    {
+     "tag": "button",
+     "label": "Long trail",
+     "selector": "#trail-perf-bar > div.row:nth-of-type(1) > button:nth-of-type(6)",
+     "width": 71.5,
+     "height": 44,
+     "scrollWidth": 70,
+     "clientWidth": 70,
+     "textInside": true
+    },
+    {
+     "tag": "button",
+     "label": "Walk",
+     "selector": "#trail-perf-bar > div.row:nth-of-type(1) > button:nth-of-type(7)",
+     "width": 71.5,
+     "height": 44,
+     "scrollWidth": 70,
+     "clientWidth": 70,
+     "textInside": true
+    },
+    {
+     "tag": "button",
+     "label": "Info",
+     "selector": "#trail-perf-bar > div.row:nth-of-type(1) > button:nth-of-type(8)",
+     "width": 71.5,
+     "height": 44,
+     "scrollWidth": 70,
+     "clientWidth": 70,
+     "textInside": true
+    }
+   ]
+  },
+  {
+   "engine": "webkit",
+   "width": 360,
+   "records": [
+    {
+     "tag": "button",
+     "label": "Before",
+     "selector": "#trail-perf-bar > div.row:nth-of-type(1) > button:nth-of-type(1)",
+     "width": 64,
+     "height": 54.8,
+     "scrollWidth": 62,
+     "clientWidth": 62,
+     "textInside": true
+    },
+    {
+     "tag": "button",
+     "label": "A. Light bloom",
+     "selector": "#trail-perf-bar > div.row:nth-of-type(1) > button:nth-of-type(2)",
+     "width": 64,
+     "height": 54.8,
+     "scrollWidth": 62,
+     "clientWidth": 62,
+     "textInside": true
+    },
+    {
+     "tag": "button",
+     "label": "B. Calm sparkles",
+     "selector": "#trail-perf-bar > div.row:nth-of-type(1) > button:nth-of-type(3)",
+     "width": 64,
+     "height": 54.8,
+     "scrollWidth": 62,
+     "clientWidth": 62,
+     "textInside": true
+    },
+    {
+     "tag": "button",
+     "label": "C. Cached tail",
+     "selector": "#trail-perf-bar > div.row:nth-of-type(1) > button:nth-of-type(4)",
+     "width": 64,
+     "height": 54.8,
+     "scrollWidth": 62,
+     "clientWidth": 62,
+     "textInside": true
+    },
+    {
+     "tag": "button",
+     "label": "C + A (withdrawn)",
+     "selector": "#trail-perf-bar > div.row:nth-of-type(1) > button:nth-of-type(5)",
+     "width": 64,
+     "height": 54.8,
+     "scrollWidth": 62,
+     "clientWidth": 62,
+     "textInside": true
+    },
+    {
+     "tag": "button",
+     "label": "Long trail",
+     "selector": "#trail-perf-bar > div.row:nth-of-type(1) > button:nth-of-type(6)",
+     "width": 64,
+     "height": 44,
+     "scrollWidth": 62,
+     "clientWidth": 62,
+     "textInside": true
+    },
+    {
+     "tag": "button",
+     "label": "Walk",
+     "selector": "#trail-perf-bar > div.row:nth-of-type(1) > button:nth-of-type(7)",
+     "width": 64,
+     "height": 44,
+     "scrollWidth": 62,
+     "clientWidth": 62,
+     "textInside": true
+    },
+    {
+     "tag": "button",
+     "label": "Info",
+     "selector": "#trail-perf-bar > div.row:nth-of-type(1) > button:nth-of-type(8)",
+     "width": 64,
+     "height": 44,
+     "scrollWidth": 62,
+     "clientWidth": 62,
+     "textInside": true
+    }
+   ]
+  },
+  {
+   "engine": "webkit",
+   "width": 390,
+   "records": [
+    {
+     "tag": "button",
+     "label": "Before",
+     "selector": "#trail-perf-bar > div.row:nth-of-type(1) > button:nth-of-type(1)",
+     "width": 70,
+     "height": 54.8,
+     "scrollWidth": 68,
+     "clientWidth": 68,
+     "textInside": true
+    },
+    {
+     "tag": "button",
+     "label": "A. Light bloom",
+     "selector": "#trail-perf-bar > div.row:nth-of-type(1) > button:nth-of-type(2)",
+     "width": 70,
+     "height": 54.8,
+     "scrollWidth": 68,
+     "clientWidth": 68,
+     "textInside": true
+    },
+    {
+     "tag": "button",
+     "label": "B. Calm sparkles",
+     "selector": "#trail-perf-bar > div.row:nth-of-type(1) > button:nth-of-type(3)",
+     "width": 70,
+     "height": 54.8,
+     "scrollWidth": 68,
+     "clientWidth": 68,
+     "textInside": true
+    },
+    {
+     "tag": "button",
+     "label": "C. Cached tail",
+     "selector": "#trail-perf-bar > div.row:nth-of-type(1) > button:nth-of-type(4)",
+     "width": 70,
+     "height": 54.8,
+     "scrollWidth": 68,
+     "clientWidth": 68,
+     "textInside": true
+    },
+    {
+     "tag": "button",
+     "label": "C + A (withdrawn)",
+     "selector": "#trail-perf-bar > div.row:nth-of-type(1) > button:nth-of-type(5)",
+     "width": 70,
+     "height": 54.8,
+     "scrollWidth": 68,
+     "clientWidth": 68,
+     "textInside": true
+    },
+    {
+     "tag": "button",
+     "label": "Long trail",
+     "selector": "#trail-perf-bar > div.row:nth-of-type(1) > button:nth-of-type(6)",
+     "width": 70,
+     "height": 44,
+     "scrollWidth": 68,
+     "clientWidth": 68,
+     "textInside": true
+    },
+    {
+     "tag": "button",
+     "label": "Walk",
+     "selector": "#trail-perf-bar > div.row:nth-of-type(1) > button:nth-of-type(7)",
+     "width": 70,
+     "height": 44,
+     "scrollWidth": 68,
+     "clientWidth": 68,
+     "textInside": true
+    },
+    {
+     "tag": "button",
+     "label": "Info",
+     "selector": "#trail-perf-bar > div.row:nth-of-type(1) > button:nth-of-type(8)",
+     "width": 70,
+     "height": 44,
+     "scrollWidth": 68,
+     "clientWidth": 68,
+     "textInside": true
+    }
+   ]
+  }
+ ]
+}
