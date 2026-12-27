@@ -13,7 +13,9 @@ import {
 } from '../../src/legacy-runtime/legacyLeaderboardBoards';
 import { HELP_FAQ_ROWS } from '../../src/ui/help/helpState';
 
-const readme = readFileSync(join(process.cwd(), 'docs/ops/sql-proposals/mazer-boards-20261219/README.md'), 'utf8').replace(/\r\n/g, '\n');
+const readOf = (folder: string): string => readFileSync(join(process.cwd(), 'docs/ops/sql-proposals', folder, 'README.md'), 'utf8').replace(/\r\n/g, '\n');
+// The Streak board's source moved to the login streak (Zac 2026-12-27): its sentence lives in that proposal's README.
+const README_OF = { coins: readOf('mazer-boards-20261219'), streak: readOf('mazer-streak-login-20261227') } as const;
 
 describe('board notes: tab, Help row and proposal README say the same sentence', () => {
   test('exact sentences', () => {
@@ -27,7 +29,7 @@ describe('board notes: tab, Help row and proposal README say the same sentence',
   ] as const)('%s: tab note, Help row and README', (boardId, helpId, sentence) => {
     expect(LEGACY_LEADERBOARD_BOARDS.find((board) => board.id === boardId)?.note).toBe(sentence);
     expect(HELP_FAQ_ROWS.find((row) => row.id === helpId)?.answer).toBe(sentence);
-    expect(readme).toContain(sentence);
+    expect(README_OF[boardId]).toContain(sentence);
   });
 
   test('the Level board has no note', () => {
