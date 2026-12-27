@@ -15,6 +15,7 @@ import {
   resolveLegacyMenuPathRenderSegments,
 } from '../../src/legacy-runtime/legacyMenuRender';
 import {
+  resolveLegacyGlyphWordLayout,
   resolveLegacyMenuPathTitleOrbitGeometry,
   resolveLegacyMenuPathTitleOrbitPoint
 } from '../../src/legacy-runtime/legacyMenuTitle';
@@ -1985,9 +1986,10 @@ describe('resolveLegacyMenuPathRenderFrame', () => {
     // Neither the player's own level nor the menu-demo AI's independent
     // level (which used to read as "your level" even though it tracked
     // something the player never did) sits as permanent corner chrome any
-    // more -- both surfaces instead get the same centered, between-mazes
+    // more -- the player's level gets the centered, between-mazes
     // announcement (drawLegacyLevelAnnouncer), gated on the shared
-    // menuStaticDrawLifecyclePhase transition, not on mode.
+    // menuStaticDrawLifecyclePhase transition; the menu demo shows no
+    // number at all (pick Q3 B, 2026-12-26, tested below).
     expect(menuSceneSource).toContain("if (this.mode === 'menu') {");
     expect(menuSceneSource).not.toContain('this.drawLegacyMenuAiProgressionBadge();');
     expect(menuSceneSource).toContain('this.clearLegacyMenuAiProgressionBadge();');
@@ -2617,6 +2619,67 @@ const createFrameHarness = (overrides: Record<string, unknown> = {}) => {
   scene.holdLegacyBootPlayStart = holdBootPlay;
   return { scene, demo, startPlay, holdBootPlay, tick: (time = 1000) => runUpdate.call(scene, time, 16) };
 };
+
+// Zac's pick Q3 B (2026-12-26): the menu demo maze behind Home shows no level number and no "DEMO LEVEL" caption; the
+// player's own level is still announced between mazes.
+const announcerMethod = sceneClass?.members.find(
+  (node): node is ts.MethodDeclaration => ts.isMethodDeclaration(node)
+    && ts.isIdentifier(node.name)
+    && node.name.text === 'drawLegacyLevelAnnouncer'
+);
+if (!announcerMethod?.body) {
+  throw new Error('MenuScene.drawLegacyLevelAnnouncer must exist for the Home demo number regression.');
+}
+const runAnnouncer = new Function('resolveLegacyGlyphWordLayout', `${ts.transpileModule(
+  `function drawLegacyLevelAnnouncer(time: number): void ${announcerMethod.body.getText(sceneSource)}`,
+  { compilerOptions: { target: ts.ScriptTarget.ES2022 } }
+).outputText}; return drawLegacyLevelAnnouncer;`)(resolveLegacyGlyphWordLayout) as (this: Record<string, unknown>, time: number) => void;
+
+describe('Home demo maze shows no level number (pick Q3 B, 2026-12-26)', () => {
+  const announcerScene = (trackId: 'ai-runner' | 'player') => {
+    const glyph = { setVisible: vi.fn() };
+    const graphics = { setAlpha: vi.fn(), setPosition: vi.fn(), setScale: vi.fn(), setVisible: vi.fn() };
+    graphics.setPosition.mockReturnValue(graphics);
+    graphics.setScale.mockReturnValue(graphics);
+    graphics.setAlpha.mockReturnValue(graphics);
+    graphics.setVisible.mockReturnValue(graphics);
+    const scene: Record<string, unknown> = {
+      drawLegacyGlyphWordTileBlock: vi.fn(),
+      drawLegacyLevelAnnouncerNumberGlyph: vi.fn(),
+      layout: { height: 844, width: 390 },
+      levelAnnouncerLabelText: { setVisible: vi.fn() },
+      levelAnnouncerNumberGlyphPool: [glyph],
+      levelAnnouncerNumberGraphics: graphics,
+      progressionState: { tracks: { 'ai-runner': { level: 12 }, player: { level: 7 } } },
+      resolveActiveLegacyProgressionTrackId: () => trackId,
+      resolveLegacyLevelAnnouncerVisualState: () => ({ alpha: 1, revealProgress: 1, scale: 1 })
+    };
+    return { glyph, graphics, scene };
+  };
+
+  test('the demo track draws nothing and hides the number, its glyph images and the label', () => {
+    const { glyph, graphics, scene } = announcerScene('ai-runner');
+    runAnnouncer.call(scene, 1000);
+    expect(scene.drawLegacyLevelAnnouncerNumberGlyph).not.toHaveBeenCalled();
+    expect(scene.drawLegacyGlyphWordTileBlock).not.toHaveBeenCalled();
+    expect(graphics.setVisible).toHaveBeenCalledWith(false);
+    expect(graphics.setVisible).not.toHaveBeenCalledWith(true);
+    expect(glyph.setVisible).toHaveBeenCalledWith(false);
+    expect((scene.levelAnnouncerLabelText as { setVisible: ReturnType<typeof vi.fn> }).setVisible).toHaveBeenCalledWith(false);
+  });
+
+  test('the player track still announces its own level, with no caption under it', () => {
+    const { graphics, scene } = announcerScene('player');
+    runAnnouncer.call(scene, 1000);
+    expect(scene.drawLegacyLevelAnnouncerNumberGlyph).toHaveBeenCalledTimes(1);
+    expect(scene.drawLegacyGlyphWordTileBlock).not.toHaveBeenCalled();
+    expect(graphics.setVisible).toHaveBeenLastCalledWith(true);
+  });
+
+  test('no "DEMO LEVEL" text is left anywhere in the menu scene source', () => {
+    expect(sceneSource.getText()).not.toMatch(/DEMO[ _]LEVEL/i);
+  });
+});
 
 describe('menu demo authentication boundary', () => {
   test.each([
