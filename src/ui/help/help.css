@@ -441,9 +441,16 @@
   display: none;
 }
 
+/* A 44 px tall touch target (repo minimum, LEGACY_MIN_HIT_TARGET_PX) around its one text line (live audit 2026-12-26: it was
+   18 px): the negative block margin gives the extra height back, so the line keeps its height and nothing moves (the same
+   pattern as the sign-in screen's legal links, base.css). inline-flex keeps the address whole: it wraps as one word, as before. */
 .mazer-help__contact-link {
+  align-items: center;
   color: var(--mazer-neon-accent);
+  display: inline-flex;
   font-weight: 600;
+  margin-block: calc((1.36em - var(--mazer-token-touch-target-min, 44px)) / 2);
+  min-height: var(--mazer-token-touch-target-min, 44px);
   overflow-wrap: anywhere;
   text-decoration: underline;
   text-underline-offset: 3px;

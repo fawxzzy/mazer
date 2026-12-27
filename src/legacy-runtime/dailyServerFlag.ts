@@ -12,7 +12,8 @@
  *                        (`mazer.lab.dailyServer.v1`) so an installed app keeps it.
  *  - `?dailyServer=off`  clear it.
  *  - `?dailyServer=stub` DEV builds only: an in-memory fake server (dailyStubServer.ts) for visual checks and tests;
- *                        `dailyStub=fresh|poor|cap|best|ended` picks its starting day;
+ *                        `dailyStub=fresh|poor|cap|best|ended` picks its starting day; `unranked` (a username, not rank-eligible)
+ *                        and `nameless` (no username) are an ended day with no place on the board (the unranked lines);
  *                        `dailyStub=absent|guest|session|offline|resend` are the failing modes, one per screen: every call missing (the
  *                        "not open yet" screen), a signed-out player ("Sign in to play the Daily"), an account the server refuses
  *                        (28000, "Your session ended"), a first read that gets no answer ("Can't reach the daily maze") and a first
@@ -29,8 +30,8 @@ export const DAILY_SERVER_STORAGE_KEY = 'mazer.lab.dailyServer.v1';
 export const DAILY_STUB_PRESET_PARAM = 'dailyStub';
 
 export type DailyServerMode = 'off' | 'live' | 'stub';
-export type DailyStubPreset = 'fresh' | 'poor' | 'cap' | 'best' | 'ended' | 'absent' | 'guest' | 'session' | 'offline' | 'resend';
-export const DAILY_STUB_PRESETS: readonly DailyStubPreset[] = ['fresh', 'ended', 'poor', 'cap', 'best', 'absent', 'guest', 'session', 'offline', 'resend'];
+export type DailyStubPreset = 'fresh' | 'poor' | 'cap' | 'best' | 'ended' | 'unranked' | 'nameless' | 'absent' | 'guest' | 'session' | 'offline' | 'resend';
+export const DAILY_STUB_PRESETS: readonly DailyStubPreset[] = ['fresh', 'ended', 'poor', 'cap', 'best', 'unranked', 'nameless', 'absent', 'guest', 'session', 'offline', 'resend'];
 
 export interface DailyServerFlag {
   readonly mode: DailyServerMode;

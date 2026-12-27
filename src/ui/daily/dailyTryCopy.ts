@@ -6,7 +6,7 @@
  *
  * Notices are calm in-flow lines (info / success banners), never red text. Pure: no DOM.
  */
-import { dailyHoldPlaceCoins, type DailyPlaceFacts } from '../../legacy-runtime/dailyCoinRules';
+import { DAILY_RANK_FINAL_UTC, DAILY_RANK_GATE_ON, DAILY_RANK_MIN_ACCOUNT_DAYS, dailyHoldPlaceCoins, type DailyPlaceFacts } from '../../legacy-runtime/dailyCoinRules';
 import {
   DAILY_ENTER_LABEL,
   DAILY_MAX_PAID_RETRIES,
@@ -35,7 +35,12 @@ export const DAILY_TRY_COPY = {
   newBest: 'New best today',
   bestKept: 'Your best try still counts',
   tryEnded: 'This try ended without a finish',
-  rankHidden: 'Today’s board lists players with a username.',
+  /** Finished, but the account has no username: the board lists names. Profile is where the leaderboard gate sends players. */
+  unrankedNoName: 'Today’s board lists players with a username. Choose one in Profile, then a faster try can make the board.',
+  /** Finished with a username, still not listed (new or unconfirmed account, a name added after this try, or hidden). */
+  unrankedNamed: DAILY_RANK_GATE_ON
+    ? `Your finish counts, but not on today’s board. To make it, a try needs a confirmed email, an account ${DAILY_RANK_MIN_ACCOUNT_DAYS} days old and your username set before the try.`
+    : 'Your finish counts, but not on today’s board. To make it, a try needs your username set before the try.',
   done: 'Done',
   shareLabel: 'Share your result',
   shareHint: 'Tap the picture to share',
@@ -147,14 +152,28 @@ export const dailyRankLine = (rank: number, finishers: number, settled: boolean)
 );
 
 /**
- * The offer under the place line (Zac 2026-12-24): what holding today's place until 00:00 UTC pays. Only for a rank-eligible
- * account in a paid band on a day that is not settled yet; null otherwise (no line, never "0 coins"). The amounts are
- * dailyCoinRules.ts, pinned to the applied SQL.
+ * The offer under the place line (Zac 2026-12-24): what holding today's place pays, and when. Only for a rank-eligible
+ * account in a paid band on a day that is not settled yet; null otherwise (no line, never "0 coins"). The amounts and the
+ * payout time (live audit 2026-12-26: it named midnight UTC, but places are final and paid 3 h 10 min after the day ends,
+ * credited by the Daily screen's own state call; DAILY_RANK_FINAL_UTC, never a typed time) are dailyCoinRules.ts, pinned
+ * to the applied SQL.
  */
 export const dailyHoldPlaceLine = (facts: DailyPlaceFacts): string | null => {
   const n = dailyHoldPlaceCoins(facts);
-  return n > 0 ? `Hold this place at 00:00 UTC to earn ${coins(n)}` : null;
+  return n > 0
+    ? `Hold this place to earn ${coins(n)}. Places lock at ${DAILY_RANK_FINAL_UTC} after the day ends; the coins are yours the next time you open the Daily.`
+    : null;
 };
+
+/**
+ * The line a finisher with no place on today's board sees instead of the place line (live audit 2026-12-26: a named but new
+ * account was told the board "lists players with a username", which it has). The server sends `hasUsername` (the account
+ * NOW) and `rankEligible` (fixed for the try when it was recorded), so a name alone never promises a rank. No self row (the
+ * board answered without one) reads like no username would be wrong, so it gets the neutral named line.
+ */
+export const dailyUnrankedLine = (self: { readonly hasUsername: boolean } | null): string => (
+  self !== null && !self.hasUsername ? DAILY_TRY_COPY.unrankedNoName : DAILY_TRY_COPY.unrankedNamed
+);
 
 /** Why the Try Again button is off, or the note beside it. */
 export const dailyNotEnoughLine = (have: number): string => `${DAILY_TRY_AGAIN_LABEL} costs ${coins(DAILY_RETRY_COST_COINS)}. You have ${coins(have)}.`;

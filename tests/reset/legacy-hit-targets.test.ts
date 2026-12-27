@@ -1,4 +1,4 @@
-import { readFileSync } from 'node:fs';
+import { readdirSync, readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { describe, expect, test } from 'vitest';
 import { resolveTouchControlLayout } from '../../src/input-human';
@@ -245,5 +245,69 @@ describe('Auth Surface Privacy | Terms links', () => {
     expect(rule).toContain('margin-block: -13px;');
     // The short-screen block shrinks the text to 12 px, so it gives back one more pixel each side.
     expect(css).toMatch(/\.mazer-surface-legal a \{\n\s+margin-block: -14px;\n\s+\}/);
+  });
+});
+
+// Live audit 2026-12-26: the Help "could not send" fallback mailto (support@fawxzzy.com, #944) measured 18 px tall. It is
+// now 44 px tall (the shared touch-target token) and gives the extra height back with a negative block margin worked out
+// from the paragraph's 1.36 line height, so the paragraph does not grow.
+describe('Help contact fallback link', () => {
+  test('the mailto link is at least the 44 px minimum tall without growing its paragraph', () => {
+    const tokens = readFileSync(resolve(process.cwd(), 'src/theme/tokens.css'), 'utf8');
+    expect(tokens).toMatch(/--mazer-token-touch-target-min:\s*44px;/);
+    const css = normalizeSourceLineEndings(readFileSync(resolve(process.cwd(), 'src/ui/help/help.css'), 'utf8'));
+    const start = css.indexOf('.mazer-help__contact-link {');
+    expect(start).toBeGreaterThan(-1);
+    const rule = css.slice(start, css.indexOf('}', start));
+    expect(rule).toContain('display: inline-flex;');
+    expect(rule).toContain('min-height: var(--mazer-token-touch-target-min, 44px);');
+    expect(rule).toContain('margin-block: calc((1.36em - var(--mazer-token-touch-target-min, 44px)) / 2);');
+    // The calc assumes the paragraph's 1.36 line height; changing one without the other moves the layout.
+    expect(css).toMatch(/\.mazer-help__contact \{\n\s+color: [^\n]+\n\s+font: 400 0\.875rem\/1\.36 /);
+  });
+});
+
+// Same-class sweep: every <a> a player-facing source file creates must be on this list with the CSS rule that makes it
+// 44 px tall. A new link fails here until it is sized (or listed as not tappable / internal-only, with the reason).
+describe('player-facing inline links are 44 px tap targets', () => {
+  const SIZED_LINKS: Record<string, { cssFile: string; selector: string }> = {
+    'src/boot/surfaceMarkup.ts': { cssFile: 'src/styles/base.css', selector: '.mazer-surface-legal a {' },
+    'src/ui/help/helpPopup.ts': { cssFile: 'src/ui/help/help.css', selector: '.mazer-help__contact-link {' }
+  };
+  const NOT_PLAYER_TAPPED: Record<string, string> = {
+    'src/ui/shareCard/shareCardSend.ts': 'hidden download anchor, clicked by code, never shown',
+    'src/ui/optionsPages/optionsKit.ts': 'internal options/preview pages, not in the game',
+    'src/ui/gameModeOptions/gameModeOptionsMain.ts': 'internal options page, not in the game',
+    'src/ui/feedback/feedbackOptionsMain.ts': 'internal options page, not in the game'
+  };
+  const ANCHOR = /createElement\('a'\)|\bel\((?:doc,\s*)?'a'|<a[\s>]/;
+
+  const listSourceFiles = (dir: string): string[] => {
+    const out: string[] = [];
+    for (const entry of readdirSync(resolve(process.cwd(), dir), { withFileTypes: true })) {
+      const rel = `${dir}/${entry.name}`;
+      if (entry.isDirectory()) out.push(...listSourceFiles(rel));
+      else if (/\.(ts|tsx|html)$/.test(entry.name)) out.push(rel);
+    }
+    return out;
+  };
+
+  test('every anchor-creating file is sized or listed with a reason', () => {
+    const found = listSourceFiles('src')
+      .filter((file) => ANCHOR.test(readFileSync(resolve(process.cwd(), file), 'utf8')))
+      .sort();
+    const known = [...Object.keys(SIZED_LINKS), ...Object.keys(NOT_PLAYER_TAPPED)].sort();
+    expect(found).toEqual(known);
+  });
+
+  test('each sized link rule sets the 44 px minimum height', () => {
+    for (const { cssFile, selector } of Object.values(SIZED_LINKS)) {
+      const css = normalizeSourceLineEndings(readFileSync(resolve(process.cwd(), cssFile), 'utf8'));
+      const start = css.indexOf(selector);
+      expect(start, `${cssFile} ${selector}`).toBeGreaterThan(-1);
+      const rule = css.slice(start, css.indexOf('}', start));
+      expect(rule, `${cssFile} ${selector}`).toMatch(/min-height: (44px|var\(--mazer-token-touch-target-min, 44px\));/);
+      expect(rule, `${cssFile} ${selector}`).toContain('display: inline-flex;');
+    }
   });
 });
