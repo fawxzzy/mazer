@@ -23,7 +23,7 @@
  *    points to the "Contact us" address instead of a text box;
  *  - a failed send keeps every field, so a retry loses nothing.
  */
-import { LEGACY_LEADERBOARD_COINS_NOTE, LEGACY_LEADERBOARD_STREAK_NOTE } from '../../legacy-runtime/legacyLeaderboardBoards';
+import { LEGACY_LEADERBOARD_COINS_NOTE, legacyLeaderboardStreakNote } from '../../legacy-runtime/legacyLeaderboardBoards';
 import {
   LEGACY_MIN_AGE_RULE,
   LEGACY_NAME_RULES_HELP_ANSWER,
@@ -180,7 +180,8 @@ export const HELP_FAQ_ROWS: readonly HelpFaqRow[] = Object.freeze([
   Object.freeze({
     id: 'streak-board' as const,
     question: 'Streak board',
-    answer: LEGACY_LEADERBOARD_STREAK_NOTE
+    // Same sentence as the Streak tab note, as it reads right now (login wording only once the login SQL answered).
+    get answer() { return legacyLeaderboardStreakNote(); }
   }),
   Object.freeze({
     id: 'coins-board' as const,

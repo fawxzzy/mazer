@@ -27,11 +27,14 @@ begin
     and s.last_claim_day is null and s.claimed_coins_total = 0;
   get diagnostics v_deleted = row_count;
 
+  -- An audit row with no old values (not inserted, yet no row in the snapshot: only possible if a sign-in created the
+  -- row outside the backfill's lock) is KEPT: restoring it would write NULL into NOT NULL columns.
   update mazer.mazer_streak_states s
   set current_streak = b.old_current, best_streak = b.old_best, last_play_day = b.old_last, updated_at = pg_catalog.now()
   from mazer.mazer_streak_login_backfill_20261227 b
   where b.user_id = s.user_id
     and not b.inserted
+    and b.old_current is not null and b.old_best is not null and b.old_last is not null
     and s.current_streak = b.new_current and s.best_streak = b.new_best and s.last_play_day = b.new_last;
   get diagnostics v_restored = row_count;
 

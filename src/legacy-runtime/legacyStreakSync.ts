@@ -36,6 +36,7 @@ import {
   type LegacyAccountSyncRpcName,
   type LegacyAccountSyncTransport
 } from './legacyAccountSyncTransport';
+import { resetLegacyStreakLoginLiveForTests, setLegacyStreakLoginLive } from './legacyStreakLoginLive';
 
 /** A state read is skipped when the last good answer is younger than this (menu visits refresh it). */
 export const STREAK_SYNC_REFRESH_MIN_MS = 60_000;
@@ -254,6 +255,7 @@ export const createLegacyStreakAccountSync = (options: LegacyStreakAccountSyncOp
       if (job === 'login' && failure === 'unavailable') {
         // The login SQL is not applied (or was rolled back): not a stop, the state read answers instead.
         loginAvailable = false;
+        setLegacyStreakLoginLive(false);
         return LOGIN_MISSING;
       }
       if (failure === 'retry') {
@@ -271,7 +273,10 @@ export const createLegacyStreakAccountSync = (options: LegacyStreakAccountSyncOp
     }
     backoffMs = 0;
     lastGoodAt = scheduler.now();
-    if (job === 'login') loginClientDay = streakUtcDay(lastGoodAt);
+    if (job === 'login') {
+      loginClientDay = streakUtcDay(lastGoodAt);
+      setLegacyStreakLoginLive(true);
+    }
     const merged = mergeStreakServerState(state, parsed);
     const changed = JSON.stringify(merged) !== JSON.stringify(state);
     state = merged;
@@ -392,4 +397,5 @@ export const listLegacyStreakAccountSyncs = (): LegacyStreakAccountSync[] => [..
 export const resetLegacyStreakAccountSyncsForTests = (): void => {
   for (const sync of syncs.values()) sync.dispose();
   syncs.clear();
+  resetLegacyStreakLoginLiveForTests();
 };

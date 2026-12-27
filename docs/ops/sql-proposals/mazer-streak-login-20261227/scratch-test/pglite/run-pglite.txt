@@ -28,6 +28,7 @@ CHECK_PASS  after apply: caller self.value = the badge state's bestStreak 1 vs 1
 CHECK_PASS  the board now ranks the LOGIN best (hotel 50, bravo 7), Daily-only charlie leaves it
 CHECK_PASS  signing in opens the daily coin claim (claimable after login, no level finished)
 CHECK_PASS  second apply is refused by its own preflight -> P0001 MAZER_STREAK_LOGIN_ALREADY_APPLIED
+CHECK_PASS  first-login row before the backfill = 1 / 1 / today {"today":"2026-12-27","claimable":true,"bestStreak":1,"claimCoins":3,"lastPlayDay":"2026-12-27","playedToday":true,"lastClaimDay":null,"currentStreak":1,"claimedCoinsTotal":0}
 PASS  backfill.sql
   MAZER_STREAK_LOGIN_BACKFILL inserted=4 raised=2
 CHECK_PASS  backfill: Daily days of any status count (charlie 12-01..12-06 incl. a rejected day = 6, inserted) {"c":6,"b":6,"d":"2026-12-06"}
@@ -38,10 +39,15 @@ CHECK_PASS  audit table records every changed row and is closed to client roles 
 CHECK_PASS  after backfill: board rows = mazer_streak_states.best_streak (named, unhidden, best desc) ["1:hotel=50","2:bravo=9","3:charlie=6","4:foxtrot=5","5:alpha=3","6:golf=2"]
 CHECK_PASS  after backfill: caller self.value = the badge state's bestStreak 3 vs 3
 CHECK_PASS  a second backfill is refused -> P0001 MAZER_STREAK_LOGIN_BACKFILL_ALREADY_RUN
+CHECK_PASS  backfill leaves a first-login row alone (99 still 1 / 1 / today, not in the audit) {"c":1,"b":1,"d":"2026-12-27"}
+CHECK_PASS  login after the backfill lands on top (charlie: 1 today, best 6 kept) {"today":"2026-12-27","claimable":true,"bestStreak":6,"claimCoins":3,"lastPlayDay":"2026-12-27","playedToday":true,"lastClaimDay":null,"currentStreak":1,"claimedCoinsTotal":0}
 PASS  rollback-backfill.sql
-  MAZER_STREAK_LOGIN_BACKFILL_ROLLBACK deleted=3 restored=2 kept_changed_since=1
+  MAZER_STREAK_LOGIN_BACKFILL_ROLLBACK deleted=2 restored=2 kept_changed_since=3
 CHECK_PASS  rollback-backfill restores every pre-backfill row exactly and removes inserted rows
 CHECK_PASS  rollback-backfill keeps a row the player changed since {"u":"00000000-0000-0000-0000-0000000000e5","c":3,"b":3,"d":"2026-12-18"}
+CHECK_PASS  rollback-backfill keeps an inserted row a later sign-in changed (charlie) {"u":"00000000-0000-0000-0000-0000000000c3","c":1,"b":6,"d":"2026-12-27"}
+CHECK_PASS  rollback-backfill skips an audit row with no old values (99 kept 1 / 1, no NULL written) {"u":"00000000-0000-0000-0000-000000000099","c":1,"b":1,"d":"2026-12-27"}
+CHECK_PASS  rollback-backfill notice counts the kept rows MAZER_STREAK_LOGIN_BACKFILL_ROLLBACK deleted=2 restored=2 kept_changed_since=3
 CHECK_PASS  rollback-backfill drops the audit table
 PASS  rollback.sql
 CHECK_PASS  readback-after-rollback: login gone, the 2026-12-24 board body is back (md5), ACL kept {"login_absent":true,"board_md5":"667fe75d13acf24bf6de8eb89fc6ac9c","board_authenticated_exec":true,"board_anon_exec":false,"audit_absent":true}
@@ -55,5 +61,5 @@ CHECK_PASS  postimage: definer, authenticated only, board reads no Daily table
 md5(prosrc) in pglite catalog: ea47cde1e9689ef709d69c998f3943f5 bf9213b0460b29ebeadf4635dae05c15
 md5 of the apply.sql bodies (LF): ea47cde1e9689ef709d69c998f3943f5 bf9213b0460b29ebeadf4635dae05c15
 CHECK_PASS  md5(prosrc) = md5 of the file bodies (login, board)
-checks=37
+checks=43
 PGLITE RESULT: PASS

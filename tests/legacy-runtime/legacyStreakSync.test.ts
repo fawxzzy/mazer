@@ -22,6 +22,7 @@ import {
   type StreakServerState,
   type StreakSyncScheduler
 } from '../../src/legacy-runtime/legacyStreakSync';
+import { isLegacyStreakLoginLive, setLegacyStreakLoginLive } from '../../src/legacy-runtime/legacyStreakLoginLive';
 
 const USER = '11111111-2222-4333-8444-555555555555';
 
@@ -362,6 +363,21 @@ describe('login streak sync', () => {
     expect(t.calls).toEqual([{ args: { p_expected_user_id: USER }, name: LEGACY_STREAK_LOGIN_RPC }]);
     expect(sync.state).toMatchObject({ currentStreak: 1, bestStreak: 1, playedToday: true });
     expect(sync.loginAvailable).toBe(true);
+  });
+
+  test('release-order gate: login wording turns on only on a good login answer, and off again on "missing"', async () => {
+    expect(isLegacyStreakLoginLive()).toBe(false);
+    const t = fakeTransport([{ data: loggedIn(), error: null }]);
+    const sync = createLegacyStreakAccountSync({ scheduler: scheduler(), transport: t, userId: USER });
+    await sync.refresh();
+    expect(isLegacyStreakLoginLive()).toBe(true);
+    resetLegacyStreakAccountSyncsForTests();
+    expect(isLegacyStreakLoginLive()).toBe(false);
+    setLegacyStreakLoginLive(true);
+    const missing = fakeTransport([LOGIN_MISSING_REPLY, { data: answer(), error: null }]);
+    const rolledBack = createLegacyStreakAccountSync({ scheduler: scheduler(), transport: missing, userId: USER });
+    await rolledBack.refresh();
+    expect(isLegacyStreakLoginLive()).toBe(false);
   });
 
   test('consecutive day: the server answer (yesterday + 1) is what is held', async () => {

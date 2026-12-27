@@ -148,6 +148,9 @@ const U = (s) => `00000000-0000-0000-0000-0000000000${s}`;
   await refused('second apply is refused by its own preflight', apply, 'MAZER_STREAK_LOGIN_ALREADY_APPLIED');
 
   // --- backfill -------------------------------------------------------------------------------------------------------
+  // First-login row written before the backfill (account 99: no Daily row, no earlier streak row).
+  s = await login('99');
+  check('first-login row before the backfill = 1 / 1 / today', s.currentStreak === 1 && s.bestStreak === 1 && (await row('99')).d === today, JSON.stringify(s));
   const preRows = (await db.query('select user_id::text as u, current_streak as c, best_streak as b, last_play_day::text as d from mazer.mazer_streak_states order by 1')).rows;
   notices.length = 0;
   await must('backfill.sql', read(join(proposal, 'backfill.sql')));
@@ -165,20 +168,37 @@ const U = (s) => `00000000-0000-0000-0000-0000000000${s}`;
   check('audit table records every changed row and is closed to client roles', audit.n > 0 && !auditAcl.a && !auditAcl.s, JSON.stringify({ ...audit, ...auditAcl }));
   await agreement('after backfill');
   await refused('a second backfill is refused', read(join(proposal, 'backfill.sql')), 'MAZER_STREAK_LOGIN_BACKFILL_ALREADY_RUN');
+  const r99 = await row('99');
+  const audit99 = await one(`select count(*)::int as n from mazer.mazer_streak_login_backfill_20261227 where user_id = '${U('99')}'`);
+  check('backfill leaves a first-login row alone (99 still 1 / 1 / today, not in the audit)', r99.c === 1 && r99.b === 1 && r99.d === today && audit99.n === 0, JSON.stringify(r99));
+  // Ordering: a sign-in after the backfill lands on top of the backfilled row (charlie 12-06 run of 6 -> gap -> 1, best 6).
+  s = await login('c3');
+  check('login after the backfill lands on top (charlie: 1 today, best 6 kept)', s.currentStreak === 1 && s.bestStreak === 6 && (await row('c3')).d === today, JSON.stringify(s));
+  const c3After = await row('c3');
   // A player acts after the backfill: e5 gets a later change, which the rollback must keep.
   await db.exec(`update mazer.mazer_streak_states set current_streak = current_streak + 1, best_streak = best_streak + 1 where user_id = '${U('e5')}'`);
   const e5 = await row('e5');
+  // Ordering outside the lock (defensive): an audit row marked "not inserted" with no old values must be kept, never
+  // restored as NULLs. Simulated for 99 (its row unchanged since).
+  await db.exec(`insert into mazer.mazer_streak_login_backfill_20261227 (user_id, inserted, old_current, old_best, old_last, new_current, new_best, new_last)
+    values ('${U('99')}', false, null, null, null, 1, 1, date '${today}')`);
   notices.length = 0;
   await must('rollback-backfill.sql', read(join(proposal, 'rollback-backfill.sql')));
   console.log(`  ${notices.filter((n) => n.includes('ROLLBACK')).join(' | ')}`);
   const postRows = (await db.query('select user_id::text as u, current_streak as c, best_streak as b, last_play_day::text as d from mazer.mazer_streak_states order by 1')).rows;
   const keptE5 = postRows.find((r) => r.u === U('e5'));
+  const keptC3 = postRows.find((r) => r.u === U('c3'));
+  const changedSince = new Set([U('e5'), U('c3')]);
   const restOk = preRows.every((r) => JSON.stringify(postRows.find((p) => p.u === r.u)) === JSON.stringify(r))
-    && postRows.filter((r) => r.u !== U('e5')).length === preRows.length;
+    && postRows.filter((r) => !changedSince.has(r.u)).length === preRows.length;
   check('rollback-backfill restores every pre-backfill row exactly and removes inserted rows', restOk);
   check('rollback-backfill keeps a row the player changed since', keptE5 && keptE5.c === e5.c && keptE5.b === e5.b, JSON.stringify(keptE5));
+  check('rollback-backfill keeps an inserted row a later sign-in changed (charlie)', keptC3 && keptC3.c === c3After.c && keptC3.b === c3After.b && keptC3.d === c3After.d, JSON.stringify(keptC3));
+  const kept99 = postRows.find((r) => r.u === U('99'));
+  check('rollback-backfill skips an audit row with no old values (99 kept 1 / 1, no NULL written)', kept99 && kept99.c === 1 && kept99.b === 1 && kept99.d === today, JSON.stringify(kept99));
+  check('rollback-backfill notice counts the kept rows', notices.some((n) => /kept_changed_since=3\b/.test(n)), notices.join(' | '));
   check('rollback-backfill drops the audit table', (await one("select to_regclass('mazer.mazer_streak_login_backfill_20261227') is null as g")).g === true);
-  await db.exec(`delete from mazer.mazer_streak_states where user_id = '${U('e5')}'`);
+  await db.exec(`delete from mazer.mazer_streak_states where user_id in ('${U('e5')}', '${U('c3')}', '${U('99')}')`);
 
   // --- rollback -------------------------------------------------------------------------------------------------------
   await must('rollback.sql', read(join(proposal, 'rollback.sql')));

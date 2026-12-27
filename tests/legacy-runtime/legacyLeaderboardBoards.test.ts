@@ -13,6 +13,7 @@ import {
   resolveLegacyLeaderboardBoard,
   type BoardsLabStorage
 } from '../../src/legacy-runtime/legacyLeaderboardBoards';
+import { resetLegacyStreakLoginLiveForTests, setLegacyStreakLoginLive } from '../../src/legacy-runtime/legacyStreakLoginLive';
 
 const memory = (initial: Record<string, string> = {}): BoardsLabStorage & { values: Map<string, string> } => {
   const values = new Map(Object.entries(initial));
@@ -71,9 +72,18 @@ describe('boards', () => {
     expect(LEGACY_LEADERBOARD_BOARDS.map((b) => b.label)).toEqual(['Level', 'Streak', 'Coins', 'Daily']);
     expect(LEGACY_LEADERBOARD_FIRST_BOARD).toBe('level');
     expect(LEGACY_LEADERBOARD_BOARDS[0]!.id).toBe(LEGACY_LEADERBOARD_FIRST_BOARD);
+    // Streak caption: Daily wording until mazer_streak_login_v1 answers, login wording after (release-order gate).
     expect(LEGACY_LEADERBOARD_BOARDS.map((b) => b.caption)).toEqual([
-      'Highest level reached', 'Best login streak', 'Coins earned, all time', "Today's fastest times"
+      'Highest level reached', 'Best daily maze streak', 'Coins earned, all time', "Today's fastest times"
     ]);
+    setLegacyStreakLoginLive(true);
+    try {
+      expect(LEGACY_LEADERBOARD_BOARDS.map((b) => b.caption)).toEqual([
+        'Highest level reached', 'Best login streak', 'Coins earned, all time', "Today's fastest times"
+      ]);
+    } finally {
+      resetLegacyStreakLoginLiveForTests();
+    }
     expect(LEGACY_LEADERBOARD_BOARDS.map((b) => b.column)).toEqual(['LEVEL', 'DAYS', 'COINS', 'TIME']);
     expect(LEGACY_LEADERBOARD_BOARDS.map((b) => b.rpc)).toEqual([null, 'mazer_leaderboard_streak_v1', 'mazer_leaderboard_coins_v1', 'mazer_daily_leaderboard_v1']);
   });

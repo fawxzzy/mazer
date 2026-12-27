@@ -44,6 +44,11 @@ create table mazer.mazer_streak_login_backfill_20261227 (
 revoke all on table mazer.mazer_streak_login_backfill_20261227 from public, anon, authenticated, service_role;
 alter table mazer.mazer_streak_login_backfill_20261227 enable row level security;
 
+-- Block sign-ins (mazer_streak_login_v1 / mazer_streak_play_v1 upserts) until this transaction ends, so no login can
+-- commit between the snapshot below and the upsert. A sign-in already in flight finishes first (the lock waits for it,
+-- up to lock_timeout) and is then part of the snapshot; a sign-in that arrives later waits and lands on top.
+lock table mazer.mazer_streak_states in share row exclusive mode;
+
 -- One statement: every CTE reads the snapshot from before the upsert, so `old` holds the pre-backfill values.
 with today as (
   select (pg_catalog.timezone('utc', pg_catalog.now()))::date as d
@@ -90,9 +95,10 @@ up as (
     best_streak = greatest(t.best_streak, excluded.best_streak),
     last_play_day = excluded.last_play_day,
     updated_at = pg_catalog.now()
-  where excluded.last_play_day > t.last_play_day
-     or excluded.current_streak > t.current_streak
-     or excluded.best_streak > t.best_streak
+  where excluded.last_play_day >= t.last_play_day
+    and (excluded.last_play_day > t.last_play_day
+      or excluded.current_streak > t.current_streak
+      or excluded.best_streak > t.best_streak)
   returning t.user_id, t.current_streak, t.best_streak, t.last_play_day, (t.xmax = 0) as inserted
 )
 insert into mazer.mazer_streak_login_backfill_20261227 (user_id, inserted, old_current, old_best, old_last, new_current, new_best, new_last)

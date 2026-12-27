@@ -50,6 +50,8 @@ The Streak tab note (the same sentence the client shows under the tab and in the
 | 3 | **Ties share a rank** (`rank()`, 1, 2, 2, 4), as on every board (Zac 2026-12-19); display order inside a tie = username (`collate "C"`), then `user_id` | The login table keeps no "reached on" day, so no invented precision (the coins board does the same) | Adding a `best_reached_day` column: a table change for a display-only order |
 | 4 | **Players with no row are not listed**; a signed-in player gets a row on their first sign-in after the apply (value 1) | The board lists real login streaks only; the badge already shows day 1 before the row exists | Listing every profile at 0: noise, and contradicts "never 0" |
 | 5 | **UTC day**, the same boundary as every Mazer daily rule (claim, Daily maze) | One day boundary across the game; the client computes the same UTC day | Local day: needs the player's time zone on the server and two players' "days" would differ |
+| 6 | **After the apply, signing in alone makes the 3-coin daily streak claim available every day.** The claim rule (`mazer_streak_claim_v1`: claimable when `last_play_day = today`, once per UTC day, flat 3 coins) is NOT changed; the login function now sets `last_play_day` on the first sign-in of the day, where before only a finished level did | Zac's rule: the streak is a login streak, and the claim has always followed the streak's day. Economy is not changed (same amount, same once-per-day cap); what changes is that a sign-in with no level finished now qualifies | Keeping the claim tied to a finished level: a second "play" rule hidden behind a login streak, which is the tie Zac asked to remove |
+| 7 | **Release order is safe either way.** The client deploy may land before the SQL: the Streak tab caption, empty line, note and Help answer keep the Daily wording until `mazer_streak_login_v1` answers a good state (`src/legacy-runtime/legacyStreakLoginLive.ts`), and switch back if it answers "missing" after a rollback. The 2026-12-27 update entry says only what is true without the SQL (signed in, never 0, day 1 = 1) | A deploy that precedes the SQL must not overstate what the board ranks | Documenting "apply SQL, then deploy" only: an order rule nobody enforces |
 
 Not changed (follow-up for Zac): the Daily maze's own streak coins (`coins_streak` in `mazer_daily_record_v1`) still count
 back-to-back Daily FINISHES. That is economy (coins), not the login streak; changing it is a Daily-maze SQL change.
@@ -82,6 +84,12 @@ table `mazer.mazer_streak_login_backfill_20261227` (old and new values, closed t
 `rollback-backfill.sql` restores rows still exactly as the backfill left them, deletes rows it inserted (if unclaimed),
 KEEPS any row the player changed since (counted in its notice), then drops the audit table.
 
+Ordering against live sign-ins: `backfill.sql` takes `lock table mazer.mazer_streak_states in share row exclusive mode`
+before it reads, so a sign-in either commits first (and the backfill sees it) or waits until the backfill commits (and
+lands on top). The upsert also refuses to move `last_play_day` backwards (`excluded.last_play_day >= t.last_play_day`).
+`rollback-backfill.sql` never restores an audit row whose old values are null (it keeps that row and counts it), so it
+cannot write NULL into a NOT NULL column.
+
 `preimage-zac.sql` (read-only, one statement) shows Zac's row now (`badge_current`, `badge_best`, `last_login_day`), what
 the live board ranks him by (`old_board_value`) and what the backfill would raise him to (`proven_*`). It matches
 usernames containing "fawx"; edit the pattern if his username differs. **Not run by the author** (lane rule: no database
@@ -91,15 +99,34 @@ action); the coordinator runs it through the read-only wrapper.
 
 `node scratch-test/pglite/run-pglite.cjs` builds the live shape from the real files (roles + auth stand-ins, boards
 app-stub, coin ledger migration, streak-claim, streak-payout, daily-maze v3, boards seed, boards apply), then runs this
-folder: 37 checks, `PGLITE RESULT: PASS` (transcript `scratch-test/pglite/run-pglite.txt`). Covered: live board md5 =
+folder: 43 checks, `PGLITE RESULT: PASS` (transcript `scratch-test/pglite/run-pglite.txt`). Covered: live board md5 =
 the guard; day 1, same day, consecutive, gap -> 1; the UTC day under two session time zones; 28000 for another account
 and for no account; anon refused (42501); authenticated allowed; a sign-in opens the daily coin claim with no level
 finished; board rows = `best_streak` for every ranked user and `self.value` = the badge state's `bestStreak` (after the
 apply and after the backfill); second apply refused; backfill (Daily days of any status, merge with the stored run, best
 raised, nothing lowered, audit closed) and its rollback (exact restore, keeps a row changed since, audit dropped);
 rollback restores md5 `667fe75d...` and the old comment; the md5 guard refuses a changed board and writes nothing; clean
-re-apply; catalog md5 = file-body md5. Known difference from a PG17 run: pglite's session user is a superuser
-(`set role` still bites; ACL checks read the catalog). A PG17 pair run was not done for this proposal.
+re-apply; catalog md5 = file-body md5; a first-login row made before the backfill is left alone by it and kept (no NULL
+written) by its rollback; a login after the backfill lands on top and is kept by the rollback. pglite's session user is a
+superuser, so the faithful run is the PG17 one below.
+
+## Scratch test (PostgreSQL 17, 2026-12-27)
+
+`node scratch-test/pg17/run-pg17.mjs --dir <empty scratch dir> --port <free port>` uses the repo's
+`scripts/db-scratch/scratch-pg.mjs` (local PostgreSQL 17.9 cluster on 127.0.0.1, destroyed at the end) and applies as the
+NON-superuser `postgres` role (`rolsuper=false`, `rolbypassrls=true`, as on Supabase). Template: the stub roles + boards
+app-stub + coin-seen-sync, streak-claim, streak-payout, daily-maze v3 and boards apply. Result `run-pg17 PASSED (3
+sections)`:
+
+- `run-pg17-pair.txt`: guard md5 = `667fe75d...` before apply; apply clean; a second apply refused by its guard;
+  rollback clean; catalog after rollback = catalog before apply; `scratch-test/pg17/check.sql` 8/8 (definer +
+  authenticated-only ACL, no Daily table, day 1 = 1, same day, +1, gap -> 1 best kept, 28000, board = `best_streak`);
+  catalog md5 = file bodies; postimage readback.
+- `run-pg17-backfill-pair.txt`: on seed + apply: backfill (inserted 4, raised 2), rollback-backfill (deleted 4,
+  restored 2, kept 0); rows equal after the round trip; catalog equal.
+- `run-pg17-concurrency.txt`: two real sessions. (a) a sign-in transaction held open: the backfill waits for it (about
+  1.2 s) and ends on top of it; (b) the backfill held open before its COMMIT: the sign-in waits (about 1.2 s) and lands
+  on top. Both end with the same row (current 1, best 6, today).
 
 ## Checksums
 

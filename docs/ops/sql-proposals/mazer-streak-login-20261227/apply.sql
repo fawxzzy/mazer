@@ -16,8 +16,12 @@
 -- streak coins (coins_streak stays a Daily-maze rule: follow-up for Zac), any row.
 --
 -- Guard (MAZER-SQL-CHANGE-PROCESS): the LIVE body of mazer_leaderboard_streak_v1 must have md5(prosrc) =
--- 667fe75d13acf24bf6de8eb89fc6ac9c (the 2026-12-24 apply of docs/ops/sql-proposals/mazer-boards-20261219, read back
--- live that day). Any other body = someone changed it since: the apply refuses and nothing is written.
+-- 667fe75d13acf24bf6de8eb89fc6ac9c, the md5 of the body in docs/ops/sql-proposals/mazer-boards-20261219/apply.sql (LF),
+-- recomputed in scratch. It has NOT been read back from production by this proposal: run preimage.sql read-only right
+-- before the apply and confirm board_md5 equals it. The guard fails closed: any other live body stops the apply and
+-- nothing is written.
+-- After the apply, signing in alone makes the 3-coin daily streak claim available every day (the claim rule is
+-- last_play_day = today and is unchanged). Economy is not changed.
 -- Order: preimage.sql (read-only) -> this file -> postimage-readback.sql (read-only) -> optionally backfill.sql.
 -- Rollback: rollback.sql (drops the login function, restores the exact 2026-12-24 board body; md5 re-checked).
 

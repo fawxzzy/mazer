@@ -5,14 +5,16 @@
  */
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { describe, expect, test } from 'vitest';
+import { afterEach, beforeEach, describe, expect, test } from 'vitest';
 import type { LegacyLeaderboardEntry } from '../../src/legacy-runtime/legacyLeaderboard';
 import {
   LEGACY_LEADERBOARD_BOARDS,
   LEGACY_LEADERBOARD_COINS_NOTE,
   LEGACY_LEADERBOARD_FIRST_BOARD,
   LEGACY_LEADERBOARD_STREAK_NOTE,
+  LEGACY_LEADERBOARD_STREAK_NOTE_DAILY,
   type LegacyLeaderboardBoardId } from '../../src/legacy-runtime/legacyLeaderboardBoards';
+import { resetLegacyStreakLoginLiveForTests, setLegacyStreakLoginLive } from '../../src/legacy-runtime/legacyStreakLoginLive';
 import { buildLegacyLeaderboardOverlayPlan, type LegacyLeaderboardPlanRect } from '../../src/legacy-runtime/legacyLeaderboardOverlayPlan';
 import { buildLegacyLeaderboardViewModel, type LegacyLeaderboardViewState } from '../../src/legacy-runtime/legacyLeaderboardView';
 import { LEGACY_UI_MIN_TOUCH_TARGET } from '../../src/legacy-runtime/legacyUiStandards';
@@ -34,7 +36,12 @@ const state = (patch: Partial<LegacyLeaderboardViewState> = {}): LegacyLeaderboa
   ...patch
 });
 
-const headerControlFor = (width: number): LegacyLeaderboardPlanRect => ({ height: 40, left: width - 56, top: 12, width: 40 });
+// The Streak copy is pinned here as it reads once the login SQL is live; the gate itself is pinned in
+// legacyLeaderboardBoardsWording.test.ts (and the plan test below covers both wordings).
+beforeEach(() => setLegacyStreakLoginLive(true));
+afterEach(() => resetLegacyStreakLoginLiveForTests());
+
+const headerControlFor =(width: number): LegacyLeaderboardPlanRect => ({ height: 40, left: width - 56, top: 12, width: 40 });
 const BOARD_IDS: LegacyLeaderboardBoardId[] = ['level', 'streak', 'coins', 'daily'];
 const WIDTHS: Array<[number, number]> = [[320, 568], [390, 844]];
 const planFor = (board: LegacyLeaderboardBoardId | null, width: number, height: number, patch: Partial<LegacyLeaderboardViewState> = {}) => (
@@ -199,14 +206,17 @@ describe('boards note (what the number counts)', () => {
   });
 
   test('the plan reserves the note inside the mode header, so the card is taller by the note and nothing overlaps', () => {
-    for (const [width, height] of WIDTHS) {
+    // Both Streak wordings: login (SQL live) and the longer Daily one shown before the login SQL answers.
+    for (const [width, height, live] of WIDTHS.flatMap(([w, h]) => [[w, h, true], [w, h, false]] as const)) {
+      setLegacyStreakLoginLive(live);
+      const streakNote = live ? LEGACY_LEADERBOARD_STREAK_NOTE : LEGACY_LEADERBOARD_STREAK_NOTE_DAILY;
       const level = planFor('level', width, height).modeHeader!;
       expect(level.note).toBeNull();
       for (const board of ['streak', 'coins'] as const) {
         const plan = planFor(board, width, height);
         const header = plan.modeHeader!;
         const note = header.note!;
-        expect(note.text).toBe(board === 'streak' ? LEGACY_LEADERBOARD_STREAK_NOTE : LEGACY_LEADERBOARD_COINS_NOTE);
+        expect(note.text).toBe(board === 'streak' ? streakNote : LEGACY_LEADERBOARD_COINS_NOTE);
         expect(note.lines).toBeGreaterThanOrEqual(1);
         expect(note.height).toBeGreaterThanOrEqual(note.lines * note.lineHeight);
         expect(note.left).toBeGreaterThanOrEqual(header.rect.left);

@@ -76,12 +76,34 @@ describe('login streak SQL (proposed 2026-12-27, not applied)', () => {
     expect(undo).toContain('s.last_claim_day is null and s.claimed_coins_total = 0');
   });
 
-  test('README states the status, the tab note and the backfill plan', () => {
+  test('backfill vs live sign-ins (review HOLD #951): table lock before the upsert, never backwards, rollback never writes NULL', () => {
+    const backfill = stripComments(read('backfill.sql'));
+    const lockAt = backfill.indexOf('lock table mazer.mazer_streak_states in share row exclusive mode;');
+    expect(lockAt).toBeGreaterThan(-1);
+    expect(lockAt).toBeLessThan(backfill.indexOf('insert into mazer.mazer_streak_states'));
+    expect(backfill).toContain('where excluded.last_play_day >= t.last_play_day');
+    const undo = stripComments(read('rollback-backfill.sql'));
+    expect(undo).toContain('and b.old_current is not null and b.old_best is not null and b.old_last is not null');
+  });
+
+  test('apply.sql does not claim the guard md5 was read back live', () => {
+    const apply = read('apply.sql');
+    expect(apply).not.toMatch(/read back live/i);
+    expect(apply).toContain('fails closed');
+  });
+
+  test('README states the status, the tab note, the backfill plan, the claim line, the release order and both scratch runs', () => {
     const readme = read('README.md');
     expect(readme).toMatch(/^Status: \*\*PROPOSED, NOT APPLIED\.\*\*/m);
     expect(readme).toContain('"Your longest run of days signed in back to back, shown in days."');
     expect(readme).toContain('## Backfill plan for existing accounts');
     expect(readme).toContain('PGLITE RESULT: PASS');
+    expect(readme).toContain('signing in alone makes the 3-coin daily streak claim available every day');
+    expect(readme).toContain('legacyStreakLoginLive.ts');
+    expect(readme).toContain('run-pg17 PASSED (3');
+    for (const log of ['run-pg17-pair.txt', 'run-pg17-backfill-pair.txt', 'run-pg17-concurrency.txt']) {
+      expect(read(`scratch-test/pg17/${log}`)).toMatch(/PASS/);
+    }
   });
 
   test('SHA256SUMS.txt matches every file (LF bytes)', () => {
