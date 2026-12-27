@@ -229,7 +229,7 @@ describe('daily try screen', () => {
     const ranked = { hasUsername: true, moves: 61, rank: 5, rankEligible: true, serverMs: 52_300 };
     const board = { day: '2026-12-20', finishers: 11, self: ranked, settled: false };
     const unranked = (self: typeof ranked | null): string => {
-      const nodes = walk(render({ ...ENDED, board: { ...board, self } }).root).filter((n) => n.className.includes('mazer-daily__unranked'));
+      const nodes = walk(render({ ...ENDED, board: { ...board, self } }).root).filter((n) => n.className.includes('mazer-daily__unlisted'));
       expect(nodes).toHaveLength(1);
       return text(nodes[0]!);
     };

@@ -36,11 +36,11 @@ export const DAILY_TRY_COPY = {
   bestKept: 'Your best try still counts',
   tryEnded: 'This try ended without a finish',
   /** Finished, but the account has no username: the board lists names. Profile is where the leaderboard gate sends players. */
-  unrankedNoName: 'Today’s board lists players with a username. Choose one in Profile, then a faster try can rank.',
+  unrankedNoName: 'Today’s board lists players with a username. Choose one in Profile, then a faster try can make the board.',
   /** Finished with a username, still not listed (new or unconfirmed account, a name added after this try, or hidden). */
   unrankedNamed: DAILY_RANK_GATE_ON
-    ? `Your finish counts, but it is not on today’s board. A ranked try needs a confirmed email, an account ${DAILY_RANK_MIN_ACCOUNT_DAYS} days old and your username set before the try.`
-    : 'Your finish counts, but it is not on today’s board. A ranked try needs your username set before the try.',
+    ? `Your finish counts, but not on today’s board. To make it, a try needs a confirmed email, an account ${DAILY_RANK_MIN_ACCOUNT_DAYS} days old and your username set before the try.`
+    : 'Your finish counts, but not on today’s board. To make it, a try needs your username set before the try.',
   done: 'Done',
   shareLabel: 'Share your result',
   shareHint: 'Tap the picture to share',
