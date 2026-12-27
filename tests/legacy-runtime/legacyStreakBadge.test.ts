@@ -1,4 +1,5 @@
-import { describe, expect, test } from 'vitest';
+import { afterEach, describe, expect, test } from 'vitest';
+import { resetLegacyStreakLoginLiveForTests, setLegacyStreakLoginLive } from '../../src/legacy-runtime/legacyStreakLoginLive';
 import {
   STREAK_BADGE_FIT_STEPS,
   STREAK_CLAIM_COINS,
@@ -12,7 +13,9 @@ import {
   tierOfStreak
 } from '../../src/legacy-runtime/legacyStreakBadge';
 
-const MENU_390 = { height: 844, hudHeight: 61, hudTop: 0, sizeScale: 0.78, titleReserveHeight: 46, titleX: 195, titleY: 31, width: 390 };
+afterEach(() => resetLegacyStreakLoginLiveForTests());
+
+const MENU_390 ={ height: 844, hudHeight: 61, hudTop: 0, sizeScale: 0.78, titleReserveHeight: 46, titleX: 195, titleY: 31, width: 390 };
 const MENU_320 = { height: 568, hudHeight: 56, hudTop: 0, sizeScale: 0.82, titleReserveHeight: 46, titleX: 160, titleY: 28, width: 320 };
 
 describe('streak tiers (Zac pick: Star spark grows with the day count)', () => {
@@ -53,13 +56,29 @@ describe('streak badge slot: the empty top-left header slot, level with the gear
 });
 
 describe('streak copy', () => {
-  test('screen reader labels', () => {
-    expect(buildStreakLabel(0)).toBe('Play streak broken');
-    expect(buildStreakLabel(0, true)).toBe('No play streak yet. Finish a level to start one');
-    expect(buildStreakLabel(3, true)).toBe('Play streak 3 days');
-    expect(buildStreakLabel(1)).toBe('Play streak 1 day');
-    expect(buildStreakLabel(7)).toBe('Play streak 7 days');
-    expect(buildStreakLabel(Number.NaN)).toBe('Play streak broken');
+  test('screen reader labels once the login SQL answered (login wording)', () => {
+    setLegacyStreakLoginLive(true);
+    expect(buildStreakLabel(0)).toBe('Login streak broken');
+    expect(buildStreakLabel(0, true)).toBe('No login streak yet. Sign in to start one');
+    expect(buildStreakLabel(3, true)).toBe('Login streak 3 days');
+    expect(buildStreakLabel(1)).toBe('Login streak 1 day');
+    expect(buildStreakLabel(7)).toBe('Login streak 7 days');
+    expect(buildStreakLabel(Number.NaN)).toBe('Login streak broken');
+  });
+
+  test('release-order gate: before the login SQL answers (or after it answers "missing") the label never says login or sign in', () => {
+    for (const run of [() => undefined, () => { setLegacyStreakLoginLive(true); setLegacyStreakLoginLive(false); }]) {
+      run();
+      expect(buildStreakLabel(1)).toBe('Streak 1 day');
+      expect(buildStreakLabel(7)).toBe('Streak 7 days');
+      expect(buildStreakLabel(0)).toBe('Streak broken');
+      expect(buildStreakLabel(0, true)).toBe('No streak yet');
+      for (const label of [buildStreakLabel(0), buildStreakLabel(0, true), buildStreakLabel(5)]) expect(label).not.toMatch(/login|sign/i);
+    }
+    expect(buildStreakLabel(4, false, true)).toBe('Login streak 4 days');
+  });
+
+  test('claim copy', () => {
     expect(buildStreakClaimLabel()).toBe(`Claim ${STREAK_CLAIM_COINS} coins`);
     expect(buildStreakClaimedAnnouncement()).toBe(`${STREAK_CLAIM_COINS} coins claimed`);
     expect(buildStreakClaimText()).toBe('+3');

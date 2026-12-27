@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { buildDailyMaze, solveDailyMaze } from '../../src/legacy-runtime/dailyMazeCore';
 import type { DailyTrySnapshot } from '../../src/legacy-runtime/dailyTrySession';
-import { buildDailyResultShareCard, buildDailyResultShareText } from '../../src/ui/daily/dailyResultShare';
+import { buildDailyResultShareCard, buildDailyResultShareText, withAccountLoginStreak } from '../../src/ui/daily/dailyResultShare';
 
 // The server screen's share card: the best finish with the player's own rank; the route grid only when the played route IS the best.
 const maze = buildDailyMaze('2026-12-20', '');
@@ -56,5 +56,17 @@ describe('daily result share', () => {
   });
   it('no streak known (0) means no streak row on the card', () => {
     expect(buildDailyResultShareCard(snap({ streak: 0 }), null)!.dots).toBeNull();
+  });
+  it('the streak shown is the account LOGIN streak (the badge number), never the Daily finishes count (Zac 2026-12-27)', () => {
+    // The Daily server says 3 back-to-back finishes; the account has signed in 9 days in a row: the card says 9.
+    const login = withAccountLoginStreak(snap({ streak: 3 }), 9);
+    expect(buildDailyResultShareCard(login, null)!.dots).toEqual({ label: '9-day streak', lit: 7, total: 7 });
+    expect(buildDailyResultShareText(login, null)).toContain('9-day streak');
+    expect(buildDailyResultShareText(login, null)).not.toContain('3-day streak');
+    // A signed-in day 1 is a real streak of 1 (a row on the card); no answer yet (null) is no row, never a fake 0.
+    expect(withAccountLoginStreak(snap(), 1).streak).toBe(1);
+    expect(withAccountLoginStreak(snap(), 2.7).streak).toBe(2);
+    expect(withAccountLoginStreak(snap({ streak: 3 }), null).streak).toBe(0);
+    expect(buildDailyResultShareCard(withAccountLoginStreak(snap({ streak: 3 }), null), null)!.dots).toBeNull();
   });
 });

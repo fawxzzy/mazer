@@ -1,0 +1,65 @@
+PASS  roles
+PASS  auth stand-ins (harness template)
+PASS  app stub (boards scratch, mazer schema)
+PASS  stub-super (boards scratch)
+PASS  coin ledger migration (real, live)
+PASS  streak-claim apply.sql (real, live)
+PASS  streak-payout apply.sql (real, live)
+PASS  daily-maze v3 apply.sql (real, live)
+PASS  boards seed
+PASS  boards apply.sql (real, live since 2026-12-24)
+CHECK_PASS  live board body md5 = the guard value 667fe75d13acf24bf6de8eb89fc6ac9c
+CHECK_PASS  before: the board ranks Daily finishes (charlie 5 first, hotel/bravo client rows not counted) ["charlie=5","bravo=3","alpha=3","golf=1"]
+CHECK_PASS  preimage.sql reads the expected live state {"board_md5":"667fe75d13acf24bf6de8eb89fc6ac9c","login_absent":true,"play_present":true,"streak_table":true,"profiles_table":true,"audit_absent":true,"board_authenticated_exec":true,"board_anon_exec":false,"streak_rows":3,"named_unhidden_rows":3,"daily_attempt_users":6}
+PASS  apply.sql (unchanged file)
+CHECK_PASS  day 1: first login of an account with no row = 1 (never 0) {"today":"2026-12-27","claimable":true,"bestStreak":1,"claimCoins":3,"lastPlayDay":"2026-12-27","playedToday":true,"lastClaimDay":null,"currentStreak":1,"claimedCoinsTotal":0}
+CHECK_PASS  same UTC day: a second login changes nothing
+CHECK_PASS  consecutive: logged in yesterday -> +1, best follows {"today":"2026-12-27","claimable":true,"bestStreak":5,"claimCoins":3,"lastPlayDay":"2026-12-27","playedToday":true,"lastClaimDay":null,"currentStreak":5,"claimedCoinsTotal":0}
+CHECK_PASS  gap: missed days -> back to 1 (not 0), best kept {"today":"2026-12-27","claimable":true,"bestStreak":5,"claimCoins":3,"lastPlayDay":"2026-12-27","playedToday":true,"lastClaimDay":null,"currentStreak":1,"claimedCoinsTotal":0}
+CHECK_PASS  UTC day boundary: session time zone Pacific/Kiritimati still writes the UTC day {"c":1,"b":1,"d":"2026-12-27"}
+CHECK_PASS  UTC day boundary: session time zone America/Los_Angeles still writes the UTC day {"c":1,"b":1,"d":"2026-12-27"}
+CHECK_PASS  another account id is refused (28000) -> 28000 mazer_streak_login_v1 account mismatch
+CHECK_PASS  no signed-in account is refused (28000) -> 28000 mazer_streak_login_v1 account mismatch
+CHECK_PASS  anon cannot call the login function -> 42501 permission denied for function mazer_streak_login_v1
+CHECK_PASS  the authenticated role can call it {"s":{"today":"2026-12-27","claimable":true,"bestStreak":1,"claimCoins":3,"lastPlayDay":"2026-12-27","playedToday":true,"lastClaimDay":null,"currentStreak":1,"claimedCoinsTotal":0}}
+CHECK_PASS  not tied to Daily or coin claims: foxtrot has no Daily row and no claim, the streak still counts
+CHECK_PASS  after apply: board rows = mazer_streak_states.best_streak (named, unhidden, best desc) ["1:hotel=50","2:bravo=7","3:foxtrot=5","4:alpha=1"]
+CHECK_PASS  after apply: caller self.value = the badge state's bestStreak 1 vs 1
+CHECK_PASS  the board now ranks the LOGIN best (hotel 50, bravo 7), Daily-only charlie leaves it
+CHECK_PASS  signing in opens the daily coin claim (claimable after login, no level finished)
+CHECK_PASS  second apply is refused by its own preflight -> P0001 MAZER_STREAK_LOGIN_ALREADY_APPLIED
+CHECK_PASS  first-login row before the backfill = 1 / 1 / today {"today":"2026-12-27","claimable":true,"bestStreak":1,"claimCoins":3,"lastPlayDay":"2026-12-27","playedToday":true,"lastClaimDay":null,"currentStreak":1,"claimedCoinsTotal":0}
+PASS  backfill.sql
+  MAZER_STREAK_LOGIN_BACKFILL inserted=4 raised=2
+CHECK_PASS  backfill: Daily days of any status count (charlie 12-01..12-06 incl. a rejected day = 6, inserted) {"c":6,"b":6,"d":"2026-12-06"}
+CHECK_PASS  backfill: Daily days join the stored run (bravo 12-10..12 + stored 12-12..18 = 9) {"c":9,"b":9,"d":"2026-12-18"}
+CHECK_PASS  backfill: best raised to the longest proven run, current stays the latest run (alpha 1 / best 3) {"c":1,"b":3,"d":"2026-12-18"}
+CHECK_PASS  backfill: nothing is lowered (hotel 50 untouched)
+CHECK_PASS  audit table records every changed row and is closed to client roles {"n":6,"ins":4,"a":false,"s":false}
+CHECK_PASS  after backfill: board rows = mazer_streak_states.best_streak (named, unhidden, best desc) ["1:hotel=50","2:bravo=9","3:charlie=6","4:foxtrot=5","5:alpha=3","6:golf=2"]
+CHECK_PASS  after backfill: caller self.value = the badge state's bestStreak 3 vs 3
+CHECK_PASS  a second backfill is refused -> P0001 MAZER_STREAK_LOGIN_BACKFILL_ALREADY_RUN
+CHECK_PASS  backfill leaves a first-login row alone (99 still 1 / 1 / today, not in the audit) {"c":1,"b":1,"d":"2026-12-27"}
+CHECK_PASS  login after the backfill lands on top (charlie: 1 today, best 6 kept) {"today":"2026-12-27","claimable":true,"bestStreak":6,"claimCoins":3,"lastPlayDay":"2026-12-27","playedToday":true,"lastClaimDay":null,"currentStreak":1,"claimedCoinsTotal":0}
+PASS  rollback-backfill.sql
+  MAZER_STREAK_LOGIN_BACKFILL_ROLLBACK deleted=2 restored=2 kept_changed_since=3
+CHECK_PASS  rollback-backfill restores every pre-backfill row exactly and removes inserted rows
+CHECK_PASS  rollback-backfill keeps a row the player changed since {"u":"00000000-0000-0000-0000-0000000000e5","c":3,"b":3,"d":"2026-12-18"}
+CHECK_PASS  rollback-backfill keeps an inserted row a later sign-in changed (charlie) {"u":"00000000-0000-0000-0000-0000000000c3","c":1,"b":6,"d":"2026-12-27"}
+CHECK_PASS  rollback-backfill skips an audit row with no old values (99 kept 1 / 1, no NULL written) {"u":"00000000-0000-0000-0000-000000000099","c":1,"b":1,"d":"2026-12-27"}
+CHECK_PASS  rollback-backfill notice counts the kept rows MAZER_STREAK_LOGIN_BACKFILL_ROLLBACK deleted=2 restored=2 kept_changed_since=3
+CHECK_PASS  rollback-backfill drops the audit table
+PASS  rollback.sql
+CHECK_PASS  readback-after-rollback: login gone, the 2026-12-24 board body is back (md5), ACL kept {"login_absent":true,"board_md5":"667fe75d13acf24bf6de8eb89fc6ac9c","board_authenticated_exec":true,"board_anon_exec":false,"audit_absent":true}
+CHECK_PASS  after rollback the board ranks Daily finishes again
+CHECK_PASS  rollback restores the old board comment
+CHECK_PASS  apply is refused when the live board body changed (md5 guard) -> P0001 MAZER_STREAK_LOGIN_PREIMAGE_BOARD_MD5 live=89d4cfaff385f049045dab75b6940d39
+CHECK_PASS  the refused apply wrote nothing
+PASS  clean re-apply after rollback
+postimage-readback: [{"f":"mazer_streak_login_v1","md5":"ea47cde1e9689ef709d69c998f3943f5","def":true,"auth":true,"anon":false,"svc":false,"daily":false},{"f":"mazer_leaderboard_streak_v1","md5":"bf9213b0460b29ebeadf4635dae05c15","def":true,"auth":true,"anon":false,"svc":false,"daily":false}]
+CHECK_PASS  postimage: definer, authenticated only, board reads no Daily table
+md5(prosrc) in pglite catalog: ea47cde1e9689ef709d69c998f3943f5 bf9213b0460b29ebeadf4635dae05c15
+md5 of the apply.sql bodies (LF): ea47cde1e9689ef709d69c998f3943f5 bf9213b0460b29ebeadf4635dae05c15
+CHECK_PASS  md5(prosrc) = md5 of the file bodies (login, board)
+checks=43
+PGLITE RESULT: PASS

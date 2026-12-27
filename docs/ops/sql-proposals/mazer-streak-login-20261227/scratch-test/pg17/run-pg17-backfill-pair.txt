@@ -1,0 +1,26 @@
+### tested_file=docs/ops/sql-proposals/mazer-streak-login-20261227/backfill.sql sha256=68e05912f4bd887643c135bd7df9febab00f0f427a0ef0e4ff57b61eb4671abd (LF-normalised)
+### tested_file=docs/ops/sql-proposals/mazer-streak-login-20261227/rollback-backfill.sql sha256=078228c177868004fd262afe8d08166a6fa0c4b8b01a76199ab7a08a2aa06038 (LF-normalised)
+### tested_file=docs/ops/sql-proposals/mazer-streak-login-20261227/apply.sql sha256=972465fd599fe922491715840f49ca43b1d4db52823356682c59153b1d8a403c (LF-normalised)
+### tested_file=docs/ops/sql-proposals/mazer-boards-20261219/scratch-test/pg17/seed.sql sha256=032dc92e25dd170413780833dee5ef9b5e5ed23fa8adf4ea0144d3acdf4188ae (LF-normalised)
+### tested_file=docs/ops/sql-proposals/mazer-boards-20261219/scratch-test/pg17/stub-super.sql sha256=a9b300a780592184b4bf5932bf3930c2bbd7dbec2b50993093afb051a077e04b (LF-normalised)
+### tested_file=docs/ops/sql-proposals/mazer-boards-20261219/scratch-test/pg17/app-stub.sql sha256=1b337c9cce38cdb92f0dfa068aff05fc790356e5e169d60239e8093b5e18d5c7 (LF-normalised)
+### tested_file=docs/ops/sql-proposals/mazer-coin-seen-sync-20261211/apply.sql sha256=c44a6c537cc179cea0d3b3c607645829074102b92f2989cd3e19ac2385253542 (LF-normalised)
+### tested_file=docs/ops/sql-proposals/mazer-streak-claim-20261219/apply.sql sha256=b315e9a5815aad59c386ecdf7097889b93aafc91f3c2bb3293aa2d02f5459cae (LF-normalised)
+### tested_file=docs/ops/sql-proposals/mazer-streak-payout-20261219/apply.sql sha256=6a36645d55c14eec47b461f12cf83ef74cd07d052d4229e1bf4b52d40e3acbf8 (LF-normalised)
+### tested_file=docs/ops/sql-proposals/mazer-daily-maze-20261220-v3/apply.sql sha256=cfd96f9bdfb19cee9fd668ec84fcbf3afc87a2248a563669b7980013ed3b0cd1 (LF-normalised)
+### tested_file=docs/ops/sql-proposals/mazer-boards-20261219/apply.sql sha256=09e997ce1695ec3842f4588648afd67cb3c4a859c470f9c804c91af0c18ee811 (LF-normalised)
+### tested_file=docs/ops/sql-proposals/mazer-streak-login-20261227/scratch-test/pg17/run-pg17.mjs sha256=0ba06397bbab4c81b4cd5d6d32d1acb6be9207632bf08fe0ee0249c64c25ae6b (LF-normalised)
+## scratch-pg.mjs pair --apply backfill.sql --rollback rollback-backfill.sql --seed <boards seed + apply.sql> --reapply --schemas mazer
+PASS  apply file runs clean as the runner role (postgres)
+PASS  apply changed the catalog (not a no-op)
+PASS  second apply either aborts by its own guard or changes nothing - refused by its guard
+PASS  rollback file runs clean as the runner role (postgres)
+PASS  catalog after rollback equals the catalog before apply
+PASS  pair exits 0 (apply clean, guard refuses a second run, rollback clean, catalog equal)
+PASS  backfill.sql runs as postgres
+  MAZER_STREAK_LOGIN_BACKFILL inserted=4 raised=2
+PASS  backfill changed at least one row
+PASS  rollback-backfill.sql runs as postgres
+  MAZER_STREAK_LOGIN_BACKFILL_ROLLBACK deleted=4 restored=2 kept_changed_since=0
+PASS  every streak row equal after backfill + rollback-backfill
+SECTION backfill-pair: PASS

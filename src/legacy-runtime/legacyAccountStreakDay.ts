@@ -1,8 +1,8 @@
 // The ONE account streak the Daily screens read (picks D1-A, 2026-12-20): the menu badge's own number, never a second counter.
 //
 // The menu streak badge (src/render/streakBadgePresenter.ts) is the only thing that knows the account streak: the signed-in
-// account's server state in live mode, the URL sample in demo mode, nothing for a guest, no answer or an account that has
-// never finished a level. It registers a reader here while it exists; the Daily card in the mode selector and the Daily
+// account's server LOGIN streak in live mode (at least 1 for a signed-in account, Zac 2026-12-27), the URL sample in demo
+// mode, nothing for a guest or before the server answers. It registers a reader here while it exists; the Daily card in the mode selector and the Daily
 // results read it through `readAccountStreakDay()`, so the chip, the done image and the badge can never disagree.
 //
 // Pure: no Phaser, no DOM. A null answer means "no streak to show" (hide the chip), never 0 and never a made-up number.

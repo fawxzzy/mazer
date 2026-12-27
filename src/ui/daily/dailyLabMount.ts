@@ -14,7 +14,7 @@ import { createDailyTryScreen, createDailyUnavailableScreen, type DailySamplePac
 import { dailyTimeLeftLine, dailyUnavailableKind } from './dailyTryCopy';
 import { createDailyPlayView, type DailyPlayView } from './dailyPlayView';
 import { dailyPlayKey, resolveDailyScenePhase } from './dailyScenePhase';
-import { buildDailyResultShareCard, type DailyPlayedTry } from './dailyResultShare';
+import { buildDailyResultShareCard, withAccountLoginStreak, type DailyPlayedTry } from './dailyResultShare';
 
 /**
  * The daily screen inside the real game (MAZER-CHAL-001 PR 3, look A "Card"), live since 2026-12-25 (the switch is on by
@@ -234,13 +234,13 @@ export const mountDailyLab = (options: DailyLabMountOptions): DailyLabMountHandl
           onRetry: () => { void server.session.retry(); },
           onSample: sampleFinish,
           onShare: () => {
-            const card = buildDailyResultShareCard(server.session.snapshot(), lastPlayed);
+            const card = buildDailyResultShareCard(withAccountLoginStreak(server.session.snapshot(), readStreak()), lastPlayed);
             if (card !== null) openShareCard(card);
           }
         },
         playSlot: slot,
         remainingMs,
-        snapshot
+        snapshot: withAccountLoginStreak(snapshot, readStreak())
       })
     };
   };

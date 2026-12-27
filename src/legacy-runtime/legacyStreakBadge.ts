@@ -13,6 +13,7 @@
 import { resolveLegacyHeaderControlFrame, LEGACY_HEADER_EDGE_INSET_MIN_PX } from './legacyHeaderControl';
 import { resolveLegacyMinHitRect } from './legacyHitTarget';
 import { resolveLegacyGlyphWordLayout, resolveLegacyMenuPathTitleLayout, resolveLegacyMenuTitleFontSize } from './legacyMenuTitle';
+import { isLegacyStreakLoginLive } from './legacyStreakLoginLive';
 
 /** Coins one daily claim pays (the lab sample; the real amount belongs to the server once the SQL is applied). */
 export const STREAK_CLAIM_COINS = 3;
@@ -104,11 +105,20 @@ export const resolveStreakBadgeSlot = (input: StreakBadgeHeaderInput): StreakBad
   };
 };
 
-/** Screen reader label of the symbol. `neverStarted`: the account has not finished a level yet (day 0, not a broken streak). */
-export const buildStreakLabel = (day: number, neverStarted = false): string => {
+/**
+ * Screen reader label of the symbol. The streak counts days signed in (Zac 2026-12-27), so a live signed-in badge is
+ * always day 1 or more; day 0 only appears in the URL sample (`neverStarted` = no streak yet, not a broken one).
+ * Release-order gate (review of #951): it says "login" only once mazer_streak_login_v1 answered (legacyStreakLoginLive.ts);
+ * before that the stored streak still grows on a finished level, so the label is the plain "Streak N days".
+ */
+export const buildStreakLabel = (day: number, neverStarted = false, loginLive: boolean = isLegacyStreakLoginLive()): string => {
   const d = Math.max(0, Math.trunc(Number.isFinite(day) ? day : 0));
-  if (d <= 0) return neverStarted ? 'No play streak yet. Finish a level to start one' : 'Play streak broken';
-  return `Play streak ${d} ${d === 1 ? 'day' : 'days'}`;
+  if (!loginLive) {
+    if (d <= 0) return neverStarted ? 'No streak yet' : 'Streak broken';
+    return `Streak ${d} ${d === 1 ? 'day' : 'days'}`;
+  }
+  if (d <= 0) return neverStarted ? 'No login streak yet. Sign in to start one' : 'Login streak broken';
+  return `Login streak ${d} ${d === 1 ? 'day' : 'days'}`;
 };
 
 export const buildStreakClaimLabel = (coins: number = STREAK_CLAIM_COINS): string => `Claim ${coins} coins`;

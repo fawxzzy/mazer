@@ -23,6 +23,7 @@ import {
   compareLegacyProgressionOrdinals,
   resolveLegacyProgressionOrdinal
 } from './legacyProgression';
+import { isLegacyStreakLoginLive } from './legacyStreakLoginLive';
 
 /** Build switch: true = the Streak and Coins tabs appear once their server function exists. */
 export const BOARDS_BUILD_DEFAULT = true;
@@ -114,7 +115,21 @@ export type LegacyLeaderboardBoardId = 'level' | 'streak' | 'coins' | 'daily';
  * so the tab can never promise something the Help row or the SQL does not.
  */
 export const LEGACY_LEADERBOARD_COINS_NOTE = 'Counts every coin you have ever earned. Spending coins never lowers it.';
-export const LEGACY_LEADERBOARD_STREAK_NOTE = 'Your longest run of daily mazes finished on back-to-back days, shown in days.';
+export const LEGACY_LEADERBOARD_STREAK_NOTE = 'Your longest run of days signed in back to back, shown in days.';
+/**
+ * The Streak wording while the login-streak SQL is NOT live (legacyStreakLoginLive.ts): the board still ranks Daily
+ * finishes (docs/ops/sql-proposals/mazer-boards-20261219), so the tab says that. Swaps to the login wording on the
+ * first good answer of mazer_streak_login_v1, so a deploy before the SQL never overstates.
+ */
+export const LEGACY_LEADERBOARD_STREAK_NOTE_DAILY = 'Your longest run of daily mazes finished on back-to-back days, shown in days.';
+type StreakCopy = Readonly<{ caption: string; emptyBody: string; note: string }>;
+const STREAK_COPY: Readonly<{ daily: StreakCopy; login: StreakCopy }> = Object.freeze({
+  daily: Object.freeze({ caption: 'Best daily maze streak', emptyBody: 'Finish a daily maze to start a streak.', note: LEGACY_LEADERBOARD_STREAK_NOTE_DAILY }),
+  login: Object.freeze({ caption: 'Best login streak', emptyBody: 'Sign in on back-to-back days to build a streak.', note: LEGACY_LEADERBOARD_STREAK_NOTE })
+});
+const streakCopy = (): StreakCopy => (isLegacyStreakLoginLive() ? STREAK_COPY.login : STREAK_COPY.daily);
+/** The Streak note (tab + Help answer) as it reads right now. */
+export const legacyLeaderboardStreakNote = (): string => streakCopy().note;
 
 export interface LegacyLeaderboardBoardDef {
   readonly id: LegacyLeaderboardBoardId;
@@ -140,7 +155,7 @@ export interface LegacyLeaderboardBoardDef {
 
 export const LEGACY_LEADERBOARD_BOARDS: readonly LegacyLeaderboardBoardDef[] = Object.freeze([
   { caption: 'Highest level reached', column: 'LEVEL', emptyBody: null, formatValue: null, id: 'level', label: 'Level', note: null, rpc: null, speak: (v: string) => `level ${v}`, topN: null },
-  { caption: 'Best daily maze streak', column: 'DAYS', emptyBody: 'Finish a daily maze to start a streak.', formatValue: null, id: 'streak', label: 'Streak', note: LEGACY_LEADERBOARD_STREAK_NOTE, rpc: 'mazer_leaderboard_streak_v1', speak: (v: string) => `${v} ${v === '1' ? 'day' : 'days'}`, topN: null },
+  { get caption() { return streakCopy().caption; }, column: 'DAYS', get emptyBody() { return streakCopy().emptyBody; }, formatValue: null, id: 'streak', label: 'Streak', get note() { return streakCopy().note; }, rpc: 'mazer_leaderboard_streak_v1', speak: (v: string) => `${v} ${v === '1' ? 'day' : 'days'}`, topN: null },
   { caption: 'Coins earned, all time', column: 'COINS', emptyBody: 'Collect a coin in a maze to get on the board.', formatValue: null, id: 'coins', label: 'Coins', note: LEGACY_LEADERBOARD_COINS_NOTE, rpc: 'mazer_leaderboard_coins_v1', speak: (v: string) => `${v} ${v === '1' ? 'coin' : 'coins'}`, topN: null },
   { caption: "Today's fastest times", column: 'TIME', emptyBody: "Be the first to finish today's maze.", formatValue: formatDailyBoardTime, id: 'daily', label: 'Daily', note: null, rpc: DAILY_BOARD_RPC, speak: (v: string) => `finished in ${v}`, topN: LEGACY_LEADERBOARD_DAILY_TOP_N }
 ]);

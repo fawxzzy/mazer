@@ -1,12 +1,14 @@
 /**
- * Play streak badge on the menu (Zac's picks 2026-12-18: symbol C "Star spark", coins B "tap to claim", no border): the
+ * Login streak badge on the menu (Zac's picks 2026-12-18: symbol C "Star spark", coins B "tap to claim", no border): the
  * one object MenuScene talks to. Built only when the streak mode is not `off` (legacyStreakLab.ts); the DOM chunk is
  * fetched only once there is something to show.
  *
  * Two sources, never mixed:
  *  - `live` (the build default): the signed-in account's REAL server state (legacyStreakSync.ts). No answer yet, a guest,
- *    Level Preview or a stopped sync (the functions are missing, an account mismatch) = no badge. An account that has
- *    never finished a level shows the grey day-0 badge ("0", pick R20 A, owner bug 2026-12-20). A finished level records today's play (notePlayCompleted). The claim tap calls the
+ *    Level Preview or a stopped sync (the functions are missing, an account mismatch) = no badge. The streak counts days
+ *    signed in (Zac 2026-12-27): the first sight of the account each day records it, a signed-in account always shows
+ *    at least day 1 (the grey day-0 badge of pick R20 A is retired). A finished level adds nothing (notePlayCompleted
+ *    only matters while the login SQL is missing). The claim tap calls the
  *    server and shows its answer. Pay out on tap (Zac 2026-12-19): a `claimed` / `already_claimed` answer pulls the
  *    account coin balance right away (legacyStreakCoinPayout.ts). The server adds the claimed coins to that balance once
  *    the payout SQL is applied; the client never adds them itself (no double count).
@@ -49,9 +51,14 @@ export interface StreakBadgePresenterOptions {
   readonly pullCoins?: (userId: string, outcome: StreakClaimOutcome) => Promise<unknown>;
 }
 
+/** Pure: the login-streak day a signed-in account shows. Today is a signed-in day, so never below 1. */
+export const signedInStreakDay = (serverStreak: number): number => (
+  Number.isFinite(serverStreak) && serverStreak >= 1 ? Math.floor(serverStreak) : 1
+);
+
 interface StreakBadgeView {
   readonly day: number;
-  /** The server says this account has never finished a level (best streak 0): day 0, grey. */
+  /** Sample only (a live signed-in badge is always day 1 or more, Zac 2026-12-27). */
   readonly neverStarted: boolean;
   readonly claimReady: boolean;
   readonly claimCoins: number;
@@ -172,11 +179,11 @@ export class StreakBadgePresenter {
     if (!this.live) return { claimCoins: STREAK_CLAIM_COINS, claimReady: this.sampleClaimReady, day: this.lab.day, neverStarted: false };
     const sync = this.sync;
     const state = sync?.stoppedBy === null ? sync.state : null;
-    // Only "no server answer yet" (or a stopped sync) hides the badge: never a made-up streak. An answer of 0 / 0 is a real
-    // answer and shows the grey day-0 badge (owner bug 2026-12-20: the old best-streak > 0 gate hid it from every account
-    // that had not yet finished a level, so a player could not tell the streak existed).
+    // Only "no server answer yet" (or a stopped sync) hides the badge: never a made-up streak. A LOGIN streak (Zac
+    // 2026-12-27): this account is signed in today, so today is a login day and the streak is at least 1. A server 0 (the
+    // login SQL not applied yet, or a held answer from before midnight) still shows day 1, never the grey day-0 badge.
     if (!sync || !state) return null;
-    return { claimCoins: state.claimCoins, claimReady: state.claimable && !sync.claiming, day: state.currentStreak, neverStarted: state.bestStreak === 0 };
+    return { claimCoins: state.claimCoins, claimReady: state.claimable && !sync.claiming, day: signedInStreakDay(state.currentStreak), neverStarted: false };
   }
 
   private props(header: StreakBadgeHeaderInput, view: StreakBadgeView): StreakBadgeProps {
@@ -193,7 +200,7 @@ export class StreakBadgePresenter {
   /**
    * Why the badge has nothing to show (live only; null = there is a view). One call answers "why do I not see my streak":
    * `no-account` (guest / no session), `stopped:<reason>` (sync gave up, e.g. unavailable when the SQL is missing), or
-   * `no-answer` (signed in, the server has not answered yet). An answer of 0 / 0 is NOT a reason: it shows the day-0 badge.
+   * `no-answer` (signed in, the server has not answered yet). An answer of 0 / 0 is NOT a reason: it shows day 1 (login streak).
    */
   hiddenReason(): StreakBadgeHiddenReason | null {
     if (!this.live) return null;
