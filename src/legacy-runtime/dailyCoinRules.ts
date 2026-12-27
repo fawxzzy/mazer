@@ -1,7 +1,7 @@
 // Daily maze coin rules, client side (MAZER-CHAL-001, lane daily-maze-a PR 2, 2026-12-24).
 //
 // The SERVER owns every coin: it pays them and the shown balance is always the server's `spendable`. This module only lets the
-// screens say what a place is worth ("Hold this place at 00:00 UTC to earn 30 coins") and lets the stub server pay like the
+// screens say what a place is worth ("Hold this place to earn 30 coins. ...", dailyTryCopy.ts) and lets the stub server pay like the
 // real one. Every number mirrors the APPLIED SQL (docs/ops/sql-proposals/mazer-daily-maze-20261220-v3/apply.sql, package v3) and
 // tests/legacy-runtime/dailyCoinRules.test.ts parses that file, so a change on either side fails a test instead of drifting:
 //   finish   c_coins_finish       10, paid once a day on the day's first finish
@@ -22,6 +22,24 @@ export const DAILY_RANK_BAND_UPTO: readonly number[] = Object.freeze([1, 3, 10, 
 export const DAILY_RANK_BAND_COINS: readonly number[] = Object.freeze([50, 30, 20, 10]);
 /** Past this rank a place earns no rank coins (and the board lists no row): the last band's upper rank. */
 export const DAILY_RANK_COINS_LAST_RANK = DAILY_RANK_BAND_UPTO[DAILY_RANK_BAND_UPTO.length - 1]!;
+/**
+ * The rank gate (owner pick Q1): while it is on, a finish ranks only for an account with a confirmed address that is at least
+ * this many days old when the try is recorded (`c_rank_gate_on`, `c_min_account_age` in mazer_daily_record_v1). The result
+ * card's unranked line says this number (dailyTryCopy.ts), so the test pins both to the applied SQL.
+ */
+export const DAILY_RANK_GATE_ON = true;
+export const DAILY_RANK_MIN_ACCOUNT_DAYS = 7;
+/**
+ * When a day's places are paid (live audit 2026-12-26: the card said "Hold this place at 00:00 UTC", but nothing is paid then).
+ * The day ends at 00:00 UTC; tries started before it may still finish, so its ranks are final `c_settle_lag` (3 h 10 min)
+ * later, at 03:10 UTC (`c_final_after` 27 h 10 min after the day starts). There is no cron: the rank coins are frozen and
+ * credited by mazer_daily_state_v1, the call the Daily screen makes when it opens, so by the next time the player opens the
+ * Daily after 03:10 UTC the coins are in their balance. The test pins both intervals to the applied SQL.
+ */
+export const DAILY_RANK_SETTLE_LAG_MINUTES = 190;
+const pad2 = (n: number): string => String(n).padStart(2, '0');
+/** "03:10 UTC": the clock time the day's places become final (and payable). */
+export const DAILY_RANK_FINAL_UTC = `${pad2(Math.floor(DAILY_RANK_SETTLE_LAG_MINUTES / 60))}:${pad2(DAILY_RANK_SETTLE_LAG_MINUTES % 60)} UTC`;
 
 const wholeAtLeast = (value: number, min: number): number | null => (
   typeof value === 'number' && Number.isFinite(value) && Math.floor(value) >= min ? Math.floor(value) : null

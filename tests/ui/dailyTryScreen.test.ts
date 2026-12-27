@@ -3,6 +3,7 @@ import { resolve } from 'node:path';
 import { describe, expect, it, vi } from 'vitest';
 import type { DailyTrySnapshot } from '../../src/legacy-runtime/dailyTrySession';
 import { createDailyTryScreen, createDailyUnavailableScreen, dailyTimedOutView, resolveDailyTryScreenView } from '../../src/ui/daily/dailyTryScreen';
+import { DAILY_TRY_COPY } from '../../src/ui/daily/dailyTryCopy';
 
 // Lane DAILY-CLIENT (2026-12-20): the daily screen with the server on. Pins: Enter first, then the running try on the
 // server's clock, then Try Again with "-5" and the shared claim coin; notices are calm banners (never the error tone);
@@ -101,7 +102,7 @@ describe('daily try screen', () => {
     expect(walk(plain.root).some((n) => n.attrs['aria-label'] === 'Place 7 of 1310')).toBe(true);
   });
 
-  describe('"Hold this place at 00:00 UTC to earn N coins" (Zac 2026-12-24)', () => {
+  describe('"Hold this place to earn N coins" and when it pays (Zac 2026-12-24; payout time: live audit 2026-12-26)', () => {
     const withSelf = (self: { rank: number | null; rankEligible: boolean }, settled = false) => ({
       day: '2026-12-20', finishers: 1310, self: { moves: 61, serverMs: 52_300, ...self }, settled
     });
@@ -110,14 +111,16 @@ describe('daily try screen', () => {
     );
 
     it('shows the band coins for a rank-eligible player in a paid band, one line, after the place line', () => {
-      expect(holdLine(withSelf({ rank: 1, rankEligible: true }))).toBe('Hold this place at 00:00 UTC to earn 50 coins');
-      expect(holdLine(withSelf({ rank: 3, rankEligible: true }))).toBe('Hold this place at 00:00 UTC to earn 30 coins');
-      expect(holdLine(withSelf({ rank: 7, rankEligible: true }))).toBe('Hold this place at 00:00 UTC to earn 20 coins');
-      expect(holdLine(withSelf({ rank: 100, rankEligible: true }))).toBe('Hold this place at 00:00 UTC to earn 10 coins');
+      expect(holdLine(withSelf({ rank: 1, rankEligible: true }))).toBe('Hold this place to earn 50 coins');
+      expect(holdLine(withSelf({ rank: 3, rankEligible: true }))).toBe('Hold this place to earn 30 coins');
+      expect(holdLine(withSelf({ rank: 7, rankEligible: true }))).toBe('Hold this place to earn 20 coins');
+      expect(holdLine(withSelf({ rank: 100, rankEligible: true }))).toBe('Hold this place to earn 10 coins');
       const t = text(render({ ...ENDED, board: withSelf({ rank: 7, rankEligible: true }) }, null, false, null, true).root);
       expect(t.indexOf('Right now you are 7th')).toBeGreaterThanOrEqual(0);
       expect(t.indexOf('Hold this place')).toBeGreaterThan(t.indexOf('Right now you are 7th'));
       expect(t.match(/Hold this place/g)).toHaveLength(1);
+      expect(t).toContain('Places lock at 03:10 UTC after the day ends; the coins are yours the next time you open the Daily.');
+      expect(t).not.toContain('00:00 UTC');
     });
 
     it('never shows when the account is not rank-eligible, outside the paid places, unranked or the day is settled', () => {
@@ -222,10 +225,26 @@ describe('daily try screen', () => {
     }
   });
 
-  it('the live rank says "Right now"; no own row says the board lists usernames', () => {
-    const board = { day: '2026-12-20', finishers: 11, self: { moves: 61, rank: 5, rankEligible: true, serverMs: 52_300 }, settled: false };
-    expect(text(render({ ...ENDED, board }).root)).toContain('Right now you are 5th of 11');
-    expect(text(render({ ...ENDED, board: { ...board, self: null } }).root)).toContain('Today’s board lists players with a username.');
+  it('the live rank says "Right now"; an unplaced finisher gets the line for WHY (live audit 2026-12-26)', () => {
+    const ranked = { hasUsername: true, moves: 61, rank: 5, rankEligible: true, serverMs: 52_300 };
+    const board = { day: '2026-12-20', finishers: 11, self: ranked, settled: false };
+    const unranked = (self: typeof ranked | null): string => {
+      const nodes = walk(render({ ...ENDED, board: { ...board, self } }).root).filter((n) => n.className.includes('mazer-daily__unranked'));
+      expect(nodes).toHaveLength(1);
+      return text(nodes[0]!);
+    };
+    const all = text(render({ ...ENDED, board }).root);
+    expect(all).toContain('Right now you are 5th of 11');
+    expect(all).not.toContain('not on today’s board');
+    // No username: the board lists names, and Profile is where one is chosen.
+    expect(unranked({ ...ranked, hasUsername: false, rank: null, rankEligible: false })).toBe(DAILY_TRY_COPY.unrankedNoName);
+    // A username but still not listed (new / unconfirmed account, name added after the try): never "lists players with a username".
+    const named = unranked({ ...ranked, rank: null, rankEligible: false });
+    expect(named).toBe(DAILY_TRY_COPY.unrankedNamed);
+    expect(named).not.toContain('lists players with a username');
+    expect(named).toContain('7 days');
+    // The board answered without a self row: the neutral named line, not a claim about a missing username.
+    expect(unranked(null)).toBe(DAILY_TRY_COPY.unrankedNamed);
   });
 });
 

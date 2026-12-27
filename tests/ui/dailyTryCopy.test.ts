@@ -2,7 +2,8 @@ import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { DAILY_MAX_PAID_RETRIES, DAILY_MAX_TRIES_PER_DAY, DAILY_RETRY_COST_COINS } from '../../src/legacy-runtime/dailyRetryContract';
-import { DAILY_CAP_LINE, DAILY_TRY_COPY, DAILY_UNAVAILABLE_COPY, dailyHoldPlaceLine, dailyNoticeLine, dailyRankLine, dailyTimeLeftLine, dailyUnavailableKind } from '../../src/ui/daily/dailyTryCopy';
+import { DAILY_RANK_FINAL_UTC, DAILY_RANK_GATE_ON, DAILY_RANK_MIN_ACCOUNT_DAYS } from '../../src/legacy-runtime/dailyCoinRules';
+import { DAILY_CAP_LINE, DAILY_TRY_COPY, DAILY_UNAVAILABLE_COPY, dailyHoldPlaceLine, dailyNoticeLine, dailyRankLine, dailyTimeLeftLine, dailyUnavailableKind, dailyUnrankedLine } from '../../src/ui/daily/dailyTryCopy';
 
 // Lane DAILY-CLIENT (2026-12-20): one cost and one cap on every surface. The in-app copy is built from the contract,
 // and the ops doc and the player-message inventory must state the same numbers (so a contract change cannot leave
@@ -58,13 +59,60 @@ describe('daily try copy', () => {
   });
 });
 
+// Live audit 2026-12-26: a finisher with a username but no place was told the board "lists players with a username".
+describe('the unranked finisher line says the true reason', () => {
+  it('no username: the board lists names, choose one in Profile', () => {
+    expect(dailyUnrankedLine({ hasUsername: false })).toBe(DAILY_TRY_COPY.unrankedNoName);
+    expect(DAILY_TRY_COPY.unrankedNoName).toContain('username');
+    expect(DAILY_TRY_COPY.unrankedNoName).toContain('Profile');
+  });
+
+  it('a username but not listed: the account rule from the applied SQL, never the username claim', () => {
+    const line = dailyUnrankedLine({ hasUsername: true });
+    expect(line).toBe(DAILY_TRY_COPY.unrankedNamed);
+    expect(line).not.toContain('lists players with a username');
+    expect(DAILY_RANK_GATE_ON).toBe(true);
+    expect(line).toContain(`${DAILY_RANK_MIN_ACCOUNT_DAYS} days old`);
+    expect(line).toContain('confirmed email');
+    expect(line).toContain('before the try');
+    expect(dailyUnrankedLine(null)).toBe(line);
+  });
+
+  it('both lines say the finish still counts or how to rank, and promise no coins', () => {
+    for (const line of [DAILY_TRY_COPY.unrankedNoName, DAILY_TRY_COPY.unrankedNamed]) {
+      expect(line).not.toMatch(/coin/i);
+      expect(line.length).toBeLessThanOrEqual(150);
+    }
+  });
+
+  it('the ops doc and the message inventory list both lines', () => {
+    const inventory = doc('docs/ops/MAZER-PLAYER-MESSAGE-INVENTORY-2026-11-05.md');
+    const ops = doc('docs/ops/MAZER-DAILY-MAZE.md');
+    for (const line of [DAILY_TRY_COPY.unrankedNoName, DAILY_TRY_COPY.unrankedNamed]) {
+      expect(inventory).toContain(line);
+      expect(ops.replace(/'/g, '’')).toContain(line);
+    }
+  });
+});
+
 describe('dailyHoldPlaceLine', () => {
   const f = (rank: number | null, rankEligible = true, settled = false) => ({ rank, rankEligible, settled });
+  const when = 'Places lock at 03:10 UTC after the day ends; the coins are yours the next time you open the Daily.';
   it('says the band coins, singular only never (the smallest band is 10)', () => {
-    expect(dailyHoldPlaceLine(f(1))).toBe('Hold this place at 00:00 UTC to earn 50 coins');
-    expect(dailyHoldPlaceLine(f(2))).toBe('Hold this place at 00:00 UTC to earn 30 coins');
-    expect(dailyHoldPlaceLine(f(4))).toBe('Hold this place at 00:00 UTC to earn 20 coins');
-    expect(dailyHoldPlaceLine(f(100))).toBe('Hold this place at 00:00 UTC to earn 10 coins');
+    expect(dailyHoldPlaceLine(f(1))).toBe(`Hold this place to earn 50 coins. ${when}`);
+    expect(dailyHoldPlaceLine(f(2))).toBe(`Hold this place to earn 30 coins. ${when}`);
+    expect(dailyHoldPlaceLine(f(4))).toBe(`Hold this place to earn 20 coins. ${when}`);
+    expect(dailyHoldPlaceLine(f(100))).toBe(`Hold this place to earn 10 coins. ${when}`);
+  });
+  // Live audit 2026-12-26: the line said "Hold this place at 00:00 UTC", but nothing is paid at 00:00. The time comes from ONE
+  // constant (DAILY_RANK_FINAL_UTC, pinned to the SQL's c_settle_lag in dailyCoinRules.test.ts), never typed into a line.
+  it('the payout time is the shared constant, and no player text or doc still says the old midnight payout', () => {
+    expect(DAILY_RANK_FINAL_UTC).toBe('03:10 UTC');
+    expect(dailyHoldPlaceLine(f(1))).toContain(DAILY_RANK_FINAL_UTC);
+    expect(doc('src/ui/daily/dailyTryCopy.ts')).not.toMatch(/\d\d:\d\d UTC/);
+    for (const file of ['docs/ops/MAZER-PLAYER-MESSAGE-INVENTORY-2026-11-05.md', 'docs/ops/MAZER-DAILY-MAZE.md', 'src/ui/daily/dailyTryCopy.ts', 'src/legacy-runtime/dailyCoinRules.ts']) {
+      expect(doc(file), file).not.toMatch(/at 00:00 UTC to earn/);
+    }
   });
   it('no line when not eligible, unplaced, outside the paid places or settled', () => {
     expect(dailyHoldPlaceLine(f(1, false))).toBeNull();
@@ -73,7 +121,7 @@ describe('dailyHoldPlaceLine', () => {
     expect(dailyHoldPlaceLine(f(3, true, true))).toBeNull();
   });
   it('the message inventory lists the line', () => {
-    expect(doc('docs/ops/MAZER-PLAYER-MESSAGE-INVENTORY-2026-11-05.md')).toContain('Hold this place at 00:00 UTC to earn {} coins');
+    expect(doc('docs/ops/MAZER-PLAYER-MESSAGE-INVENTORY-2026-11-05.md')).toContain(`Hold this place to earn {} coins. ${when}`);
   });
 });
 

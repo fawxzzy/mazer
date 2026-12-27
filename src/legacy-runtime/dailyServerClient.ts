@@ -262,6 +262,8 @@ export interface DailyBoardSelf {
   readonly serverMs: number | null;
   readonly moves: number | null;
   readonly rankEligible: boolean;
+  /** The account has a username (the board lists names). Lets the result card say WHY a finish is not on the board. */
+  readonly hasUsername: boolean;
 }
 
 export interface DailyBoardSummary {
@@ -281,7 +283,13 @@ export const parseDailyBoardSummary = (data: unknown): DailyBoardSummary | null 
   return {
     day: o.day,
     finishers,
-    self: s === null ? null : { moves: count(s.moves), rank: count(s.rank, 1), rankEligible: s.rankEligible === true, serverMs: count(s.serverMs, 1) },
+    self: s === null ? null : {
+      hasUsername: s.hasUsername === true,
+      moves: count(s.moves),
+      rank: count(s.rank, 1),
+      rankEligible: s.rankEligible === true,
+      serverMs: count(s.serverMs, 1)
+    },
     settled: o.settled === true
   };
 };

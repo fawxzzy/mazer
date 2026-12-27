@@ -16,6 +16,7 @@ import {
   dailyRunLine,
   dailyTimeLeftLine,
   dailyTryOfLine,
+  dailyUnrankedLine,
   type DailyUnavailableKind
 } from './dailyTryCopy';
 
@@ -181,7 +182,7 @@ export const createDailyTryScreen = (o: DailyTryScreenOptions): HTMLElement => {
       } else {
         card.append(ring);
       }
-    } else if (s.board && s.best) card.append(fine(DAILY_TRY_COPY.rankHidden));
+    } else if (s.board && s.best) card.append(fine(dailyUnrankedLine(self), 'mazer-daily__unranked'));
     const earned = last ? last.coinsFinish + last.coinsStreak : 0;
     if (earned > 0) card.append(banner('success', dailyCoinsEarnedLine(earned), 'coins'));
     if (notice) card.append(notice);
