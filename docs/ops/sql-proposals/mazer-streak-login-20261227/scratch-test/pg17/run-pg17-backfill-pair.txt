@@ -1,6 +1,6 @@
 ### tested_file=docs/ops/sql-proposals/mazer-streak-login-20261227/backfill.sql sha256=68e05912f4bd887643c135bd7df9febab00f0f427a0ef0e4ff57b61eb4671abd (LF-normalised)
 ### tested_file=docs/ops/sql-proposals/mazer-streak-login-20261227/rollback-backfill.sql sha256=078228c177868004fd262afe8d08166a6fa0c4b8b01a76199ab7a08a2aa06038 (LF-normalised)
-### tested_file=docs/ops/sql-proposals/mazer-streak-login-20261227/apply.sql sha256=4be6dfee664039519bfb0ae021327a9e4683d38a36bf08b7a43a900a7d1fa4f5 (LF-normalised)
+### tested_file=docs/ops/sql-proposals/mazer-streak-login-20261227/apply.sql sha256=972465fd599fe922491715840f49ca43b1d4db52823356682c59153b1d8a403c (LF-normalised)
 ### tested_file=docs/ops/sql-proposals/mazer-boards-20261219/scratch-test/pg17/seed.sql sha256=032dc92e25dd170413780833dee5ef9b5e5ed23fa8adf4ea0144d3acdf4188ae (LF-normalised)
 ### tested_file=docs/ops/sql-proposals/mazer-boards-20261219/scratch-test/pg17/stub-super.sql sha256=a9b300a780592184b4bf5932bf3930c2bbd7dbec2b50993093afb051a077e04b (LF-normalised)
 ### tested_file=docs/ops/sql-proposals/mazer-boards-20261219/scratch-test/pg17/app-stub.sql sha256=1b337c9cce38cdb92f0dfa068aff05fc790356e5e169d60239e8093b5e18d5c7 (LF-normalised)

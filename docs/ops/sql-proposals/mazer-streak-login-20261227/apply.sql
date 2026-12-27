@@ -21,7 +21,7 @@
 -- before the apply and confirm board_md5 equals it. The guard fails closed: any other live body stops the apply and
 -- nothing is written.
 -- After the apply, signing in alone makes the 3-coin daily streak claim available every day (the claim rule is
--- last_play_day = today and is unchanged). Economy is not changed.
+-- last_play_day = today and is unchanged). Coin amounts are not changed.
 -- Order: preimage.sql (read-only) -> this file -> postimage-readback.sql (read-only) -> optionally backfill.sql.
 -- Rollback: rollback.sql (drops the login function, restores the exact 2026-12-24 board body; md5 re-checked).
 

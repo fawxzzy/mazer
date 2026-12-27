@@ -50,7 +50,7 @@ The Streak tab note (the same sentence the client shows under the tab and in the
 | 3 | **Ties share a rank** (`rank()`, 1, 2, 2, 4), as on every board (Zac 2026-12-19); display order inside a tie = username (`collate "C"`), then `user_id` | The login table keeps no "reached on" day, so no invented precision (the coins board does the same) | Adding a `best_reached_day` column: a table change for a display-only order |
 | 4 | **Players with no row are not listed**; a signed-in player gets a row on their first sign-in after the apply (value 1) | The board lists real login streaks only; the badge already shows day 1 before the row exists | Listing every profile at 0: noise, and contradicts "never 0" |
 | 5 | **UTC day**, the same boundary as every Mazer daily rule (claim, Daily maze) | One day boundary across the game; the client computes the same UTC day | Local day: needs the player's time zone on the server and two players' "days" would differ |
-| 6 | **After the apply, signing in alone makes the 3-coin daily streak claim available every day.** The claim rule (`mazer_streak_claim_v1`: claimable when `last_play_day = today`, once per UTC day, flat 3 coins) is NOT changed; the login function now sets `last_play_day` on the first sign-in of the day, where before only a finished level did | Zac's rule: the streak is a login streak, and the claim has always followed the streak's day. Economy is not changed (same amount, same once-per-day cap); what changes is that a sign-in with no level finished now qualifies | Keeping the claim tied to a finished level: a second "play" rule hidden behind a login streak, which is the tie Zac asked to remove |
+| 6 | **After the apply, signing in alone makes the 3-coin daily streak claim available every day.** The claim rule (`mazer_streak_claim_v1`: claimable when `last_play_day = today`, once per UTC day, flat 3 coins) is NOT changed; the login function now sets `last_play_day` on the first sign-in of the day, where before only a finished level did | Zac's rule: the streak is a login streak, and the claim has always followed the streak's day. Coin amounts are not changed (same amount, same once-per-day cap); what changes is that a sign-in with no level finished now qualifies | Keeping the claim tied to a finished level: a second "play" rule hidden behind a login streak, which is the tie Zac asked to remove |
 | 7 | **Release order is safe either way.** The client deploy may land before the SQL: the Streak tab caption, empty line, note and Help answer keep the Daily wording until `mazer_streak_login_v1` answers a good state (`src/legacy-runtime/legacyStreakLoginLive.ts`), and switch back if it answers "missing" after a rollback. The 2026-12-27 update entry says only what is true without the SQL (signed in, never 0, day 1 = 1) | A deploy that precedes the SQL must not overstate what the board ranks | Documenting "apply SQL, then deploy" only: an order rule nobody enforces |
 
 Not changed (follow-up for Zac): the Daily maze's own streak coins (`coins_streak` in `mazer_daily_record_v1`) still count
@@ -71,6 +71,10 @@ Rollback: `rollback-backfill.sql` first if the backfill ran, then `rollback.sql`
 exact 2026-12-24 board body and comment; its postcondition re-checks md5 `667fe75d...`), then
 `readback-after-rollback.sql`. Rows the login function wrote stay: they have the same shape a play wrote. After a
 rollback the client falls back to the old play path by itself.
+
+Mid-session rollback: a client that already got a good login answer this session keeps the login wording (Streak tab,
+Help answer, badge label) until its next login call, i.e. the next UTC day or a reload; that call answers "missing" and
+the Daily / plain wording comes back (`legacyStreakLoginLive.ts`).
 
 ## Backfill plan for existing accounts (Zac's included)
 
