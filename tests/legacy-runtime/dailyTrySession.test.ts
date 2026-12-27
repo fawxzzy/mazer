@@ -5,7 +5,7 @@ import type { DailyServerTransport } from '../../src/legacy-runtime/dailyServerC
 import { createDailyStubServer, DAILY_STUB_SALT, DAILY_STUB_TRY_MS, DAILY_STUB_USER_ID } from '../../src/legacy-runtime/dailyStubServer';
 import { DAILY_STUB_PRESETS, type DailyStubPreset } from '../../src/legacy-runtime/dailyServerFlag';
 import { createDailyTrySession } from '../../src/legacy-runtime/dailyTrySession';
-import { DAILY_UNAVAILABLE_COPY, dailyUnavailableKind, type DailyUnavailableKind } from '../../src/ui/daily/dailyTryCopy';
+import { DAILY_TRY_COPY, DAILY_UNAVAILABLE_COPY, dailyUnavailableKind, dailyUnrankedLine, type DailyUnavailableKind } from '../../src/ui/daily/dailyTryCopy';
 
 // Lane DAILY-CLIENT (2026-12-20): the Enter / Try Again session against the fake server (same answer shapes as the
 // README "Client contract"). Pins: Enter is free, Try Again costs the contract price, a request id is reused ONLY after a
@@ -280,6 +280,25 @@ describe('daily try session (fake server)', () => {
       if (s.mode === 'local') reached.add(dailyUnavailableKind(s.localReason ?? undefined));
     }
     expect([...reached].sort()).toEqual((Object.keys(DAILY_UNAVAILABLE_COPY) as DailyUnavailableKind[]).sort());
+  });
+
+  it('the DEV presets unranked and nameless end a finished day with no place, and say which line applies', async () => {
+    // Same pattern guard for the unranked result lines (live audit 2026-12-26): each has a preset a real browser can open.
+    const lines = new Set<string>();
+    for (const preset of ['unranked', 'nameless'] as const) {
+      const { session } = setup(preset);
+      await session.load();
+      const s = session.snapshot();
+      expect(s.mode).toBe('server');
+      expect(s.best).not.toBeNull();
+      expect(s.board?.self).toMatchObject({ hasUsername: preset === 'unranked', rank: null, rankEligible: false });
+      lines.add(dailyUnrankedLine(s.board?.self ?? null));
+    }
+    expect([...lines].sort()).toEqual([DAILY_TRY_COPY.unrankedNamed, DAILY_TRY_COPY.unrankedNoName].sort());
+    const ranked = setup('ended');
+    await ranked.session.load();
+    expect(ranked.session.snapshot().board?.self).toMatchObject({ hasUsername: true, rankEligible: true });
+    expect(ranked.session.snapshot().board?.self?.rank).not.toBeNull();
   });
 
   it('load resumes a running try (the clock keeps going)', async () => {

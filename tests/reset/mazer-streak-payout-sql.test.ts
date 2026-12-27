@@ -3,7 +3,8 @@ import { readFileSync, readdirSync, statSync } from 'node:fs';
 import { relative, resolve, sep } from 'node:path';
 import { describe, expect, test } from 'vitest';
 
-// Streak payout SQL proposal (docs/ops/sql-proposals/mazer-streak-payout-20261219, PROPOSED, not applied): the streak
+// Streak payout SQL (docs/ops/sql-proposals/mazer-streak-payout-20261219, APPLIED to production 2026-12-20 00:36 ET per
+// that folder's README status line): the streak
 // claim counts toward the spendable balance. These source pins keep it a two-body change whose only edit is the balance
 // expression, guarded by the live md5s, with rollback bodies equal to the 2026-12-12 coin bodies.
 const dir = resolve(__dirname, '../../docs/ops/sql-proposals/mazer-streak-payout-20261219');
@@ -15,7 +16,7 @@ const rollback = strip(read('rollback.sql'));
 const base = strip(readFileSync(resolve(dir, '../mazer-coin-seen-sync-20261211/apply.sql'), 'utf8').replace(/\r\n/g, '\n'));
 const claims = '+ coalesce((select s.claimed_coins_total::bigint from mazer.mazer_streak_states s where s.user_id = v_user_id), 0),';
 
-describe('streak payout SQL (proposed 2026-12-19, not applied)', () => {
+describe('streak payout SQL (proposed 2026-12-19, applied 2026-12-20)', () => {
   test('replaces exactly the two coin functions; never touches the coin ledger or any row', () => {
     expect(code.match(/create or replace function mazer\.(\w+)/g)?.sort()).toEqual([
       'create or replace function mazer.mazer_coin_state_v1',

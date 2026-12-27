@@ -33,7 +33,19 @@ const pickButtons = new Map<TrailPerfVariantId, HTMLButtonElement>();
 for (const variant of TRAIL_PERF_VARIANTS) {
   const button = document.createElement('button');
   button.type = 'button';
-  button.textContent = variant.id === 'shipped' ? 'Before' : variant.name;
+  // A trailing "(note)" goes on its own smaller line: "(withdrawn)" is one unbreakable word wider than a 64 px grid cell
+  // and ran 3-12 px out of its button at 320-390 px (options-tap-audit overflow check, 2026-12-26).
+  const label = variant.id === 'shipped' ? 'Before' : variant.name;
+  const note = /^(.+?) \((.+)\)$/.exec(label);
+  if (note) {
+    const sub = document.createElement('span');
+    sub.className = 'sub';
+    sub.textContent = note[2];
+    button.append(note[1], sub);
+    button.setAttribute('aria-label', label);
+  } else {
+    button.textContent = label;
+  }
   button.addEventListener('click', () => select(variant.id));
   pickButtons.set(variant.id, button);
   pickRow.appendChild(button);

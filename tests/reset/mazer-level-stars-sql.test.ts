@@ -4,7 +4,8 @@ import { join, relative, resolve } from 'node:path';
 import { describe, expect, test } from 'vitest';
 import { screenReadOnly, countStatements } from '../../scripts/db-scratch/lib/sql-screen.mjs';
 
-// The level-stars SQL proposal (docs/ops/sql-proposals/mazer-level-stars-20261218) is NOT applied. These pins keep the reviewed
+// The level-stars SQL (docs/ops/sql-proposals/mazer-level-stars-20261218) is APPLIED to production (2026-12-19 20:44 ET,
+// readback: live function body md5 ebfa3e5c; evidence: that folder's README status line). These pins keep the reviewed
 // bytes, the hash list and the read-only read-back files honest.
 const dir = resolve(__dirname, '../../docs/ops/sql-proposals/mazer-level-stars-20261218');
 const lf = (name: string) => readFileSync(resolve(dir, name), 'utf8').replace(/\r\n/g, '\n');
@@ -14,7 +15,7 @@ const walk = (d: string): string[] => readdirSync(d).flatMap((n) => {
   return statSync(p).isDirectory() ? walk(p) : [p];
 });
 
-describe('level stars SQL proposal (not applied)', () => {
+describe('level stars SQL (applied 2026-12-19)', () => {
   test('apply.sql and rollback.sql keep the bytes Zac and the reviewer saw', () => {
     expect(sha(lf('apply.sql'))).toBe('f31847f9f14c617ecc4dfb7d1b8a5d0fecd5d6c09b70fc7dad54c3d285fc1c2c');
     expect(sha(lf('rollback.sql'))).toBe('273f9633dd8353e031850caf451f20352e8d9b1946b775cc43c12cfa65042549');

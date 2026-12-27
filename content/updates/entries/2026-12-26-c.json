@@ -1,9 +1,10 @@
 {
   "id": "2026-12-26-c",
   "releasedOn": "2026-12-26",
-  "headline": "Buttons wait for a tap",
+  "headline": "Clearer Daily results",
   "lines": [
-    "A swipe or scroll that starts on a button no longer presses it.",
-    "A swipe that starts on the Menu button no longer opens it."
+    "When a Daily finish is not on the board, the result now says why.",
+    "The Daily result now says when place coins are paid.",
+    "The support address in Help is easier to tap."
   ]
 }

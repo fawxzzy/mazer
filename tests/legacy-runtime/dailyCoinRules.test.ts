@@ -8,6 +8,10 @@ import {
   DAILY_RANK_BAND_COINS,
   DAILY_RANK_BAND_UPTO,
   DAILY_RANK_COINS_LAST_RANK,
+  DAILY_RANK_FINAL_UTC,
+  DAILY_RANK_GATE_ON,
+  DAILY_RANK_MIN_ACCOUNT_DAYS,
+  DAILY_RANK_SETTLE_LAG_MINUTES,
   dailyDayCoins,
   dailyFinishCoins,
   dailyHoldPlaceCoins,
@@ -55,6 +59,23 @@ describe('daily coin rules mirror the applied SQL (v3 apply.sql)', () => {
   it('the SQL gate that pays rank coins is still the account rule this module assumes (rank gate on, 7 days)', () => {
     expect(/c_rank_gate_on constant boolean := true;/.test(SQL)).toBe(true);
     expect(/c_min_account_age constant interval := interval '7 days';/.test(SQL)).toBe(true);
+    // The result card's unranked line says these (dailyTryCopy.ts dailyUnrankedLine), so they are the SQL's, not a guess.
+    expect(DAILY_RANK_GATE_ON).toBe(/c_rank_gate_on constant boolean := true;/.test(SQL));
+    expect(SQL).toContain(`c_min_account_age constant interval := interval '${DAILY_RANK_MIN_ACCOUNT_DAYS} days';`);
+  });
+
+  it('the payout time the result card says is the SQL settle lag (live audit 2026-12-26: it said 00:00 UTC)', () => {
+    // Ranks are final c_settle_lag after the day ends; c_final_after is the same moment counted from the day's start.
+    const lag = /c_settle_lag constant interval := interval '(\d+) hours (\d+) minutes';/.exec(SQL);
+    const finalAfter = /c_final_after constant interval := interval '(\d+) hours (\d+) minutes';/.exec(SQL);
+    expect(lag, 'c_settle_lag').not.toBeNull();
+    expect(finalAfter, 'c_final_after').not.toBeNull();
+    expect(Number(lag![1]) * 60 + Number(lag![2])).toBe(DAILY_RANK_SETTLE_LAG_MINUTES);
+    expect(Number(finalAfter![1]) * 60 + Number(finalAfter![2])).toBe(24 * 60 + DAILY_RANK_SETTLE_LAG_MINUTES);
+    expect(DAILY_RANK_FINAL_UTC).toBe('03:10 UTC');
+    // No scheduled job pays them: the Daily screen's state call freezes and credits the day.
+    expect(SQL).not.toMatch(/cron\.schedule/i);
+    expect(SQL).toContain('create function mazer.mazer_daily_state_v1(');
   });
 
   it('the SQL band loop and streak formula are the ones this module copies', () => {

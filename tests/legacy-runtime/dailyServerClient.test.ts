@@ -77,7 +77,11 @@ describe('daily server client: parsers', () => {
 
   it('board summary: the day, the finisher count and the own row', () => {
     expect(parseDailyBoardSummary({ day: '2026-12-20', finishers: 11, self: { rank: 3, rankEligible: true, serverMs: 40_000 }, settled: false }))
-      .toEqual({ day: '2026-12-20', finishers: 11, self: { moves: null, rank: 3, rankEligible: true, serverMs: 40_000 }, settled: false });
+      .toEqual({ day: '2026-12-20', finishers: 11, self: { hasUsername: false, moves: null, rank: 3, rankEligible: true, serverMs: 40_000 }, settled: false });
+    // The account's username flag is kept (live audit 2026-12-26): the result card says why an unplaced finish is not listed.
+    expect(parseDailyBoardSummary({ day: '2026-12-20', finishers: 11, self: { hasUsername: true, rank: null, rankEligible: false, serverMs: 40_000 } })?.self)
+      .toMatchObject({ hasUsername: true, rank: null, rankEligible: false });
+    expect(parseDailyBoardSummary({ day: '2026-12-20', finishers: 11, self: { hasUsername: 'yes', rank: null } })?.self?.hasUsername).toBe(false);
     expect(parseDailyBoardSummary({ day: '2026-12-20', finishers: 11, self: null })).toMatchObject({ self: null, settled: false });
     expect(parseDailyBoardSummary({ day: 'today', finishers: 1 })).toBeNull();
   });

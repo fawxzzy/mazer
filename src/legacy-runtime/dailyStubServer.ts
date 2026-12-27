@@ -69,6 +69,10 @@ export const createDailyStubServer = (options: DailyStubOptions = {}): DailyStub
   const isGuest = options.guest === true || preset === 'guest';
   const isSessionEnded = preset === 'session';
   let submitDrops = preset === 'resend' ? 1 : 0;
+  // Unranked finishers (live audit 2026-12-26), each an ended day like `ended`: `unranked` has a username but is not
+  // rank-eligible (a new or unconfirmed account), `nameless` has no username. The server lists neither and sends no rank.
+  const hasUsername = preset !== 'nameless';
+  const rankEligible = preset !== 'unranked' && preset !== 'nameless';
   const bought = new Map<string, number>();
   const retryIds: string[] = [];
 
@@ -76,7 +80,7 @@ export const createDailyStubServer = (options: DailyStubOptions = {}): DailyStub
     const startedAtMs = now() - serverMs - 60_000;
     return { deadlineMs: startedAtMs + DAILY_STUB_TRY_MS, moves, serverMs, startedAtMs, status: 'finished', tryNo };
   };
-  if (preset === 'ended' || preset === 'poor') tries.push(ended(1, 52_300, 64));
+  if (preset === 'ended' || preset === 'poor' || preset === 'unranked' || preset === 'nameless') tries.push(ended(1, 52_300, 64));
   if (preset === 'best') tries.push(ended(1, 29_800, 57));
   if (preset === 'cap') {
     tries.push(ended(1, 61_000, 70), ended(2, 55_400, 66), { ...ended(3, 0, 0), moves: null, serverMs: null, status: 'rejected' }, ended(4, 49_900, 64));
@@ -178,12 +182,13 @@ export const createDailyStubServer = (options: DailyStubOptions = {}): DailyStub
       };
     }
     const b = best();
+    const listed = b !== null && rankEligible;
     return {
       data: {
         day,
         final: false,
-        finishers: OTHERS.length + (b ? 1 : 0),
-        self: b ? { hasUsername: true, moves: b.moves, rank: rankOf(b.serverMs!), rankEligible: true, serverMs: b.serverMs, status: 'finished', triesUsed: tries.length } : null,
+        finishers: OTHERS.length + (listed ? 1 : 0),
+        self: b ? { hasUsername, moves: b.moves, rank: listed ? rankOf(b.serverMs!) : null, rankEligible, serverMs: b.serverMs, status: 'finished', triesUsed: tries.length } : null,
         // The contract: today is never settled (only closed days freeze), so the result screen shows a live rank.
         settled: false,
         top: []
@@ -226,7 +231,7 @@ export const createDailyStubServer = (options: DailyStubOptions = {}): DailyStub
         improved: before === null || after.tryNo === t.tryNo,
         moves: t.moves,
         ok: true,
-        rankEligible: true,
+        rankEligible,
         rejectReason: null,
         serverMs: t.serverMs,
         status: 'finished',
