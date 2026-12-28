@@ -28,4 +28,15 @@ describe('test scenario registry', () => {
     const ids = TEST_SCENARIOS.map((s) => s.id);
     for (const id of ['menu', 'mode-select', 'daily-fresh', 'daily-finish', 'signed-out', 'age-gate', 'level-30', 'playthrough']) expect(ids).toContain(id);
   });
+
+  test('daily redo (flag dailyRedo) is reachable in test mode: the steady picker, a played finish and the size preview', () => {
+    for (const id of ['mode-select-redo', 'daily-redo-pay', 'daily-redo-finish', 'daily-redo-size-23']) {
+      expect(findTestScenario(id)?.flags.dailyRedo, id).toBe('on');
+    }
+    expect(findTestScenario('mode-select-redo')?.drive).toContain('slide-modes');
+    expect(findTestScenario('daily-redo-finish')?.drive).toContain('daily-play-finish');
+    expect(findTestScenario('daily-redo-size-23')?.flags.dailySize).toBe('23');
+    // The rows are live, not pending: their source file exists on this branch.
+    for (const name of ['dailyRedo', 'dailySize']) expect(FLAG_OVERRIDES.find((r) => r.name === name)?.pending, name).toBeUndefined();
+  });
 });

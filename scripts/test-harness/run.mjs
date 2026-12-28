@@ -103,6 +103,24 @@ const openModeSelect = async (page) => {
   }
   throw new Error('mode selector did not open after 4 start taps');
 };
+const titleBox = (page) => page.evaluate(() => { const r = document.querySelector('.mms-title')?.getBoundingClientRect(); return r ? { x: Math.round(r.x * 10) / 10, y: Math.round(r.y * 10) / 10, h: Math.round(r.height * 10) / 10 } : null; });
+/** Daily redo: walk the solver's route with arrow keys (the app's own session and maze modules), then wait for the one popup. */
+const playDailyRedoToGoal = async (page) => {
+  const route = await page.evaluate(async () => {
+    const url = (part) => performance.getEntriesByType('resource').map((e) => e.name).filter((n) => n.includes(part)).pop() ?? part;
+    const host = await import(url('/src/legacy-runtime/legacyDailyLabHost.ts'));
+    const core = await import(url('/src/legacy-runtime/dailyMazeCore.ts'));
+    const server = await host.prepareDailyRedoServer();
+    const a = server?.session.snapshot().attempt;
+    return a ? core.solveDailyMaze(core.buildDailyMaze(a.day, a.salt)) : null;
+  });
+  if (!route) return { shots: [], skip: 'daily redo has no running try to play' };
+  const KEY = { D: 'ArrowDown', L: 'ArrowLeft', R: 'ArrowRight', U: 'ArrowUp' };
+  for (const c of route) { await page.keyboard.press(KEY[c]); await sleep(70); }
+  await waitFor(page, '[data-daily-redo-popup]', 15000);
+  await sleep(MS.settle);
+  return { shots: ['daily-finish'] };
+};
 const activeMode = (page) => page.evaluate(() => document.querySelector('[data-mode-id].is-active')?.getAttribute('data-mode-id') ?? null);
 
 const DRIVE_STEPS = {
@@ -111,8 +129,14 @@ const DRIVE_STEPS = {
   'slide-modes': async ({ page }) => {
     const ids = await page.evaluate(() => [...document.querySelectorAll('[data-mode-id]')].map((n) => n.getAttribute('data-mode-id')));
     const shots = [];
-    for (let i = 0; i < ids.length - 1; i += 1) { await page.keyboard.press('ArrowRight'); await sleep(MS.step); shots.push(`slide-${await activeMode(page)}`); }
-    return { shots };
+    const titles = [await titleBox(page)];
+    for (let i = 0; i < ids.length - 1; i += 1) { await page.keyboard.press('ArrowRight'); await sleep(MS.step); shots.push(`slide-${await activeMode(page)}`); titles.push(await titleBox(page)); }
+    // "Choose a maze" must not move between slides (Zac 2026-12-28). Gated on the steady layout (flag dailyRedo); the
+    // flag-off picker still wraps its chips and moves the title, which is reported as a SKIP, never a pass.
+    const steady = await page.evaluate(() => document.querySelector('.mms-steady') !== null);
+    if (!steady) return { shots, skipNote: 'title-steady check runs only on the steady picker (flag dailyRedo=on)' };
+    const moved = titles.filter((t) => t && titles[0] && (Math.abs(t.x - titles[0].x) > 1 || Math.abs(t.y - titles[0].y) > 1 || Math.abs(t.h - titles[0].h) > 1));
+    return { shots, problems: moved.length > 0 ? [`title moved between slides: ${JSON.stringify(titles)}`] : [] };
   },
   'open-daily': async ({ page }) => {
     await openModeSelect(page);
@@ -124,6 +148,8 @@ const DRIVE_STEPS = {
     return { shots: ['daily'] };
   },
   'daily-enter': async ({ page }) => {
+    // Daily redo (flag dailyRedo): the tile's Enter already started the try; there is no second Enter screen.
+    if (await page.locator('[data-daily-redo]').count() > 0) { await waitFor(page, '[data-daily-board]', 8000); await sleep(MS.step); return { shots: ['daily-playing'] }; }
     const enter = page.locator('[data-daily-action="enter"]').first();
     if (await enter.count() === 0) return { shots: [], skip: 'no Enter button on this daily state' };
     await enter.click({ timeout: 5000 });
@@ -132,6 +158,7 @@ const DRIVE_STEPS = {
     return { shots: ['daily-playing'] };
   },
   'daily-play-finish': async ({ page }) => {
+    if (await page.locator('[data-daily-redo]').count() > 0) return playDailyRedoToGoal(page);
     const fast = page.locator('[data-daily-action="sample-fast"]').first();
     if (await fast.count() === 0) return { shots: [], skip: 'no DEV sample-finish button (not in a running try)' };
     await fast.click({ timeout: 5000 });
@@ -227,6 +254,8 @@ const runCase = async (browser, preset, scenario, baseUrl, outDir, shots) => {
       let out;
       try { out = await step({ page }); } catch (e) { result.problems.push(`step ${stepId} failed: ${String(e.message).split('\n')[0]}`); break; }
       if (out.skip) { result.skips.push(`${stepId}: ${out.skip}`); continue; }
+      for (const p of out.problems ?? []) result.problems.push(`${stepId}: ${p}`);
+      if (out.skipNote) result.skips.push(`${stepId}: ${out.skipNote}`);
       for (const label of out.shots) await shoot(label);
     }
     const state = await page.evaluate(() => ({ blocked: window.__MAZER_TEST__?.blocked ?? [], calls: window.__MAZER_TEST__?.mock?.calls ?? [], cls: window.__clsTotal ?? 0, clsUnsupported: window.__clsUnsupported === true }));
