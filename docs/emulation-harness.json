@@ -1,0 +1,34 @@
+﻿{
+  "$comment": "Emulation harness manifest (Zac standing rule 2026-12-28). Mazer reference implementation; see docs/ops/MAZER-TEST-HARNESS.md.",
+  "testMode": {
+    "enableWith": "?testmode=<scenario id> on a DEV build (npm run dev); also &mock=<fresh|empty|error|offline|slow>, &clock=<ISO instant>, &flag.<name>=<value>",
+    "productionGuard": "tests/test-harness/testModeGate.test.ts",
+    "bundleGuard": "scripts/test-harness/assert-prod-bundle-clean.mjs (CI step after the production build)",
+    "grantsRealEffects": false
+  },
+  "stateJump": {
+    "entry": "?testmode=<scenario id>",
+    "index": "src/testHarness/scenarios.ts"
+  },
+  "mockServer": {
+    "path": "src/testHarness/mockSupabaseTransport.ts",
+    "networkGuard": "src/testHarness/networkGuard.ts",
+    "writesLive": false
+  },
+  "devices": [
+    { "name": "iphone-se / iphone-13-mini", "category": "iphone-small" },
+    { "name": "iphone-15 / iphone-pro-max", "category": "iphone-large" },
+    { "name": "ipad-portrait / ipad-landscape", "category": "ipad" },
+    { "name": "android-small / android-large", "category": "android" },
+    { "name": "desktop-720 / desktop-900", "category": "desktop" },
+    { "name": "iphone-15-webkit / desktop-webkit", "category": "safari-webkit" },
+    { "name": "iphone-15-standalone", "category": "standalone" }
+  ],
+  "devicePresets": "scripts/test-harness/presets.mjs",
+  "playthrough": {
+    "script": "scripts/test-harness/run.mjs",
+    "command": "node scripts/test-harness/run.mjs --preset default --scenario all",
+    "saves": "per-step screenshots plus report.json and report.md under tmp/test-harness/<run>/",
+    "checks": ["layout shift (CLS budget 0.25)", "console errors and page errors", "failed requests", "attempted live network (fails the run)", "horizontal overflow and key elements outside the viewport"]
+  }
+}

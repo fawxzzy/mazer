@@ -33,6 +33,7 @@ export const LEFTOVER_FOLDERS = [
   'tests/scenes',
   'tests/settings',
   'tests/telemetry',
+  'tests/test-harness',
   'tests/theme',
   'tests/topology-proof',
   'tests/ui',

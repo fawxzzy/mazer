@@ -181,6 +181,7 @@ jobs:
           tests/scenes
           tests/settings
           tests/telemetry
+          tests/test-harness
           tests/theme
           tests/topology-proof
           tests/ui
@@ -202,6 +203,9 @@ jobs:
       - name: Build production bundle and PWA assets
         timeout-minutes: 5
         run: npm run build
+
+      - name: Assert the production bundle carries no test-harness code
+        run: node ./scripts/test-harness/assert-prod-bundle-clean.mjs dist
 
       - name: Install Chromium for the bounded trail-corner raster check
         timeout-minutes: 5

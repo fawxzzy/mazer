@@ -304,14 +304,33 @@ const createGuestSnapshot = (
   ...overrides
 });
 
+interface DevTestHarnessSupabase {
+  readonly url: string;
+  readonly anonKey: string;
+  readonly schema: string;
+  readonly fetch: typeof fetch;
+}
+
+/**
+ * DEV-only emulation-harness seam (src/testHarness/testModeMount.ts, `?testmode=`): the mock Supabase URL, key, schema and
+ * transport. `import.meta.env.DEV` is the literal `false` in a production build, so this folds to null there and the global's
+ * name never reaches the bundle (scripts/test-harness/assert-prod-bundle-clean.mjs).
+ */
+const readDevTestHarnessSupabase = (): DevTestHarnessSupabase | null => (
+  import.meta.env.DEV
+    ? ((globalThis as { __MAZER_TEST_HARNESS_SUPABASE__?: DevTestHarnessSupabase }).__MAZER_TEST_HARNESS_SUPABASE__ ?? null)
+    : null
+);
+
 const readRuntimeEnv = (): Record<string, string | undefined> => {
   const meta = import.meta as unknown as { env?: Record<string, string | undefined> };
   const env = meta.env ?? {};
+  const harness = readDevTestHarnessSupabase();
 
   return {
     ...env,
-    VITE_SUPABASE_ANON_KEY: import.meta.env.VITE_SUPABASE_ANON_KEY,
-    VITE_SUPABASE_URL: import.meta.env.VITE_SUPABASE_URL
+    VITE_SUPABASE_ANON_KEY: harness ? harness.anonKey : import.meta.env.VITE_SUPABASE_ANON_KEY,
+    VITE_SUPABASE_URL: harness ? harness.url : import.meta.env.VITE_SUPABASE_URL
   };
 };
 
@@ -644,14 +663,15 @@ export const getLegacyAuthClient = async (): Promise<LegacyAuthClient | null> =>
     // than guessing a schema and silently reading/writing the wrong data
     // (or, as happened in production, asking a project for a schema it was
     // never configured to expose and getting a blanket 406 on every call).
-    const schema = resolveLegacySupabaseSchemaForUrl(config.url);
+    const harness = readDevTestHarnessSupabase();
+    const schema = harness ? harness.schema : resolveLegacySupabaseSchemaForUrl(config.url);
     if (schema === null) {
       return null;
     }
 
     const { createClient } = await import('@supabase/supabase-js');
     legacyAuthClient = createClient(config.url, config.anonKey, {
-      global: { fetch: createMazerAuthFetch() },
+      global: { fetch: harness ? harness.fetch : createMazerAuthFetch() },
       auth: {
         autoRefreshToken: true,
         detectSessionInUrl: isLegacyPasswordRecoveryRuntimeLocation(),
