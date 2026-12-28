@@ -1488,6 +1488,8 @@ interface LegacyQaDiagnosticsApi {
   setPresenceCount(count: number | null | undefined): void;
   /** MAZER-VIS-066: hold the backdrop rainbow sweep at its current colour (true) or release it (false), so exact-pixel QA reads do not straddle a colour step. Diagnostics only. */
   holdBackdropColour(held: boolean): void;
+  /** The maze board's rectangle in game pixels (plus the game size), so harness pixel diffs can mask the maze. Diagnostics only. */
+  getBoardRect(): { x: number; y: number; w: number; h: number; gameW: number; gameH: number; daily: boolean };
   getTrailPerfDiagnostics(): LegacyTrailPerfDiagnostics | null;
   /** Player-facing Settings action; the internal overlay id remains options. */
   openSettingsOverlay(): LegacyQaOverlayResult;
@@ -3292,6 +3294,19 @@ export class MenuScene extends Phaser.Scene {
       holdBackdropColour: (held: boolean): void => {
         this.backdropColourHeldAtMs = held ? this.time.now : null;
         this.backdropDirty = true;
+      },
+      getBoardRect: () => {
+        const l = this.boardOverlayLayout;
+        const c = this.boardZoomContainer;
+        return {
+          daily: this.dailyGame.isActive(),
+          gameH: this.scale.height,
+          gameW: this.scale.width,
+          h: this.maze.height * l.tileSize * c.scaleY,
+          w: this.maze.width * l.tileSize * c.scaleX,
+          x: c.x + (l.mazeLeft * c.scaleX),
+          y: c.y + (l.mazeTop * c.scaleY)
+        };
       },
       openSettingsOverlay: (): LegacyQaOverlayResult => this.handleLegacyQaOpenSettingsOverlay(),
       openOptionsOverlay: (): LegacyQaOverlayResult => this.handleLegacyQaOpenOptionsOverlay(),
