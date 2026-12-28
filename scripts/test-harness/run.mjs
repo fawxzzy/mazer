@@ -67,7 +67,7 @@ const CLS_INIT = `(() => { window.__clsTotal = 0; window.__clsMax = 0;
 const STANDALONE_INIT = `(() => { Object.defineProperty(window.navigator, 'standalone', { configurable: true, get: () => true });
   const orig = window.matchMedia.bind(window);
   window.matchMedia = (q) => (q === '(display-mode: standalone)' ? new Proxy(orig(q), { get(v, k) { if (k === 'matches') return true; const e = Reflect.get(v, k, v); return typeof e === 'function' ? e.bind(v) : e; } }) : orig(q)); })();`;
-const inset = (i) => `(() => { const r = document.documentElement; if (!r) return; r.style.setProperty('--test-safe-top', '${i.top}px'); r.style.setProperty('--test-safe-bottom', '${i.bottom}px'); })();`;
+const inset = (i) => `(() => { const r = document.documentElement; if (!r) return; if (!r) return; r.style.setProperty('--test-safe-top', '${i.top}px'); r.style.setProperty('--test-safe-bottom', '${i.bottom}px'); })();`;
 
 const KEY_SELECTORS = ['[data-mode-select-play]', '[data-mode-select-back]', '.mazer-daily-lab', '[data-daily-action]', '[data-daily-move]'];
 
