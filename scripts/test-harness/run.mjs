@@ -182,6 +182,9 @@ const enterTimeline = (mode) => async ({ page, preset, shoot, store }) => {
   await clickSel(page, '[data-mode-select-play]');
   for (const ms of TIMELINE_MS) { await sleep(Math.max(0, (t0 + ms) - Date.now())); await grab(`t${ms}`); }
   await waitForPlay(page);
+  // The canvas only hears the mouse once the DOM selector is gone: move it again so a canvas button under a stale
+  // pointer position (hover state) is re-evaluated the same way on both sides.
+  if (!preset.touch) { await page.mouse.move(3, preset.height - 3); await page.mouse.move(1, preset.height - 1); }
   await sleep(MS.settle);
   // A mechanic intro notice ("Key: take the keys in order") depends on the maze's content, not the mode: dismiss it the
   // same way on both sides (its "Got it" button) so the rest of the screen can be compared.
