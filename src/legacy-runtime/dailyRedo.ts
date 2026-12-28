@@ -8,10 +8,12 @@
  * With it off nothing here runs and the Daily flow is exactly the shipped one. Coins, rank and the server rules are untouched:
  * the same session (dailyTrySession.ts) and the same RPCs carry every try.
  *
- * Size preview (item 7): the server replays every finish with its own copy of the maze core, so the size is pinned by the
- * server (the weekday ladder in dailyMazeCore.ts). `dailySize=N` only works in a DEV build on the fake server
- * (`dailyServer=stub`): it moves the fake server's day to a real weekday whose shipped size is N, so the preview maze is
- * the real generator at that size and nothing reaches production.
+ * Size (Zac's pick 2026-12-28: "start the Daily at the size Endless reaches at level 100"): the server replays every
+ * finish with the same maze core bytes (dailyMazeCore.ts, imported by the Edge Function), so the live size is pinned by
+ * the server's weekday ladder and moves only with the server change in docs/ops/sql-proposals/mazer-daily-size-20261228/
+ * (proposal, not applied). Until then the new ladder exists for the preview only: in a DEV build on the fake server
+ * (`dailyServer=stub`) the redo plays DAILY_REDO_SIZE_BY_WEEKDAY, and `dailySize=N` pins every weekday to N. Both are the
+ * real generator at that size and nothing reaches production.
  */
 import { DAILY_RETRY_COST_COINS } from './dailyRetryContract';
 import type { DailyTrySnapshot } from './dailyTrySession';
@@ -28,12 +30,21 @@ export const DAILY_REDO_NO_TRIES_LABEL = 'No tries left today';
 export const DAILY_REDO_HOME_LABEL = 'Return home';
 export const DAILY_REDO_SHARE_LABEL = 'Share';
 
-/** Real days of the shipped weekday ladder (15,17,19,21,21,23,25) for each larger candidate size. */
-export const DAILY_SIZE_PREVIEW_DATES: Readonly<Record<number, string>> = {
-  21: '2026-12-31',
-  23: '2027-01-02',
-  25: '2027-01-03'
-};
+/**
+ * Endless at level 100 (legacyBoardScale.ts resolveLegacyBoardScaleForLevelRule3, size rule 3): scale 30.9459, i.e. about
+ * 958 cells spread over the screen's aspect (21 x 45 on a 390 x 844 phone, 23 x 41 on a 375 x 667 one). The Daily is one
+ * square maze for every screen, so the same scale on a square is 31 x 31 (odd, the core's lattice), 961 cells.
+ */
+export const DAILY_REDO_START_SIZE = 31;
+/**
+ * The proposed weekday ladder (Mon..Sun, server change v3, NOT live): starts at the level-100 size and keeps the shipped
+ * ladder's shape (it grows through the week, two weekdays per step) but stops at 37: 41 x 41 built in up to 280 ms on a
+ * desktop (37: 131 ms), too slow for a phone and the Edge Function's CPU budget. A flat 31 is the one-line alternative.
+ */
+export const DAILY_REDO_SIZE_BY_WEEKDAY: readonly number[] = [31, 31, 33, 33, 35, 35, 37];
+/** The sizes `dailySize=N` accepts (odd, as the core's lattice needs). */
+export const DAILY_SIZE_PREVIEW_MIN = 15;
+export const DAILY_SIZE_PREVIEW_MAX = 41;
 
 interface Storage {
   getItem(key: string): string | null;
@@ -131,12 +142,26 @@ export const resolveDailyRedoEnterAction = (s: DailyTrySnapshot | null): DailyRe
 export interface DailySizePreviewOptions {
   readonly search?: string | URLSearchParams | null;
   readonly dev: boolean;
+  /** Flag `dailyRedo` is on for this load. */
+  readonly redo?: boolean;
 }
 
-/** The fake-server day for `dailySize=N` (DEV build, `dailyServer=stub` only), else null. */
-export const resolveDailySizePreviewDay = (options: DailySizePreviewOptions): string | null => {
+/**
+ * The weekday ladder the fake server's maze is built from (DEV build, `dailyServer=stub` only), else null (the live
+ * ladder). `dailySize=N` (odd, 15..41) pins every weekday to N; otherwise the redo plays the proposed ladder.
+ */
+export const resolveDailySizePreviewLadder = (options: DailySizePreviewOptions): readonly number[] | null => {
   if (!options.dev) return null;
   const p = params(options.search);
   if (p.get('dailyServer') !== 'stub') return null;
-  return DAILY_SIZE_PREVIEW_DATES[Number(p.get(DAILY_SIZE_PREVIEW_PARAM))] ?? null;
+  const asked = Number(p.get(DAILY_SIZE_PREVIEW_PARAM));
+  if (Number.isInteger(asked) && asked % 2 === 1 && asked >= DAILY_SIZE_PREVIEW_MIN && asked <= DAILY_SIZE_PREVIEW_MAX) {
+    return Array.from({ length: 7 }, () => asked);
+  }
+  return options.redo === true ? DAILY_REDO_SIZE_BY_WEEKDAY : null;
+};
+
+/** Writes a preview ladder over the core's weekday ladder in place (DEV + fake server only; the caller checks). */
+export const applyDailySizePreviewLadder = (target: readonly number[], ladder: readonly number[]): void => {
+  (target as number[]).splice(0, target.length, ...ladder);
 };

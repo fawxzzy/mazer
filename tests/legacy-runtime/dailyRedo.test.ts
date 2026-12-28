@@ -3,15 +3,19 @@ import {
   DAILY_REDO_BUILD_DEFAULT,
   DAILY_REDO_PAY_LABEL,
   DAILY_REDO_STORAGE_KEY,
-  DAILY_SIZE_PREVIEW_DATES,
+  DAILY_REDO_SIZE_BY_WEEKDAY,
+  DAILY_REDO_START_SIZE,
+  applyDailySizePreviewLadder,
   resolveDailyRedoEnterAction,
   resolveDailyRedoFlag,
   resolveDailyRedoPlayAction,
   keepDailyRedoSnapshot,
-  resolveDailySizePreviewDay
+  resolveDailySizePreviewLadder
 } from '../../src/legacy-runtime/dailyRedo';
 import { buildDailyRedoCardStats } from '../../src/legacy-runtime/legacyDailyCard';
-import { buildDailyMaze, dailySizeForDate } from '../../src/legacy-runtime/dailyMazeCore';
+import { DAILY_SIZE_BY_WEEKDAY, buildDailyMaze, solveDailyMaze } from '../../src/legacy-runtime/dailyMazeCore';
+import { LEGACY_BOARD_SIZE_RULE_LATEST, resolveLegacyBoardDimensions, resolveLegacyBoardScaleForRule } from '../../src/legacy-runtime/legacyBoardScale';
+import { normalizeGridDimension } from '../../src/legacy-runtime/legacyMaze';
 import { DAILY_RETRY_COST_COINS } from '../../src/legacy-runtime/dailyRetryContract';
 import type { DailyTrySnapshot } from '../../src/legacy-runtime/dailyTrySession';
 
@@ -90,17 +94,42 @@ describe('daily redo Enter button', () => {
   });
 });
 
-describe('daily size preview (item 7, client + fake server only)', () => {
-  it('each candidate size maps to a real weekday of the shipped core, so the preview maze is the real generator', () => {
-    for (const [size, day] of Object.entries(DAILY_SIZE_PREVIEW_DATES)) {
-      expect(dailySizeForDate(day)).toBe(Number(size));
-      expect(buildDailyMaze(day).size).toBe(Number(size));
+describe('daily size: Endless level 100 (Zac pick 2026-12-28), preview only until the server change', () => {
+  it('the start size is Endless level 100 on a square board: scale 30.95 -> 31 x 31, and levels 99 and 101 agree', () => {
+    for (const level of [99, 100, 101]) {
+      const { width, height } = resolveLegacyBoardDimensions(resolveLegacyBoardScaleForRule(level, LEGACY_BOARD_SIZE_RULE_LATEST), 1);
+      expect([normalizeGridDimension(width, 15), normalizeGridDimension(height, 15)]).toEqual([DAILY_REDO_START_SIZE, DAILY_REDO_START_SIZE]);
     }
+    expect(resolveLegacyBoardScaleForRule(100, LEGACY_BOARD_SIZE_RULE_LATEST)).toBeCloseTo(30.9459, 4);
+    expect(DAILY_REDO_SIZE_BY_WEEKDAY[0]).toBe(DAILY_REDO_START_SIZE);
+    expect(DAILY_REDO_SIZE_BY_WEEKDAY).toEqual([31, 31, 33, 33, 35, 35, 37]);
   });
-  it('is read only in a DEV build on the fake server; anything else is null', () => {
-    expect(resolveDailySizePreviewDay({ dev: true, search: '?dailyServer=stub&dailySize=21' })).toBe(DAILY_SIZE_PREVIEW_DATES[21]);
-    expect(resolveDailySizePreviewDay({ dev: false, search: '?dailyServer=stub&dailySize=21' })).toBeNull();
-    expect(resolveDailySizePreviewDay({ dev: true, search: '?dailySize=21' })).toBeNull();
-    expect(resolveDailySizePreviewDay({ dev: true, search: '?dailyServer=stub&dailySize=16' })).toBeNull();
+  it('the live core ladder is untouched (the server pins it until the v3 proposal is applied)', () => {
+    expect(DAILY_SIZE_BY_WEEKDAY).toEqual([15, 17, 19, 21, 21, 23, 25]);
+  });
+  it('every weekday of the proposed ladder builds and solves with the real generator', () => {
+    const live = [...DAILY_SIZE_BY_WEEKDAY];
+    try {
+      applyDailySizePreviewLadder(DAILY_SIZE_BY_WEEKDAY, DAILY_REDO_SIZE_BY_WEEKDAY);
+      // 2027-01-04 is a Monday (UTC): one week covers every weekday of the ladder.
+      for (let d = 0; d < 7; d += 1) {
+        const day = new Date(Date.parse('2027-01-04T12:00:00Z') + d * 86_400_000).toISOString().slice(0, 10);
+        const maze = buildDailyMaze(day);
+        expect(maze.size).toBe(DAILY_REDO_SIZE_BY_WEEKDAY[d]);
+        expect(solveDailyMaze(maze)).not.toBeNull();
+      }
+    } finally {
+      applyDailySizePreviewLadder(DAILY_SIZE_BY_WEEKDAY, live);
+    }
+    expect(DAILY_SIZE_BY_WEEKDAY).toEqual([15, 17, 19, 21, 21, 23, 25]);
+  });
+  it('the preview ladder is read only in a DEV build on the fake server; dailySize=N pins every weekday to an odd N', () => {
+    expect(resolveDailySizePreviewLadder({ dev: true, redo: true, search: '?dailyServer=stub' })).toEqual(DAILY_REDO_SIZE_BY_WEEKDAY);
+    expect(resolveDailySizePreviewLadder({ dev: true, search: '?dailyServer=stub' })).toBeNull();
+    expect(resolveDailySizePreviewLadder({ dev: true, search: '?dailyServer=stub&dailySize=31' })).toEqual([31, 31, 31, 31, 31, 31, 31]);
+    expect(resolveDailySizePreviewLadder({ dev: false, redo: true, search: '?dailyServer=stub&dailySize=31' })).toBeNull();
+    expect(resolveDailySizePreviewLadder({ dev: true, redo: true, search: '?dailySize=31' })).toBeNull();
+    expect(resolveDailySizePreviewLadder({ dev: true, search: '?dailyServer=stub&dailySize=32' })).toBeNull();
+    expect(resolveDailySizePreviewLadder({ dev: true, search: '?dailyServer=stub&dailySize=43' })).toBeNull();
   });
 });
