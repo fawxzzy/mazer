@@ -16,7 +16,7 @@
     "writesLive": false
   },
   "devices": [
-    { "name": "iphone-se / iphone-13-mini", "category": "iphone-small" },
+    { "name": "iphone-se / iphone-13-mini / phone-320", "category": "iphone-small" },
     { "name": "iphone-15 / iphone-pro-max", "category": "iphone-large" },
     { "name": "ipad-portrait / ipad-landscape", "category": "ipad" },
     { "name": "android-small / android-large", "category": "android" },

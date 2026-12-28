@@ -119,8 +119,43 @@ const playDailyRedoToGoal = async (page) => {
   for (const c of route) { await page.keyboard.press(KEY[c]); await sleep(70); }
   await waitFor(page, '[data-daily-redo-popup]', 15000);
   await sleep(MS.settle);
-  return { shots: ['daily-finish'] };
+  // The finish popup must never cover the frozen board (Zac 2026-12-28, iPhone SE): any overlap of the two boxes is a FAIL.
+  const fitBox = await popupBoardBoxes(page);
+  const problems = fitBox === null ? ['finish popup or board missing'] : fitBox.overlap ? [`finish popup covers the board: ${JSON.stringify(fitBox)}`] : [];
+  return { shots: ['daily-finish'], problems, notes: fitBox ? [`board ${fitBox.board.w}x${fitBox.board.h} at y ${fitBox.board.y}, popup top ${fitBox.popup.y}, gap ${fitBox.gap}`] : [] };
 };
+/** The frozen board's and the finish popup's boxes, whether they overlap, and the clear gap between them (CSS px). */
+const popupBoardBoxes = (page) => page.evaluate(() => {
+  const box = (sel) => { const r = document.querySelector(sel)?.getBoundingClientRect(); return r ? { x: Math.round(r.x), y: Math.round(r.y), w: Math.round(r.width), h: Math.round(r.height), r: r.right, b: r.bottom } : null; };
+  const board = box('[data-daily-board]');
+  const popup = box('[data-daily-redo-popup]');
+  if (!board || !popup) return null;
+  const ix = Math.min(board.r, popup.r) - Math.max(board.x, popup.x);
+  const iy = Math.min(board.b, popup.b) - Math.max(board.y, popup.y);
+  return { board, popup, overlap: ix > 0.5 && iy > 0.5, gap: Math.round(popup.y - board.b) };
+});
+/** Every chip of the mode select's chip row fits inside the row (no clipped or hidden chip), as boxes. */
+/** Chip row fit: every chip inside the viewport and the row band, and no chip glyph canvas cut by a clipping ancestor. */
+const chipFit = (page) => page.evaluate(() => {
+  const host = document.querySelector('.mms-chips');
+  if (!host) return null;
+  const h = host.getBoundingClientRect();
+  const vw = window.innerWidth;
+  const bad = [...host.querySelectorAll('.mms-chip')].map((c) => ({ c, r: c.getBoundingClientRect() }))
+    .filter(({ r }) => r.left < -0.5 || r.right > vw + 0.5 || r.top < h.top - 0.5 || r.bottom > h.bottom + 0.5)
+    .map(({ c }) => c.textContent);
+  // The Level chip paints its glyphs on a canvas larger than the chip: an ancestor with overflow other than visible cuts them.
+  const cut = [];
+  for (const cv of host.querySelectorAll('canvas')) {
+    const r = cv.getBoundingClientRect();
+    for (let a = cv.parentElement; a && a !== document.body; a = a.parentElement) {
+      if (getComputedStyle(a).overflow === 'visible') continue;
+      const b = a.getBoundingClientRect();
+      if (r.left < b.left - 0.5 || r.right > b.right + 0.5 || r.top < b.top - 0.5 || r.bottom > b.bottom + 0.5) { cut.push(`${cv.closest('.mms-chip')?.textContent ?? 'canvas'} cut by ${a.className || a.tagName}`); break; }
+    }
+  }
+  return { bad: [...bad, ...cut], clipped: cut.length > 0 };
+});
 const activeMode = (page) => page.evaluate(() => document.querySelector('[data-mode-id].is-active')?.getAttribute('data-mode-id') ?? null);
 
 const DRIVE_STEPS = {
@@ -130,13 +165,16 @@ const DRIVE_STEPS = {
     const ids = await page.evaluate(() => [...document.querySelectorAll('[data-mode-id]')].map((n) => n.getAttribute('data-mode-id')));
     const shots = [];
     const titles = [await titleBox(page)];
-    for (let i = 0; i < ids.length - 1; i += 1) { await page.keyboard.press('ArrowRight'); await sleep(MS.step); shots.push(`slide-${await activeMode(page)}`); titles.push(await titleBox(page)); }
+    const chipProblems = [];
+    const checkChips = async () => { const f = await chipFit(page); if (f && (f.bad.length > 0 || f.clipped)) chipProblems.push(`chips clipped on ${await activeMode(page)}: ${JSON.stringify(f.bad)}`); };
+    await checkChips();
+    for (let i = 0; i < ids.length - 1; i += 1) { await page.keyboard.press('ArrowRight'); await sleep(MS.step); shots.push(`slide-${await activeMode(page)}`); titles.push(await titleBox(page)); await checkChips(); }
     // "Choose a maze" must not move between slides (Zac 2026-12-28). Gated on the steady layout (flag dailyRedo); the
     // flag-off picker still wraps its chips and moves the title, which is reported as a SKIP, never a pass.
     const steady = await page.evaluate(() => document.querySelector('.mms-steady') !== null);
-    if (!steady) return { shots, skipNote: 'title-steady check runs only on the steady picker (flag dailyRedo=on)' };
+    if (!steady) return { shots, problems: chipProblems, skipNote: 'title-steady check runs only on the steady picker (flag dailyRedo=on)' };
     const moved = titles.filter((t) => t && titles[0] && (Math.abs(t.x - titles[0].x) > 1 || Math.abs(t.y - titles[0].y) > 1 || Math.abs(t.h - titles[0].h) > 1));
-    return { shots, problems: moved.length > 0 ? [`title moved between slides: ${JSON.stringify(titles)}`] : [] };
+    return { shots, problems: [...chipProblems, ...(moved.length > 0 ? [`title moved between slides: ${JSON.stringify(titles)}`] : [])] };
   },
   'open-daily': async ({ page }) => {
     await openModeSelect(page);
@@ -202,7 +240,7 @@ const DRIVE_STEPS = {
 const browserFor = { chromium, webkit };
 
 const runCase = async (browser, preset, scenario, baseUrl, outDir, shots) => {
-  const result = { preset: preset.id, category: preset.category, engine: preset.engine, scenario: scenario.id, steps: [], problems: [], skips: [], cls: 0, status: 'PASS' };
+  const result = { preset: preset.id, category: preset.category, engine: preset.engine, scenario: scenario.id, steps: [], problems: [], skips: [], notes: [], cls: 0, status: 'PASS' };
   const ctx = await browser.newContext({
     viewport: { width: preset.width, height: preset.height },
     deviceScaleFactor: preset.dpr,
@@ -256,6 +294,7 @@ const runCase = async (browser, preset, scenario, baseUrl, outDir, shots) => {
       if (out.skip) { result.skips.push(`${stepId}: ${out.skip}`); continue; }
       for (const p of out.problems ?? []) result.problems.push(`${stepId}: ${p}`);
       if (out.skipNote) result.skips.push(`${stepId}: ${out.skipNote}`);
+      for (const n of out.notes ?? []) result.notes.push(`${stepId}: ${n}`);
       for (const label of out.shots) await shoot(label);
     }
     const state = await page.evaluate(() => ({ blocked: window.__MAZER_TEST__?.blocked ?? [], calls: window.__MAZER_TEST__?.mock?.calls ?? [], cls: window.__clsTotal ?? 0, clsUnsupported: window.__clsUnsupported === true }));
@@ -311,7 +350,7 @@ const main = async () => {
       }
       for (const p of group) for (const s of picked) {
         const r = await runCase(browser, p, s, baseUrl, outDir, args.shots);
-        console.log(`${r.status.padEnd(15)} ${p.id} / ${s.id}${r.problems.length ? `  ${r.problems[0]}` : ''}`);
+        console.log(`${r.status.padEnd(15)} ${p.id} / ${s.id}${r.problems.length ? `  ${r.problems[0]}` : ''}${r.notes?.length ? `  [${r.notes.join('; ')}]` : ''}`);
         results.push(r);
       }
       await browser.close();

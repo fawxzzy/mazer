@@ -18,7 +18,7 @@ export interface FlagOverrideRow {
   readonly name: string;
   /** Query param the app reads. */
   readonly param: string;
-  /** `append` for the shared repeated `lab` param; `set` replaces the param. */
+  /** `append` for the shared repeated `lab` param (a comma list appends each value); `set` replaces the param. */
   readonly mode: 'set' | 'append';
   readonly values: FlagValueRule;
   /** Repo path of the module that reads the param. */
@@ -71,7 +71,8 @@ export const applyFlagOverrides = (params: URLSearchParams, flags: Readonly<Reco
       continue;
     }
     if (row.mode === 'append') {
-      if (!params.getAll(row.param).includes(value)) params.append(row.param, value);
+      // A comma list adds one repeated param per value (`lab: 'daily,streak'` -> lab=daily&lab=streak).
+      for (const one of value.split(',')) if (one !== '' && !params.getAll(row.param).includes(one)) params.append(row.param, one);
     } else {
       params.set(row.param, value);
     }

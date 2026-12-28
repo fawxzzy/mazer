@@ -30,12 +30,14 @@ describe('test scenario registry', () => {
   });
 
   test('daily redo (flag dailyRedo) is reachable in test mode: the steady picker, a played finish and the size preview', () => {
-    for (const id of ['mode-select-redo', 'daily-redo-pay', 'daily-redo-finish', 'daily-redo-size-23']) {
+    for (const id of ['mode-select-redo', 'mode-select-redo-streak', 'daily-redo-pay', 'daily-redo-finish', 'daily-redo-size-31', 'daily-redo-size-37']) {
       expect(findTestScenario(id)?.flags.dailyRedo, id).toBe('on');
     }
     expect(findTestScenario('mode-select-redo')?.drive).toContain('slide-modes');
     expect(findTestScenario('daily-redo-finish')?.drive).toContain('daily-play-finish');
-    expect(findTestScenario('daily-redo-size-23')?.flags.dailySize).toBe('23');
+    // 31 = Endless level 100 on a square (Zac's pick 2026-12-28); 37 = the top of the proposed ladder.
+    expect(findTestScenario('daily-redo-size-31')?.flags.dailySize).toBe('31');
+    expect(findTestScenario('daily-redo-size-37')?.flags.dailySize).toBe('37');
     // The rows are live, not pending: their source file exists on this branch.
     for (const name of ['dailyRedo', 'dailySize']) expect(FLAG_OVERRIDES.find((r) => r.name === name)?.pending, name).toBeUndefined();
   });
