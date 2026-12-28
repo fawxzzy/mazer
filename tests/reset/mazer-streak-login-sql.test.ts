@@ -94,7 +94,7 @@ describe('login streak SQL (applied 2026-12-27)', () => {
 
   test('README states the status, the tab note, the backfill plan, the claim line, the release order and both scratch runs', () => {
     const readme = read('README.md');
-    expect(readme).toMatch(/^Status: \*\*PROPOSED, NOT APPLIED\.\*\*/m);
+    expect(readme).toMatch(/^Status: \*\*APPLIED to production 2026-12-27 13:52 ET\*\*/m);
     expect(readme).toContain('"Your longest run of days signed in back to back, shown in days."');
     expect(readme).toContain('## Backfill plan for existing accounts');
     expect(readme).toContain('PGLITE RESULT: PASS');
