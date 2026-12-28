@@ -179,8 +179,17 @@ const enterTimeline = (mode) => async ({ page, shoot, store }) => {
   for (const ms of TIMELINE_MS) { await sleep(Math.max(0, (t0 + ms) - Date.now())); await grab(`t${ms}`); }
   await waitForPlay(page);
   await sleep(MS.settle);
-  await grab('settled');
+  // A mechanic intro notice ("Key: take the keys in order") depends on the maze's content, not the mode: dismiss it the
+  // same way on both sides (its "Got it" button) so the rest of the screen can be compared.
+  const notice = page.locator('.mazer-inflow-notice--open .mazer-status-banner__action').first();
   const notes = [];
+  if (await notice.count() > 0 && await notice.isVisible()) {
+    notes.push(`${mode}: mechanic intro notice "${(await page.locator('.mazer-inflow-notice--open .mazer-status-banner__heading').first().textContent().catch(() => '')) ?? ''}" shown and dismissed before the settled frame`);
+    await grab('notice');
+    await notice.click({ timeout: 4000 }).catch(() => undefined);
+    await sleep(MS.settle);
+  }
+  await grab('settled');
   let letters;
   if (mode === 'daily') {
     const route = await dailyRoute(page);
@@ -220,8 +229,17 @@ const matchCheck = async ({ page, store, preset }) => {
     const centre = fd.board?.css ? fd.board.css.y + (fd.board.css.h / 2) : vh / 2;
     const masks = [...boards, { h: vh * 0.24, w: preset.width, x: 0, y: centre - (vh * 0.12) }];
     const px = await diffScreens(fe.file, fd.file, masks, preset.dpr);
-    const dom = diffDomSignatures(fe.dom, fd.dom);
-    await sideBySide(fe.file, fd.file, masks, preset.dpr, fe.file.replace(/__\d+-endless-/, '__match-'));
+    // DOM inside the board (the route chevrons over the maze) is maze content: only the chrome outside the boards compares.
+    const outsideBoards = (line) => {
+      const m = /\|(-?\d+),(-?\d+),(\d+)x(\d+)\|/.exec(line);
+      if (!m) return true;
+      const [x, y, w, h] = m.slice(1).map(Number);
+      return !boards.some((b) => x >= b.x && y >= b.y && x + w <= b.x + b.w && y + h <= b.y + b.h);
+    };
+    const dom = diffDomSignatures(fe.dom.filter(outsideBoards), fd.dom.filter(outsideBoards));
+    const pairOut = fe.file.replace(/__\d+-endless-/, '__match-');
+    await sideBySide(fe.file, fd.file, masks, preset.dpr, pairOut);
+    writeFileSync(pairOut.replace(/\.png$/, '.json'), JSON.stringify({ dom, masks, px }, null, 1));
     const domCount = dom.onlyEndless.length + dom.onlyDaily.length;
     notes.push(`${fe.label}: ${(px.share * 100).toFixed(3)}% px differ${px.box ? ` in ${JSON.stringify(px.box)}` : ''}, DOM lines only-endless ${dom.onlyEndless.length} only-daily ${dom.onlyDaily.length}`);
     if (!STRICT_FRAMES.test(fe.label)) continue;
@@ -391,6 +409,8 @@ const runCase = async (browser, preset, scenario, baseUrl, outDir, shots) => {
     userAgent: preset.mobile && preset.engine === 'chromium' ? 'Mozilla/5.0 (Linux; Android 13; SM-G991B) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0.0.0 Mobile Safari/537.36' : undefined
   });
   const page = await ctx.newPage();
+  // The match proof compares two page loads: reduced motion keeps the seeded star field still, so the stars line up.
+  if (scenario.drive?.includes('match-check')) await page.emulateMedia({ reducedMotion: 'reduce' });
   await page.addInitScript(CLS_INIT);
   if (preset.standalone) await page.addInitScript(STANDALONE_INIT);
   await page.addInitScript(inset(preset.insets));
