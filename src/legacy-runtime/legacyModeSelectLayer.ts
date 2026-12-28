@@ -16,7 +16,9 @@ import {
   type LegacyModeSelectItem
 } from './legacyModeSelectPlan';
 import { resolveDailyLabStateFromWindow } from './legacyDailyLab';
-import { applyDailyLabToModeSelectItems, bindDailyLabUnlock, DAILY_LAB_MODE_ID, openDailyLab } from './legacyDailyLabHost';
+import { applyDailyLabToModeSelectItems, bindDailyLabUnlock, DAILY_LAB_MODE_ID, openDailyLab, prepareDailyRedoServer } from './legacyDailyLabHost';
+import { keepDailyRedoSnapshot, resolveDailyRedoFlagFromWindow, resolveDailyRedoPlayAction } from './dailyRedo';
+import type { DailyTrySnapshot } from './dailyTrySession';
 
 type MountModule = { mountModeSelect: (options: ModeSelectMountOptions) => ModeSelectMountHandle };
 
@@ -68,6 +70,9 @@ export const createLegacyModeSelectLayer = (deps: LegacyModeSelectLayerDeps): Le
   // The look the mounted layer shows now (null while nothing is mounted).
   let painted: { theme: 'default' | 'dark'; reducedMotion: boolean } | null = null;
   let generation = 0;
+  /** Flag `dailyRedo`: the shared Daily session's latest state (drives the Daily button label) and its unsubscribe. */
+  let redoSnapshot: DailyTrySnapshot | null = null;
+  let redoUnsubscribe: (() => void) | null = null;
 
   const loadOnce = (): Promise<MountModule> => {
     if (pending === null) {
@@ -84,6 +89,8 @@ export const createLegacyModeSelectLayer = (deps: LegacyModeSelectLayerDeps): Le
     generation += 1;
     current = null;
     painted = null;
+    redoUnsubscribe?.();
+    redoUnsubscribe = null;
     const mounted = handle;
     handle = null;
     mounted?.close();
@@ -124,7 +131,10 @@ export const createLegacyModeSelectLayer = (deps: LegacyModeSelectLayerDeps): Le
         // Daily maze (MAZER-CHAL-001, build default on since 2026-12-25): while the switch is on, Daily is playable and opens the
         // daily screen over the selector; with `?lab=off` the items are passed through untouched (Daily stays locked).
         const dailyLab = resolveDailyLabStateFromWindow();
-        const items = applyDailyLabToModeSelectItems(opts.items, dailyLab);
+        // Flag `dailyRedo` (dailyRedo.ts, build default off): countdown-only card, "Pay N to try again" once the free run is used,
+        // and one tap straight into the try. Off: the shipped card and Daily screen, unchanged.
+        const redo = dailyLab.enabled && resolveDailyRedoFlagFromWindow();
+        const items = applyDailyLabToModeSelectItems(opts.items, dailyLab, undefined, redo);
         handle = mountModeSelect({
           backLabel: LEGACY_MODE_SELECT_BACK_LABEL,
           comingSoonLabel: LEGACY_MODE_SELECT_COMING_SOON_LABEL,
@@ -134,18 +144,38 @@ export const createLegacyModeSelectLayer = (deps: LegacyModeSelectLayerDeps): Le
           onBack: (pressAgeMs) => current?.onBack(pressAgeMs),
           onPlay: (index, pressAgeMs) => {
             if (dailyLab.enabled && items[index]?.id === DAILY_LAB_MODE_ID) {
-              void openDailyLab();
+              // Redo: "Return home" (and the try's Menu button) closes the selector too, back to the home menu.
+              void openDailyLab(redo ? { onClose: () => current?.onBack(0), redo: true } : {});
               return;
             }
             current?.onPlay(index, pressAgeMs);
           },
           onSelect: (index) => current?.onSelect(index),
           reducedMotion: opts.reducedMotion,
-          resolvePlay: (item) => resolveLegacyModeSelectPlayAction(item as LegacyModeSelectItem | undefined),
+          resolvePlay: (item) => (redo && (item as LegacyModeSelectItem | undefined)?.id === DAILY_LAB_MODE_ID
+            ? resolveDailyRedoPlayAction(redoSnapshot)
+            : resolveLegacyModeSelectPlayAction(item as LegacyModeSelectItem | undefined)),
           theme: opts.theme,
           title: LEGACY_MODE_SELECT_TITLE
         });
         painted = { reducedMotion: opts.reducedMotion, theme: opts.theme };
+        if (redo) {
+          // Steady layout (item 6): one fixed chip row, so no slide can change the stack height and move the title.
+          handle.rail?.root.classList.add('mms-steady');
+          const mine = handle;
+          void prepareDailyRedoServer().then((server) => {
+            if (server === null || handle !== mine || mine === null) return;
+            redoUnsubscribe?.();
+            redoUnsubscribe = server.session.subscribe((snapshot) => {
+              redoSnapshot = keepDailyRedoSnapshot(redoSnapshot, snapshot);
+              mine.rail?.refreshPlay();
+            });
+            redoSnapshot = keepDailyRedoSnapshot(redoSnapshot, server.session.snapshot());
+            mine.rail?.refreshPlay();
+            // Today's state again on every open (read-only), so a try finished since shows "Pay N to try again".
+            if (server.session.snapshot().mode !== 'loading' && !server.session.snapshot().busy) void server.session.load();
+          }).catch(() => undefined);
+        }
         if (!dailyLab.enabled && handle.rail?.rail) {
           // The installed app cannot take a URL: N taps on the locked Daily card turn the lab on, open the screen, and
           // rebuild the selector under it so Daily is playable from then on.

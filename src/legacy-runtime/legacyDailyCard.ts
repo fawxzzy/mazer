@@ -34,3 +34,8 @@ export const buildDailyCardStats = (facts: DailyCardFacts): readonly DailyCardSt
   stats.push({ label: 'New maze in', value: formatDailyCountdown(facts.nowMs) });
   return stats;
 };
+
+/** Daily redo (flag `dailyRedo`, Zac 2026-12-28): no Size and no Streak chip, only the countdown (one row, like Endless). */
+export const buildDailyRedoCardStats = (facts: DailyCardFacts): readonly DailyCardStat[] => [
+  { label: 'New maze in', value: formatDailyCountdown(facts.nowMs) }
+];

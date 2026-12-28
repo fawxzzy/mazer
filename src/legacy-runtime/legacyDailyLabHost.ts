@@ -19,7 +19,8 @@ import {
 } from './legacyDailyLab';
 import { beginMazerOAuthAuthorization } from './legacyAccountPortal';
 import { readAccountStreakDay } from './legacyAccountStreakDay';
-import { buildDailyCardStats, type DailyCardFacts } from './legacyDailyCard';
+import { buildDailyCardStats, buildDailyRedoCardStats, type DailyCardFacts } from './legacyDailyCard';
+import { resolveDailySizePreviewDay } from './dailyRedo';
 import type { LegacyModeSelectItem } from './legacyModeSelectPlan';
 import { resolveLegacyOAuthFailureCopy } from './legacyPlayerMessage';
 
@@ -45,10 +46,14 @@ const readStorage = (): Storage | null => {
 export const applyDailyLabToModeSelectItems = (
   items: readonly LegacyModeSelectItem[],
   lab: Pick<DailyLabState, 'enabled'>,
-  facts: DailyCardFacts = { nowMs: Date.now(), streak: readAccountStreakDay() }
+  facts: DailyCardFacts = { nowMs: Date.now(), streak: readAccountStreakDay() },
+  /** Flag `dailyRedo`: the card keeps only the countdown (no size, no streak). */
+  redo = false
 ): readonly LegacyModeSelectItem[] => (
   lab.enabled
-    ? items.map((item) => (item.id === DAILY_LAB_MODE_ID ? { ...item, playable: true, stats: buildDailyCardStats(facts), tagline: DAILY_LAB_TAGLINE } : item))
+    ? items.map((item) => (item.id === DAILY_LAB_MODE_ID
+      ? { ...item, playable: true, stats: redo ? buildDailyRedoCardStats(facts) : buildDailyCardStats(facts), tagline: DAILY_LAB_TAGLINE }
+      : item))
     : items
 );
 
@@ -65,6 +70,8 @@ export interface OpenDailyLabOptions {
   readonly loadTransport?: (flag: DailyServerFlag) => Promise<DailyServerTransport>;
   /** Test seam: the app's sign-in (default: the same OAuth hand-off the menu's Sign in button runs). */
   readonly signIn?: () => Promise<string | null>;
+  /** Flag `dailyRedo`: one tap starts the try, full-screen Endless look, one popup at the finish (shares the selector's session). */
+  readonly redo?: boolean;
 }
 
 const isDevBuild = (): boolean => {
@@ -79,7 +86,10 @@ const isDevBuild = (): boolean => {
 const defaultTransport = async (flag: DailyServerFlag): Promise<DailyServerTransport> => {
   if (flag.mode === 'stub' && import.meta.env.DEV) {
     const { createDailyStubServer } = await import('./dailyStubServer');
-    return createDailyStubServer({ preset: flag.preset });
+    // Size preview (dailyRedo.ts): `dailySize=N` moves the fake server's day to a shipped weekday of that size (DEV + stub only).
+    const previewDay = resolveDailySizePreviewDay({ dev: true, search: typeof window !== 'undefined' ? window.location.search : '' });
+    const offset = previewDay === null ? 0 : Date.parse(`${previewDay}T12:00:00Z`) - Date.now();
+    return createDailyStubServer({ now: () => Date.now() + offset, preset: flag.preset });
   }
   const { createDailyServerSupabaseTransport } = await import('./dailyServerClient');
   return createDailyServerSupabaseTransport();
@@ -125,17 +135,37 @@ const defaultSignIn = async (): Promise<string | null> => {
   return result.status === 'failed' ? resolveLegacyOAuthFailureCopy(result.category) : null;
 };
 
+/**
+ * Flag `dailyRedo`: ONE session per page load shared by the selector (its Enter / "Pay N to try again" label) and the play
+ * layer, so the label and the try always read the same server state. Re-read (`load`, read-only) on every selector open.
+ */
+let redoServer: Promise<DailyLabServerOptions | null> | null = null;
+export const prepareDailyRedoServer = (options: OpenDailyLabOptions = {}): Promise<DailyLabServerOptions | null> => {
+  if (redoServer === null) {
+    redoServer = prepareDailyServer(options).then((server) => {
+      if (server === null) redoServer = null;
+      return server;
+    });
+  }
+  return redoServer;
+};
+/** Test seam: forget the shared redo session. */
+export const resetDailyRedoServer = (): void => {
+  redoServer = null;
+};
+
 /** Opens the daily lab screen (no-op while it is already up). Resolves false when the chunk could not load. */
 export const openDailyLab = async (options: OpenDailyLabOptions = {}): Promise<boolean> => {
   if (isDailyLabOpen()) return true;
   try {
     const [{ mountDailyLab }, server] = await Promise.all([
       (options.loadMount ?? (() => import('../ui/daily/dailyLabMount')))(),
-      prepareDailyServer(options)
+      options.redo ? prepareDailyRedoServer(options) : prepareDailyServer(options)
     ]);
     if (isDailyLabOpen()) return true;
     mounted = mountDailyLab({
       ...(server ? { server } : {}),
+      ...(options.redo ? { redo: true } : {}),
       allowSample: !DAILY_LAB_BUILD_DEFAULT,
       signIn: options.signIn ?? defaultSignIn,
       onClose: () => {

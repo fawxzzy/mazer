@@ -9,7 +9,8 @@ import { describe, expect, it } from 'vitest';
  * this table in the same PR, so the decision is written down and reviewed instead of drifting.
  */
 const OFF_REASONS: Record<string, string> = {
-  // Empty since the Daily go-live (2026-12-25, owner word): DAILY_LAB_BUILD_DEFAULT and DAILY_SERVER_BUILD_DEFAULT flipped together.
+  // The Daily go-live (2026-12-25, owner word) flipped DAILY_LAB_BUILD_DEFAULT and DAILY_SERVER_BUILD_DEFAULT together.
+  DAILY_REDO_BUILD_DEFAULT: 'Daily redo from the 2026-12-28 playtest ships dark until Zac picks the size and checks it on a phone (?dailyRedo=on previews it).'
 };
 const EXPECTED_ON = [
   'ACCOUNT_DELETE_ENTRY_BUILD_DEFAULT',

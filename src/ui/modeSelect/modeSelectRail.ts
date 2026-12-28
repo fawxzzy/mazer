@@ -44,7 +44,8 @@ export interface ModeSelectRailOptions {
   readonly title: string;
   readonly backLabel: string;
   readonly comingSoonLabel: string;
-  readonly resolvePlay: (item: ModeSelectRailItem | undefined) => { readonly label: string; readonly disabled: boolean };
+  /** `glyph`: the word the button's canvas draws instead of ENTER / SOON (the Daily redo's "PAY 5 TO TRY AGAIN"). */
+  readonly resolvePlay: (item: ModeSelectRailItem | undefined) => { readonly label: string; readonly disabled: boolean; readonly glyph?: string };
   /** Parallax and the perspective turn off, scrolling jumps instead of gliding. */
   readonly reducedMotion: boolean;
   /**
@@ -80,6 +81,8 @@ export interface ModeSelectRailHandle {
   setReducedMotion: (reducedMotion: boolean) => void;
   /** Re-reads sizes and re-centres the current entry (layout changed). */
   remeasure: () => void;
+  /** Re-asks resolvePlay for the centred entry (its label can change while the selector is up, e.g. the Daily paid retry). */
+  refreshPlay: () => void;
   destroy: () => void;
 }
 
@@ -161,6 +164,14 @@ export const createModeSelectRail = (options: ModeSelectRailOptions): ModeSelect
 
   const cards = items.map((entry) => entry.item);
 
+  const paintPlay = (mode: ModeSelectRailItem): void => {
+    const action = options.resolvePlay(mode);
+    if (play.textContent !== action.label) play.textContent = action.label;
+    play.disabled = action.disabled;
+    if (action.glyph) play.dataset.fxWord = action.glyph;
+    else if (play.dataset.fxWord !== undefined) delete play.dataset.fxWord;
+  };
+
   const apply = (index: number): void => {
     if (index === current || modes.length === 0) return;
     current = index;
@@ -171,9 +182,7 @@ export const createModeSelectRail = (options: ModeSelectRailOptions): ModeSelect
     });
     tagline.textContent = mode.tagline;
     chips.replaceChildren(...mode.stats.map((stat) => make(doc, 'span', 'mms-chip', `${stat.label} ${stat.value}`)));
-    const action = options.resolvePlay(mode);
-    play.textContent = action.label;
-    play.disabled = action.disabled;
+    paintPlay(mode);
     rail.setAttribute('aria-activedescendant', cards[index]!.id);
     options.onSelect?.(index);
   };
@@ -358,6 +367,9 @@ export const createModeSelectRail = (options: ModeSelectRailOptions): ModeSelect
     index: () => current,
     play,
     rail,
+    refreshPlay: () => {
+      if (!destroyed && current >= 0 && modes[current]) paintPlay(modes[current]!);
+    },
     remeasure,
     root,
     setReducedMotion: (value) => {

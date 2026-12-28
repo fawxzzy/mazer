@@ -137,13 +137,13 @@ describe('daily lab mount: server mode (flag dailyServer)', () => {
 
   /** A stand-in play view (no canvas in the fake DOM): records phases and lets the test "finish" the board. */
   const stubPlay = () => {
-    const created: Array<{ options: DailyPlayViewOptions; element: FakeNode; phases: string[]; destroyed: boolean; finished: boolean; focused: number }> = [];
+    const created: Array<{ options: DailyPlayViewOptions; element: FakeNode; phases: string[]; destroyed: boolean; finished: boolean; focused: number; locked: boolean }> = [];
     const create = ((options: DailyPlayViewOptions) => {
-      const entry = { destroyed: false, element: makeNode('div') as FakeNode, finished: false, focused: 0, options, phases: [] as string[] };
+      const entry = { destroyed: false, element: makeNode('div') as FakeNode, finished: false, focused: 0, locked: false, options, phases: [] as string[] };
       entry.element.dataset.dailyPlay = '';
       created.push(entry);
       return {
-        controller: { finished: () => entry.finished },
+        controller: { finished: () => entry.finished, setLocked: (on: boolean) => { entry.locked = on; } },
         destroy: () => { entry.destroyed = true; },
         element: entry.element,
         fit: () => undefined,
@@ -154,7 +154,7 @@ describe('daily lab mount: server mode (flag dailyServer)', () => {
     return { create, created };
   };
 
-  const mount = async (stubOptions: Parameters<typeof createDailyStubServer>[0], stub = true, extra: { allowSample?: boolean; signIn?: () => Promise<string | null> } = {}) => {
+  const mount = async (stubOptions: Parameters<typeof createDailyStubServer>[0], stub = true, extra: { allowSample?: boolean; redo?: boolean; signIn?: () => Promise<string | null> } = {}) => {
     let clock = NOW;
     const play = stubPlay();
     const session = createDailyTrySession({ now: () => clock, transport: createDailyStubServer({ now: () => clock, ...stubOptions }) });
@@ -167,9 +167,61 @@ describe('daily lab mount: server mode (flag dailyServer)', () => {
     });
     const all = (): FakeNode[] => walk(handle.layer as unknown as FakeNode);
     const action = (name: string): FakeNode | undefined => all().find((n) => n.dataset.dailyAction === name);
-    const tag = (): string => all().find((n) => n.className === 'mazer-daily-lab__tag')!.textContent;
+    const tag = (): string => all().find((n) => n.className === 'mazer-daily-lab__tag')?.textContent ?? '';
     return { action, advance: (ms: number) => { clock += ms; }, all, cleared, handle, play, session, tag, ticks };
   };
+
+  describe('flag dailyRedo (Zac playtest 2026-12-28)', () => {
+    it('one tap = the try: no Enter screen, the board in the Endless look, no lab bar', async () => {
+      const m = await mount({ preset: 'fresh' }, true, { redo: true });
+      await flush();
+      expect(m.session.snapshot().attempt).not.toBeNull();
+      expect(m.action('enter')).toBeUndefined();
+      expect(m.all().some((n) => n.dataset.dailyView !== undefined)).toBe(false);
+      expect(m.all().some((n) => n.className === 'mazer-daily-lab__bar')).toBe(false);
+      expect(m.play.created).toHaveLength(1);
+      expect(m.play.created[0]!.options.look).toBe('endless');
+      expect(m.all()).toContain(m.play.created[0]!.element);
+      expect(m.all().some((n) => n.dataset.dailyRedoPopup !== undefined)).toBe(false);
+    });
+    it('the finish freezes the same board under ONE popup: result, Share, "Pay 5 to try again", Return home', async () => {
+      const m = await mount({ preset: 'fresh' }, true, { redo: true });
+      await flush();
+      const view = m.play.created[0]!;
+      const attempt = m.session.snapshot().attempt!;
+      const { buildDailyMaze, solveDailyMaze } = await import('../../src/legacy-runtime/dailyMazeCore');
+      const route = solveDailyMaze(buildDailyMaze(attempt.day, attempt.salt))!;
+      m.advance(40_000);
+      view.finished = true;
+      view.options.onFinish(route, 40_000);
+      await flush();
+      const popups = m.all().filter((n) => n.dataset.dailyRedoPopup !== undefined);
+      expect(popups).toHaveLength(1);
+      expect(view.destroyed).toBe(false);
+      expect(view.locked).toBe(true);
+      expect(m.all()).toContain(view.element);
+      expect(m.action('share')).toBeDefined();
+      expect(m.action('retry')!.textContent).toBe('Pay 5 to try again');
+      expect(m.action('return-home')!.textContent).toBe('Return home');
+      click(m.action('retry')!);
+      await flush();
+      expect(m.session.snapshot().tryNo).toBe(2);
+      expect(m.play.created).toHaveLength(2);
+      expect(view.destroyed).toBe(true);
+    });
+    it('Return home closes the layer', async () => {
+      const m = await mount({ preset: 'fresh' }, true, { redo: true });
+      await flush();
+      click(m.action('home')!);
+      expect(m.handle.isClosed()).toBe(true);
+    });
+    it('a guest still gets the shipped sign-in screen (redo only takes a server session)', async () => {
+      const m = await mount({ guest: true }, true, { allowSample: false, redo: true, signIn: async () => null });
+      await flush();
+      expect(m.play.created).toHaveLength(0);
+      expect(m.all().some((n) => n.dataset.dailyRedo !== undefined)).toBe(false);
+    });
+  });
 
   it('shows Enter with the fake-server tag and no sample State row', async () => {
     const m = await mount({ preset: 'fresh' });
