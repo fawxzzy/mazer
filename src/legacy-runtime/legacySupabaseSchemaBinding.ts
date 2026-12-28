@@ -46,6 +46,12 @@ export const resolveLegacySupabaseProjectRef = (url: string): string | null => {
  * treated as unusable, not guessed at.
  */
 export const resolveLegacySupabaseSchemaForUrl = (url: string): string | null => {
+  // DEV-only emulation harness (docs/ops/MAZER-TEST-HARNESS.md): the mock host https://<name>.mazer.test binds to the mock schema.
+  // import.meta.env.DEV is the literal false in a production build, so this branch is removed there.
+  if (import.meta.env.DEV && /^https:\/\/[a-z0-9-]+\.mazer\.test\/?$/.test(url.trim().toLowerCase())) {
+    return 'mazer';
+  }
+
   const projectRef = resolveLegacySupabaseProjectRef(url);
   if (projectRef === null) {
     return null;

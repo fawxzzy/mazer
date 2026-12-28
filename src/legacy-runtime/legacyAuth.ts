@@ -663,15 +663,14 @@ export const getLegacyAuthClient = async (): Promise<LegacyAuthClient | null> =>
     // than guessing a schema and silently reading/writing the wrong data
     // (or, as happened in production, asking a project for a schema it was
     // never configured to expose and getting a blanket 406 on every call).
-    const harness = readDevTestHarnessSupabase();
-    const schema = harness ? harness.schema : resolveLegacySupabaseSchemaForUrl(config.url);
+    const schema = resolveLegacySupabaseSchemaForUrl(config.url);
     if (schema === null) {
       return null;
     }
 
     const { createClient } = await import('@supabase/supabase-js');
     legacyAuthClient = createClient(config.url, config.anonKey, {
-      global: { fetch: harness ? harness.fetch : createMazerAuthFetch() },
+      global: { fetch: createMazerAuthFetch() },
       auth: {
         autoRefreshToken: true,
         detectSessionInUrl: isLegacyPasswordRecoveryRuntimeLocation(),
