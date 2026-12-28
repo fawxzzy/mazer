@@ -29,6 +29,14 @@ Status (2026-12-25): **LIVE in the build** (owner go-live word, Zac 2026-12-25; 
 - Two build-default switches, both ON since 2026-12-25: `DAILY_SERVER_BUILD_DEFAULT` (dailyServerFlag.ts) and `DAILY_LAB_BUILD_DEFAULT` (legacyDailyLab.ts). With the lab default on, `mountDailyLab` gets `allowSample: false`: no sample results, no lab tag, no "Lab off", and a session that cannot reach the server shows its reason screen (see Capability probe) instead of sample data. The mount's own default for `allowSample` is false (safe), and `tests/legacy-runtime/legacyDailyLabHost.test.ts` pins `allowSample === !DAILY_LAB_BUILD_DEFAULT`. `?lab=off` still forces the lab off.
 - Contract numbers: `src/legacy-runtime/dailyRetryContract.ts`, pinned to `tests/fixtures/daily-maze-retry-contract.client-copy.v1.json` (and to the server lane's canonical `daily-maze-retry-contract.v1.json` once it is on main) by `tests/legacy-runtime/dailyRetryContract.test.ts`; `tests/ui/dailyTryCopy.test.ts` checks this section and the player-message inventory say the same cost and cap.
 
+## Daily redo (flag `dailyRedo`, build default OFF; Zac playtest 2026-12-28)
+
+- Turn on for one browser: `?dailyRedo=on` (remembered in `mazer.lab.dailyRedo.v1`; `?dailyRedo=off` clears it). Code: `src/legacy-runtime/dailyRedo.ts`.
+- Card: only "New maze in ..." (no size, no streak). The picker button reads "Enter" before the free run and "Pay N to try again" after it (N from the server, client copy 5; "No tries left today" at the cap). One tap starts the try: no second Enter screen.
+- Play: an Endless-styled full screen (`dailyPlayView` `look: 'endless'`, `dailyRedoScreen.ts`): swipe anywhere, no move pad. The finish keeps the board frozen with the player on the goal and shows ONE popup (`dailyRedoResults.ts`): result, place, coins, Share, "Pay N to try again", Return home. Server rules, coins and rank are the shipped ones.
+- Mode select: under the flag the selector carries `mms-steady` (one fixed 28 px chip row), so the "Choose a maze" title box is identical on every slide (it moved 18 px on the Daily slide when its chips wrapped; `tests/reset/mode-select-title-steady.test.ts`).
+- Size preview (DEV + `dailyServer=stub` only): `dailySize=21|23|25` moves the fake server clock to a real weekday of that size. The live size stays server-pinned (`DAILY_SIZE_BY_WEEKDAY`, maze version 2); a bigger size needs a server change: the ladder in every core copy, maze version 3, the SQL accepting 3, and an Edge Function redeploy (owner box).
+
 ## Go-live gaps (audit 2026-12-24, lane daily-golive)
 Checked against the picks (done image B Place ring, Daily leaderboard tab, coins for top players, 40 ms floor + rank bands, ties share a rank, Enter / Try Again, no duplicate surfaces). Spot | file | status | action:
 - Done image B Place ring | `src/ui/daily/dailyDoneImage.ts`, `dailyLabMount.ts` | built, lab only | none; shows with real data once the flag is on
