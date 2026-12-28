@@ -16,7 +16,7 @@
 import { allocateHazardUnits } from '../mazer-core/hazards/schedule';
 import { GEOMETRY_BUDGET_SATURATION_LEVEL } from './legacyGeometryBudget';
 import { resolveLegacyGatedKeyPlan, type LegacyGatedKeyPlan } from './legacyGatedKeyPlan';
-import { resolveLegacyShortestPath, type LegacyMazeSnapshot } from './legacyMaze';
+import { resolveLegacyShortestPath, type LegacyMazeSnapshot, type LegacyPoint } from './legacyMaze';
 
 export interface LegacyGatedKeyApplyOptions {
   readonly mode: 'menu' | 'play' | string;
@@ -27,6 +27,13 @@ export interface LegacyGatedKeyApplyOptions {
 
 const appliedBySource = new WeakMap<LegacyMazeSnapshot, Map<string, LegacyMazeSnapshot>>();
 const planOf = new WeakMap<LegacyMazeSnapshot, LegacyGatedKeyPlan>();
+/** Mazes whose keys and Switches came from outside the plan (the Daily core, dailyGameRun.ts): shipped as given. */
+const pinnedOf = new WeakMap<LegacyMazeSnapshot, readonly LegacyPoint[]>();
+
+/** Pin `keys` on `maze` (the Daily try): the cut is skipped and the shard run ships exactly these keys. */
+export const pinLegacyGatedKeys = (maze: LegacyMazeSnapshot, keys: readonly LegacyPoint[]): void => {
+  pinnedOf.set(maze, keys.map((k) => ({ x: k.x, y: k.y })));
+};
 
 /** Keys the level carries on the play schedule (manifest v4), 0 when it carries none. */
 export const resolveLegacyGatedKeyCount = (level: number, exposureStage?: number): number => {
@@ -41,7 +48,7 @@ export const resolveLegacyGatedKeyCount = (level: number, exposureStage?: number
 
 /** The maze play should use: the cut maze on a level with keys and Switches, else `maze` itself. */
 export const applyLegacyGatedKeys = (maze: LegacyMazeSnapshot, options: LegacyGatedKeyApplyOptions): LegacyMazeSnapshot => {
-  if (options.mode !== 'play' || (maze.bleedGates?.length ?? 0) === 0) {
+  if (options.mode !== 'play' || (maze.bleedGates?.length ?? 0) === 0 || pinnedOf.has(maze)) {
     return maze;
   }
   // Keyed by level and exposure stage too: the key count (so the plan) depends on both, so one source maze asked
@@ -80,11 +87,13 @@ export const readLegacyGatedKeyPlan = (maze: LegacyMazeSnapshot): LegacyGatedKey
 /** The plan's keys as hazard cell ids (row-major) in collection order, for the shard run to pin; undefined without a plan. */
 export const resolveLegacyGatedKeyPinnedCells = (maze: LegacyMazeSnapshot): readonly number[] | undefined => {
   const plan = planOf.get(maze);
-  return plan ? plan.keys.map((key) => (key.y * maze.width) + key.x) : undefined;
+  const keys = pinnedOf.get(maze) ?? plan?.keys;
+  return keys ? keys.map((key) => (key.y * maze.width) + key.x) : undefined;
 };
 
 /** The shard run digest for a cut maze: g = gated keys, w = gated keys asked for (min(keys, Switches)), k = all keys. */
 export const resolveLegacyGatedKeyDigest = (maze: LegacyMazeSnapshot): string | undefined => {
+  if (pinnedOf.has(maze)) return `daily:k${pinnedOf.get(maze)!.length}`;
   const plan = planOf.get(maze);
   return plan ? `gated:g${plan.steps.length}/w${plan.wanted}/k${plan.keys.length}` : undefined;
 };
