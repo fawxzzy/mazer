@@ -276,3 +276,8 @@
     width: min(calc(100% - 48px), 260px);
   }
 }
+
+/* Flag dailyRedo (Zac 2026-12-28, item 6): the chip row is one fixed row, so a mode with more chips cannot grow the centred
+   stack and move the "Choose a maze" title. Root cause measured: the streak chip wrapped the Daily chips to 2 rows (28 -> 64 px),
+   lifting the title 18 px on that slide. */
+.mms-steady .mms-chips { flex-wrap: nowrap; height: 28px; min-height: 28px; overflow: hidden; }

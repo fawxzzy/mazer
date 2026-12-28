@@ -239,8 +239,15 @@ export const startModeSelectFx = (layer: HTMLElement, starfield: ModeSelectStarf
     ctx.stroke();
 
     // The label: the same chip-glyph word as TAP TO PLAY.
-    const cell = Math.max(3, Math.min(6, Math.floor((boxH - 20) / 7)));
-    const word = cachedWord(locked ? 'SOON' : 'ENTER', cx, cy, cell, dpr);
+    const baseCell = Math.max(3, Math.min(6, Math.floor((boxH - 20) / 7)));
+    // A mode can name its own word (data-fx-word, the Daily redo's "PAY 5 TO TRY AGAIN"); a long word steps the cell
+    // down (never below the chips' 2 px) so it fits inside the border. Without one: ENTER, or SOON when locked.
+    const own = (play.dataset as DOMStringMap | undefined)?.fxWord;
+    const text = own && isLegacyGlyphWordRenderable(own) ? own : (locked ? 'SOON' : 'ENTER');
+    const cell = text === own
+      ? Math.max(2, Math.min(baseCell, Math.floor((boxW - 28) / Math.max(1, resolveLegacyGlyphWordLayout(text, 0, 0, 1).columns))))
+      : baseCell;
+    const word = cachedWord(text, cx, cy, cell, dpr);
     paintGlyphWord(ctx, word, now, locked ? 0.7 : 1, attention.sweepCenter, locked ? mixLegacyIridescentColor(boardMaterial.void, boardMaterial.white, 0.5) : null);
 
     if (!locked && !reduced) {
