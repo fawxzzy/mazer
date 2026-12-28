@@ -1,9 +1,8 @@
 # Login streak (badge + Streak board) - SQL proposal
 
-Status: **PROPOSED, NOT APPLIED.** Written 2026-12-27 for Zac's login-streak bug. Nothing here has run against production.
-An apply needs Zac's box on the sha256 of `apply.sql` (below and in `SHA256SUMS.txt`), a fresh live preimage
-(`preimage.sql`), and an independent review, per `docs/ops/MAZER-SQL-CHANGE-PROCESS.md`. The backfill is a SEPARATE,
-optional box on the sha256 of `backfill.sql`.
+Status: **APPLIED to production 2026-12-27 13:52 ET** (written 2026-12-27 for Zac's login-streak bug). `apply.sql` (sha256 `972465fd599fe922...`, full hash in `SHA256SUMS.txt`) and the optional `backfill.sql` (sha256 `68e05912f4bd8876...`) were both run.
+Read-only postimage readback 2026-12-28 (`postimage-readback.sql`) matched the file bodies: `mazer_streak_login_v1` md5 `ea47cde1e9689ef709d69c998f3943f5`, `mazer_leaderboard_streak_v1` md5 `bf9213b0460b29ebeadf4635dae05c15`.
+Rollback is unchanged and still available: `rollback.sql` (functions) and `rollback-backfill.sql` (backfill), see below. The original apply gate (Zac's box on the sha256, fresh live preimage `preimage.sql`, independent review, per `docs/ops/MAZER-SQL-CHANGE-PROCESS.md`; the backfill was a separate box) is kept below as the record of how it was applied.
 
 **Dependencies (the preflight refuses otherwise):** the streak-claim proposal (live, `mazer_streak_states` + the state,
 play and claim functions) and the boards proposal applied 2026-12-24 (the guard pins the live body of
