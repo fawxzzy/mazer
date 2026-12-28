@@ -29,5 +29,7 @@ export const MAZER_IDLE_PREFETCH_CHUNKS: readonly MazerLazyChunk[] = [
   // since the 2026-12-25 go-live; a guest gets its Sign in screen from the same chunk). About 49 KB before compression.
   { id: 'daily', load: () => import('../ui/daily/dailyLabMount') },
   { id: 'daily-session', load: () => import('../legacy-runtime/dailyTrySession') },
-  { id: 'daily-server', load: () => import('../legacy-runtime/dailyServerClient') }
+  { id: 'daily-server', load: () => import('../legacy-runtime/dailyServerClient') },
+  // legacyDailyGameHost.ts (Daily redo v2, flag dailyRedo): the results menu shown when a Daily try reaches the goal.
+  { id: 'daily-results', load: () => import('../ui/daily/dailyRedoResults') }
 ];

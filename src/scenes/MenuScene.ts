@@ -6725,10 +6725,12 @@ export class MenuScene extends Phaser.Scene {
     // Daily redo v2: a Daily try plays today's maze through this same play path (no attempt-seed write).
     const dailyMaze = mode === 'play' ? this.dailyGame.maze() : null;
     const prefetched = dailyMaze !== null ? { maze: dailyMaze, seed: dailyMaze.seed } : this.takeLegacyPlayStartMazePrefetch();
-    const seedOverride = dailyMaze !== null ? dailyMaze.seed : mode === 'play'
-      ? this.explicitRuntimeMazeSeed
-        ? this.mazeSeed
-        : prefetched?.seed ?? this.createFreshLegacyPlayGenerationSeed()
+    const seedOverride = mode === 'play'
+      ? dailyMaze !== null
+        ? dailyMaze.seed
+        : this.explicitRuntimeMazeSeed
+          ? this.mazeSeed
+          : prefetched?.seed ?? this.createFreshLegacyPlayGenerationSeed()
       : undefined;
     const generationScale = this.resolveLegacyProgressionScaleForMode(mode);
     if (mode === 'play' && dailyMaze === null && !this.explicitRuntimeMazeSeed && seedOverride !== undefined) {

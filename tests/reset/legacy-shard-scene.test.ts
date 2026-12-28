@@ -69,6 +69,8 @@ const createScene = (shards: Record<string, unknown> | null) => {
   const count = (name: string) => () => { calls[name] = (calls[name] ?? 0) + 1; };
   const scene = Object.create(MenuScene.prototype) as Scene;
   Object.assign(scene, {
+    // Daily redo v2: field initialisers do not run on Object.create; an inert Daily host (no Daily try).
+    dailyGame: { isActive: () => false, isFinished: () => false, tick: () => undefined, noteStep: () => undefined, maze: () => null, end: () => undefined, reset: () => undefined },
     calls,
     mode: 'play',
     overlay: 'none',
@@ -209,6 +211,7 @@ describe('first-time shard hint is spent only when shards are on the board', () 
     const requestFirstHint = vi.fn();
     const scene = Object.create(MenuScene.prototype) as Scene;
     Object.assign(scene, {
+      dailyGame: { isActive: () => false, isFinished: () => false, tick: () => undefined, noteStep: () => undefined, maze: () => null, end: () => undefined, reset: () => undefined },
       mode: 'play',
       hazardMomentView: null,
       hazardMomentCardAnchor: null,
