@@ -733,6 +733,7 @@ import {
   type LegacyModeSelectItem
 } from '../legacy-runtime/legacyModeSelectPlan';
 import { createLegacyModeSelectLayer } from '../legacy-runtime/legacyModeSelectLayer';
+import { DAILY_GAME_LEVEL_LABEL, LegacyDailyGameHost } from '../legacy-runtime/legacyDailyGameHost';
 import {
   buildLegacyLeaderboardViewModel,
   resolveLegacyLeaderboardRequest,
@@ -2144,6 +2145,13 @@ export class MenuScene extends Phaser.Scene {
   });
   // MAZER-MODE-002 look D: the game-mode selector is a DOM layer over the dimmed menu canvas (loaded on demand).
   private readonly modeSelectLayer = createLegacyModeSelectLayer({ onUnavailable: () => this.startModeSelectFallback() });
+  // Daily redo v2 (flag dailyRedo): a Daily try is this scene's normal play run with a Daily config (legacyDailyGameHost.ts).
+  private readonly dailyGame = new LegacyDailyGameHost({
+    now: () => this.time.now,
+    onAgain: () => this.restartDailyGameTry(),
+    onHome: () => this.leaveDailyGameTry()
+  });
+  private dailyGameStarting = false;
   private readonly ratingPromptGate = createLegacyRatingPromptGate({ storage: () => this.resolveBrowserLocalStorage() });
   // MAZER-A11Y-001: the one-time skippable colour-blind question after sign-up (build default on, asked once per account; legacyColourBlindPrompt.ts).
   private readonly colourBlindPromptGate = createColourBlindPromptGate({
@@ -2837,6 +2845,7 @@ export class MenuScene extends Phaser.Scene {
     }));
     this.modeSelectLayer.activate();
     this.events.once(Phaser.Scenes.Events.SHUTDOWN, () => this.modeSelectLayer.destroy());
+    this.events.once(Phaser.Scenes.Events.SHUTDOWN, () => this.dailyGame.end());
     this.events.once(Phaser.Scenes.Events.SHUTDOWN, () => forgetLegacyPreferenceSceneSync(this));
     this.time.delayedCall(1200, () => this.modeSelectLayer.prefetch());
     // The rating prompt treats the first menu frame after a (re)create as a fresh main-menu entry.
@@ -3646,6 +3655,9 @@ export class MenuScene extends Phaser.Scene {
     const freeze = this.stepMenuFreeze(time, delta);
     time = freeze.simNow;
     delta = freeze.simDelta;
+    if (this.mode === 'play') {
+      this.dailyGame.tick(typeof document === 'undefined' ? null : document);
+    }
     if (this.floatingAnchor?.active === true) {
       this.advanceLegacyFloatingAnchor(time);
     }
@@ -6691,14 +6703,16 @@ export class MenuScene extends Phaser.Scene {
 
   private rebuildMaze(nextDemoMoveAtMs = 0): void {
     const mode = this.mode;
-    const prefetched = this.takeLegacyPlayStartMazePrefetch();
-    const seedOverride = mode === 'play'
+    // Daily redo v2: a Daily try plays today's maze through this same play path (no attempt-seed write).
+    const dailyMaze = mode === 'play' ? this.dailyGame.maze() : null;
+    const prefetched = dailyMaze !== null ? { maze: dailyMaze, seed: dailyMaze.seed } : this.takeLegacyPlayStartMazePrefetch();
+    const seedOverride = dailyMaze !== null ? dailyMaze.seed : mode === 'play'
       ? this.explicitRuntimeMazeSeed
         ? this.mazeSeed
         : prefetched?.seed ?? this.createFreshLegacyPlayGenerationSeed()
       : undefined;
     const generationScale = this.resolveLegacyProgressionScaleForMode(mode);
-    if (mode === 'play' && !this.explicitRuntimeMazeSeed && seedOverride !== undefined) {
+    if (mode === 'play' && dailyMaze === null && !this.explicitRuntimeMazeSeed && seedOverride !== undefined) {
       writeScopedLegacyAttemptSeed(
         this.resolveBrowserLocalStorage(), this.authSnapshot, createLegacyAttemptSeedContext(
           this.resolveLegacyBoardAspectRatioForMode('play', this.resolveLegacyProgressionScaleForMode('play')),
@@ -7800,6 +7814,7 @@ export class MenuScene extends Phaser.Scene {
     // ghost-image risk -- hidden here too.
     this.trailCanvasImage?.setVisible(false);
     this.playerGlowCanvasImage?.setVisible(false);
+    this.dailyGame.end();
     this.resetLegacyPlayInputBuffer();
     this.clearPlayHudImmediately();
     this.resetLegacyPlayerTransferEnergy();
@@ -7847,7 +7862,9 @@ export class MenuScene extends Phaser.Scene {
     if (!this.hasLegacyPlayAccess()) {
       return;
     }
-    this.recordLegacyLastPlayedGameMode();
+    if (!this.dailyGame.isActive()) {
+      this.recordLegacyLastPlayedGameMode();
+    }
     if (this.mode === 'menu') {
       this.beginUiTransition('start');
     }
@@ -8100,7 +8117,8 @@ export class MenuScene extends Phaser.Scene {
     if (!coins) {
       return;
     }
-    if (this.mode !== 'play') {
+    // A Daily try (redo v2) pays only through the server's Daily rules: no level coins.
+    if (this.mode !== 'play' || this.dailyGame.isActive()) {
       coins.clear();
       return;
     }
@@ -8123,7 +8141,7 @@ export class MenuScene extends Phaser.Scene {
     if (!stars) {
       return;
     }
-    if (this.mode !== 'play') {
+    if (this.mode !== 'play' || this.dailyGame.isActive()) {
       stars.clear();
       return;
     }
@@ -8143,7 +8161,7 @@ export class MenuScene extends Phaser.Scene {
     if (!share) {
       return;
     }
-    if (this.mode !== 'play') {
+    if (this.mode !== 'play' || this.dailyGame.isActive()) {
       share.clear();
       return;
     }
@@ -8357,7 +8375,8 @@ export class MenuScene extends Phaser.Scene {
 
   private applyLegacyWorldTurnPlayerMovement(): WorldTurnPhaseResult {
     const move = this.legacyWorldTurnMove;
-    if (move === null) {
+    // A finished Daily try: the board stays frozen with the player on the goal under the results menu.
+    if (move === null || this.dailyGame.isFinished()) {
       return { accepted: false };
     }
 
@@ -8382,6 +8401,7 @@ export class MenuScene extends Phaser.Scene {
     this.armLegacyPlayerVisualMotion(previousPlayer, nextStep.player, this.time.now, this.resolveLegacyPlayerVisualMoveDurationMs());
     this.trail = nextStep.trail;
     this.appendLegacyPlayCyclePoint(nextStep.player);
+    this.dailyGame.noteStep(previousPlayer, nextStep.player);
     noteLegacyFirstTimeStep(this, previousPlayer, nextStep.player);
     if (this.shards) {
       this.noteLegacyShardArrival(nextStep.player);
@@ -8395,9 +8415,11 @@ export class MenuScene extends Phaser.Scene {
     // A locked end star (H8 shards not all taken) is a plain tile: standing on it does not finish the level.
     if (nextStep.reachedGoal && this.shards?.goalLocked !== true) {
       // Browser-tab tutorial (default on): the star hands over to Install; no cycle record, no next maze.
-      if (holdBrowserTutorialAtGoal()) {
+      // Daily redo v2: the same hold, then the results menu over the frozen board (no teardown, no next level).
+      if (this.dailyGame.isActive() || holdBrowserTutorialAtGoal()) {
         this.boardDynamicDirty = true;
         this.playLegacySoundEffect('goal');
+        this.dailyGame.finish(typeof document === 'undefined' ? null : document);
         return { accepted: true, events: [{ type: 'player-reached-goal', entityId: 'player' }] };
       }
       const firstGoalArrival = this.playCompletedAtMs === null;
@@ -10424,8 +10446,12 @@ export class MenuScene extends Phaser.Scene {
     // already uses (this.resolveLegacyMenuPathTitleProgress()) -- no new
     // reveal math, just no longer discarding the value already computed.
     this.levelAnnouncerNumberGlyphPool.forEach((image) => image.setVisible(false));
-    const cellSize = Math.max(2, Math.round(numberFontSize / 9));
-    const glyphLayout = resolveLegacyGlyphWordLayout(levelDigits, 0, 0, cellSize);
+    // Daily redo v2: "DAILY LEVEL" where the number goes, same glyphs and animation, cells fitted to the width.
+    const word = this.dailyGame.isActive() ? DAILY_GAME_LEVEL_LABEL : levelDigits;
+    const baseCellSize = Math.max(2, Math.round(numberFontSize / 9));
+    const columns = resolveLegacyGlyphWordLayout(word, 0, 0, 1).columns;
+    const cellSize = word === levelDigits ? baseCellSize : Math.max(2, Math.min(baseCellSize, Math.floor((this.layout.width * 0.86) / Math.max(1, columns))));
+    const glyphLayout = resolveLegacyGlyphWordLayout(word, 0, 0, cellSize);
     this.drawLegacyLevelAnnouncerNumberGlyph(this.levelAnnouncerNumberGraphics, glyphLayout, time, revealProgress);
     this.levelAnnouncerNumberGraphics
       .setPosition(centerX, centerY)
@@ -13655,6 +13681,50 @@ export class MenuScene extends Phaser.Scene {
     return buildLegacyModeSelectItems({ level: track.level });
   }
 
+  // Daily redo v2: Enter on the Daily card starts today's try on the server, then runs the SAME start as Endless Enter
+  // (START_RUN, startPlayMode); the game plays the Daily maze. No try (signed out, offline): the shipped Daily screen.
+  private startDailyGameTry(pressAgeMs: number): void {
+    if (this.isModeSelectInputGuarded(pressAgeMs) || this.dailyGameStarting) {
+      return;
+    }
+    this.dailyGameStarting = true;
+    void this.dailyGame.begin().then((started) => {
+      this.dailyGameStarting = false;
+      if (!started) {
+        this.dailyGame.openShippedScreen(() => this.handleBackAction());
+        return;
+      }
+      this.runDailyGameTry();
+    });
+  }
+
+  private runDailyGameTry(): void {
+    this.runGameModeId = LEGACY_DEFAULT_GAME_MODE_ID;
+    this.closeOverlay();
+    this.dispatchUiBridgeCommand({ type: 'START_RUN' }, () => this.startPlayMode());
+  }
+
+  // "Return home" on the Daily results menu.
+  private leaveDailyGameTry(): void {
+    this.dailyGame.end();
+    if (this.mode === 'play') {
+      this.enterMenuMode();
+    }
+  }
+
+  // "Pay N to try again": back to the menu (as Return home does), then the next try through the same Enter start
+  // (the server pays and starts it).
+  private restartDailyGameTry(): void {
+    this.leaveDailyGameTry();
+    this.dailyGameStarting = true;
+    void this.dailyGame.begin().then((started) => {
+      this.dailyGameStarting = false;
+      if (started && this.mode === 'menu') {
+        this.runDailyGameTry();
+      }
+    });
+  }
+
   private startModeSelectItem(item: LegacyModeSelectItem): void {
     if (!item.playable || this.isModeSelectInputGuarded()) {
       return;
@@ -13692,6 +13762,7 @@ export class MenuScene extends Phaser.Scene {
           this.handleBackAction();
         }
       },
+      onDailyPlay: (pressAgeMs) => this.startDailyGameTry(pressAgeMs),
       onPlay: (index, pressAgeMs) => {
         if (this.isModeSelectInputGuarded(pressAgeMs)) {
           return;
@@ -15829,6 +15900,7 @@ export class MenuScene extends Phaser.Scene {
       this.coins?.restart();
       this.levelStars?.restart();
       this.shareResult?.restart();
+      this.dailyGame.reset();
       this.boardPathDirty = true;
       this.player = result.nextPlayer;
       this.syncLegacyPlayerVisualMotionTo(result.nextPlayer);

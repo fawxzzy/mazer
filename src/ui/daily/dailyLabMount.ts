@@ -15,10 +15,6 @@ import { dailyTimeLeftLine, dailyUnavailableKind } from './dailyTryCopy';
 import { createDailyPlayView, type DailyPlayView } from './dailyPlayView';
 import { dailyPlayKey, resolveDailyScenePhase } from './dailyScenePhase';
 import { buildDailyResultShareCard, withAccountLoginStreak, type DailyPlayedTry } from './dailyResultShare';
-import { resolveDailyRedoEnterAction } from '../../legacy-runtime/dailyRedo';
-import { buildDailyRedoResults } from './dailyRedoResults';
-import { createDailyRedoFrame, dailyRedoBoardCap, DAILY_REDO_STARTING } from './dailyRedoScreen';
-import { DAILY_PLAY_COPY, dailyNoticeLine } from './dailyTryCopy';
 
 /**
  * The daily screen inside the real game (MAZER-CHAL-001 PR 3, look A "Card"), live since 2026-12-25 (the switch is on by
@@ -80,11 +76,6 @@ export interface DailyLabMountOptions {
   readonly signIn?: () => Promise<string | null>;
   /** Test seam: the play view (default: the canvas one, dailyPlayView.ts). */
   readonly createPlayView?: typeof createDailyPlayView;
-  /**
-   * Flag `dailyRedo` (dailyRedo.ts, build default off): one tap starts the try (no Enter screen), the try plays full screen
-   * in the Endless look, and the finish keeps the board frozen under ONE popup. Only with a server session that is not local.
-   */
-  readonly redo?: boolean;
 }
 
 export interface DailyLabMountHandle {
@@ -202,7 +193,6 @@ export const mountDailyLab = (options: DailyLabMountOptions): DailyLabMountHandl
       const maze = buildDailyMaze(day, salt);
       const view = (options.createPlayView ?? createDailyPlayView)({
         doc,
-        ...(options.redo ? { look: 'endless' as const } : {}),
         maze,
         onFinish: (moves, clientMs) => {
           lastPlayed = { maze, moves, tryNo };
@@ -281,76 +271,7 @@ export const mountDailyLab = (options: DailyLabMountOptions): DailyLabMountHandl
     signInBusy: signInState.busy
   });
 
-  /** Redo: the start call was made for this load (one tap = one call; a failed call shows its notice and the button). */
-  let redoStarted = false;
-  const redoAct = (): void => {
-    if (server === null) return;
-    const act = resolveDailyRedoEnterAction(server.session.snapshot());
-    if (act === 'enter') void server.session.enter();
-    else if (act === 'retry') void server.session.retry();
-  };
-  /** The redo frame, or null when the shipped screens must handle it (sign in, offline, not open). */
-  const redoScreen = (): { screen: HTMLElement; focusPlay: (() => void) | null } | null => {
-    if (!options.redo || server === null) return null;
-    const snapshot = server.session.snapshot();
-    if (snapshot.mode === 'local') return null;
-    const act = resolveDailyRedoEnterAction(snapshot);
-    if (!redoStarted && act !== 'wait') {
-      redoStarted = true;
-      if (act === 'enter' || act === 'retry') {
-        redoAct();
-        return { focusPlay: null, screen: redoFrame(null, DAILY_REDO_STARTING, null) };
-      }
-    }
-    const remainingMs = server.session.remainingMs();
-    const timedOut = snapshot.attempt !== null && remainingMs !== null && remainingMs <= 0;
-    if (snapshot.attempt !== null && !timedOut) {
-      const { fresh, slot } = syncPlay(server);
-      const view = play?.view ?? null;
-      return { focusPlay: fresh && view !== null ? () => view.focus() : null, screen: redoFrame(slot, null, null) };
-    }
-    if (snapshot.mode === 'loading' || (snapshot.busy && snapshot.attempt === null && snapshot.triesUsed === 0)) {
-      return { focusPlay: null, screen: redoFrame(null, DAILY_REDO_STARTING, null) };
-    }
-    // Over (finished, refused, timed out) or a start that failed: the board stays frozen where it stopped, one popup on top.
-    play?.view.controller.setLocked(true);
-    const note = timedOut ? DAILY_PLAY_COPY.timedOut : snapshot.notice ? dailyNoticeLine(snapshot.notice.kind, snapshot.spendable) : null;
-    return { focusPlay: null, screen: redoFrame(play?.view.element ?? null, null, note) };
-  };
-  const redoFrame = (board: HTMLElement | null, status: string | null, note: string | null | undefined): HTMLElement => {
-    const snapshot = server!.session.snapshot();
-    const left = server!.session.remainingMs();
-    const showPopup = status === null && (snapshot.attempt === null || (left !== null && left <= 0));
-    return createDailyRedoFrame({
-      board,
-      busy: snapshot.busy,
-      doc,
-      onHome: finish,
-      onRetry: redoAct,
-      onShare: () => {
-        const card = buildDailyResultShareCard(withAccountLoginStreak(server!.session.snapshot(), readStreak()), lastPlayed);
-        if (card !== null) openShareCard(card);
-      },
-      popup: showPopup ? { note: note ?? null, results: buildDailyRedoResults(withAccountLoginStreak(snapshot, readStreak())) } : null,
-      status,
-      timeLeft: left !== null && snapshot.attempt !== null ? dailyTimeLeftLine(left) : null
-    });
-  };
-
   const render = (): void => {
-    const redo = redoScreen();
-    if (redo !== null) {
-      layer.className = `${DAILY_LAB_LAYER_CLASS} is-redo`;
-      layer.replaceChildren(redo.screen);
-      // The finish popup must never cover the frozen board (iPhone SE, Zac 2026-12-28): while it is up, the board's side
-      // is capped to the space between the board's top and the popup's top (re-read on every fit, so a resize keeps it).
-      const popup = redo.screen.querySelector<HTMLElement>('[data-daily-redo-popup]');
-      const view = play?.view ?? null;
-      view?.setFitCap(popup === null ? null : () => dailyRedoBoardCap(view.element, popup));
-      redo.focusPlay?.();
-      return;
-    }
-    if (options.redo) layer.className = DAILY_LAB_LAYER_CLASS;
     const live = serverScreen();
     let screen: HTMLElement;
     if (live !== null) {

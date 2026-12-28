@@ -10,7 +10,10 @@
 import { buildDailyMaze } from './dailyMazeCore';
 import { createDailyGameRun, type DailyGameRun } from './dailyGameRun';
 import { pinLegacyGatedKeys } from './legacyGatedKeyRun';
-import { startDailyRedoGameTry, type DailyRedoGameTry } from './legacyDailyLabHost';
+import { openDailyLab, startDailyRedoGameTry, type DailyRedoGameTry } from './legacyDailyLabHost';
+
+/** What the build-in announcer draws where the level number goes during a Daily try (same glyphs, same animation). */
+export const DAILY_GAME_LEVEL_LABEL = 'DAILY LEVEL';
 import type { LegacyMazeSnapshot, LegacyPoint } from './legacyMaze';
 
 export interface LegacyDailyGameHostHooks {
@@ -49,6 +52,11 @@ export class LegacyDailyGameHost {
     return true;
   }
 
+  /** No try to play (signed out, offline, closed, no tries left): the shipped Daily screen explains it, on the shared session. */
+  openShippedScreen(onClose: () => void): void {
+    void openDailyLab({ onClose, redo: true });
+  }
+
   isActive(): boolean {
     return this.active !== null;
   }
@@ -61,11 +69,6 @@ export class LegacyDailyGameHost {
   /** True once the try reached the goal: input stays locked, the board stays where it stopped. */
   isFinished(): boolean {
     return this.active?.finished === true;
-  }
-
-  /** The board started taking input (end of the build-in): the try's clock starts here. */
-  markPlayStarted(): void {
-    if (this.active && !this.active.finished && this.active.run.moves().length === 0) this.active.startedAtMs = this.hooks.now();
   }
 
   noteStep(from: LegacyPoint, to: LegacyPoint): void {

@@ -35,6 +35,9 @@ export const pinLegacyGatedKeys = (maze: LegacyMazeSnapshot, keys: readonly Lega
   pinnedOf.set(maze, keys.map((k) => ({ x: k.x, y: k.y })));
 };
 
+/** True for a maze whose keys were pinned (the Daily try), even when it pinned none. */
+export const isLegacyGatedKeysPinned = (maze: LegacyMazeSnapshot): boolean => pinnedOf.has(maze);
+
 /** Keys the level carries on the play schedule (manifest v4), 0 when it carries none. */
 export const resolveLegacyGatedKeyCount = (level: number, exposureStage?: number): number => {
   try {

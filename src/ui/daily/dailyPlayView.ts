@@ -1,7 +1,7 @@
 import type { DailyMaze } from '../../legacy-runtime/dailyMazeCore';
 import type { DailyPlayStateSnapshot } from '../../legacy-runtime/dailyPlayState';
 import { createMazerButton } from '../dom';
-import { createDailyBoardPainter, DAILY_FROZEN_MIN_TILE_CSS } from './dailyPlayBoard';
+import { createDailyBoardPainter } from './dailyPlayBoard';
 import { createDailyPlayController, type DailyPlayController, type DailyPlayPainter } from './dailyPlayController';
 import { createDailySwipeTracker, keyToDailyMove, resolveDailySwipeStepPx } from './dailyPlayInput';
 import { DAILY_PLAY_COPY, dailyPlayHudLine } from './dailyTryCopy';
@@ -25,11 +25,6 @@ export interface DailyPlayViewOptions {
   readonly onFinish: (moves: string, clientMs: number) => void;
   /** Test seam: a painter that is not canvas-backed. */
   readonly painter?: DailyPlayPainter;
-  /**
-   * `endless` (flag `dailyRedo`, Zac 2026-12-28): the board fills the screen like an Endless level, no move buttons, and a
-   * swipe anywhere on the view moves (Endless's own controls). Default `card`: the shipped look, unchanged.
-   */
-  readonly look?: 'card' | 'endless';
 }
 
 export interface DailyPlayView {
@@ -38,12 +33,6 @@ export interface DailyPlayView {
   setPhase(phase: DailyPlayViewPhase): void;
   /** Re-fit the board to the window (also run on resize). */
   fit(): void;
-  /**
-   * Endless look: an upper bound on the board side in CSS px, read on every fit (resize too), or null for none. The redo
-   * frame sets it while its finish popup is up, so the frozen board shrinks to the space above the popup instead of
-   * sitting under it (iPhone SE, 2026-12-28).
-   */
-  setFitCap(cap: (() => number | null) | null): void;
   /** Move focus to the board so the keyboard works at once. */
   focus(): void;
   destroy(): void;
@@ -59,10 +48,6 @@ const PAD_BUTTONS: ReadonlyArray<{ code: 'U' | 'D' | 'L' | 'R'; label: string; g
 /** A held move button repeats at this rate; the pace gate still decides which presses count. */
 const REPEAT_MS = 80;
 const MAX_BOARD_CSS = 388;
-/** Endless look: the height kept for the top HUD and the bottom safe area. */
-const ENDLESS_RESERVED_CSS = 170;
-/** Endless look: the smallest board side while a fit cap holds it (a popup on a short screen). */
-const ENDLESS_CAPPED_MIN_CSS = 96;
 
 export const createDailyPlayView = (o: DailyPlayViewOptions): DailyPlayView => {
   const doc = o.doc ?? document;
@@ -75,8 +60,7 @@ export const createDailyPlayView = (o: DailyPlayViewOptions): DailyPlayView => {
     return node;
   };
 
-  const endless = o.look === 'endless';
-  const root = el('div', endless ? 'mazer-daily-play is-endless' : 'mazer-daily-play');
+  const root = el('div', 'mazer-daily-play');
   root.dataset.dailyPlay = '';
   const hud = el('p', 'mazer-daily-play__hud');
   hud.dataset.dailyHud = '';
@@ -118,23 +102,11 @@ export const createDailyPlayView = (o: DailyPlayViewOptions): DailyPlayView => {
     });
   };
 
-  let fitCap: (() => number | null) | null = null;
   const fit = (): void => {
     if (!boardPainter) return;
-    const dpr = win.devicePixelRatio || 1;
-    if (endless) {
-      // Endless fit: the whole width (8 px each side), held under the screen height less the HUD rows.
-      const side = Math.max(220, Math.min((win.innerWidth || 390) - 16, (win.innerHeight || 800) - ENDLESS_RESERVED_CSS));
-      const cap = fitCap?.() ?? null;
-      // Under a cap the board is frozen (the finish popup is up), so its tiles may go below the play floor.
-      if (cap === null) boardPainter.fit(side, dpr);
-      else boardPainter.fit(Math.max(ENDLESS_CAPPED_MIN_CSS, Math.min(side, Math.floor(cap))), dpr, DAILY_FROZEN_MIN_TILE_CSS);
-      controller.redraw();
-      return;
-    }
     const wide = Math.min(MAX_BOARD_CSS, (win.innerWidth || 390) - 32);
     const tall = (win.innerHeight || 800) - 380;
-    boardPainter.fit(Math.max(220, Math.min(wide, Math.max(260, tall))), dpr);
+    boardPainter.fit(Math.max(220, Math.min(wide, Math.max(260, tall))), win.devicePixelRatio || 1);
     controller.redraw();
   };
 
@@ -152,15 +124,14 @@ export const createDailyPlayView = (o: DailyPlayViewOptions): DailyPlayView => {
 
   // Swipe on the board.
   let swipe = createDailySwipeTracker(resolveDailySwipeStepPx(boardPainter?.tileCss() ?? 24));
-  const swipeArea: HTMLElement = endless ? root : stage;
-  swipeArea.style.touchAction = 'none';
-  swipeArea.addEventListener('pointerdown', (event) => {
+  stage.style.touchAction = 'none';
+  stage.addEventListener('pointerdown', (event) => {
     swipe = createDailySwipeTracker(resolveDailySwipeStepPx(boardPainter?.tileCss() ?? 24));
     swipe.begin(event.clientX, event.clientY);
-    try { swipeArea.setPointerCapture(event.pointerId); } catch { /* not every pointer can be captured */ }
+    try { stage.setPointerCapture(event.pointerId); } catch { /* not every pointer can be captured */ }
     stage.focus({ preventScroll: true });
   });
-  swipeArea.addEventListener('pointermove', (event) => {
+  stage.addEventListener('pointermove', (event) => {
     // A long drag can owe more than one step: take them while the pace gate allows.
     for (let i = 0; i < 3; i += 1) {
       const code = swipe.move(event.clientX, event.clientY, controller.canStep());
@@ -169,8 +140,8 @@ export const createDailyPlayView = (o: DailyPlayViewOptions): DailyPlayView => {
     }
   });
   const endSwipe = (): void => swipe.end();
-  swipeArea.addEventListener('pointerup', endSwipe);
-  swipeArea.addEventListener('pointercancel', endSwipe);
+  stage.addEventListener('pointerup', endSwipe);
+  stage.addEventListener('pointercancel', endSwipe);
 
   // The four buttons: a press moves at once, holding repeats.
   let repeat: number | null = null;
@@ -178,7 +149,7 @@ export const createDailyPlayView = (o: DailyPlayViewOptions): DailyPlayView => {
     if (repeat !== null) win.clearInterval(repeat);
     repeat = null;
   };
-  for (const b of endless ? [] : PAD_BUTTONS) {
+  for (const b of PAD_BUTTONS) {
     const button = createMazerButton({ label: b.glyph, tone: 'secondary' }, doc);
     button.classList.add('mazer-daily-play__pad-btn', `is-${b.code.toLowerCase()}`);
     button.setAttribute('aria-label', b.label);
@@ -210,7 +181,7 @@ export const createDailyPlayView = (o: DailyPlayViewOptions): DailyPlayView => {
     } else if (phase === 'timed-out') {
       status.append(el('p', 'mazer-daily__fine', DAILY_PLAY_COPY.timedOut));
     }
-    pad.hidden = endless || phase !== 'playing';
+    pad.hidden = phase !== 'playing';
   };
 
   const onResize = (): void => {
@@ -235,10 +206,6 @@ export const createDailyPlayView = (o: DailyPlayViewOptions): DailyPlayView => {
     },
     element: root,
     fit,
-    setFitCap: (cap) => {
-      fitCap = cap;
-      fit();
-    },
     focus: () => { stage.focus({ preventScroll: true }); },
     setPhase
   };

@@ -189,7 +189,6 @@ export const openDailyLab = async (options: OpenDailyLabOptions = {}): Promise<b
     if (isDailyLabOpen()) return true;
     mounted = mountDailyLab({
       ...(server ? { server } : {}),
-      ...(options.redo ? { redo: true } : {}),
       allowSample: !DAILY_LAB_BUILD_DEFAULT,
       signIn: options.signIn ?? defaultSignIn,
       onClose: () => {
