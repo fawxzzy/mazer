@@ -13,7 +13,7 @@ import { DAILY_REDO_HOME_LABEL, DAILY_REDO_SHARE_LABEL, resolveDailyRedoPlayActi
 import type { DailyTrySession, DailyTrySnapshot } from '../../legacy-runtime/dailyTrySession';
 import type { ShareSheetHandle } from '../shareCard/shareCardSheet';
 import { buildDailyResultShareCard, withAccountLoginStreak } from './dailyResultShare';
-import { DAILY_TRY_COPY, dailyCoinsEarnedLine, dailyHoldPlaceLine, dailyRankLine, dailyRunLine, dailyUnrankedLine } from './dailyTryCopy';
+import { DAILY_PLAY_COPY, DAILY_TRY_COPY, dailyCoinsEarnedLine, dailyHoldPlaceLine, dailyRankLine, dailyRunLine, dailyUnrankedLine } from './dailyTryCopy';
 
 export interface DailyRedoResults {
   /** "New best today", "Your best try still counts", "This try ended without a finish", or null. */
@@ -142,7 +142,7 @@ export const mountDailyResultsMenu = (doc: Document, options: DailyResultsMenuOp
     const r = buildDailyRedoResults(s);
     const sending = s.busy;
     const unsent = !sending && s.attempt !== null;
-    description.textContent = sending ? DAILY_TRY_COPY.sending : unsent ? DAILY_TRY_COPY.resendHint : (r.headline ?? r.time ?? '');
+    description.textContent = sending ? DAILY_PLAY_COPY.sending : unsent ? DAILY_PLAY_COPY.resendHint : (r.headline ?? r.time ?? '');
     const rows = sending || unsent ? [] : [r.headline !== null ? r.time : null, r.thisTry, r.place, r.placeNote, r.coins];
     lines.replaceChildren(...rows.filter((t): t is string => t !== null && t !== '').map((t) => {
       const line = doc.createElement('span');
@@ -152,7 +152,7 @@ export const mountDailyResultsMenu = (doc: Document, options: DailyResultsMenuOp
     }));
     lines.hidden = lines.childElementCount === 0;
     share.hidden = sending || unsent || !r.share;
-    const label = unsent ? DAILY_TRY_COPY.resend : r.retry.label;
+    const label = unsent ? DAILY_PLAY_COPY.resend : r.retry.label;
     dialog.confirmButton.textContent = label;
     dialog.confirmButton.disabled = sending || (!unsent && r.retry.disabled);
     dialog.confirmButton.hidden = !unsent && r.retry.label === 'Enter';
