@@ -20,7 +20,7 @@ import {
 import { beginMazerOAuthAuthorization } from './legacyAccountPortal';
 import { readAccountStreakDay } from './legacyAccountStreakDay';
 import { buildDailyCardStats, buildDailyRedoCardStats, type DailyCardFacts } from './legacyDailyCard';
-import { applyDailySizePreviewLadder, resolveDailyRedoFlagFromWindow, resolveDailySizePreviewLadder } from './dailyRedo';
+import { resolveDailyRedoFlagFromWindow, resolveDailySizePreviewLadder } from './dailyRedo';
 import type { LegacyModeSelectItem } from './legacyModeSelectPlan';
 import { resolveLegacyOAuthFailureCopy } from './legacyPlayerMessage';
 
@@ -88,11 +88,7 @@ const defaultTransport = async (flag: DailyServerFlag): Promise<DailyServerTrans
     const { createDailyStubServer } = await import('./dailyStubServer');
     // Size (dailyRedo.ts): the fake server builds the redo's proposed ladder, or `dailySize=N` on every weekday (DEV + stub only).
     const ladder = resolveDailySizePreviewLadder({ dev: true, redo: resolveDailyRedoFlagFromWindow(), search: typeof window !== 'undefined' ? window.location.search : '' });
-    if (ladder !== null) {
-      const { DAILY_SIZE_BY_WEEKDAY } = await import('./dailyMazeCore');
-      applyDailySizePreviewLadder(DAILY_SIZE_BY_WEEKDAY, ladder);
-    }
-    return createDailyStubServer({ preset: flag.preset });
+    return createDailyStubServer({ preset: flag.preset, sizeLadder: ladder });
   }
   const { createDailyServerSupabaseTransport } = await import('./dailyServerClient');
   return createDailyServerSupabaseTransport();

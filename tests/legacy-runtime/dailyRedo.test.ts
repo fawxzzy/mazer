@@ -17,6 +17,7 @@ import { DAILY_SIZE_BY_WEEKDAY, buildDailyMaze, solveDailyMaze } from '../../src
 import { LEGACY_BOARD_SIZE_RULE_LATEST, resolveLegacyBoardDimensions, resolveLegacyBoardScaleForRule } from '../../src/legacy-runtime/legacyBoardScale';
 import { normalizeGridDimension } from '../../src/legacy-runtime/legacyMaze';
 import { DAILY_RETRY_COST_COINS } from '../../src/legacy-runtime/dailyRetryContract';
+import { createDailyStubServer } from '../../src/legacy-runtime/dailyStubServer';
 import type { DailyTrySnapshot } from '../../src/legacy-runtime/dailyTrySession';
 
 const memory = () => {
@@ -122,6 +123,17 @@ describe('daily size: Endless level 100 (Zac pick 2026-12-28), preview only unti
       applyDailySizePreviewLadder(DAILY_SIZE_BY_WEEKDAY, live);
     }
     expect(DAILY_SIZE_BY_WEEKDAY).toEqual([15, 17, 19, 21, 21, 23, 25]);
+  });
+  it('the fake server writes the preview ladder over the core, so the client builds that size (no dynamic chunk import)', () => {
+    const live = [...DAILY_SIZE_BY_WEEKDAY];
+    try {
+      createDailyStubServer({ sizeLadder: [33, 33, 33, 33, 33, 33, 33] });
+      expect(buildDailyMaze('2027-01-04').size).toBe(33);
+      createDailyStubServer({ sizeLadder: null });
+      expect(DAILY_SIZE_BY_WEEKDAY).toEqual(Array(7).fill(33));
+    } finally {
+      applyDailySizePreviewLadder(DAILY_SIZE_BY_WEEKDAY, live);
+    }
   });
   it('the preview ladder is read only in a DEV build on the fake server; dailySize=N pins every weekday to an odd N', () => {
     expect(resolveDailySizePreviewLadder({ dev: true, redo: true, search: '?dailyServer=stub' })).toEqual(DAILY_REDO_SIZE_BY_WEEKDAY);

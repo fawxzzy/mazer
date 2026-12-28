@@ -6,7 +6,8 @@
  * rank on ties, coins once per day). Loaded only behind `?dailyServer=stub` in a dev build (dailyServerFlag.ts), so it is
  * never in a production bundle's start path.
  */
-import { dailyDateKeyForInstant } from './dailyMazeCore';
+import { DAILY_SIZE_BY_WEEKDAY, dailyDateKeyForInstant } from './dailyMazeCore';
+import { applyDailySizePreviewLadder } from './dailyRedo';
 import { DAILY_MAX_PAID_RETRIES, DAILY_MAX_TRIES_PER_DAY, DAILY_RETRY_COST_COINS, DAILY_SERVER_MAZE_VERSION } from './dailyRetryContract';
 import { dailyFinishCoins, dailyStreakCoins } from './dailyCoinRules';
 import type { DailyRpcResult, DailyServerTransport, DailySubmitBody, DailySubmitResult } from './dailyServerClient';
@@ -32,6 +33,11 @@ export interface DailyStubOptions {
   readonly now?: () => number;
   /** Signed out: userId() answers null. */
   readonly guest?: boolean;
+  /**
+   * A preview weekday ladder (dailyRedo.ts resolveDailySizePreviewLadder) written over the core's ladder, so the client
+   * builds that size. DEV fake server only: this module is never in a production bundle.
+   */
+  readonly sizeLadder?: readonly number[] | null;
   /** The function is missing (SQL rolled back): every call answers PGRST202 / 404. */
   readonly absent?: boolean;
 }
@@ -56,6 +62,7 @@ const OTHERS: readonly (readonly [string, number, number])[] = [
 export const createDailyStubServer = (options: DailyStubOptions = {}): DailyStubServer => {
   const now = options.now ?? (() => Date.now());
   const preset = options.preset ?? 'fresh';
+  if (options.sizeLadder) applyDailySizePreviewLadder(DAILY_SIZE_BY_WEEKDAY, options.sizeLadder);
   const day = dailyDateKeyForInstant(now());
   const tries: StubTry[] = [];
   let spendable = preset === 'poor' ? 3 : 40;
