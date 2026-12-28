@@ -16,7 +16,7 @@ describe('daily redo finish popup model', () => {
     expect(m.time).toMatch(/48\.2|48\.3/);
     expect(m.place).toMatch(/3/);
     expect(m.share).toBe(true);
-    expect(m.retry).toEqual({ disabled: false, label: 'Pay 5 to try again' });
+    expect(m.retry).toEqual({ disabled: false, glyph: 'PAY 5 TO TRY AGAIN', label: 'Pay 5 to try again' });
     expect(m.home).toBe('Return home');
   });
   it('a finish that did not count says so and keeps the retry', () => {
@@ -31,7 +31,7 @@ describe('daily redo finish popup model', () => {
     expect(m.thisTry).toMatch(/^This try: 1:00|^This try: 60/);
   });
   it('all tries used: the retry button is off and says why', () => {
-    expect(buildDailyRedoResults(snap({ retriesLeft: 0, triesUsed: 4, tryNo: 4 })).retry).toEqual({ disabled: true, label: 'No tries left today' });
+    expect(buildDailyRedoResults(snap({ retriesLeft: 0, triesUsed: 4, tryNo: 4 })).retry).toEqual({ disabled: true, glyph: 'NO TRIES LEFT TODAY', label: 'No tries left today' });
   });
   it('coins earned on the finish show once', () => {
     const m = buildDailyRedoResults(snap({ last: { coinsFinish: 3, coinsStreak: 3, improved: true, moves: 61, serverMs: 48_250, status: 'finished', tryNo: 1 } as unknown as DailyTrySnapshot['last'] }));

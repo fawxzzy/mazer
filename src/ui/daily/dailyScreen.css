@@ -90,20 +90,20 @@
 .mazer-daily-lab.is-redo { overflow: hidden; background: radial-gradient(120% 80% at 50% 40%, rgba(40, 24, 72, 0.55), transparent 70%), var(--mazer-token-color-bg-shell); }
 .mazer-daily-redo { box-sizing: border-box; display: flex; flex-direction: column; height: 100%; padding: calc(env(safe-area-inset-top, 0px) + 10px) 8px calc(env(safe-area-inset-bottom, 0px) + 12px); position: relative; }
 .mazer-daily-redo__top { align-items: center; display: flex; justify-content: space-between; min-height: 40px; padding: 0 4px; }
-.mazer-daily-redo__time { color: var(--mazer-token-color-text-muted, #b9b3d6); font-variant-numeric: tabular-nums; margin: 0; }
+.mazer-daily-redo__time { color: var(--mazer-token-color-text-muted); font-variant-numeric: tabular-nums; margin: 0; }
 .mazer-daily-redo__home { min-height: 36px; padding: 6px 14px; }
 .mazer-daily-redo .mazer-daily-play.is-endless { align-content: center; flex: 1 1 auto; min-height: 0; }
-.mazer-daily-redo .mazer-daily-play.is-endless .mazer-daily-play__hud { color: var(--mazer-token-color-text-muted, #b9b3d6); margin: 0; }
+.mazer-daily-redo .mazer-daily-play.is-endless .mazer-daily-play__hud { color: var(--mazer-token-color-text-muted); margin: 0; }
 .mazer-daily-redo .mazer-daily-play.is-endless .mazer-daily-play__stage { background: none; border: 0; box-shadow: none; outline: none; padding: 0; }
 .mazer-daily-redo.has-popup .mazer-daily-play__status { visibility: hidden; }
 /* The finish keeps the frozen board in view: board to the top, the popup as a bottom sheet (it used to cover the whole board). */
 .mazer-daily-redo.has-popup .mazer-daily-play.is-endless { align-content: start; }
-.mazer-daily-redo__status { color: var(--mazer-token-color-text-muted, #b9b3d6); margin: auto 0; text-align: center; }
+.mazer-daily-redo__status { color: var(--mazer-token-color-text-muted); margin: auto 0; text-align: center; }
 .mazer-daily-redo__scrim { align-items: flex-end; background: linear-gradient(to bottom, transparent 45%, rgba(6, 4, 16, 0.7)); display: flex; inset: 0; justify-content: center; padding: 12px 12px calc(env(safe-area-inset-bottom, 0px) + 12px); position: absolute; }
-.mazer-daily-redo__popup { background: var(--mazer-token-color-bg-panel, #17122b); border: 1px solid rgba(160, 130, 255, 0.35); border-radius: 18px; box-shadow: 0 0 32px rgba(130, 90, 255, 0.35); box-sizing: border-box; color: var(--mazer-token-color-text-primary, #f2efff); display: grid; gap: 6px; max-width: 360px; padding: 14px 16px; text-align: center; width: 100%; }
+.mazer-daily-redo__popup { background: var(--mazer-token-color-bg-panel); border: 1px solid rgba(160, 130, 255, 0.35); border-radius: 18px; box-shadow: 0 0 32px rgba(130, 90, 255, 0.35); box-sizing: border-box; color: var(--mazer-token-color-text-primary); display: grid; gap: 6px; max-width: 360px; padding: 14px 16px; text-align: center; width: 100%; }
 .mazer-daily-redo__title { font-size: 1.15rem; letter-spacing: 0.08em; margin: 0; text-transform: uppercase; }
 .mazer-daily-redo__headline, .mazer-daily-redo__place { margin: 0; }
 .mazer-daily-redo__result { font-size: 1.6rem; font-variant-numeric: tabular-nums; font-weight: 700; margin: 2px 0; }
-.mazer-daily-redo__fine { color: var(--mazer-token-color-text-muted, #b9b3d6); font-size: 0.85rem; margin: 0; }
-.mazer-daily-redo__coins { color: #ffd76a; margin: 0; }
+.mazer-daily-redo__fine { color: var(--mazer-token-color-text-muted); font-size: 0.85rem; margin: 0; }
+.mazer-daily-redo__coins { color: var(--mazer-token-color-semantic-reward); margin: 0; }
 .mazer-daily-redo__actions { display: grid; gap: 6px; margin-top: 4px; }
