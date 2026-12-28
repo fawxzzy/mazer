@@ -39,7 +39,8 @@ describe('World Identity background-star render contract', () => {
     expect(menuSceneSource).toContain(
       'fillBackdropStarShapeList(this.backdropStarShapes, this.stars, width, height, this.backdropColourHeldAtMs ?? this.time.now, backdropMotionEnabled, palette.starAlphaScale);'
     );
-    expect(menuSceneSource).toContain('this.backdropColourHeldAtMs = held ? this.time.now : null;');
+    // The hold is "now" unless a QA script names a fixed scene time (the Daily match holds both loads at 0).
+    expect(menuSceneSource).toContain("this.backdropColourHeldAtMs = held ? (typeof atMs === 'number' && Number.isFinite(atMs) ? atMs : this.time.now) : null;");
     expect(menuSceneSource.match(/this\.backdropColourHeldAtMs = /g)).toHaveLength(1);
     expect(menuSceneSource).toContain('installBackdropStarSpriteRenderer(this.backdropGraphics, this.backdropStarShapes);');
     expect(shapesSource).toContain('resolveBackdropStarHueStep(sceneTimeMs, pixelX, width)');

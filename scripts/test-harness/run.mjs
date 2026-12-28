@@ -165,9 +165,13 @@ const slideTo = async (page, mode) => {
 /** Build-in frames at fixed offsets from the tap, then the settled board, then three moves: the Endless vs Daily match frames. */
 const TIMELINE_MS = [0, 250, 700, 1400, 2600];
 const MATCH_MOVES = 3;
-const enterTimeline = (mode) => async ({ page, shoot, store }) => {
+const enterTimeline = (mode) => async ({ page, preset, shoot, store }) => {
   if (!(await slideTo(page, mode))) return { shots: [], skip: `no ${mode} tile in the mode rail` };
-  await page.evaluate(() => window.__MAZER_QA__?.holdBackdropColour?.(true));
+  // Same colour clock on both sides: the rainbow backdrop stars hold at scene time 0 (not "now", which differs per load).
+  await page.evaluate(() => window.__MAZER_QA__?.holdBackdropColour?.(true, 0));
+  // Same pointer path on both sides (desktop presets hover canvas buttons): park the mouse at the bottom-left corner first;
+  // the Enter click then moves it to the same Play button on both sides.
+  if (!preset.touch) await page.mouse.move(1, preset.height - 1);
   const frames = [];
   const grab = async (label) => {
     const file = await shoot(`${mode}-${label}`);

@@ -1487,7 +1487,7 @@ interface LegacyQaDiagnosticsApi {
   /** MAZER-UI-024: force the menu "online" count for screenshots (null = unknown, undefined = release); no network. */
   setPresenceCount(count: number | null | undefined): void;
   /** MAZER-VIS-066: hold the backdrop rainbow sweep at its current colour (true) or release it (false), so exact-pixel QA reads do not straddle a colour step. Diagnostics only. */
-  holdBackdropColour(held: boolean): void;
+  holdBackdropColour(held: boolean, atMs?: number): void;
   /** The maze board's rectangle in game pixels (plus the game size, mode, player and goal), so harness pixel diffs can mask the maze. Diagnostics only. */
   getBoardRect(): { x: number; y: number; w: number; h: number; gameW: number; gameH: number; daily: boolean; mode: string; locked: boolean; player: LegacyPoint; goal: LegacyPoint };
   getTrailPerfDiagnostics(): LegacyTrailPerfDiagnostics | null;
@@ -3291,8 +3291,9 @@ export class MenuScene extends Phaser.Scene {
     window.__MAZER_QA__ = {
       movePlayPlayer: (move: string): LegacyQaMoveResult => this.handleLegacyQaPlayMove(move),
       setPresenceCount: (count: number | null | undefined): void => this.presence.setQaCount(count),
-      holdBackdropColour: (held: boolean): void => {
-        this.backdropColourHeldAtMs = held ? this.time.now : null;
+      // `atMs` (optional) holds at a fixed scene time instead of now, so two separate loads show the same colours.
+      holdBackdropColour: (held: boolean, atMs?: number): void => {
+        this.backdropColourHeldAtMs = held ? (typeof atMs === 'number' && Number.isFinite(atMs) ? atMs : this.time.now) : null;
         this.backdropDirty = true;
       },
       getBoardRect: () => {
@@ -8422,8 +8423,8 @@ export class MenuScene extends Phaser.Scene {
     this.armLegacyPlayerVisualMotion(previousPlayer, nextStep.player, this.time.now, this.resolveLegacyPlayerVisualMoveDurationMs());
     this.trail = nextStep.trail;
     this.appendLegacyPlayCyclePoint(nextStep.player);
-    this.dailyGame.noteStep(previousPlayer, nextStep.player);
     noteLegacyFirstTimeStep(this, previousPlayer, nextStep.player);
+    this.dailyGame.noteStep(previousPlayer, nextStep.player);
     if (this.shards) {
       this.noteLegacyShardArrival(nextStep.player);
     }
