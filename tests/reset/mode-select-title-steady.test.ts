@@ -46,7 +46,8 @@ describe('mode select: the title never moves between slides (flag dailyRedo)', (
     expect(height).toMatch(/^\d+px$/);
     expect(prop(steady, 'min-height')).toBe(height);
     expect(prop(rule('.mms-chips'), 'min-height')).toBe(height);
-    expect(prop(steady, 'overflow')).toBe('hidden');
+    // Visible, never hidden: hidden cut the Level chip's glyph canvas (it is larger than the chip).
+    expect(prop(steady, 'overflow')).toBe('visible');
   });
 
   it('the play button is fixed to the viewport and the Back pill has a fixed width', () => {

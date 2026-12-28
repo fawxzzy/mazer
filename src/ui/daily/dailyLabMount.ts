@@ -17,7 +17,7 @@ import { dailyPlayKey, resolveDailyScenePhase } from './dailyScenePhase';
 import { buildDailyResultShareCard, withAccountLoginStreak, type DailyPlayedTry } from './dailyResultShare';
 import { resolveDailyRedoEnterAction } from '../../legacy-runtime/dailyRedo';
 import { buildDailyRedoResults } from './dailyRedoResults';
-import { createDailyRedoFrame, DAILY_REDO_STARTING } from './dailyRedoScreen';
+import { createDailyRedoFrame, dailyRedoBoardCap, DAILY_REDO_STARTING } from './dailyRedoScreen';
 import { DAILY_PLAY_COPY, dailyNoticeLine } from './dailyTryCopy';
 
 /**
@@ -342,6 +342,11 @@ export const mountDailyLab = (options: DailyLabMountOptions): DailyLabMountHandl
     if (redo !== null) {
       layer.className = `${DAILY_LAB_LAYER_CLASS} is-redo`;
       layer.replaceChildren(redo.screen);
+      // The finish popup must never cover the frozen board (iPhone SE, Zac 2026-12-28): while it is up, the board's side
+      // is capped to the space between the board's top and the popup's top (re-read on every fit, so a resize keeps it).
+      const popup = redo.screen.querySelector<HTMLElement>('[data-daily-redo-popup]');
+      const view = play?.view ?? null;
+      view?.setFitCap(popup === null ? null : () => dailyRedoBoardCap(view.element, popup));
       redo.focusPlay?.();
       return;
     }

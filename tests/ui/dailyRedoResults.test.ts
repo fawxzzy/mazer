@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { buildDailyRedoResults } from '../../src/ui/daily/dailyRedoResults';
+import { DAILY_REDO_POPUP_GAP_CSS, dailyRedoBoardCap } from '../../src/ui/daily/dailyRedoScreen';
 import type { DailyTrySnapshot } from '../../src/legacy-runtime/dailyTrySession';
 
 const snap = (over: Partial<DailyTrySnapshot> = {}): DailyTrySnapshot => ({
@@ -36,5 +37,18 @@ describe('daily redo finish popup model', () => {
   it('coins earned on the finish show once', () => {
     const m = buildDailyRedoResults(snap({ last: { coinsFinish: 3, coinsStreak: 3, improved: true, moves: 61, serverMs: 48_250, status: 'finished', tryNo: 1 } as unknown as DailyTrySnapshot['last'] }));
     expect(m.coins).toBe('+6 coins');
+  });
+});
+
+describe('daily redo finish popup never covers the frozen board (iPhone SE, 2026-12-28)', () => {
+  const rect = (top: number, height: number) => ({ getBoundingClientRect: () => ({ bottom: top + height, height, left: 8, right: 367, top, width: 359, x: 8, y: top }) });
+  it('caps the board side to the space from its top to the popup top, less the gap', () => {
+    const canvas = rect(84, 359);
+    const board = { querySelector: () => canvas } as unknown as HTMLElement;
+    const popup = rect(330, 325) as unknown as HTMLElement;
+    expect(dailyRedoBoardCap(board, popup)).toBe(330 - DAILY_REDO_POPUP_GAP_CSS - 84);
+  });
+  it('is null while the board has no canvas', () => {
+    expect(dailyRedoBoardCap({ querySelector: () => null } as unknown as HTMLElement, rect(330, 325) as unknown as HTMLElement)).toBeNull();
   });
 });

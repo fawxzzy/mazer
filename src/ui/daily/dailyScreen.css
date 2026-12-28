@@ -98,12 +98,17 @@
 .mazer-daily-redo.has-popup .mazer-daily-play__status { visibility: hidden; }
 /* The finish keeps the frozen board in view: board to the top, the popup as a bottom sheet (it used to cover the whole board). */
 .mazer-daily-redo.has-popup .mazer-daily-play.is-endless { align-content: start; }
+/* The popup carries the moves and the time, so the HUD row steps aside and the frozen board gets its height (iPhone SE). */
+.mazer-daily-redo.has-popup .mazer-daily-play.is-endless .mazer-daily-play__hud { display: none; }
 .mazer-daily-redo__status { color: var(--mazer-token-color-text-muted); margin: auto 0; text-align: center; }
 .mazer-daily-redo__scrim { align-items: flex-end; background: linear-gradient(to bottom, transparent 45%, rgba(6, 4, 16, 0.7)); display: flex; inset: 0; justify-content: center; padding: 12px 12px calc(env(safe-area-inset-bottom, 0px) + 12px); position: absolute; }
-.mazer-daily-redo__popup { background: var(--mazer-token-color-bg-panel); border: 1px solid rgba(160, 130, 255, 0.35); border-radius: 18px; box-shadow: 0 0 32px rgba(130, 90, 255, 0.35); box-sizing: border-box; color: var(--mazer-token-color-text-primary); display: grid; gap: 6px; max-width: 360px; padding: 14px 16px; text-align: center; width: 100%; }
+.mazer-daily-redo__popup { background: var(--mazer-token-color-bg-panel); border: 1px solid rgba(160, 130, 255, 0.35); border-radius: 18px; box-shadow: 0 0 32px rgba(130, 90, 255, 0.35); box-sizing: border-box; color: var(--mazer-token-color-text-primary); display: grid; gap: 4px; max-width: 360px; padding: 12px 14px; text-align: center; width: 100%; }
 .mazer-daily-redo__title { font-size: 1.25rem; letter-spacing: 0.08em; margin: 0; text-transform: uppercase; }
 .mazer-daily-redo__headline, .mazer-daily-redo__place { margin: 0; }
 .mazer-daily-redo__result { font-size: 1.75rem; font-variant-numeric: tabular-nums; font-weight: 700; margin: 2px 0; }
 .mazer-daily-redo__fine { color: var(--mazer-token-color-text-muted); font-size: 0.875rem; margin: 0; }
 .mazer-daily-redo__coins { color: var(--mazer-token-color-semantic-reward); margin: 0; }
-.mazer-daily-redo__actions { display: grid; gap: 6px; margin-top: 4px; }
+/* Compact: the paid retry on its own row, Share and Return home side by side under it (alone, Return home spans). */
+.mazer-daily-redo__actions { display: grid; gap: 6px; grid-template-columns: 1fr 1fr; margin-top: 4px; }
+.mazer-daily-redo__actions > [data-daily-action="retry"] { grid-column: 1 / -1; order: -1; }
+.mazer-daily-redo__actions > [data-daily-action="return-home"]:nth-child(2) { grid-column: 1 / -1; }

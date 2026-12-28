@@ -32,6 +32,20 @@ export interface DailyRedoFrameOptions {
 
 export const DAILY_REDO_STARTING = 'Starting today’s maze…';
 
+/** The clear gap kept between the frozen board and the finish popup, in CSS px. */
+export const DAILY_REDO_POPUP_GAP_CSS = 8;
+
+/**
+ * The largest board side (CSS px) that keeps the board above the finish popup: from the board's top edge to the popup's
+ * top edge less the gap. The popup sits at the bottom of the frame and the board at the top while the popup is up, so the
+ * board's top does not move when it shrinks. Null when the board has no canvas yet.
+ */
+export const dailyRedoBoardCap = (board: HTMLElement, popup: HTMLElement): number | null => {
+  const canvas = board.querySelector<HTMLElement>('[data-daily-board]');
+  if (canvas === null) return null;
+  return popup.getBoundingClientRect().top - DAILY_REDO_POPUP_GAP_CSS - canvas.getBoundingClientRect().top;
+};
+
 export const createDailyRedoFrame = (o: DailyRedoFrameOptions): HTMLElement => {
   const { doc } = o;
   const el = <K extends keyof HTMLElementTagNameMap>(tag: K, className: string, text?: string): HTMLElementTagNameMap[K] => {

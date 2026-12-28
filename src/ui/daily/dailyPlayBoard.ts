@@ -31,16 +31,18 @@ import { isDailyWrapBorderTile, type DailyPlayStateSnapshot } from '../../legacy
 export const DAILY_BOARD_LEVEL = KEYLINE_REFERENCE_LEVEL;
 export const DAILY_MIN_TILE_CSS = 6;
 export const DAILY_MAX_TILE_CSS = 40;
+/** The tile floor of a FROZEN board (the redo finish, input locked): it may shrink below the play floor to stay above the popup. */
+export const DAILY_FROZEN_MIN_TILE_CSS = 4;
 /** A lit wrap's dock beyond the board edge, in tiles. */
 export const DAILY_DOCK_TILES = 0.6;
 /** One step glides over this long (ms); the pace gate (dailyPlayInput.ts) is longer, so a step always finishes first. */
 export const DAILY_STEP_GLIDE_MS = 60;
 
 /** The tile size (whole css px) that fits `size` tiles plus the dock margin in `availableCssWidth`. */
-export const resolveDailyTileSize = (availableCssWidth: number, size: number): number => {
-  if (!Number.isFinite(availableCssWidth) || availableCssWidth <= 0 || size <= 0) return DAILY_MIN_TILE_CSS;
+export const resolveDailyTileSize = (availableCssWidth: number, size: number, minTile = DAILY_MIN_TILE_CSS): number => {
+  if (!Number.isFinite(availableCssWidth) || availableCssWidth <= 0 || size <= 0) return minTile;
   const tile = Math.floor(availableCssWidth / (size + 2 * DAILY_DOCK_TILES + 0.4));
-  return Math.max(DAILY_MIN_TILE_CSS, Math.min(DAILY_MAX_TILE_CSS, tile));
+  return Math.max(minTile, Math.min(DAILY_MAX_TILE_CSS, tile));
 };
 
 /** Margin round the board that holds a lit wrap's dock (css px, whole). */
@@ -109,7 +111,8 @@ export interface DailyBoardFrame {
 
 export interface DailyBoardPainter {
   /** Size the canvas for `availableCssWidth` at this device pixel ratio. Returns the tile size used. */
-  fit(availableCssWidth: number, devicePixelRatio: number): number;
+  /** `minTile`: the tile floor (default the play floor, DAILY_MIN_TILE_CSS). */
+  fit(availableCssWidth: number, devicePixelRatio: number, minTile?: number): number;
   draw(frame: DailyBoardFrame): void;
   /** CSS px per tile of the current fit (0 before the first fit). */
   tileCss(): number;
@@ -178,8 +181,8 @@ export const createDailyBoardPainter = (options: DailyBoardPainterOptions): Dail
         tileSize: tile
       });
     },
-    fit: (availableCssWidth, devicePixelRatio) => {
-      tile = resolveDailyTileSize(availableCssWidth, maze.size);
+    fit: (availableCssWidth, devicePixelRatio, minTile) => {
+      tile = resolveDailyTileSize(availableCssWidth, maze.size, minTile);
       dpr = clampBoardDevicePixelRatio(devicePixelRatio);
       const side = resolveDailyCanvasSide(maze.size, tile);
       canvas.width = Math.round(side * dpr);
