@@ -3,7 +3,7 @@ import { readFileSync, readdirSync, statSync } from 'node:fs';
 import { relative, resolve } from 'node:path';
 import { describe, expect, test } from 'vitest';
 
-// The login-streak SQL (docs/ops/sql-proposals/mazer-streak-login-20261227) is PROPOSED, NOT APPLIED (2026-12-27).
+// The login-streak SQL (docs/ops/sql-proposals/mazer-streak-login-20261227) is APPLIED to production (2026-12-27 13:52 ET).
 // Zac: "The streak is a login streak ... the first day you log in counts as 1"; one number drives the badge and the
 // Streak board. These pins keep the proposal account-bound, one-source (badge row = board row), guarded by the live
 // board md5, fully reversible, and its reviewed bytes equal to the hash list.
@@ -22,7 +22,7 @@ const bodyAfter = (sql: string, header: string) => {
 const board = bodyAfter(apply, 'create or replace function mazer.mazer_leaderboard_streak_v1');
 const login = bodyAfter(apply, 'create function mazer.mazer_streak_login_v1');
 
-describe('login streak SQL (proposed 2026-12-27, not applied)', () => {
+describe('login streak SQL (applied 2026-12-27)', () => {
   test('the login function is account-bound, authenticated-only, and records one UTC day at a time', () => {
     expect(code).toContain('create function mazer.mazer_streak_login_v1(p_expected_user_id uuid)');
     expect(login).toContain("raise exception 'mazer_streak_login_v1 account mismatch' using errcode = '28000'");
