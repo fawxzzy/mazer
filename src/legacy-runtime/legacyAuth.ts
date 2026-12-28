@@ -304,14 +304,33 @@ const createGuestSnapshot = (
   ...overrides
 });
 
+interface DevTestHarnessSupabase {
+  readonly url: string;
+  readonly anonKey: string;
+  readonly schema: string;
+  readonly fetch: typeof fetch;
+}
+
+/**
+ * DEV-only emulation-harness seam (src/testHarness/testModeMount.ts, `?testmode=`): the mock Supabase URL, key, schema and
+ * transport. `import.meta.env.DEV` is the literal `false` in a production build, so this folds to null there and the global's
+ * name never reaches the bundle (scripts/test-harness/assert-prod-bundle-clean.mjs).
+ */
+const readDevTestHarnessSupabase = (): DevTestHarnessSupabase | null => (
+  import.meta.env.DEV
+    ? ((globalThis as { __MAZER_TEST_HARNESS_SUPABASE__?: DevTestHarnessSupabase }).__MAZER_TEST_HARNESS_SUPABASE__ ?? null)
+    : null
+);
+
 const readRuntimeEnv = (): Record<string, string | undefined> => {
   const meta = import.meta as unknown as { env?: Record<string, string | undefined> };
   const env = meta.env ?? {};
+  const harness = readDevTestHarnessSupabase();
 
   return {
     ...env,
-    VITE_SUPABASE_ANON_KEY: import.meta.env.VITE_SUPABASE_ANON_KEY,
-    VITE_SUPABASE_URL: import.meta.env.VITE_SUPABASE_URL
+    VITE_SUPABASE_ANON_KEY: harness ? harness.anonKey : import.meta.env.VITE_SUPABASE_ANON_KEY,
+    VITE_SUPABASE_URL: harness ? harness.url : import.meta.env.VITE_SUPABASE_URL
   };
 };
 

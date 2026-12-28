@@ -1,3 +1,5 @@
+// DEV-only emulation harness (`?testmode=<scenario>`): must run before any module reads the URL; removed from production builds.
+import '../testHarness/testModeBoot';
 import '../theme/themeBoot';
 import Phaser from 'phaser';
 import '../styles/base.css';

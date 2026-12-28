@@ -51,6 +51,7 @@
             "tests/brand/**",
             "tests/legacy-runtime/**",
             "tests/reset/**",
+            "tests/test-harness/**",
             "tests/render/**",
             "tests/ai/**",
             "tests/analysis/**",
