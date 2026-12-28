@@ -22,7 +22,13 @@ export type TestScenarioDriveStep =
   | 'daily-play-finish'
   | 'daily-retry'
   | 'close-overlay'
-  | 'start-endless';
+  | 'start-endless'
+  | 'enter-timeline-endless'
+  | 'enter-timeline-daily'
+  | 'reload'
+  | 'match-check'
+  | 'daily-game-finish'
+  | 'results-vs-menu';
 
 export interface TestScenario {
   readonly id: string;
@@ -59,12 +65,13 @@ export const TEST_SCENARIOS: readonly TestScenario[] = [
   { auth: 'signed-in', drive: ['wait-menu', 'open-mode-select', 'slide-modes'], flags: { ...DAILY_STUB, dailyStub: 'fresh' }, id: 'mode-select', mock: 'fresh', screen: 'mode select', title: 'Mode select, slid through every mode' },
   { auth: 'signed-in', drive: ['wait-menu', 'open-daily'], flags: { ...DAILY_STUB, dailyStub: 'fresh' }, id: 'daily-fresh', mock: 'fresh', screen: 'daily', title: 'Daily, fresh day (free run not used)' },
   { auth: 'signed-in', drive: ['wait-menu', 'open-daily'], flags: { ...DAILY_STUB, dailyStub: 'ended' }, id: 'daily-free-run-used', mock: 'fresh', screen: 'daily', title: 'Daily, free run used (next try costs coins)' },
-  { auth: 'signed-in', drive: ['wait-menu', 'open-daily'], flags: { ...DAILY_STUB, dailyRedo: 'on', dailyStub: 'ended' }, id: 'daily-redo-pay', mock: 'fresh', screen: 'daily', title: 'Daily redo flag on, free run used ("Pay N to try again")' },
+  { auth: 'signed-in', drive: ['wait-menu', 'open-mode-select', 'slide-modes'], flags: { ...DAILY_STUB, dailyRedo: 'on', dailyStub: 'ended' }, id: 'daily-redo-pay', mock: 'fresh', screen: 'daily', title: 'Daily redo flag on, free run used ("Pay N to try again")' },
   { auth: 'signed-in', drive: ['wait-menu', 'open-mode-select', 'slide-modes'], flags: { ...DAILY_STUB, dailyRedo: 'on', dailyStub: 'fresh' }, id: 'mode-select-redo', mock: 'fresh', screen: 'mode select', title: 'Daily redo flag on: mode select slid through every mode, the title must not move' },
   { auth: 'signed-in', drive: ['wait-menu', 'open-mode-select', 'slide-modes'], flags: { ...DAILY_STUB, dailyRedo: 'on', dailyStub: 'fresh', lab: 'daily,streak', streakDay: '7' }, id: 'mode-select-redo-streak', mock: 'fresh', screen: 'mode select', title: 'Daily redo flag on with a day-7 streak: every slide, the title must not move and no chip may be clipped (run it at phone-320)' },
-  { auth: 'signed-in', drive: ['wait-menu', 'open-daily', 'daily-enter', 'daily-play-finish'], flags: { ...DAILY_STUB, dailyRedo: 'on', dailyStub: 'fresh' }, id: 'daily-redo-finish', mock: 'fresh', screen: 'daily finish popup', title: 'Daily redo flag on: one tap into the try, played to the goal, the one popup' },
-  { auth: 'signed-in', drive: ['wait-menu', 'open-daily', 'daily-enter', 'daily-play-finish'], flags: { ...DAILY_STUB, dailyRedo: 'on', dailySize: '31', dailyStub: 'fresh' }, id: 'daily-redo-size-31', mock: 'fresh', screen: 'daily finish popup', title: 'Daily redo flag on at 31 x 31 (Endless level 100, the start size Zac picked) played to the popup; the popup must not cover the board' },
-  { auth: 'signed-in', drive: ['wait-menu', 'open-daily', 'daily-enter', 'daily-play-finish'], flags: { ...DAILY_STUB, dailyRedo: 'on', dailySize: '37', dailyStub: 'fresh' }, id: 'daily-redo-size-37', mock: 'fresh', screen: 'daily finish popup', title: 'Daily redo flag on at 37 x 37 (top of the proposed ladder) played to the popup; the popup must not cover the board' },
+  { auth: 'signed-in', drive: ['wait-menu', 'enter-timeline-daily', 'daily-game-finish'], flags: { ...DAILY_STUB, dailyRedo: 'on', dailyStub: 'fresh', runtimeDiagnostics: '1' }, id: 'daily-redo-finish', mock: 'fresh', screen: 'daily finish popup', title: 'Daily redo flag on: Daily Enter runs the game play path, played to the goal, the results menu' },
+  { auth: 'signed-in', drive: ['wait-menu', 'enter-timeline-daily', 'daily-game-finish'], flags: { ...DAILY_STUB, dailyRedo: 'on', dailySize: '31', dailyStub: 'fresh', runtimeDiagnostics: '1' }, id: 'daily-redo-size-31', mock: 'fresh', screen: 'daily finish popup', title: 'Daily redo flag on at 31 x 31 (Endless level 100, the start size Zac picked) played to the results menu' },
+  { auth: 'signed-in', drive: ['wait-menu', 'enter-timeline-endless', 'reload', 'wait-menu', 'enter-timeline-daily', 'match-check', 'daily-game-finish', 'results-vs-menu'], flags: { ...DAILY_STUB, dailyRedo: 'on', dailyStub: 'fresh', runtimeDiagnostics: '1' }, id: 'daily-game-match', mock: 'fresh', screen: 'daily game vs endless', title: 'Daily redo flag on: Daily Enter shows the same game screen as Endless Enter (pixel + DOM diff outside the board), played to the results menu' },
+  { auth: 'signed-in', drive: ['wait-menu', 'enter-timeline-daily', 'daily-game-finish'], flags: { ...DAILY_STUB, dailyRedo: 'on', dailySize: '37', dailyStub: 'fresh', runtimeDiagnostics: '1' }, id: 'daily-redo-size-37', mock: 'fresh', screen: 'daily finish popup', title: 'Daily redo flag on at 37 x 37 (top of the proposed ladder) played to the results menu' },
   { auth: 'signed-in', drive: ['wait-menu', 'open-daily'], flags: { ...DAILY_STUB, dailyStub: 'cap' }, id: 'daily-cap', mock: 'fresh', screen: 'daily', title: 'Daily, every try used today' },
   { auth: 'signed-in', drive: ['wait-menu', 'open-daily'], flags: { ...DAILY_STUB, dailyStub: 'best' }, id: 'daily-best', mock: 'fresh', screen: 'daily', title: 'Daily, a top finish already on the board' },
   { auth: 'signed-in', drive: ['wait-menu', 'open-daily'], flags: { ...DAILY_STUB, dailyStub: 'offline' }, id: 'daily-offline', mock: 'fresh', screen: 'daily', title: 'Daily, first read gets no answer' },

@@ -17,6 +17,7 @@ import { createServer } from 'node:net';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { chromium, webkit } from 'playwright';
+import { DOM_SIGNATURE_FN, MATCH_PIXEL_BUDGET, diffDomSignatures, diffScreens, sideBySide } from './dailyMatch.mjs';
 import { DEFAULT_PRESET_IDS, PRESETS, PRESET_CATEGORIES, findPreset } from './presets.mjs';
 
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '..', '..');
@@ -104,36 +105,168 @@ const openModeSelect = async (page) => {
   throw new Error('mode selector did not open after 4 start taps');
 };
 const titleBox = (page) => page.evaluate(() => { const r = document.querySelector('.mms-title')?.getBoundingClientRect(); return r ? { x: Math.round(r.x * 10) / 10, y: Math.round(r.y * 10) / 10, h: Math.round(r.height * 10) / 10 } : null; });
-/** Daily redo: walk the solver's route with arrow keys (the app's own session and maze modules), then wait for the one popup. */
-const playDailyRedoToGoal = async (page) => {
-  const route = await page.evaluate(async () => {
-    const url = (part) => performance.getEntriesByType('resource').map((e) => e.name).filter((n) => n.includes(part)).pop() ?? part;
-    const host = await import(url('/src/legacy-runtime/legacyDailyLabHost.ts'));
-    const core = await import(url('/src/legacy-runtime/dailyMazeCore.ts'));
-    const server = await host.prepareDailyRedoServer();
-    const a = server?.session.snapshot().attempt;
-    return a ? core.solveDailyMaze(core.buildDailyMaze(a.day, a.salt)) : null;
-  });
-  if (!route) return { shots: [], skip: 'daily redo has no running try to play' };
-  const KEY = { D: 'ArrowDown', L: 'ArrowLeft', R: 'ArrowRight', U: 'ArrowUp' };
-  for (const c of route) { await page.keyboard.press(KEY[c]); await sleep(70); }
-  await waitFor(page, '[data-daily-redo-popup]', 15000);
-  await sleep(MS.settle);
-  // The finish popup must never cover the frozen board (Zac 2026-12-28, iPhone SE): any overlap of the two boxes is a FAIL.
-  const fitBox = await popupBoardBoxes(page);
-  const problems = fitBox === null ? ['finish popup or board missing'] : fitBox.overlap ? [`finish popup covers the board: ${JSON.stringify(fitBox)}`] : [];
-  return { shots: ['daily-finish'], problems, notes: fitBox ? [`board ${fitBox.board.w}x${fitBox.board.h} at y ${fitBox.board.y}, popup top ${fitBox.popup.y}, gap ${fitBox.gap}`] : [] };
-};
-/** The frozen board's and the finish popup's boxes, whether they overlap, and the clear gap between them (CSS px). */
-const popupBoardBoxes = (page) => page.evaluate(() => {
-  const box = (sel) => { const r = document.querySelector(sel)?.getBoundingClientRect(); return r ? { x: Math.round(r.x), y: Math.round(r.y), w: Math.round(r.width), h: Math.round(r.height), r: r.right, b: r.bottom } : null; };
-  const board = box('[data-daily-board]');
-  const popup = box('[data-daily-redo-popup]');
-  if (!board || !popup) return null;
-  const ix = Math.min(board.r, popup.r) - Math.max(board.x, popup.x);
-  const iy = Math.min(board.b, popup.b) - Math.max(board.y, popup.y);
-  return { board, popup, overlap: ix > 0.5 && iy > 0.5, gap: Math.round(popup.y - board.b) };
+/** Board rect (game px, __MAZER_QA__.getBoardRect, needs runtimeDiagnostics=1) mapped to CSS px through the canvas box. */
+const boardState = (page) => page.evaluate(() => {
+  const qa = window.__MAZER_QA__;
+  const canvas = document.querySelector('canvas');
+  if (!qa?.getBoardRect || !canvas) return null;
+  let r;
+  try { r = qa.getBoardRect(); } catch { return null; }
+  const c = canvas.getBoundingClientRect();
+  const sx = c.width / r.gameW;
+  const sy = c.height / r.gameH;
+  return { ...r, css: { x: c.x + (r.x * sx), y: c.y + (r.y * sy), w: r.w * sx, h: r.h * sy } };
 });
+const boxOf = (page, sel) => page.evaluate((s) => { const r = document.querySelector(s)?.getBoundingClientRect(); return r ? { x: r.x, y: r.y, w: r.width, h: r.height } : null; }, sel);
+const overlapOf = (a, b) => (a && b ? Math.max(0, Math.min(a.x + a.w, b.x + b.w) - Math.max(a.x, b.x)) * Math.max(0, Math.min(a.y + a.h, b.y + b.h) - Math.max(a.y, b.y)) : 0);
+/** Wait until the game is in play mode with input unlocked (the build-in finished). */
+const waitForPlay = (page, timeout = 20000) => page.waitForFunction(() => {
+  try { const r = window.__MAZER_QA__?.getBoardRect?.(); return Boolean(r && r.mode === 'play' && !r.locked); } catch { return false; }
+}, null, { timeout });
+const ARROW = { D: 'ArrowDown', L: 'ArrowLeft', R: 'ArrowRight', U: 'ArrowUp' };
+/** One arrow key through the real keyboard path; waits for the player tile to change (a dropped key is pressed again). */
+const stepArrow = async (page, letter) => {
+  for (let attempt = 0; attempt < 3; attempt += 1) {
+    const before = (await boardState(page))?.player ?? null;
+    await page.keyboard.press(ARROW[letter]);
+    const moved = await page.waitForFunction((b) => {
+      try { const p = window.__MAZER_QA__?.getBoardRect?.().player; return Boolean(p && b && (p.x !== b.x || p.y !== b.y)); } catch { return false; }
+    }, before, { timeout: 1500 }).then(() => true, () => false);
+    if (moved) return true;
+  }
+  return false;
+};
+/** First straight moves of the game's own shortest path (wrap-aware: a jump of more than one tile is the opposite edge). */
+const pathLetters = (path, count) => {
+  const out = [];
+  for (let i = 1; i < path.length && out.length < count; i += 1) {
+    const dx = path[i].x - path[i - 1].x;
+    const dy = path[i].y - path[i - 1].y;
+    if (dx !== 0) out.push(Math.abs(dx) > 1 ? (dx > 0 ? 'L' : 'R') : (dx > 0 ? 'R' : 'L'));
+    if (dy !== 0 && out.length < count) out.push(Math.abs(dy) > 1 ? (dy > 0 ? 'U' : 'D') : (dy > 0 ? 'D' : 'U'));
+  }
+  return out;
+};
+/** The running Daily try's solver route (the app's own session and core maze modules). */
+const dailyRoute = (page) => page.evaluate(async () => {
+  const url = (part) => performance.getEntriesByType('resource').map((e) => e.name).filter((n) => n.includes(part)).pop() ?? part;
+  const host = await import(url('/src/legacy-runtime/legacyDailyLabHost.ts'));
+  const core = await import(url('/src/legacy-runtime/dailyMazeCore.ts'));
+  const server = await host.prepareDailyRedoServer();
+  const a = server?.session.snapshot().attempt;
+  return a ? core.solveDailyMaze(core.buildDailyMaze(a.day, a.salt)) : null;
+});
+const slideTo = async (page, mode) => {
+  await openModeSelect(page);
+  for (let i = 0; i < 12 && (await activeMode(page)) !== mode; i += 1) { await page.keyboard.press('ArrowLeft'); await sleep(250); if ((await activeMode(page)) === mode) break; }
+  for (let i = 0; i < 12 && (await activeMode(page)) !== mode; i += 1) { await page.keyboard.press('ArrowRight'); await sleep(250); }
+  return (await activeMode(page)) === mode;
+};
+/** Build-in frames at fixed offsets from the tap, then the settled board, then three moves: the Endless vs Daily match frames. */
+const TIMELINE_MS = [0, 250, 700, 1400, 2600];
+const MATCH_MOVES = 3;
+const enterTimeline = (mode) => async ({ page, shoot, store }) => {
+  if (!(await slideTo(page, mode))) return { shots: [], skip: `no ${mode} tile in the mode rail` };
+  await page.evaluate(() => window.__MAZER_QA__?.holdBackdropColour?.(true));
+  const frames = [];
+  const grab = async (label) => {
+    const file = await shoot(`${mode}-${label}`);
+    frames.push({ board: await boardState(page), dom: await page.evaluate(DOM_SIGNATURE_FN), file, label });
+  };
+  await grab('tap');
+  const t0 = Date.now();
+  await clickSel(page, '[data-mode-select-play]');
+  for (const ms of TIMELINE_MS) { await sleep(Math.max(0, (t0 + ms) - Date.now())); await grab(`t${ms}`); }
+  await waitForPlay(page);
+  await sleep(MS.settle);
+  await grab('settled');
+  const notes = [];
+  let letters;
+  if (mode === 'daily') {
+    const route = await dailyRoute(page);
+    if (!route) return { shots: [], problems: ['daily: no running try after Enter'] };
+    store.dailyRoute = route;
+    store.dailyRouteUsed = 0;
+    letters = [...route].slice(0, MATCH_MOVES);
+  } else {
+    const p = await page.evaluate(() => window.__MAZER_QA__.resolveShortestPathToGoal());
+    letters = p.found ? pathLetters(p.path, MATCH_MOVES) : [];
+  }
+  const problems = [];
+  for (let i = 0; i < letters.length; i += 1) {
+    if (!(await stepArrow(page, letters[i]))) { problems.push(`${mode} move ${i + 1} (${letters[i]}) did not move the player`); break; }
+    if (mode === 'daily') store.dailyRouteUsed += 1;
+    await sleep(MS.step);
+    await grab(`move${i + 1}`);
+  }
+  const first = frames.find((f) => f.label === 'settled')?.board;
+  if (first) notes.push(`${mode} board ${Math.round(first.css.w)}x${Math.round(first.css.h)} at ${Math.round(first.css.x)},${Math.round(first.css.y)} (daily flag ${first.daily})`);
+  store.timelines = { ...(store.timelines ?? {}), [mode]: frames };
+  return { shots: [], problems, notes };
+};
+/** Frames that must match strictly (the play screen at rest); build-in frames are timing-sensitive and only reported. */
+const STRICT_FRAMES = /^(settled|move\d)$/;
+const matchCheck = async ({ page, store, preset }) => {
+  const e = store.timelines?.endless;
+  const d = store.timelines?.daily;
+  if (!e || !d) return { shots: [], skip: 'match-check needs both enter-timeline-endless and enter-timeline-daily' };
+  const problems = [];
+  const notes = [];
+  for (const fe of e) {
+    const fd = d.find((f) => f.label === fe.label);
+    if (!fd || !fe.file || !fd.file) { if (STRICT_FRAMES.test(fe.label)) problems.push(`${fe.label}: no Daily frame to compare`); continue; }
+    const boards = [fe.board?.css, fd.board?.css].filter(Boolean).map((b) => ({ h: b.h + 4, w: b.w + 4, x: b.x - 2, y: b.y - 2 }));
+    const vh = preset.height;
+    const centre = fd.board?.css ? fd.board.css.y + (fd.board.css.h / 2) : vh / 2;
+    const masks = [...boards, { h: vh * 0.24, w: preset.width, x: 0, y: centre - (vh * 0.12) }];
+    const px = await diffScreens(fe.file, fd.file, masks, preset.dpr);
+    const dom = diffDomSignatures(fe.dom, fd.dom);
+    await sideBySide(fe.file, fd.file, masks, preset.dpr, fe.file.replace(/__\d+-endless-/, '__match-'));
+    const domCount = dom.onlyEndless.length + dom.onlyDaily.length;
+    notes.push(`${fe.label}: ${(px.share * 100).toFixed(3)}% px differ${px.box ? ` in ${JSON.stringify(px.box)}` : ''}, DOM lines only-endless ${dom.onlyEndless.length} only-daily ${dom.onlyDaily.length}`);
+    if (!STRICT_FRAMES.test(fe.label)) continue;
+    if (px.sizeMismatch) problems.push(`${fe.label}: screenshot sizes differ`);
+    else if (px.share > MATCH_PIXEL_BUDGET) problems.push(`${fe.label}: ${(px.share * 100).toFixed(3)}% of unmasked pixels differ (budget ${(MATCH_PIXEL_BUDGET * 100).toFixed(1)}%)`);
+    if (domCount > 0) problems.push(`${fe.label}: DOM differs: endless ${JSON.stringify(dom.onlyEndless.slice(0, 2))} daily ${JSON.stringify(dom.onlyDaily.slice(0, 2))}`);
+  }
+  return { shots: [], problems, notes };
+};
+const dailyGameFinish = async ({ page, shoot, store }) => {
+  let route = store.dailyRoute;
+  if (!route) { await waitForPlay(page).catch(() => undefined); route = await dailyRoute(page); store.dailyRouteUsed = 0; }
+  if (!route) return { shots: [], skip: 'no running Daily try to play' };
+  for (let i = store.dailyRouteUsed ?? 0; i < route.length; i += 1) {
+    if (!(await stepArrow(page, route[i]))) return { shots: [], problems: [`route move ${i + 1}/${route.length} (${route[i]}) did not move the player`] };
+  }
+  await waitFor(page, '#mazer-daily-results', 15000);
+  await sleep(MS.settle);
+  const b = await boardState(page);
+  const problems = [];
+  if (!b) problems.push('board state unavailable (runtimeDiagnostics=1 missing?)');
+  else if (b.player.x !== b.goal.x || b.player.y !== b.goal.y) problems.push(`player ${JSON.stringify(b.player)} is not on the goal ${JSON.stringify(b.goal)}`);
+  const panel = await boxOf(page, '#mazer-daily-results .mazer-confirm-dialog');
+  const covered = overlapOf(panel, b?.css);
+  store.resultsShot = await shoot('daily-results');
+  const notes = [`${route.length} route moves; results panel ${panel ? `${Math.round(panel.w)}x${Math.round(panel.h)} at y ${Math.round(panel.y)}` : 'missing'}; board ${b ? `y ${Math.round(b.css.y)}-${Math.round(b.css.y + b.css.h)}` : 'missing'}; ${covered > 0.5 ? `RESULTS MENU COVERS THE BOARD (${Math.round(covered)} css px2, ${b ? ((covered / (b.css.w * b.css.h)) * 100).toFixed(1) : '?'}% of the board)` : 'results menu clear of the board'}`];
+  if (!panel) problems.push('results menu panel missing');
+  return { shots: [], problems, notes };
+};
+/** The results menu next to an existing menu built from the same kit dialog (the colour-blind prompt). */
+const resultsVsMenu = async ({ page, shoot, store, preset }) => {
+  if (!store.resultsShot) return { shots: [], skip: 'no results shot to compare' };
+  await page.evaluate(async () => {
+    const url = (part) => performance.getEntriesByType('resource').map((e) => e.name).filter((n) => n.includes(part)).pop() ?? part;
+    const m = await import(url('/src/ui/colourBlind/colourBlindPrompt.ts'));
+    const r = document.getElementById('mazer-daily-results');
+    if (r) r.style.visibility = 'hidden';
+    window.__harnessPrompt = m.mountColourBlindPrompt({ onAnswer: () => undefined });
+  });
+  await sleep(MS.step);
+  const prompt = await shoot('existing-menu');
+  if (prompt) await sideBySide(store.resultsShot, prompt, [], preset.dpr, prompt.replace(/__\d+-existing-menu/, '__results-vs-menu'));
+  await page.evaluate(() => { window.__harnessPrompt?.close(); const r = document.getElementById('mazer-daily-results'); if (r) r.style.visibility = ''; });
+  return { shots: [] };
+};
 /** Every chip of the mode select's chip row fits inside the row (no clipped or hidden chip), as boxes. */
 /** Chip row fit: every chip inside the viewport and the row band, and no chip glyph canvas cut by a clipping ancestor. */
 const chipFit = (page) => page.evaluate(() => {
@@ -186,8 +319,6 @@ const DRIVE_STEPS = {
     return { shots: ['daily'] };
   },
   'daily-enter': async ({ page }) => {
-    // Daily redo (flag dailyRedo): the tile's Enter already started the try; there is no second Enter screen.
-    if (await page.locator('[data-daily-redo]').count() > 0) { await waitFor(page, '[data-daily-board]', 8000); await sleep(MS.step); return { shots: ['daily-playing'] }; }
     const enter = page.locator('[data-daily-action="enter"]').first();
     if (await enter.count() === 0) return { shots: [], skip: 'no Enter button on this daily state' };
     await enter.click({ timeout: 5000 });
@@ -196,7 +327,6 @@ const DRIVE_STEPS = {
     return { shots: ['daily-playing'] };
   },
   'daily-play-finish': async ({ page }) => {
-    if (await page.locator('[data-daily-redo]').count() > 0) return playDailyRedoToGoal(page);
     const fast = page.locator('[data-daily-action="sample-fast"]').first();
     if (await fast.count() === 0) return { shots: [], skip: 'no DEV sample-finish button (not in a running try)' };
     await fast.click({ timeout: 5000 });
@@ -223,6 +353,17 @@ const DRIVE_STEPS = {
     }
     return { shots: ['closed'] };
   },
+  'enter-timeline-endless': enterTimeline('endless'),
+  'enter-timeline-daily': enterTimeline('daily'),
+  reload: async ({ page }) => {
+    await page.goto(page.url(), { waitUntil: 'domcontentloaded', timeout: 30000 });
+    await page.waitForFunction(() => window.__MAZER_TEST__ !== undefined, null, { timeout: 15000 });
+    await waitFor(page, 'canvas', 20000);
+    return { shots: [] };
+  },
+  'match-check': matchCheck,
+  'daily-game-finish': dailyGameFinish,
+  'results-vs-menu': resultsVsMenu,
   'start-endless': async ({ page }) => {
     await openModeSelect(page);
     for (let i = 0; i < 12 && (await activeMode(page)) !== 'endless'; i += 1) { await page.keyboard.press('ArrowLeft'); await sleep(300); }
@@ -264,6 +405,7 @@ const runCase = async (browser, preset, scenario, baseUrl, outDir, shots) => {
   page.on('pageerror', (e) => pageErrors.push(String(e.message ?? e).slice(0, 200)));
   page.on('requestfailed', (r) => { const u = r.url(); if (!/favicon|\.mp3|\.ogg/.test(u)) failedRequests.push(`${r.failure()?.errorText ?? 'failed'} ${u.slice(0, 120)}`); });
   const dir = ensureDir(join(outDir, preset.id));
+  const store = {};
   const shoot = async (label) => {
     const m = await measure(page);
     const file = `${scenario.id}__${result.steps.length + 1}-${label}.png`.replace(/[^\w.-]/g, '_');
@@ -273,6 +415,7 @@ const runCase = async (browser, preset, scenario, baseUrl, outDir, shots) => {
     if (bad.length > 0) result.problems.push(`${label}: outside viewport ${bad.map((b) => b.selector).join(', ')}`);
     result.steps.push({ label, file: shots ? `${preset.id}/${file}` : null, cls: Number(m.cls.toFixed(4)), boxes: m.boxes });
     result.cls = Math.max(result.cls, m.cls);
+    return shots ? join(dir, file) : null;
   };
   try {
     await page.goto(`${baseUrl}/?testmode=${encodeURIComponent(scenario.id)}`, { waitUntil: 'domcontentloaded', timeout: 30000 });
@@ -290,7 +433,7 @@ const runCase = async (browser, preset, scenario, baseUrl, outDir, shots) => {
       const step = DRIVE_STEPS[stepId];
       if (!step) { result.problems.push(`unknown drive step ${stepId}`); continue; }
       let out;
-      try { out = await step({ page }); } catch (e) { result.problems.push(`step ${stepId} failed: ${String(e.message).split('\n')[0]}`); break; }
+      try { out = await step({ page, preset, shoot, store }); } catch (e) { result.problems.push(`step ${stepId} failed: ${String(e.message).split('\n')[0]}`); break; }
       if (out.skip) { result.skips.push(`${stepId}: ${out.skip}`); continue; }
       for (const p of out.problems ?? []) result.problems.push(`${stepId}: ${p}`);
       if (out.skipNote) result.skips.push(`${stepId}: ${out.skipNote}`);

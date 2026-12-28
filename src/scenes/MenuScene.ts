@@ -1488,8 +1488,8 @@ interface LegacyQaDiagnosticsApi {
   setPresenceCount(count: number | null | undefined): void;
   /** MAZER-VIS-066: hold the backdrop rainbow sweep at its current colour (true) or release it (false), so exact-pixel QA reads do not straddle a colour step. Diagnostics only. */
   holdBackdropColour(held: boolean): void;
-  /** The maze board's rectangle in game pixels (plus the game size), so harness pixel diffs can mask the maze. Diagnostics only. */
-  getBoardRect(): { x: number; y: number; w: number; h: number; gameW: number; gameH: number; daily: boolean };
+  /** The maze board's rectangle in game pixels (plus the game size, mode, player and goal), so harness pixel diffs can mask the maze. Diagnostics only. */
+  getBoardRect(): { x: number; y: number; w: number; h: number; gameW: number; gameH: number; daily: boolean; mode: string; locked: boolean; player: LegacyPoint; goal: LegacyPoint };
   getTrailPerfDiagnostics(): LegacyTrailPerfDiagnostics | null;
   /** Player-facing Settings action; the internal overlay id remains options. */
   openSettingsOverlay(): LegacyQaOverlayResult;
@@ -3302,6 +3302,10 @@ export class MenuScene extends Phaser.Scene {
           daily: this.dailyGame.isActive(),
           gameH: this.scale.height,
           gameW: this.scale.width,
+          goal: copyPoint(this.maze.goal),
+          locked: this.isLegacyPlayLifecycleInputLocked(),
+          mode: this.mode,
+          player: copyPoint(this.player),
           h: this.maze.height * l.tileSize * c.scaleY,
           w: this.maze.width * l.tileSize * c.scaleX,
           x: c.x + (l.mazeLeft * c.scaleX),
