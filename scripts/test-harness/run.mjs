@@ -241,10 +241,10 @@ const matchCheck = async ({ page, store, preset }) => {
     await sideBySide(fe.file, fd.file, masks, preset.dpr, pairOut);
     writeFileSync(pairOut.replace(/\.png$/, '.json'), JSON.stringify({ dom, masks, px }, null, 1));
     const domCount = dom.onlyEndless.length + dom.onlyDaily.length;
-    notes.push(`${fe.label}: ${(px.share * 100).toFixed(3)}% px differ${px.box ? ` in ${JSON.stringify(px.box)}` : ''}, DOM lines only-endless ${dom.onlyEndless.length} only-daily ${dom.onlyDaily.length}`);
+    notes.push(`${fe.label}: ${(px.realShare * 100).toFixed(3)}% px differ${px.realBox ? ` in ${JSON.stringify(px.realBox)}` : ''} (plus ${px.speckPatches ?? 0} recoloured backdrop star specks, ${(px.share * 100).toFixed(3)}% raw), DOM lines only-endless ${dom.onlyEndless.length} only-daily ${dom.onlyDaily.length}`);
     if (!STRICT_FRAMES.test(fe.label)) continue;
     if (px.sizeMismatch) problems.push(`${fe.label}: screenshot sizes differ`);
-    else if (px.share > MATCH_PIXEL_BUDGET) problems.push(`${fe.label}: ${(px.share * 100).toFixed(3)}% of unmasked pixels differ (budget ${(MATCH_PIXEL_BUDGET * 100).toFixed(1)}%)`);
+    else if (px.realShare > MATCH_PIXEL_BUDGET) problems.push(`${fe.label}: ${(px.realShare * 100).toFixed(3)}% of unmasked pixels differ outside star specks (budget ${(MATCH_PIXEL_BUDGET * 100).toFixed(1)}%) in ${JSON.stringify(px.realBox)}`);
     if (domCount > 0) problems.push(`${fe.label}: DOM differs: endless ${JSON.stringify(dom.onlyEndless.slice(0, 2))} daily ${JSON.stringify(dom.onlyDaily.slice(0, 2))}`);
   }
   return { shots: [], problems, notes };
