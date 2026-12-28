@@ -20,7 +20,7 @@ import {
 import { beginMazerOAuthAuthorization } from './legacyAccountPortal';
 import { readAccountStreakDay } from './legacyAccountStreakDay';
 import { buildDailyCardStats, buildDailyRedoCardStats, type DailyCardFacts } from './legacyDailyCard';
-import { resolveDailyRedoFlagFromWindow, resolveDailySizePreviewLadder } from './dailyRedo';
+import { resolveDailyRedoEnterAction, resolveDailyRedoFlagFromWindow, resolveDailySizePreviewLadder } from './dailyRedo';
 import type { LegacyModeSelectItem } from './legacyModeSelectPlan';
 import { resolveLegacyOAuthFailureCopy } from './legacyPlayerMessage';
 
@@ -148,6 +148,31 @@ export const prepareDailyRedoServer = (options: OpenDailyLabOptions = {}): Promi
   }
   return redoServer;
 };
+/** A Daily try the game itself plays (redo v2, dailyGameRun.ts): the shared session and today's attempt. */
+export interface DailyRedoGameTry {
+  readonly server: DailyLabServerOptions;
+  readonly day: string;
+  readonly salt: string;
+  readonly tryNo: number;
+}
+
+/**
+ * Flag `dailyRedo`: one tap on Enter (or "Pay N to try again") starts or resumes today's try on the server and hands it
+ * to the game. Null when the shipped Daily screen must handle the tap instead (signed out, offline, no tries left).
+ */
+export const startDailyRedoGameTry = async (options: OpenDailyLabOptions = {}): Promise<DailyRedoGameTry | null> => {
+  const server = await prepareDailyRedoServer(options);
+  if (server === null) return null;
+  const session = server.session;
+  if (session.snapshot().mode === 'loading' || session.snapshot().busy) await session.load();
+  const act = resolveDailyRedoEnterAction(session.snapshot());
+  if (act === 'enter') await session.enter();
+  else if (act === 'retry') await session.retry();
+  else if (act !== 'resume') return null;
+  const attempt = session.snapshot().attempt;
+  return attempt ? { day: attempt.day, salt: attempt.salt, server, tryNo: attempt.tryNo } : null;
+};
+
 /** Test seam: forget the shared redo session. */
 export const resetDailyRedoServer = (): void => {
   redoServer = null;

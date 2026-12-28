@@ -1,0 +1,135 @@
+/**
+ * Daily redo v2 (flag `dailyRedo`): the scene side of a Daily try played by the game itself. MenuScene runs its normal
+ * play path (the one Endless Enter runs) and asks this host only four things: is a Daily try on (so: play this maze,
+ * label it "DAILY LEVEL", no coins/stars/progression), note each accepted step, hold at the goal instead of the teardown
+ * and next level, and show the results menu over the frozen board. The server rules are the shipped ones: the shared
+ * session (dailyTrySession.ts) starts, submits and pays for every try.
+ *
+ * No Phaser here; the results menu is a lazy DOM chunk (ui/daily/dailyRedoResults.ts).
+ */
+import { buildDailyMaze } from './dailyMazeCore';
+import { createDailyGameRun, type DailyGameRun } from './dailyGameRun';
+import { pinLegacyGatedKeys } from './legacyGatedKeyRun';
+import { startDailyRedoGameTry, type DailyRedoGameTry } from './legacyDailyLabHost';
+import type { LegacyMazeSnapshot, LegacyPoint } from './legacyMaze';
+
+export interface LegacyDailyGameHostHooks {
+  readonly now: () => number;
+  /** "Return home": the scene leaves play for the home menu. */
+  readonly onHome: () => void;
+  /** "Pay N to try again": the scene leaves play and starts the next try through the same Enter path. */
+  readonly onAgain: () => void;
+}
+
+interface ActiveTry {
+  readonly run: DailyGameRun;
+  readonly started: DailyRedoGameTry;
+  startedAtMs: number;
+  clientMs: number;
+  finished: boolean;
+}
+
+export class LegacyDailyGameHost {
+  private active: ActiveTry | null = null;
+  private menu: { close(): void } | null = null;
+  private unsubscribe: (() => void) | null = null;
+  private ticket = 0;
+
+  constructor(private readonly hooks: LegacyDailyGameHostHooks) {}
+
+  /** Starts (or resumes) today's try on the server. False: the shipped Daily screen handles the tap. */
+  async begin(): Promise<boolean> {
+    const ticket = ++this.ticket;
+    const started = await startDailyRedoGameTry().catch(() => null);
+    if (ticket !== this.ticket || started === null) return false;
+    const run = createDailyGameRun(buildDailyMaze(started.day, started.salt), started.tryNo);
+    pinLegacyGatedKeys(run.maze, run.keys);
+    this.closeMenu();
+    this.active = { clientMs: 0, finished: false, run, started, startedAtMs: this.hooks.now() };
+    return true;
+  }
+
+  isActive(): boolean {
+    return this.active !== null;
+  }
+
+  /** The maze the game plays for this try (null off a Daily try). */
+  maze(): LegacyMazeSnapshot | null {
+    return this.active?.run.maze ?? null;
+  }
+
+  /** True once the try reached the goal: input stays locked, the board stays where it stopped. */
+  isFinished(): boolean {
+    return this.active?.finished === true;
+  }
+
+  /** The board started taking input (end of the build-in): the try's clock starts here. */
+  markPlayStarted(): void {
+    if (this.active && !this.active.finished && this.active.run.moves().length === 0) this.active.startedAtMs = this.hooks.now();
+  }
+
+  noteStep(from: LegacyPoint, to: LegacyPoint): void {
+    this.active?.run.noteStep(from, to);
+  }
+
+  /** Pause > Reset level: the same maze from the start. */
+  reset(): void {
+    if (!this.active || this.active.finished) return;
+    this.active.run.reset();
+    this.active.startedAtMs = this.hooks.now();
+  }
+
+  /** The player reached the goal: send the moves, freeze, and open the results menu. */
+  finish(doc: Document | null): void {
+    const a = this.active;
+    if (!a || a.finished) return;
+    a.finished = true;
+    a.clientMs = Math.max(0, Math.round(this.hooks.now() - a.startedAtMs));
+    this.send(a);
+    if (doc !== null) void this.openMenu(doc, a);
+  }
+
+  /** Per frame while a try runs: the server clock ran out, so the try ends here (the same results menu, "time ran out"). */
+  tick(doc: Document | null): void {
+    const a = this.active;
+    if (!a || a.finished) return;
+    const left = a.started.server.session.remainingMs();
+    if (left === null || left > 0) return;
+    a.finished = true;
+    void a.started.server.session.load();
+    if (doc !== null) void this.openMenu(doc, a);
+  }
+
+  /** Play ended (home menu, scene shutdown): close the menu and forget the try. */
+  end(): void {
+    this.ticket += 1;
+    this.closeMenu();
+    this.active = null;
+  }
+
+  private async openMenu(doc: Document, a: ActiveTry): Promise<void> {
+    const { mountDailyResultsMenu } = await import('../ui/daily/dailyRedoResults');
+    if (this.active !== a) return;
+    const session = a.started.server.session;
+    const handle = mountDailyResultsMenu(doc, {
+      onAgain: () => this.hooks.onAgain(),
+      onHome: () => this.hooks.onHome(),
+      onResend: () => this.send(a),
+      played: { maze: a.run.daily, moves: a.run.moves(), tryNo: a.run.tryNo },
+      session
+    });
+    this.menu = handle;
+    this.unsubscribe = session.subscribe(() => handle.refresh());
+  }
+
+  private send(a: ActiveTry): void {
+    void a.started.server.session.submit(a.run.moves(), a.clientMs).catch(() => undefined);
+  }
+
+  private closeMenu(): void {
+    this.unsubscribe?.();
+    this.unsubscribe = null;
+    this.menu?.close();
+    this.menu = null;
+  }
+}

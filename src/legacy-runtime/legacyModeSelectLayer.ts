@@ -30,6 +30,8 @@ export interface LegacyModeSelectLayerShowOptions {
   readonly reducedMotion: boolean;
   /** `pressAgeMs`: how long before the call the press began (0 for keys); the scene measures its open guard from it. */
   readonly onPlay: (index: number, pressAgeMs: number) => void;
+  /** Flag `dailyRedo`: Enter on Daily starts the try in the game itself (the Endless play path with the Daily config). */
+  readonly onDailyPlay?: (pressAgeMs: number) => void;
   readonly onBack: (pressAgeMs: number) => void;
   readonly onSelect: (index: number) => void;
 }
@@ -144,8 +146,9 @@ export const createLegacyModeSelectLayer = (deps: LegacyModeSelectLayerDeps): Le
           onBack: (pressAgeMs) => current?.onBack(pressAgeMs),
           onPlay: (index, pressAgeMs) => {
             if (dailyLab.enabled && items[index]?.id === DAILY_LAB_MODE_ID) {
-              // Redo: "Return home" (and the try's Menu button) closes the selector too, back to the home menu.
-              void openDailyLab(redo ? { onClose: () => current?.onBack(0), redo: true } : {});
+              // Redo: the game plays the try (the same path Endless Enter runs); without a scene hook, the shipped screen.
+              if (redo && current?.onDailyPlay) current.onDailyPlay(pressAgeMs);
+              else void openDailyLab(redo ? { onClose: () => current?.onBack(0), redo: true } : {});
               return;
             }
             current?.onPlay(index, pressAgeMs);
