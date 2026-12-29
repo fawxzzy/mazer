@@ -945,8 +945,7 @@ const runCase = async (browser, preset, scenario, baseUrl, outDir, shots) => {
       const step = DRIVE_STEPS[stepId];
       if (!step) { result.problems.push(`unknown drive step ${stepId}`); continue; }
       let out;
-      try { out = await step({ page, ctx, preset, scenario, result, dir, baseUrl, root: ROOT, drive: DRIVE_STEPS, store, shoot, helpers: { openModeSelect, activeMode, clickSel } }); } catch (e) { result.problems.push(`step ${stepId} failed: ${String(e.message).split('
-')[0]}`); break; }
+      try { out = await step({ page, ctx, preset, scenario, result, dir, baseUrl, root: ROOT, drive: DRIVE_STEPS, store, shoot, helpers: { openModeSelect, activeMode, clickSel } }); } catch (e) { result.problems.push(`step ${stepId} failed: ${String(e.message).split('\n')[0]}`); break; }
       if (out.skip) { result.skips.push(`${stepId}: ${out.skip}`); continue; }
       for (const p of out.problems ?? []) result.problems.push(`${stepId}: ${p}`);
       if (out.skipNote) result.skips.push(`${stepId}: ${out.skipNote}`);
