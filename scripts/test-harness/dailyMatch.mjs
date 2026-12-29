@@ -176,32 +176,56 @@ export const summariseAnnouncer = (mode, samples) => {
   const peak = shown.reduce((m, s) => Math.max(m, s.alpha), 0);
   const offscreen = shown.filter((s) => s.bounds && (s.bounds.x < -0.5 || s.bounds.y < -0.5 || s.bounds.x + s.bounds.w > s.gameW + 0.5 || s.bounds.y + s.bounds.h > s.gameH + 0.5));
   const problems = [];
-  if (shown.length === 0) problems.push(`${mode}: the level announcer never drew in the first ${ANNOUNCER_WINDOW_MS} ms (${samples.length} frames read)`);
-  else if (mode === 'daily' && (words.length !== 1 || words[0] !== DAILY_ANNOUNCER_WORD)) problems.push(`daily: announcer showed ${JSON.stringify(words)}, expected only "${DAILY_ANNOUNCER_WORD}"`);
-  else if (mode === 'endless' && !words.every((word) => /^\d+$/.test(word ?? ''))) problems.push(`endless: announcer showed ${JSON.stringify(words)}, expected the level number`);
-  if (offscreen.length > 0) problems.push(`${mode}: announcer word outside the screen in ${offscreen.length} frames, e.g. ${JSON.stringify(offscreen[0].bounds)} on ${offscreen[0].gameW}x${offscreen[0].gameH}`);
-  if (shown.length > 0 && peak < 0.5) problems.push(`${mode}: announcer peak alpha ${peak} (< 0.5)`);
+  const notes = [];
   // The build-in itself (2026-12-28: Daily skipped it entirely, straight to an idle board, so the announcer never ran):
   // the board's draw phase per frame and the first frame the board takes input.
   const play = samples.filter((s) => s.mode === 'play' && typeof s.phase === 'string');
   const phases = play.reduce((list, s) => (list[list.length - 1] === s.phase ? list : [...list, s.phase]), []);
   const building = play.filter((s) => s.phase === 'building');
+  const playReadyMs = play.map((s) => s.expectedReadyMs).find((v) => Number.isFinite(v) && v > 0) ?? null;
+  // A reduced-motion build-in is one 200 ms crossfade: when a single frame spans more scene time than the whole build
+  // (WebKit headless, 2026-12-28: ~1.2 s around Enter on both sides) no frame can land inside it. That is "not sampled",
+  // proven by the scene clock on the frames either side; a skipped build-in (one normal frame to an idle board) still fails.
+  const firstPlay = play.find((s) => s.phase !== 'building');
+  const beforeFirstPlay = firstPlay ? samples[samples.indexOf(firstPlay) - 1] : undefined;
+  const straddleMs = firstPlay && beforeFirstPlay && Number.isFinite(firstPlay.scene) && Number.isFinite(beforeFirstPlay.scene) ? firstPlay.scene - beforeFirstPlay.scene : null;
+  const unsampled = building.length === 0 && Number.isFinite(playReadyMs) && playReadyMs <= REDUCED_MOTION_READY_MAX_MS && straddleMs !== null && straddleMs >= playReadyMs;
+  if (unsampled) notes.push(`${mode}: build-in not sampled: one frame spanned ${straddleMs} ms of scene time, longer than the whole ${playReadyMs} ms reduced-motion build`);
+  if (shown.length === 0 && !unsampled) problems.push(`${mode}: the level announcer never drew in the first ${ANNOUNCER_WINDOW_MS} ms (${samples.length} frames read)`);
+  else if (shown.length === 0) { /* not sampled: noted above */ } else if (mode === 'daily' && (words.length !== 1 || words[0] !== DAILY_ANNOUNCER_WORD)) problems.push(`daily: announcer showed ${JSON.stringify(words)}, expected only "${DAILY_ANNOUNCER_WORD}"`);
+  else if (mode === 'endless' && !words.every((word) => /^\d+$/.test(word ?? ''))) problems.push(`endless: announcer showed ${JSON.stringify(words)}, expected the level number`);
+  if (offscreen.length > 0) problems.push(`${mode}: announcer word outside the screen in ${offscreen.length} frames, e.g. ${JSON.stringify(offscreen[0].bounds)} on ${offscreen[0].gameW}x${offscreen[0].gameH}`);
+  if (shown.length > 0 && peak < 0.5) problems.push(`${mode}: announcer peak alpha ${peak} (< 0.5)`);
   const readySample = samples.find((s) => s.ready === true);
   const readyMs = readySample?.t ?? null;
-  // Engine clock (scene time) from the first building frame to the first play-ready frame: immune to the still freeze.
-  const sceneToReadyMs = building[0] && readySample && Number.isFinite(building[0].scene) && Number.isFinite(readySample.scene) ? readySample.scene - building[0].scene : null;
+  // Engine clock (scene time) from the build start to the first play-ready frame: immune to the still freeze. The build
+  // start is the first building frame minus its intro clock when the QA hook has it (a long first frame no longer
+  // shortens the measured build, WebKit 2026-12-28: 2271 vs 2500 ms), else that first building frame itself.
+  const buildStartScene = building[0] && Number.isFinite(building[0].scene) ? building[0].scene - (Number.isFinite(building[0].intro) ? building[0].intro : 0) : null;
+  const sceneToReadyMs = buildStartScene !== null && readySample && Number.isFinite(readySample.scene) ? readySample.scene - buildStartScene : null;
   const expectedReadyMs = building.map((s) => s.expectedReadyMs).find((v) => Number.isFinite(v) && v > 0) ?? null;
   const buildTiles = building.map((s) => s.buildTiles).find((v) => Number.isFinite(v) && v > 0) ?? null;
-  if (samples.some((s) => typeof s.phase === 'string') && building.length === 0) problems.push(`${mode}: the board never built in (draw phases after Enter ${JSON.stringify(phases)})`);
+  if (samples.some((s) => typeof s.phase === 'string') && building.length === 0 && !unsampled) problems.push(`${mode}: the board never built in (draw phases after Enter ${JSON.stringify(phases)})`);
   const cssBoxes = shown.map((s) => s.css).filter(Boolean);
   // Engine clock (scene time) for the announcer span and fade when every shown frame carries it: a reduced-motion intro
   // is one 200 ms crossfade, so a wall-clock span over a handful of frames (one long first frame, the still freeze)
   // swings 2-5x between two identical timelines (2026-12-28: 23 ms vs 134 ms on the same engine formula).
   const sceneClock = shown.length > 0 && shown.every((s) => Number.isFinite(s.scene));
   const clock = (s) => (sceneClock ? s.scene : s.t);
+  // Intro clock (QA introElapsedMs, scene time since the build-in started): the announcer alpha is a pure function of it,
+  // so every building frame (hidden ones as alpha 0) is a point on that function, whatever the frame timing was.
+  const introCurve = samples
+    .filter((s) => s.mode === 'play' && Number.isFinite(s.intro) && !s.frozen)
+    .map((s) => ({ alpha: s.visible ? s.alpha : 0, e: s.intro }))
+    .sort((a, b) => a.e - b.e);
+  const lastShown = shown[shown.length - 1];
+  const afterLast = lastShown ? samples.find((s) => Number.isFinite(s.scene) && s.scene > lastShown.scene) : undefined;
   return {
     alphaCurve: shown.map((s) => ({ alpha: s.alpha, dt: clock(s) - clock(shown[0]) })),
     clock: sceneClock ? 'scene' : 'wall',
+    introCurve,
+    introLastShownMs: Number.isFinite(lastShown?.intro) ? lastShown.intro : null,
+    tailFrameMs: afterLast && Number.isFinite(lastShown?.scene) ? afterLast.scene - lastShown.scene : null,
     span: shown.length > 0 ? clock(shown[shown.length - 1]) - clock(shown[0]) : null,
     bounds: shown.find((s) => s.alpha === peak)?.bounds ?? null,
     buildFirstMs: building[0]?.t ?? null,
@@ -214,7 +238,9 @@ export const summariseAnnouncer = (mode, samples) => {
     firstMs: shown[0]?.t ?? null,
     frames: shown.length,
     lastMs: shown[shown.length - 1]?.t ?? null,
+    notes,
     peak,
+    unsampled,
     phases,
     problems,
     read: samples.length,
@@ -294,10 +320,60 @@ export const compareAnnouncers = (endless, daily) => {
     notes.push(`announcer glyph: endless cell ${glyph.cellE} px, daily cell ${glyph.cellD} px x ${glyph.columns} columns on ${daily.gameW} px (${glyph.widthBound ? 'width-bound' : 'same size'})`);
     if (glyph.cellD > glyph.cellE + 0.2 || (Math.abs(endless.bounds.h - daily.bounds.h) > ANNOUNCER_GLYPH_H_TOLERANCE && !glyph.widthBound)) problems.push(`announcer glyph height differs: endless ${endless.bounds.h}, daily ${daily.bounds.h} game px (not width-bound: ${glyph.columns} columns x ${glyph.cellD + 1} px fits ${daily.gameW} px)`);
   }
+  const intro = introCurveGap(endless, daily);
+  if (intro) {
+    notes.push(`announcer fade (intro clock): mean alpha gap ${intro.gap ?? '-'} over ${intro.compared}/${intro.total} Endless frames (budget ${ANNOUNCER_ALPHA_GAP_MAX}), peaks ${endless.peak} / ${daily.peak}`);
+    const crossfade = endless.expectedReadyMs <= REDUCED_MOTION_READY_MAX_MS && daily.expectedReadyMs <= REDUCED_MOTION_READY_MAX_MS;
+    if (intro.compared < INTRO_MIN_COMPARED) {
+      // A reduced-motion crossfade is 200 ms; when the first frame after Enter lasts most of it there is nothing to line up.
+      if (crossfade) notes.push(`announcer fade: reduced-motion crossfade sampled in ${intro.compared} shared frames, not compared (the label drew at peak ${daily.peak}; the full-motion scenario carries the fade proof)`);
+      else problems.push(`announcer fade: only ${intro.compared} Endless frames line up with Daily frames on the intro clock (< ${INTRO_MIN_COMPARED})`);
+    } else if (intro.gap > ANNOUNCER_ALPHA_GAP_MAX) problems.push(`announcer fade differs on the intro clock: mean alpha gap ${intro.gap} > ${ANNOUNCER_ALPHA_GAP_MAX}`);
+    return { notes, problems: problems.filter((p) => !p.startsWith('daily announcer up')) };
+  }
   const gap = alphaCurveGap(endless.alphaCurve ?? [], daily.alphaCurve ?? []);
   notes.push(`announcer fade: mean alpha gap ${gap} (budget ${ANNOUNCER_ALPHA_GAP_MAX}), peaks ${endless.peak} / ${daily.peak}`);
   if (gap > ANNOUNCER_ALPHA_GAP_MAX) problems.push(`announcer fade differs: mean alpha gap ${gap} > ${ANNOUNCER_ALPHA_GAP_MAX}`);
   return { notes, problems };
+};
+
+/** Intro-clock fade comparison: shared frames needed, max bracket for interpolation, reduced-motion ready ceiling. */
+export const INTRO_MIN_COMPARED = 3;
+export const INTRO_BRACKET_MAX_MS = 100;
+export const REDUCED_MOTION_READY_MAX_MS = 300;
+
+/**
+ * Mean |alpha difference| on the intro clock (QA introElapsedMs): each Endless building frame at intro time e is held
+ * against Daily's alpha at e (first half of Endless's build) or at the same distance before Daily's own play-ready time
+ * (second half: a bigger maze holds longer, the fade-out sits at the end). Daily's alpha there is interpolated between its
+ * two neighbouring frames (hidden frames count as alpha 0), and only where those frames are at most
+ * INTRO_BRACKET_MAX_MS apart: a long frame is no evidence either way. A Daily label cut short shows up as alpha 0
+ * against Endless's 1, so this replaces the span share. Null when either side lacks the intro clock.
+ */
+export const introCurveGap = (endless, daily) => {
+  const ce = endless?.introCurve ?? [];
+  const cd = daily?.introCurve ?? [];
+  const expE = endless?.expectedReadyMs;
+  const expD = daily?.expectedReadyMs;
+  if (ce.length === 0 || cd.length === 0 || !Number.isFinite(expE) || !Number.isFinite(expD)) return null;
+  const alphaAt = (e) => {
+    const after = cd.findIndex((p) => p.e >= e);
+    if (after === -1) return null;
+    const b = cd[after];
+    if (b.e === e || after === 0) return Math.abs(b.e - e) <= 20 ? b.alpha : null;
+    const a = cd[after - 1];
+    if (b.e - a.e > INTRO_BRACKET_MAX_MS) return null;
+    return a.alpha + ((b.alpha - a.alpha) * ((e - a.e) / (b.e - a.e)));
+  };
+  let total = 0;
+  let compared = 0;
+  for (const p of ce) {
+    const d = alphaAt(p.e <= expE / 2 ? p.e : expD - (expE - p.e));
+    if (d === null) continue;
+    total += Math.abs(p.alpha - d);
+    compared += 1;
+  }
+  return { compared, gap: compared > 0 ? Number((total / compared).toFixed(3)) : null, total: ce.length };
 };
 
 /** Build-in frames (t0..t2600) outside both boards and both announcer words: pixel share allowed to differ. */
@@ -322,6 +398,10 @@ export const compareBuildIns = (endless, daily) => {
   const span = (s) => (s.buildFirstMs === null ? null : s.buildLastMs - s.buildFirstMs);
   const toReady = (s) => (s.buildFirstMs === null || s.readyMs === null ? null : s.readyMs - s.buildFirstMs);
   notes.push(`build-in endless phases ${JSON.stringify(endless.phases)} building ${endless.buildFirstMs}-${endless.buildLastMs} ms (${endless.buildFrames} frames), ready ${endless.readyMs} ms; daily phases ${JSON.stringify(daily.phases)} building ${daily.buildFirstMs}-${daily.buildLastMs} ms (${daily.buildFrames} frames), ready ${daily.readyMs} ms`);
+  if (daily.unsampled || endless.unsampled) {
+    notes.push(`build-in not compared: ${[endless.unsampled && 'endless', daily.unsampled && 'daily'].filter(Boolean).join(' and ')} had one frame longer than the whole reduced-motion build (see the side notes); the full-motion scenario carries the build-in proof`);
+    return { notes, problems };
+  }
   if (daily.buildFrames === 0) { problems.push(`daily skipped the build-in (phases ${JSON.stringify(daily.phases)}; endless built for ${endless.buildFrames} frames)`); return { notes, problems }; }
   if (endless.buildFrames === 0) { problems.push(`endless never built in (phases ${JSON.stringify(endless.phases)})`); return { notes, problems }; }
   if (JSON.stringify(endless.phases) !== JSON.stringify(daily.phases)) problems.push(`build-in phases differ: endless ${JSON.stringify(endless.phases)}, daily ${JSON.stringify(daily.phases)}`);

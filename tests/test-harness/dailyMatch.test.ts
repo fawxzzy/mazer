@@ -159,6 +159,57 @@ describe('level announcer verdict (Daily shows DAILY LEVEL where Endless shows i
   });
 });
 
+describe('announcer fade on the intro clock (QA introElapsedMs)', () => {
+  // Full-motion shape: fade in over 300 ms, hold, fade out over 300 ms ending 600 ms before play-ready.
+  const alphaAt = (e: number, ready: number) => Math.max(0, Math.min(1, e / 300, (ready - 600 - e) / 300));
+  const frames = (word: string, ready: number, es: number[]) => es.map((e, i) => {
+    const alpha = Number(alphaAt(e, ready).toFixed(3));
+    return { alpha, bounds: alpha > 0 ? { h: 30, w: 100, x: 40, y: 100 } : null, expectedReadyMs: ready, gameH: 600, gameW: 300, intro: e, mode: 'play', phase: 'building', scene: 9000 + e, t: 100 + e + (i * 3), visible: alpha > 0.02, word: alpha > 0.02 ? word : null };
+  });
+  const every = (from: number, to: number, step: number) => Array.from({ length: Math.floor((to - from) / step) + 1 }, (_, i) => from + (i * step));
+
+  test('a long first frame that skips the fade-in head no longer counts as a different fade', () => {
+    const e = summariseAnnouncer('endless', frames('1', 2500, every(170, 2400, 17)));
+    const d = summariseAnnouncer('daily', frames('DAILY LEVEL', 3700, every(17, 3600, 17)));
+    const v = compareAnnouncers(e, d);
+    expect(v.problems).toEqual([]);
+    expect(v.notes.join()).toMatch(/fade \(intro clock\): mean alpha gap 0 over/);
+  });
+
+  test('a Daily label cut short on the intro clock fails', () => {
+    const e = summariseAnnouncer('endless', frames('1', 2500, every(17, 2400, 17)));
+    const cut = frames('DAILY LEVEL', 3700, every(17, 3600, 17)).map((f) => (f.intro > 900 ? { ...f, alpha: 0, bounds: null, visible: false, word: null } : f));
+    expect(compareAnnouncers(e, summariseAnnouncer('daily', cut)).problems.join()).toMatch(/fade differs on the intro clock/);
+  });
+
+  test('a reduced-motion crossfade sampled in one frame is noted, a full-motion one with no shared frames fails', () => {
+    const cross = (word: string, es: number[]) => es.map((e) => ({ alpha: Number((1 - (e / 200)).toFixed(3)), bounds: { h: 30, w: 100, x: 40, y: 100 }, expectedReadyMs: 200, gameH: 600, gameW: 300, intro: e, mode: 'play', phase: 'building', scene: 9000 + e, t: 100 + e, visible: true, word }));
+    const v = compareAnnouncers(summariseAnnouncer('endless', cross('1', [17, 50, 83, 117, 150, 183])), summariseAnnouncer('daily', cross('DAILY LEVEL', [180])));
+    expect(v.problems).toEqual([]);
+    expect(v.notes.join()).toMatch(/reduced-motion crossfade sampled in \d shared frames, not compared/);
+    const e = summariseAnnouncer('endless', frames('1', 2500, every(17, 2400, 17)));
+    const sparse = summariseAnnouncer('daily', frames('DAILY LEVEL', 3700, [17, 1500, 3600]));
+    expect(compareAnnouncers(e, sparse).problems.join()).toMatch(/only \d+ Endless frames line up/);
+  });
+
+  test('a reduced-motion build spanned by one long frame is "not sampled"; one normal frame to an idle board still fails', () => {
+    const s = (t: number, scene: number, mode: string, phase: string, ready = false) => ({ alpha: 0, bounds: null, expectedReadyMs: 200, gameH: 600, gameW: 300, intro: null, mode, phase, ready, scene, t, visible: false, word: null });
+    const straddled = summariseAnnouncer('endless', [s(0, 1000, 'menu', 'settled'), s(50, 1050, 'menu', 'settled'), s(1300, 2250, 'play', 'settled', true)]);
+    expect(straddled.problems).toEqual([]);
+    expect(straddled.unsampled).toBe(true);
+    expect(straddled.notes.join()).toMatch(/build-in not sampled: one frame spanned 1200 ms/);
+    const skipped = summariseAnnouncer('daily', [s(0, 1000, 'menu', 'settled'), s(17, 1017, 'play', 'idle', true)]);
+    expect(skipped.problems.join()).toMatch(/never drew/);
+    expect(skipped.problems.join()).toMatch(/never built in/);
+    expect(compareBuildIns(straddled, summariseAnnouncer('daily', frames('DAILY LEVEL', 200, [20, 60]))).problems).toEqual([]);
+  });
+
+  test('the measured build starts at the intro clock origin, so a late first building frame does not shorten it', () => {
+    const late = frames('1', 2500, every(229, 2483, 17)).concat([{ ...frames('1', 2500, [2483])[0], intro: null, phase: 'settled', ready: true, scene: 9000 + 2500 }]);
+    expect(summariseAnnouncer('endless', late).sceneToReadyMs).toBe(2500);
+  });
+});
+
 describe('build-in verdict (Daily builds the board in exactly like Endless)', () => {
   // menu frames, then play: idle -> building from..to -> settled, ready from readyAt.
   const timeline = (build: { from: number; to: number } | null, readyAt: number) => [

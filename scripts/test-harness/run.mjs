@@ -183,7 +183,7 @@ const startAnnouncerSampler = (page) => page.evaluate(({ windowMs, stillAlpha })
     try { const r = w.__MAZER_QA__?.getBoardRect?.(); ready = Boolean(r && r.mode === 'play' && !r.locked); } catch { ready = false; }
     const c = document.querySelector('canvas')?.getBoundingClientRect();
     const css = s?.bounds && c ? { h: s.bounds.h * c.height / s.gameH, w: s.bounds.w * c.width / s.gameW, x: c.x + (s.bounds.x * c.width / s.gameW), y: c.y + (s.bounds.y * c.height / s.gameH) } : null;
-    if (s) samples.push({ alpha: Number(s.alpha.toFixed(3)), bounds: s.bounds, buildTiles: s.buildTileCount ?? null, css, daily: s.daily, expectedReadyMs: s.expectedReadyMs ?? null, frozen, scene: Math.round(s.sceneTimeMs), gameH: s.gameH, gameW: s.gameW, mode: s.mode, phase: s.drawPhase, ready, t, visible: s.visible, word: s.word });
+    if (s) samples.push({ alpha: Number(s.alpha.toFixed(3)), bounds: s.bounds, buildTiles: s.buildTileCount ?? null, css, daily: s.daily, expectedReadyMs: s.expectedReadyMs ?? null, frozen, intro: Number.isFinite(s.introElapsedMs) ? Math.round(s.introElapsedMs) : null, scene: Math.round(s.sceneTimeMs), gameH: s.gameH, gameW: s.gameW, mode: s.mode, phase: s.drawPhase, ready, t, visible: s.visible, word: s.word });
     if (s?.visible && s.alpha >= stillAlpha && !w.__mazerAnnouncer.stillTaken && w.__mazerAnnouncer.frozenAt === null) {
       w.__mazerAnnouncer.frozenAt = t;
       w.__MAZER_GAME__?.loop?.sleep();
@@ -236,9 +236,20 @@ const enterTimeline = (mode) => async ({ page, preset, shoot, store }) => {
   await startAnnouncerSampler(page);
   const t0 = Date.now();
   await clickSel(page, '[data-mode-select-play]');
+  // Re-park the mouse as soon as the mode-select DOM is gone (the canvas starts hearing it then), so no canvas button
+  // keeps a hover state from the Enter click during the build-in frames (desktop-720 2026-12-28: the HUD menu button
+  // differed at t250-t2600 and matched at settled, after the later re-park).
+  let parked = Boolean(preset.touch);
+  const parkOnce = async () => {
+    if (parked || await page.locator('[data-mode-select-play]').isVisible().catch(() => false)) return;
+    parked = true;
+    await page.mouse.move(3, preset.height - 3);
+    await page.mouse.move(1, preset.height - 1);
+  };
   for (const ms of TIMELINE_MS) {
-    while (Date.now() < t0 + ms) { await serviceAnnouncerStill(page, shoot, mode, store); await sleep(10); }
+    while (Date.now() < t0 + ms) { await serviceAnnouncerStill(page, shoot, mode, store); await parkOnce(); await sleep(10); }
     await serviceAnnouncerStill(page, shoot, mode, store);
+    await parkOnce();
     await grab(`t${ms}`);
   }
   await serviceAnnouncerStill(page, shoot, mode, store);
@@ -276,6 +287,7 @@ const enterTimeline = (mode) => async ({ page, preset, shoot, store }) => {
   }
   const problems = [...verdict.problems];
   notes.push(`${mode} announcer: ${JSON.stringify(verdict.words)} shown ${verdict.firstMs ?? '-'}-${verdict.lastMs ?? '-'} ms after the tap in ${verdict.frames}/${verdict.read} frames, peak alpha ${verdict.peak}, bounds ${JSON.stringify(verdict.bounds)}${announcer.frozenAt !== null ? `; still at ${announcer.frozenAt} ms (loop held ${announcer.frozenMs} ms)` : '; no still (alpha never reached the still threshold)'}`);
+  notes.push(...(verdict.notes ?? []));
   for (let i = 0; i < letters.length; i += 1) {
     if (!(await stepArrow(page, letters[i]))) { problems.push(`${mode} move ${i + 1} (${letters[i]}) did not move the player`); break; }
     if (mode === 'daily') store.dailyRouteUsed += 1;

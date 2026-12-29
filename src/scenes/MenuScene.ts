@@ -1496,6 +1496,9 @@ interface LegacyLevelAnnouncerQaState {
    *  each mode against its own formula instead of against a different-size maze. */
   expectedReadyMs: number;
   sceneTimeMs: number;
+  /** Intro clock (scene time since the build-in started; null outside it): the announcer alpha is a pure function of it,
+   *  so the harness lines the two fades up on it instead of on the first sampled frame (a long first frame skips the head). */
+  introElapsedMs: number | null;
   /** Drawn word bounds in game px (scale applied); null while hidden. */
   bounds: { x: number; y: number; w: number; h: number } | null;
   gameW: number;
@@ -3350,6 +3353,7 @@ export class MenuScene extends Phaser.Scene {
         buildTileCount: this.menuStaticDrawTileOrder.length,
         expectedReadyMs: resolveIntroInputUnlockMs(this.prefersLegacyReducedMotion(), this.menuStaticDrawTileOrder.length),
         sceneTimeMs: this.time.now,
+        introElapsedMs: this.menuStaticDrawLifecyclePhase === 'building' && this.introStartedAtMs !== null ? this.time.now - this.introStartedAtMs : null,
         visible: this.levelAnnouncerNumberGraphics?.visible === true && this.levelAnnouncerQaAlpha > 0,
         word: this.levelAnnouncerQaWord
       }),
