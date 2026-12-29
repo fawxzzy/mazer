@@ -228,6 +228,10 @@ export const summariseAnnouncer = (mode, samples) => {
     .filter((s) => s.mode === 'play' && Number.isFinite(s.intro) && !s.frozen)
     .map((s) => ({ alpha: s.visible ? s.alpha : 0, e: s.intro }))
     .sort((a, b) => a.e - b.e);
+  // Whether this build started with its word already up (QA digitAlreadyVisible: it faded in before the build).
+  // Read on the first building frame; null when the QA hook lacks it.
+  const firstBuild = samples.find((s) => s.mode === 'play' && Number.isFinite(s.intro) && typeof s.armed === 'boolean');
+  const introArmed = firstBuild ? firstBuild.armed : null;
   // The Daily's maze wait (QA dailyMazeStart: the try's seed comes from the server, so the worker builds it after the tap)
   // and the longest frame from the tap to the build start (a main-thread maze build shows up here as one long frame).
   const mazeStart = [...samples].reverse().find((s) => s.mazeStart && Number.isFinite(s.mazeStart.waitedMs))?.mazeStart ?? null;
@@ -238,6 +242,7 @@ export const summariseAnnouncer = (mode, samples) => {
   return {
     alphaCurve: shown.map((s) => ({ alpha: s.alpha, dt: clock(s) - clock(shown[0]) })),
     clock: sceneClock ? 'scene' : 'wall',
+    introArmed,
     introCurve,
     introLastShownMs: Number.isFinite(lastShown?.intro) ? lastShown.intro : null,
     tailFrameMs: afterLast && Number.isFinite(lastShown?.scene) ? afterLast.scene - lastShown.scene : null,
@@ -343,6 +348,10 @@ export const compareAnnouncers = (endless, daily) => {
   const intro = introCurveGap(endless, daily);
   if (intro) {
     notes.push(`announcer fade (intro clock): mean alpha gap ${intro.gap ?? '-'} over ${intro.compared}/${intro.total} Endless frames (budget ${ANNOUNCER_ALPHA_GAP_MAX}), peaks ${endless.peak} / ${daily.peak}`);
+    // The first few intro-clock points of each side (e ms:alpha), so a fade that differs says where (fade-in vs fade-out).
+    const head = (c) => (c ?? []).slice(0, 5).map((p) => `${Math.round(p.e)}:${Number(p.alpha.toFixed(2))}`).join(' ');
+    notes.push(`announcer intro curve heads: endless ${head(endless.introCurve)}; daily ${head(daily.introCurve)}`);
+    if (intro.fadeInDiffers) notes.push(`announcer fade-in input differs (word already up at the build start: endless ${endless.introArmed}, daily ${daily.introArmed})`);
     const crossfade = endless.expectedReadyMs <= REDUCED_MOTION_READY_MAX_MS && daily.expectedReadyMs <= REDUCED_MOTION_READY_MAX_MS;
     if (intro.compared < INTRO_MIN_COMPARED) {
       // A reduced-motion crossfade is 200 ms; when the first frame after Enter lasts most of it there is nothing to line up.
@@ -385,6 +394,9 @@ export const introCurveGap = (endless, daily) => {
     if (b.e - a.e > INTRO_BRACKET_MAX_MS) return null;
     return a.alpha + ((b.alpha - a.alpha) * ((e - a.e) / (b.e - a.e)));
   };
+  // The fade-in is the Endless rule on both sides: from 0, or already up when the word faded in before the build. It
+  // only shapes the first LEVEL_ANNOUNCER_FADE_IN_MS, so it stays in the comparison and is reported as a note.
+  const fadeInDiffers = typeof endless?.introArmed === 'boolean' && typeof daily?.introArmed === 'boolean' && endless.introArmed !== daily.introArmed;
   let total = 0;
   let compared = 0;
   for (const p of ce) {
@@ -393,7 +405,7 @@ export const introCurveGap = (endless, daily) => {
     total += Math.abs(p.alpha - d);
     compared += 1;
   }
-  return { compared, gap: compared > 0 ? Number((total / compared).toFixed(3)) : null, total: ce.length };
+  return { compared, fadeInDiffers, gap: compared > 0 ? Number((total / compared).toFixed(3)) : null, total: ce.length };
 };
 
 /** Build-in frames (t0..t2600) outside both boards and both announcer words: pixel share allowed to differ. */

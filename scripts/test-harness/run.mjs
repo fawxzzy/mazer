@@ -154,6 +154,8 @@ const pathLetters = (path, count) => {
  * a problem.
  */
 const PLAY_MAX_LEGS = 60;
+/** How long the walker waits on the goal tile for the finish (the board holds first). */
+const GOAL_FINISH_WAIT_MS = 5000;
 const playToGoal = async (page, done) => {
   let moves = 0;
   for (let leg = 0; leg < PLAY_MAX_LEGS; leg += 1) {
@@ -168,6 +170,13 @@ const playToGoal = async (page, done) => {
       const g = qa.resolveShortestPathToGoal();
       return { path: g.found ? g.path : [], target: 'goal' };
     });
+    if (plan.path.length === 1 && plan.target === 'goal') {
+      // On the goal already: the finish opens after the board hold, so the walker waits for it instead of calling the
+      // goal unreachable (2026-12-28: the results opened ~1 s after the last step and the next leg read a 1-tile route).
+      const deadline = Date.now() + GOAL_FINISH_WAIT_MS;
+      while (Date.now() < deadline) { if (await done(page)) return { moves }; await sleep(100); }
+      return { moves, problem: `on the goal after ${moves} moves but the finish did not open within ${GOAL_FINISH_WAIT_MS} ms` };
+    }
     if (plan.path.length < 2) return { moves, problem: `no route to the ${plan.target} after ${moves} moves` };
     for (const letter of pathLetters(plan.path, plan.path.length * 2)) {
       if (!(await stepArrow(page, letter))) return { moves, problem: `move ${moves + 1} (${letter}) toward the ${plan.target} did not move the player` };
@@ -204,7 +213,7 @@ const startAnnouncerSampler = (page, extraMs = 0) => page.evaluate(({ windowMs, 
     try { const r = w.__MAZER_QA__?.getBoardRect?.(); ready = Boolean(r && r.mode === 'play' && !r.locked); } catch { ready = false; }
     const c = document.querySelector('canvas')?.getBoundingClientRect();
     const css = s?.bounds && c ? { h: s.bounds.h * c.height / s.gameH, w: s.bounds.w * c.width / s.gameW, x: c.x + (s.bounds.x * c.width / s.gameW), y: c.y + (s.bounds.y * c.height / s.gameH) } : null;
-    if (s) samples.push({ alpha: Number(s.alpha.toFixed(3)), bounds: s.bounds, buildTiles: s.buildTileCount ?? null, css, daily: s.daily, mazeStart: s.dailyMazeStart ?? null, expectedReadyMs: s.expectedReadyMs ?? null, frozen, intro: Number.isFinite(s.introElapsedMs) ? Math.round(s.introElapsedMs) : null, scene: Math.round(s.sceneTimeMs), gameH: s.gameH, gameW: s.gameW, mode: s.mode, phase: s.drawPhase, ready, t, visible: s.visible, word: s.word });
+    if (s) samples.push({ alpha: Number(s.alpha.toFixed(3)), bounds: s.bounds, buildTiles: s.buildTileCount ?? null, css, daily: s.daily, mazeStart: s.dailyMazeStart ?? null, expectedReadyMs: s.expectedReadyMs ?? null, frozen, intro: Number.isFinite(s.introElapsedMs) ? Math.round(s.introElapsedMs) : null, armed: s.digitAlreadyVisible === true, scene: Math.round(s.sceneTimeMs), gameH: s.gameH, gameW: s.gameW, mode: s.mode, phase: s.drawPhase, ready, t, visible: s.visible, word: s.word });
     if (s?.visible && s.alpha >= stillAlpha && !w.__mazerAnnouncer.stillTaken && w.__mazerAnnouncer.frozenAt === null) {
       w.__mazerAnnouncer.frozenAt = t;
       w.__MAZER_GAME__?.loop?.sleep();
@@ -361,16 +370,15 @@ const BUILD_IN_FRAMES = /^t\d+$/;
 /** Board mask padding (css px): the start/goal glow is maze content and, on a tile at the board edge, spills up to ~8 css px
  *  past the board rect (2026-12-28: the Daily start sits on the left edge; iphone-se 0.36 % / iphone-15 0.18 % strips). */
 const BOARD_EFFECT_PAD_CSS = 10;
-/** Start/goal mask reach (tiles): a maze whose start or goal sits on a board edge draws its entrance/exit stub outside the
- *  board rect, up to ~2.6 tiles on iphone-se at level 100 (2026-12-28, after the Daily moved onto the Endless generator).
- *  That stub is maze content, so a box this many tiles around each side's own start and goal tile is masked as well. */
-const ENDPOINT_MASK_TILES = 3;
-const endpointMasks = (board) => {
+/** Edge-stub reach (tiles): where a maze path crosses a board edge (the wrap tunnels, the entrance and exit) the renderer
+ *  draws a stub outside the board rect, up to ~2.6 tiles (iphone-se, level 100, 2026-12-28, after the Daily moved onto the
+ *  Endless generator; first taken for start/goal stubs, but the 0.6 % strip was a wrap row). That stub is maze content, so
+ *  each board's mask is padded by this many of ITS OWN tiles (at least BOARD_EFFECT_PAD_CSS). */
+const EDGE_STUB_TILES = 3;
+const boardPadCss = (board) => {
   const b = board?.css;
-  if (!b || !board.cols || !board.start || !board.goal) return [];
-  const t = b.w / board.cols;
-  const r = ENDPOINT_MASK_TILES * t;
-  return [board.start, board.goal].map((p) => ({ h: t + (2 * r), w: t + (2 * r), x: b.x + (p.x * t) - r, y: b.y + (p.y * t) - r }));
+  const tile = b && board.cols ? b.w / board.cols : 0;
+  return Math.max(BOARD_EFFECT_PAD_CSS, EDGE_STUB_TILES * tile);
 };
 /** Both sides' build-in, from the QA hook: draw phases, build length, time to play-ready, announcer word + fade. */
 const compareEnterTimelines = (store) => {
@@ -405,10 +413,12 @@ const matchCheck = async ({ page, store, preset }) => {
   for (const fe of e) {
     const fd = d.find((f) => f.label === fe.label);
     if (!fd || !fe.file || !fd.file) { if (STRICT_FRAMES.test(fe.label)) problems.push(`${fe.label}: no Daily frame to compare`); continue; }
-    const pad = BOARD_EFFECT_PAD_CSS;
-    const boards = [fe.board?.css, fd.board?.css].filter(Boolean).map((b) => ({ h: b.h + (2 * pad), w: b.w + (2 * pad), x: b.x - pad, y: b.y - pad }));
-    const ends = [...endpointMasks(fe.board), ...endpointMasks(fd.board)];
-    const masks = BUILD_IN_FRAMES.test(fe.label) && wordMask ? [...boards, ...ends, wordMask] : [...boards, ...ends];
+    const boards = [fe.board, fd.board].filter((bd) => bd?.css).map((bd) => {
+      const b = bd.css;
+      const pad = boardPadCss(bd);
+      return { h: b.h + (2 * pad), w: b.w + (2 * pad), x: b.x - pad, y: b.y - pad };
+    });
+    const masks = BUILD_IN_FRAMES.test(fe.label) && wordMask ? [...boards, wordMask] : boards;
     const px = await diffScreens(fe.file, fd.file, masks, preset.dpr);
     // DOM inside the board (the route chevrons over the maze) is maze content: only the chrome outside the boards compares.
     const outsideBoards = (line) => {
@@ -498,7 +508,18 @@ const dailyGameFinish = async ({ page, shoot, store }) => {
   if (facts?.daily !== true) return { shots: [], skip: 'no running Daily try to play' };
   const resultsOpen = (p) => p.locator('#mazer-daily-results').count().then((n) => n > 0);
   const played = await playToGoal(page, resultsOpen);
-  if (played.problem) return { shots: [], problems: [played.problem] };
+  if (played.problem) {
+    // Where it stuck, so a failed walk says whether the maze or the walker is at fault.
+    const stuck = await page.evaluate(() => {
+      const qa = window.__MAZER_QA__;
+      const f = qa.getMazeFacts();
+      const r = qa.getBoardRect();
+      const gates = qa.getBleedGates().map((g) => `${g.x},${g.y}:${g.lit ? 'lit' : 'unlit'}/${g.pathFromPlayer.length > 1 ? 'reach' : 'noreach'}`);
+      return `player ${r?.player?.x},${r?.player?.y} goal ${r?.goal?.x},${r?.goal?.y}; keys ${f.keys.collected}/${f.keys.cells.length}; switches [${gates.join(' ')}]; seed ${f.dailySeed}`;
+    }).catch((e) => `state unread: ${e.message}`);
+    await shoot('daily-stuck');
+    return { shots: [], problems: [`${played.problem} (${stuck})`] };
+  }
   const route = { length: played.moves };
   await waitFor(page, '#mazer-daily-results', 15000);
   await sleep(MS.settle);

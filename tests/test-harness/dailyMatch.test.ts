@@ -214,6 +214,16 @@ describe('announcer fade on the intro clock (QA introElapsedMs)', () => {
     expect(compareAnnouncers(e, summariseAnnouncer('daily', cut)).problems.join()).toMatch(/fade differs on the intro clock/);
   });
 
+  test('the fade-in input of each build (QA digitAlreadyVisible) is reported; it shapes only the head, so a differing head still passes', () => {
+    // Endless faded in during a deconstruct (word up at the build start); the Daily faded in from 0 (the Endless rule too).
+    const up = frames('1', 2500, every(17, 2400, 17)).map((f) => ({ ...f, alpha: f.intro < 300 ? 1 : f.alpha, armed: true, visible: true, word: '1' }));
+    const fromZero = frames('DAILY LEVEL', 3700, every(17, 3600, 17)).map((f) => ({ ...f, armed: false }));
+    const v = compareAnnouncers(summariseAnnouncer('endless', up), summariseAnnouncer('daily', fromZero));
+    expect(v.problems).toEqual([]);
+    expect(v.notes.join()).toMatch(/fade-in input differs \(word already up at the build start: endless true, daily false\)/);
+    expect(v.notes.join()).toMatch(/intro curve heads: endless 17:1 .*; daily 17:0\.06/);
+  });
+
   test('a reduced-motion crossfade sampled in one frame is noted, a full-motion one with no shared frames fails', () => {
     const cross = (word: string, es: number[]) => es.map((e) => ({ alpha: Number((1 - (e / 200)).toFixed(3)), bounds: { h: 30, w: 100, x: 40, y: 100 }, expectedReadyMs: 200, gameH: 600, gameW: 300, intro: e, mode: 'play', phase: 'building', scene: 9000 + e, t: 100 + e, visible: true, word }));
     const v = compareAnnouncers(summariseAnnouncer('endless', cross('1', [17, 50, 83, 117, 150, 183])), summariseAnnouncer('daily', cross('DAILY LEVEL', [180])));
