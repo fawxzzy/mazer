@@ -735,7 +735,7 @@ import {
   type LegacyModeSelectItem
 } from '../legacy-runtime/legacyModeSelectPlan';
 import { createLegacyModeSelectLayer } from '../legacy-runtime/legacyModeSelectLayer';
-import { DAILY_GAME_LEVEL_LABEL, DAILY_GAME_LEVEL_LABEL_MAX_WIDTH_SHARE, LegacyDailyGameHost } from '../legacy-runtime/legacyDailyGameHost';
+import { DAILY_GAME_LEVEL_LABEL, DAILY_GAME_LEVEL_LABEL_MAX_WIDTH_SHARE, DAILY_GAME_MAZE_HOLD_MAX_MS, LegacyDailyGameHost } from '../legacy-runtime/legacyDailyGameHost';
 import {
   buildLegacyLeaderboardViewModel,
   resolveLegacyLeaderboardRequest,
@@ -1505,6 +1505,8 @@ interface LegacyLevelAnnouncerQaState {
   bounds: { x: number; y: number; w: number; h: number } | null;
   gameW: number;
   gameH: number;
+  /** The last Daily try's maze wait (tap to START_RUN, scene ms) and whether the worker built it; null before any Daily. */
+  dailyMazeStart: { waitedMs: number; source: 'worker' | 'inline' } | null;
 }
 
 interface LegacyQaDiagnosticsApi {
@@ -2200,6 +2202,10 @@ export class MenuScene extends Phaser.Scene {
     onHome: () => this.leaveDailyGameTry()
   });
   private dailyGameStarting = false;
+  /** Scene time the started Daily try began waiting for its worker maze (null when not waiting). */
+  private dailyGameMazeHoldSinceMs: number | null = null;
+  /** The last Daily try's start: how long it waited for its maze and where the maze came from (QA reads it). */
+  private dailyGameMazeStart: { waitedMs: number; source: 'worker' | 'inline' } | null = null;
   private readonly ratingPromptGate = createLegacyRatingPromptGate({ storage: () => this.resolveBrowserLocalStorage() });
   // MAZER-A11Y-001: the one-time skippable colour-blind question after sign-up (build default on, asked once per account; legacyColourBlindPrompt.ts).
   private readonly colourBlindPromptGate = createColourBlindPromptGate({
@@ -3387,6 +3393,7 @@ export class MenuScene extends Phaser.Scene {
         alpha: this.levelAnnouncerQaAlpha,
         bounds: this.levelAnnouncerQaBounds && { ...this.levelAnnouncerQaBounds },
         daily: this.dailyGame.isActive(),
+        dailyMazeStart: this.dailyGameMazeStart && { ...this.dailyGameMazeStart },
         gameH: this.scale.height,
         gameW: this.scale.width,
         mode: this.mode,
@@ -3949,6 +3956,7 @@ export class MenuScene extends Phaser.Scene {
     if (this.mode === 'menu' && this.playStartMazePrefetchPrimed === false && !this.authGateAwaitingResolution && !this.pendingBootPlayStart) {
       this.primeLegacyPlayStartMazePrefetch();
     }
+    this.tickDailyGameMazeHold(time);
     if (
       this.menuStaticDrawLifecyclePhase === 'deconstructing'
       && (
@@ -6837,7 +6845,13 @@ export class MenuScene extends Phaser.Scene {
     // Endless generator with today's seed; every resolver below reads the Daily level's track
     // (resolveLegacyGenerationTrackForMode). No prefetched Endless maze and no attempt-seed write.
     const daily = mode === 'play' ? this.dailyGame.generation() : null;
-    const prefetched = daily !== null ? null : this.takeLegacyPlayStartMazePrefetch();
+    // The Daily takes the maze the same worker slot built for exactly its seed (armDailyGameMazeHold), as Endless takes its
+    // idle prefetch; any other parked maze is discarded and the generator builds it inline.
+    const prefetched = this.takeLegacyPlayStartMazePrefetch(daily?.seed);
+    if (daily !== null && this.dailyGameMazeStart !== null) {
+      const fromWorker = prefetched !== null && this.dailyGameMazeStart.source === 'worker';
+      this.dailyGameMazeStart = { ...this.dailyGameMazeStart, source: fromWorker ? 'worker' : 'inline' };
+    }
     const seedOverride = mode === 'play'
       ? daily !== null
         ? daily.seed
@@ -6892,7 +6906,7 @@ export class MenuScene extends Phaser.Scene {
 
   // MAZER-PERF-008: the maze a worker built while the menu was idle, only if every generation input still
   // matches; otherwise null and rebuildMaze generates synchronously as before.
-  private takeLegacyPlayStartMazePrefetch(): { seed: number; maze: LegacyMazeSnapshot } | null {
+  private takeLegacyPlayStartMazePrefetch(dailySeed?: number): { seed: number; maze: LegacyMazeSnapshot } | null {
     if (this.mode !== 'play') {
       return null;
     }
@@ -6904,8 +6918,9 @@ export class MenuScene extends Phaser.Scene {
     const parked = this.playStartMazeSlotInstance.take(
       resolveLegacyMazeGenerationJobKey(this.createLegacyPlayStartMazeJobInput(undefined))
     );
-    // A pinned seed (?seed=) only ever takes the maze that was built for exactly that seed.
-    return parked !== null && this.explicitRuntimeMazeSeed && parked.seed !== this.mazeSeed ? null : parked;
+    // A pinned seed (?seed=, or the Daily's seed) only ever takes the maze that was built for exactly that seed.
+    const pinned = dailySeed ?? (this.explicitRuntimeMazeSeed ? this.mazeSeed : undefined);
+    return parked !== null && pinned !== undefined && parked.seed !== pinned ? null : parked;
   }
 
   // MAZER-PERF-009: the direct-to-play boot's first maze, started in the worker as soon as the inputs are
@@ -13849,13 +13864,54 @@ export class MenuScene extends Phaser.Scene {
     }
     this.dailyGameStarting = true;
     void this.dailyGame.begin().then((started) => {
-      this.dailyGameStarting = false;
       if (!started) {
+        this.dailyGameStarting = false;
         this.dailyGame.openShippedScreen(() => this.handleBackAction());
         return;
       }
-      this.runDailyGameTry();
+      this.armDailyGameMazeHold();
     });
+  }
+
+  // The try's seed is known only once the server starts it, so the maze cannot be built while the menu idles as Endless's
+  // is (MAZER-PERF-008). The same worker slot builds it now, off the main thread, and the start waits for it (at most
+  // DAILY_GAME_MAZE_HOLD_MAX_MS, then the generator builds it inline exactly as before). No worker: start at once.
+  private armDailyGameMazeHold(): void {
+    const daily = this.dailyGame.generation();
+    this.dailyGameMazeHoldSinceMs = this.time.now;
+    this.dailyGameMazeStart = null;
+    if (daily === null || !this.playStartMazeSlot.available) {
+      this.releaseDailyGameMazeHold('inline');
+      return;
+    }
+    const input = this.createLegacyPlayStartMazeJobInput(daily.seed);
+    // The idle Endless prefetch must not replace this build before the start takes it.
+    this.playStartMazePrefetchPrimed = true;
+    if (!this.playStartMazeSlot.start(input, resolveLegacyMazeGenerationJobKey(input))) {
+      this.releaseDailyGameMazeHold('inline');
+    }
+  }
+
+  private tickDailyGameMazeHold(time: number): void {
+    if (this.dailyGameMazeHoldSinceMs === null) {
+      return;
+    }
+    const status = this.playStartMazeSlot.peekStatus();
+    if (status === 'pending' && time - this.dailyGameMazeHoldSinceMs < DAILY_GAME_MAZE_HOLD_MAX_MS) {
+      return;
+    }
+    this.releaseDailyGameMazeHold(status === 'ready' ? 'worker' : 'inline');
+  }
+
+  private releaseDailyGameMazeHold(source: 'worker' | 'inline'): void {
+    const since = this.dailyGameMazeHoldSinceMs ?? this.time.now;
+    this.dailyGameMazeHoldSinceMs = null;
+    this.dailyGameStarting = false;
+    this.dailyGameMazeStart = { source, waitedMs: Math.round(this.time.now - since) };
+    // Back (or Return home) while waiting ended the try: nothing to start.
+    if (this.mode === 'menu' && this.dailyGame.isActive()) {
+      this.runDailyGameTry();
+    }
   }
 
   private runDailyGameTry(): void {
@@ -13878,10 +13934,11 @@ export class MenuScene extends Phaser.Scene {
     this.leaveDailyGameTry();
     this.dailyGameStarting = true;
     void this.dailyGame.begin().then((started) => {
-      this.dailyGameStarting = false;
       if (started && this.mode === 'menu') {
-        this.runDailyGameTry();
+        this.armDailyGameMazeHold();
+        return;
       }
+      this.dailyGameStarting = false;
     });
   }
 

@@ -13,7 +13,7 @@ import type { LegacyPoint } from './legacyMaze';
 import type { LegacyProgressionTrack } from './legacyProgression';
 
 /** What the build-in announcer draws where the level number goes during a Daily try; one definition, in dailyGameRun.ts. */
-export { DAILY_GAME_LEVEL_LABEL, DAILY_GAME_LEVEL_LABEL_MAX_WIDTH_SHARE } from './dailyGameRun';
+export { DAILY_GAME_LEVEL_LABEL, DAILY_GAME_LEVEL_LABEL_MAX_WIDTH_SHARE, DAILY_GAME_MAZE_HOLD_MAX_MS } from './dailyGameRun';
 
 export interface LegacyDailyGameHostHooks {
   readonly now: () => number;

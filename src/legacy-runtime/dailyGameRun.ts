@@ -32,6 +32,10 @@ export const DAILY_GAME_LEVEL_LABEL_MAX_WIDTH_SHARE = 0.86;
  *  30.9459, the level Zac picked as the Daily's start size). */
 export const DAILY_GAME_LEVEL_SCALE_TOLERANCE = 0.1;
 
+/** Longest a started Daily try waits for its worker-built maze before the generator builds it inline (the try's seed
+ *  comes from the server, so its maze cannot be prefetched while the menu idles as Endless's is). */
+export const DAILY_GAME_MAZE_HOLD_MAX_MS = 4000;
+
 /** The Endless level a Daily of ladder size `size` plays (the first level whose play board scale reaches it). */
 export const resolveDailyGameLevel = (size: number): number => {
   const rule = resolveLegacyBoardSizeRuleForSurface('play');

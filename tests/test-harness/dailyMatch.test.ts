@@ -245,9 +245,13 @@ describe('build-in verdict (Daily builds the board in exactly like Endless)', ()
     }))
   ];
 
+  // A Daily try's frames carry the QA maze-start read (how long it waited for its worker-built maze after the tap).
+  const asDaily = <T extends { mode: string }>(frames: T[], waitedMs = 0, source = 'worker') => frames
+    .map((f) => (f.mode === 'play' ? { ...f, mazeStart: { source, waitedMs } } : f));
+
   test('the same build-in passes', () => {
     const e = summariseAnnouncer('endless', timeline({ from: 150, to: 1200 }, 1300));
-    const d = summariseAnnouncer('daily', timeline({ from: 200, to: 1250 }, 1350));
+    const d = summariseAnnouncer('daily', asDaily(timeline({ from: 200, to: 1250 }, 1350)));
     expect(e.phases).toEqual(['idle', 'building', 'settled']);
     expect(compareBuildIns(e, d).problems).toEqual([]);
   });
@@ -273,12 +277,31 @@ describe('build-in verdict (Daily builds the board in exactly like Endless)', ()
   test('a bigger Daily maze that builds longer by the engine formula passes; one off its formula fails', () => {
     const e = summariseAnnouncer('endless', engine({ from: 150, to: 1200 }, 1300, 1150, 120));
     expect(e.sceneToReadyMs).toBe(1150);
-    const longer = summariseAnnouncer('daily', engine({ from: 150, to: 1700 }, 1800, 1650, 200));
+    const longer = summariseAnnouncer('daily', asDaily(engine({ from: 150, to: 1700 }, 1800, 1650, 200)));
     expect(compareBuildIns(e, longer).problems).toEqual([]);
     const off = summariseAnnouncer('daily', engine({ from: 150, to: 1200 }, 1300, 1650, 200));
     expect(compareBuildIns(e, off).problems.join()).toMatch(/daily: build start to play-ready 1150 ms, the engine formula says 1650/);
     const never = summariseAnnouncer('daily', engine({ from: 150, to: 2100 }, 9999, 1650, 200));
     expect(compareBuildIns(e, never).problems.join()).toMatch(/daily: play-ready not seen/);
+  });
+
+  test('the Daily waits for its worker maze after the tap: the wait is taken off the start, held to its budget, and a frozen frame fails', () => {
+    const e = summariseAnnouncer('endless', timeline({ from: 150, to: 1200 }, 1300));
+    // Built 800 ms later than Endless, all of it the reported maze wait, the page kept drawing: passes, with the wait in a note.
+    const waited = summariseAnnouncer('daily', asDaily(timeline({ from: 950, to: 2000 }, 2050), 800));
+    expect(waited.mazeWaitMs).toBe(800);
+    const ok = compareBuildIns(e, waited);
+    expect(ok.problems).toEqual([]);
+    expect(ok.notes.join()).toMatch(/daily maze: waited 800 ms for the worker build/);
+    // The same late start without the wait read fails twice (no read, start differs).
+    const unread = compareBuildIns(e, summariseAnnouncer('daily', timeline({ from: 950, to: 2000 }, 2050)));
+    expect(unread.problems.join()).toMatch(/no maze-start read/);
+    expect(unread.problems.join()).toMatch(/build-in start differs/);
+    // Over the wait budget fails.
+    expect(compareBuildIns(e, summariseAnnouncer('daily', asDaily(timeline({ from: 950, to: 2000 }, 2050), 3000))).problems.join()).toMatch(/waited 3000 ms for its maze/);
+    // The 2026-12-28 stall: one ~1 s frame before the build-in (the maze built on the main thread) fails.
+    const frozen = asDaily(timeline({ from: 950, to: 2000 }, 2050), 800, 'inline').filter((f) => f.t <= 100 || f.t >= 1000);
+    expect(compareBuildIns(e, summariseAnnouncer('daily', frozen)).problems.join()).toMatch(/daily froze 900 ms in one frame/);
   });
 });
 

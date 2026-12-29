@@ -228,6 +228,11 @@ export const summariseAnnouncer = (mode, samples) => {
     .filter((s) => s.mode === 'play' && Number.isFinite(s.intro) && !s.frozen)
     .map((s) => ({ alpha: s.visible ? s.alpha : 0, e: s.intro }))
     .sort((a, b) => a.e - b.e);
+  // The Daily's maze wait (QA dailyMazeStart: the try's seed comes from the server, so the worker builds it after the tap)
+  // and the longest frame from the tap to the build start (a main-thread maze build shows up here as one long frame).
+  const mazeStart = [...samples].reverse().find((s) => s.mazeStart && Number.isFinite(s.mazeStart.waitedMs))?.mazeStart ?? null;
+  const preBuild = samples.filter((s) => building.length === 0 || s.t <= building[0].t);
+  const longestPreBuildFrameMs = preBuild.length > 1 ? Math.max(...preBuild.slice(1).map((s, i) => s.t - preBuild[i].t)) : null;
   const lastShown = shown[shown.length - 1];
   const afterLast = lastShown ? samples.find((s) => Number.isFinite(s.scene) && s.scene > lastShown.scene) : undefined;
   return {
@@ -245,6 +250,9 @@ export const summariseAnnouncer = (mode, samples) => {
     cssBox: cssBoxes.length > 0 ? unionBox(cssBoxes) : null,
     expectedReadyMs,
     gameW: samples.find((s) => Number.isFinite(s.gameW))?.gameW ?? null,
+    longestPreBuildFrameMs,
+    mazeSource: mazeStart?.source ?? null,
+    mazeWaitMs: mazeStart?.waitedMs ?? null,
     firstMs: shown[0]?.t ?? null,
     frames: shown.length,
     lastMs: shown[shown.length - 1]?.t ?? null,
@@ -395,6 +403,10 @@ export const BUILD_SKEW_MIN_MS = 120;
 export const BUILD_SKEW_SHARE = 0.25;
 /** Measured vs engine-formula build start to play-ready (one frame of detection on each end plus the preroll). */
 export const BUILD_FORMULA_TOLERANCE_MS = 150;
+/** Longest the Daily may wait for its worker maze after the tap (the game's own cap is DAILY_GAME_MAZE_HOLD_MAX_MS, 4 s). */
+export const DAILY_MAZE_WAIT_MAX_MS = 2500;
+/** Longest single frame between the tap and the build-in beyond Endless's own (a main-thread maze build is ~1 s). */
+export const PRE_BUILD_FRAME_MAX_MS = 250;
 
 /**
  * Endless vs Daily build-in, from the per-frame draw phase: both build in, through the same phases, starting within
@@ -415,7 +427,14 @@ export const compareBuildIns = (endless, daily) => {
   if (daily.buildFrames === 0) { problems.push(`daily skipped the build-in (phases ${JSON.stringify(daily.phases)}; endless built for ${endless.buildFrames} frames)`); return { notes, problems }; }
   if (endless.buildFrames === 0) { problems.push(`endless never built in (phases ${JSON.stringify(endless.phases)})`); return { notes, problems }; }
   if (JSON.stringify(endless.phases) !== JSON.stringify(daily.phases)) problems.push(`build-in phases differ: endless ${JSON.stringify(endless.phases)}, daily ${JSON.stringify(daily.phases)}`);
-  if (Math.abs(daily.buildFirstMs - endless.buildFirstMs) > ANNOUNCER_START_SKEW_MS) problems.push(`build-in start differs: endless ${endless.buildFirstMs} ms, daily ${daily.buildFirstMs} ms after the tap (budget ${ANNOUNCER_START_SKEW_MS} ms)`);
+  // The Daily waits for its worker-built maze before START_RUN (its seed comes from the server at the tap; Endless's maze
+  // was built while the menu idled). That wait is reported and held to its own rules; the start after it must match.
+  const wait = Number.isFinite(daily.mazeWaitMs) ? daily.mazeWaitMs : 0;
+  notes.push(`daily maze: waited ${daily.mazeWaitMs ?? 'n/a'} ms for the ${daily.mazeSource ?? 'unknown'} build; longest frame tap to build-in: endless ${endless.longestPreBuildFrameMs ?? 'n/a'} ms, daily ${daily.longestPreBuildFrameMs ?? 'n/a'} ms`);
+  if (daily.mazeWaitMs === null || daily.mazeWaitMs === undefined) problems.push('daily: no maze-start read (QA dailyMazeStart missing)');
+  else if (daily.mazeWaitMs > DAILY_MAZE_WAIT_MAX_MS) problems.push(`daily: waited ${daily.mazeWaitMs} ms for its maze (budget ${DAILY_MAZE_WAIT_MAX_MS} ms)`);
+  if (Number.isFinite(daily.longestPreBuildFrameMs) && daily.longestPreBuildFrameMs > (endless.longestPreBuildFrameMs ?? 0) + PRE_BUILD_FRAME_MAX_MS) problems.push(`daily froze ${daily.longestPreBuildFrameMs} ms in one frame between the tap and the build-in (endless ${endless.longestPreBuildFrameMs ?? 'n/a'} ms; budget ${PRE_BUILD_FRAME_MAX_MS} ms over endless): the maze was built on the main thread`);
+  if (Math.abs((daily.buildFirstMs - wait) - endless.buildFirstMs) > ANNOUNCER_START_SKEW_MS) problems.push(`build-in start differs: endless ${endless.buildFirstMs} ms, daily ${daily.buildFirstMs} ms after the tap less its ${wait} ms maze wait (budget ${ANNOUNCER_START_SKEW_MS} ms)`);
   const budget = (v) => Math.max(BUILD_SKEW_MIN_MS, v * BUILD_SKEW_SHARE);
   // The build length is the engine's: clamp(tiles / 70 per s, 2000, 3200) ms + the laser (introTimeline). The two mazes
   // differ in size (Endless level 1 vs the Daily square), so when the QA hook gives each side its own expected
