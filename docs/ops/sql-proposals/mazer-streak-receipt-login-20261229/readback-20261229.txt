@@ -1,0 +1,10 @@
+# Read-only readbacks via sb-query.ps1 (SELECT only), ran_at 2026-12-29T20:41:41Z (UTC)
+### tested_file=docs/ops/sql-proposals/mazer-streak-receipt-login-20261229/readback-cause-20261229.sql sha256=95e73b150e888dccc0339f6b48c90013752cdab6f3ab8b450319214c78ffe60c (LF-normalised)
+username|anonymous|passes_board_filter|has_streak_row|best_streak|last_play_day|receipts|first_day|last_day|hazard_versions
+Unicornxxbb|false|true|false|||15|2026-12-29|2026-12-29|3
+authenticated role config: statement_timeout=8s
+
+### tested_file=docs/ops/sql-proposals/mazer-streak-receipt-login-20261229/readback-builds-20261229.sql sha256=c87ef9b19f5f8978cc063de4e7cea744c0e2474b568855c20e175242b1f89e8d (LF-normalised)
+day|hazard_version|accounts|receipts|any_without_streak_row
+2026-12-26|none|1|1|false
+2026-12-29|3|1|15|true

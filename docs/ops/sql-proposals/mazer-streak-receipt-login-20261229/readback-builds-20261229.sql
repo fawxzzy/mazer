@@ -1,0 +1,4 @@
+-- Read-only build-version readback for mazer-streak-receipt-login-20261229 (wrapper-safe: one statement, no danger words).
+-- Per UTC day since 2026-12-24: hazardScheduleVersion found anywhere in the receipt json ('none' = absent), distinct
+-- accounts, receipts, and whether any of those accounts has no streak row. Counts only, no usernames or ids.
+select (pg_catalog.timezone('utc', r.created_at))::date as day, coalesce(pg_catalog.jsonb_path_query_first(r.receipt, 'strict $.**.hazardScheduleVersion') #>> '{}', 'none') as hz, count(distinct r.user_id) as accounts, count(*) as receipts, pg_catalog.bool_or(s.user_id is null) as any_without_row from mazer.mazer_cycle_receipts r left join mazer.mazer_streak_states s on s.user_id = r.user_id where r.created_at >= timestamptz '2026-12-24 00:00:00+00' group by 1, 2 order by 1, 2;

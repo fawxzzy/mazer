@@ -9,7 +9,9 @@
 --   1. NEW   trigger function mazer.mazer_streak_receipt_login_v1() returns trigger
 --            The SAME upsert as mazer_streak_login_v1 (first day 1, yesterday +1, gap 1, best kept, once per UTC day),
 --            for new.user_id, on the server's UTC day. Anonymous accounts are skipped (the client gate never syncs them).
---            Any error inside is caught and raised as a WARNING: a streak problem never fails a level completion.
+--            Errors inside are caught and raised as a WARNING, so a streak error does not fail the level completion.
+--            Not caught (plpgsql OTHERS excludes them): query_canceled (authenticated statement_timeout 8s) and
+--            assert_failure. lock_timeout 3s bounds the wait for the streak row well inside that timeout.
 --   2. NEW   trigger mazer_streak_receipt_login_after_insert AFTER INSERT ON mazer.mazer_cycle_receipts FOR EACH ROW.
 -- What it does NOT change: the mazer_streak_states shape, the login/state/play/claim/board functions, the receipt
 -- columns or the receipt BEFORE INSERT trigger, coins, any existing row. The claim rule is unchanged: a finished level
@@ -18,7 +20,8 @@
 -- Guard (MAZER-SQL-CHANGE-PROCESS): the LIVE body of mazer_streak_login_v1 must have md5(prosrc) =
 -- ea47cde1e9689ef709d69c998f3943f5 (read-only readback 2026-12-29, equal to the 2026-12-27 apply.sql body). The
 -- trigger copies that rule, so a changed login rule stops this apply. The guard fails closed.
--- Order: preimage.sql (read-only) -> this file -> postimage-readback.sql (read-only) -> optionally repair.sql (own box).
+-- Order: preimage.sql (read-only) -> this file -> postimage-readback.sql (read-only) -> repair.sql (own box; this file alone does not give
+-- the 2026-12-29 account its day until it finishes another level after the apply).
 -- Rollback: rollback.sql (drops the trigger and the function; rows written stay, same shape as login rows).
 
 begin;
@@ -95,7 +98,7 @@ $$;
 revoke all on function mazer.mazer_streak_receipt_login_v1() from public, anon, authenticated, service_role;
 
 comment on function mazer.mazer_streak_receipt_login_v1() is
-  'Login streak safety net (2026-12-29): a cycle receipt (a finished level, any client build) records that UTC day for the account with the same rule as mazer_streak_login_v1. Skips anonymous accounts; never fails the receipt.';
+  'Login streak safety net (2026-12-29): a cycle receipt (a finished level, any client build) records that UTC day for the account with the same rule as mazer_streak_login_v1. Skips anonymous accounts; a streak error other than a statement cancel never fails the receipt.';
 
 create trigger mazer_streak_receipt_login_after_insert
 after insert on mazer.mazer_cycle_receipts

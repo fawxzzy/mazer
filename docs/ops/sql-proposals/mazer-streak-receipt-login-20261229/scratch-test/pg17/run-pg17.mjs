@@ -15,7 +15,7 @@
 //                clone: rows after repair as designed, every streak row equal to before after rollback-repair.
 // NOT exercised here: lock waits between two sessions (repair uses the same share-row-exclusive lock as the 12-27
 // backfill, whose concurrency run is mazer-streak-login-20261227/scratch-test/pg17/run-pg17-concurrency.txt).
-import { spawnSync } from 'node:child_process';
+import { spawn, spawnSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
 import { closeSync, existsSync, openSync, readFileSync, writeFileSync } from 'node:fs';
 import { join, relative, resolve } from 'node:path';
@@ -212,6 +212,88 @@ await section('repair-pair', [F.repair, F.rollbackRepair, F.apply, F.seed, F.see
     log(`rows after rollback-repair: ${back}`);
     step('every streak row equal to before the repair', back === before);
   } finally { drop(db); }
+});
+
+// ------------------------------------------------------------------------------------------------- 3. cost + concurrency
+// Cost: N single-row receipt inserts in one plpgsql loop, trigger disabled vs enabled, for an account whose streak row
+// already holds today (the steady state: every level after the first of the UTC day). Median of 3 runs each.
+// Concurrency: two psql sessions on the same account, the sign-in call and a receipt insert, each held open in turn.
+const COST_N = 2000;
+function sqlAsync(db, role, sql) {
+  return new Promise((done) => {
+    const t0 = Date.now();
+    const child = spawn(psqlExe, [...base(db, role), '-q', '-A', '-t', '-f', '-'], { env });
+    let out = ''; let err = '';
+    child.stdout.on('data', (d) => { out += d; });
+    child.stderr.on('data', (d) => { err += d; });
+    child.on('close', (status) => done({ status, out: clean(out).trim(), err: clean(err).trim(), ms: Date.now() - t0 }));
+    child.stdin.end(sql);
+  });
+}
+const wait = (ms) => new Promise((r) => setTimeout(r, ms));
+await section('cost-concurrency', [F.apply, F.seed, ...BUILD, F.runner], async ({ log, step }) => {
+  const loopMs = (db) => {
+    const r = q(db, SUPER, `do $c$ declare t0 timestamptz := clock_timestamp(); begin for i in 1..${COST_N} loop `
+      + `insert into mazer.mazer_cycle_receipts (user_id) values ('${U('f6')}'); end loop; `
+      + `raise notice 'COST_MS %', round((extract(epoch from clock_timestamp() - t0) * 1000)::numeric, 1); end $c$`);
+    const m = /COST_MS ([0-9.]+)/.exec(r.err);
+    if (r.status !== 0 || !m) throw new Error(`cost loop: ${r.err}`);
+    return Number(m[1]);
+  };
+  const median = (a) => [...a].sort((x, y) => x - y)[1];
+  let db = clone('cost');
+  try {
+    must(fileIn(db, RUNNER, F.seed), 'seed'); must(fileIn(db, RUNNER, F.apply), 'apply');
+    must(clientReceipt(db, 'f6'), 'first receipt of the day');
+    step('f6 holds today before timing', rowOf(db, 'f6') === `1/1/${today}`, rowOf(db, 'f6'));
+    const off = []; const on = [];
+    for (let i = 0; i < 3; i += 1) {
+      must(q(db, SUPER, 'alter table mazer.mazer_cycle_receipts disable trigger mazer_streak_receipt_login_after_insert'), 'disable');
+      off.push(loopMs(db));
+      must(q(db, SUPER, 'alter table mazer.mazer_cycle_receipts enable trigger mazer_streak_receipt_login_after_insert'), 'enable');
+      on.push(loopMs(db));
+    }
+    const perOff = median(off) / COST_N; const perOn = median(on) / COST_N;
+    log(`cost: ${COST_N} receipts x 3 runs; trigger off ms ${off.join(', ')}; trigger on ms ${on.join(', ')}`);
+    log(`cost: median per receipt off ${perOff.toFixed(4)} ms, on ${perOn.toFixed(4)} ms, delta ${(perOn - perOff).toFixed(4)} ms`);
+    step('trigger adds under 1 ms per receipt (median, steady state)', perOn - perOff < 1, `${(perOn - perOff).toFixed(4)} ms`);
+    step('streak row unchanged by the timed receipts', rowOf(db, 'f6') === `1/1/${today}`, rowOf(db, 'f6'));
+  } finally { drop(db); }
+
+  const loginSql = (t, holdS) => `begin;\nselect set_config('request.jwt.claim.sub', '${U(t)}', true);\n`
+    + `select mazer.mazer_streak_login_v1('${U(t)}')->>'currentStreak';\n${holdS ? `select pg_catalog.pg_sleep(${holdS});\n` : ''}commit;\n`;
+  const receiptSql = (t, holdS) => `begin;\nset local role authenticated;\ninsert into mazer.mazer_cycle_receipts (user_id) values ('${U(t)}');\n`
+    + `${holdS ? `select pg_catalog.pg_sleep(${holdS});\n` : ''}commit;\n`;
+  const firstErr = (r) => (r.err.split('\n').find((x) => /ERROR|WARNING/.test(x)) ?? '');
+  const runPair = async (tag, firstSql, secondSql) => {
+    const d = clone(tag);
+    try {
+      must(fileIn(d, RUNNER, F.seed), 'seed'); must(fileIn(d, RUNNER, F.apply), 'apply');
+      const a = sqlAsync(d, SUPER, firstSql);
+      await wait(400);
+      const b = sqlAsync(d, SUPER, secondSql);
+      const [ra, rb] = await Promise.all([a, b]);
+      const receipts = q(d, RUNNER, `select count(*) from mazer.mazer_cycle_receipts where user_id = '${U('f6')}'`).out;
+      return { ra, rb, row: rowOf(d, 'f6'), receipts };
+    } finally { drop(d); }
+  };
+  let p = await runPair('cc', loginSql('f6', 1.5), receiptSql('f6', 0));
+  log(`(a) sign-in open 1.5 s first: login status=${p.ra.status} ${p.ra.ms} ms; receipt status=${p.rb.status} ${p.rb.ms} ms ${firstErr(p.rb)}`);
+  step('(a) both succeed, no deadlock', p.ra.status === 0 && p.rb.status === 0 && !/deadlock/.test(p.ra.err + p.rb.err), `${firstErr(p.ra)} ${firstErr(p.rb)}`);
+  step('(a) the receipt waited for the sign-in (>= 900 ms) and stayed under the 3 s lock timeout', p.rb.ms >= 900 && p.rb.ms < 3000, `${p.rb.ms} ms`);
+  step(`(a) end state 1/1/${today}, 1 receipt`, p.row === `1/1/${today}` && p.receipts === '1', `${p.row} receipts=${p.receipts}`);
+
+  p = await runPair('cc', receiptSql('f6', 1.5), loginSql('f6', 0));
+  log(`(b) receipt transaction open 1.5 s first: receipt status=${p.ra.status} ${p.ra.ms} ms; login status=${p.rb.status} ${p.rb.ms} ms ${firstErr(p.rb)}`);
+  step('(b) both succeed, no deadlock', p.ra.status === 0 && p.rb.status === 0 && !/deadlock/.test(p.ra.err + p.rb.err), `${firstErr(p.ra)} ${firstErr(p.rb)}`);
+  step('(b) the sign-in waited for the receipt commit (>= 900 ms)', p.rb.ms >= 900, `${p.rb.ms} ms`);
+  step(`(b) end state 1/1/${today}, 1 receipt`, p.row === `1/1/${today}` && p.receipts === '1', `${p.row} receipts=${p.receipts}`);
+
+  p = await runPair('cc', loginSql('f6', 4.5), receiptSql('f6', 0));
+  log(`(c) sign-in open 4.5 s first: login status=${p.ra.status} ${p.ra.ms} ms; receipt status=${p.rb.status} ${p.rb.ms} ms ${firstErr(p.rb)}`);
+  step('(c) the receipt gives up the streak write at the 3 s lock timeout, warns, and commits', p.rb.status === 0
+    && /mazer_streak_receipt_login_v1 skipped/.test(p.rb.err) && /55P03/.test(p.rb.err) && p.rb.ms >= 2900 && p.rb.ms < 4400, `${p.rb.ms} ms ${firstErr(p.rb)}`);
+  step(`(c) end state 1/1/${today} from the sign-in, 1 receipt kept`, p.row === `1/1/${today}` && p.receipts === '1', `${p.row} receipts=${p.receipts}`);
 });
 
 const allOk = results.every(([, ok]) => ok);

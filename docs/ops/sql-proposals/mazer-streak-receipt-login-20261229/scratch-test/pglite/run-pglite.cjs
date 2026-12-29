@@ -6,7 +6,7 @@
 // false) and a minimal mazer.mazer_cycle_receipts (the trigger reads only new.user_id). Then: preimage -> apply ->
 // receipt rules (no row -> 1, same day, yesterday +1, gap 1 best kept, anonymous skipped, a failing upsert never fails
 // the receipt, a client-role receipt insert still writes the streak, login after receipt changes nothing) -> second
-// apply refused -> postimage -> repair (replays receipt days, raise-only) -> rollback-repair (exact undo, moved-on rows
+// apply refused -> postimage -> repair (replays receipt days; best and last day never lowered, current follows the login rule) -> rollback-repair (exact undo, moved-on rows
 // kept) -> rollback -> clean re-apply -> stored body md5 = file body md5.
 // KNOWN DIFFERENCES from production: pglite's session user is a SUPERUSER (definer = superuser, not postgres); one
 // session only, so lock waits are not exercised; the real receipt table has more columns and a BEFORE INSERT hook.
@@ -89,6 +89,12 @@ const LOGIN_MD5 = 'ea47cde1e9689ef709d69c998f3943f5';
 
   // --- apply ----------------------------------------------------------------------------------------------------------
   const apply = read(join(proposal, 'apply.sql'));
+  // Abort tests (MAZER-SQL-CHANGE-PROCESS checklist): a missing login function, and repair before apply.
+  await db.exec('alter function mazer.mazer_streak_login_v1(uuid) rename to mazer_streak_login_v1_hidden');
+  await refused('apply with the login function missing is refused', apply, 'MAZER_STREAK_RECEIPT_LOGIN_PREIMAGE_MISSING_LOGIN');
+  await db.exec('alter function mazer.mazer_streak_login_v1_hidden(uuid) rename to mazer_streak_login_v1');
+  await refused('repair before apply is refused', read(join(proposal, 'repair.sql')), 'MAZER_STREAK_RECEIPT_REPAIR_NEEDS_APPLY');
+  check('abort tests left no trigger function behind', (await one("select to_regprocedure('mazer.mazer_streak_receipt_login_v1()') is null as gone")).gone === true);
   await must('apply.sql (unchanged file)', apply);
   await refused('second apply is refused', apply, 'MAZER_STREAK_RECEIPT_LOGIN_ALREADY_APPLIED');
 

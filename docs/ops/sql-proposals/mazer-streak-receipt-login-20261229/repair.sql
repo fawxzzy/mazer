@@ -1,4 +1,9 @@
--- mazer-streak-receipt-login-20261229 repair (OPTIONAL, its own owner box, after apply.sql). PROPOSED, NOT APPLIED.
+-- mazer-streak-receipt-login-20261229 repair (its own owner box, after apply.sql). PROPOSED, NOT APPLIED.
+-- NEEDED for the account in the 2026-12-29 report: apply.sql alone leaves it off the board until it finishes another
+-- level after the apply; only this file gives it 1/1/2026-12-29 now.
+-- What "never lowers" covers: best_streak never goes down and last_play_day never moves back (postcondition below).
+-- current_streak follows the login rule, so a gap before a replayed day resets it to 1; the postcondition does not
+-- check current_streak (the PG17 repair-pair log shows the designed values row by row).
 -- Gives back the login days the receipt trigger would have recorded since the login streak went live (2026-12-27):
 -- for every signed-in (non-anonymous) account with a cycle receipt on a UTC day >= 2026-12-27 that its streak row does
 -- not already hold, it replays those receipt days in order through the SAME login rule (first day 1, yesterday +1,

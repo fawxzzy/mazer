@@ -11,8 +11,11 @@ PASS  boards apply.sql (real, live since 2026-12-24)
 PASS  login apply.sql (real, live since 2026-12-27)
 PASS  stand-ins: auth.users.is_anonymous + minimal mazer.mazer_cycle_receipts
 CHECK_PASS  live login body md5 = the guard value ea47cde1e9689ef709d69c998f3943f5
-CHECK_PASS  preimage.sql reads the expected state {"login_md5":"ea47cde1e9689ef709d69c998f3943f5","receipt_fn_absent":true,"receipt_hook_absent":true,"receipt_user_triggers":0,"audit_absent":true,"streak_rows":3,"repair_candidates":0,"db_now_utc":"2026-12-30T01:07:18.536Z"}
+CHECK_PASS  preimage.sql reads the expected state {"login_md5":"ea47cde1e9689ef709d69c998f3943f5","receipt_fn_absent":true,"receipt_hook_absent":true,"receipt_user_triggers":0,"audit_absent":true,"streak_rows":3,"repair_candidates":0,"receipt_rows":0,"db_now_utc":"2026-12-30T01:44:37.748Z"}
 CHECK_PASS  before the apply a receipt writes no streak row (the bug)
+CHECK_PASS  apply with the login function missing is refused -> MAZER_STREAK_RECEIPT_LOGIN_PREIMAGE_MISSING_LOGIN
+CHECK_PASS  repair before apply is refused -> MAZER_STREAK_RECEIPT_REPAIR_NEEDS_APPLY
+CHECK_PASS  abort tests left no trigger function behind
 PASS  apply.sql (unchanged file)
 CHECK_PASS  second apply is refused -> MAZER_STREAK_RECEIPT_LOGIN_ALREADY_APPLIED
 CHECK_PASS  no row: a finished level = day 1 (the Unicornxxbb case) 1/1/2026-12-29
@@ -25,7 +28,7 @@ CHECK_PASS  a failing streak upsert (no auth user, FK) never fails the receipt
 CHECK_PASS  ... and it says so as a warning ["mazer_streak_receipt_login_v1 skipped: insert or update on table \"mazer_streak_states\" violates foreign key constraint \"mazer_streak_states_user_id_fkey\" (23503)"]
 CHECK_PASS  a receipt written under the client role still records the day (definer) 1/7/2026-12-29
 CHECK_PASS  no client role may call the trigger function {"a":false,"n":false}
-CHECK_PASS  postimage: present, enabled, definer, no client exec, login unchanged, stored md5 = file body md5 {"receipt_fn_present":true,"hook_enabled":"O","definer":true,"fn_md5":"dd68e4f442e0060a3c6cbb23394b229c","client_exec":false,"login_md5":"ea47cde1e9689ef709d69c998f3943f5","audit_present":0,"repair_candidates":1}
+CHECK_PASS  postimage: present, enabled, definer, no client exec, login unchanged, stored md5 = file body md5 {"receipt_fn_present":true,"hook_enabled":"O","definer":true,"fn_md5":"dd68e4f442e0060a3c6cbb23394b229c","client_exec":false,"login_md5":"ea47cde1e9689ef709d69c998f3943f5","audit_present":0,"repair_candidates":1,"missed_today":1}
 CHECK_PASS  postimage: e7 (receipts before the apply) is a repair candidate 1
 PASS  repair.sql
 CHECK_PASS  repair: e7 (no row, receipts yesterday + today) -> 2/2/today 2/2/2026-12-29
@@ -33,16 +36,16 @@ CHECK_PASS  repair: a1 (row 3 days old, best 7, receipts yesterday + today) -> 2
 CHECK_PASS  repair: f6 (already holds today) untouched
 CHECK_PASS  repair: anonymous d9 still has no row
 CHECK_PASS  second repair is refused -> MAZER_STREAK_RECEIPT_REPAIR_ALREADY_RUN
-CHECK_PASS  postimage after repair: no candidates left {"receipt_fn_present":true,"hook_enabled":"O","definer":true,"fn_md5":"dd68e4f442e0060a3c6cbb23394b229c","client_exec":false,"login_md5":"ea47cde1e9689ef709d69c998f3943f5","audit_present":1,"repair_candidates":0}
+CHECK_PASS  postimage after repair: no candidates left {"receipt_fn_present":true,"hook_enabled":"O","definer":true,"fn_md5":"dd68e4f442e0060a3c6cbb23394b229c","client_exec":false,"login_md5":"ea47cde1e9689ef709d69c998f3943f5","audit_present":1,"repair_candidates":0,"missed_today":0}
 PASS  rollback-repair.sql
 CHECK_PASS  rollback-repair: a1 back to its old values 2/7/2026-12-26
 CHECK_PASS  rollback-repair: e7 was claimed after the repair -> kept
 CHECK_PASS  rollback-repair reports deleted=0 restored=1 kept=1 ["mazer_streak_receipt_login_v1 skipped: insert or update on table \"mazer_streak_states\" violates foreign key constraint \"mazer_streak_states_user_id_fkey\" (23503)","MAZER_STREAK_RECEIPT_REPAIR rows=2","MAZER_STREAK_RECEIPT_REPAIR_ROLLBACK deleted=0 restored=1 kept=1"]
 CHECK_PASS  rollback-repair drops the audit table
 PASS  rollback.sql
-CHECK_PASS  after rollback the preimage reads as before (function + hook gone, login unchanged) {"login_md5":"ea47cde1e9689ef709d69c998f3943f5","receipt_fn_absent":true,"receipt_hook_absent":true,"receipt_user_triggers":0,"audit_absent":true,"streak_rows":5,"repair_candidates":1,"db_now_utc":"2026-12-30T01:07:18.674Z"}
+CHECK_PASS  after rollback the preimage reads as before (function + hook gone, login unchanged) {"login_md5":"ea47cde1e9689ef709d69c998f3943f5","receipt_fn_absent":true,"receipt_hook_absent":true,"receipt_user_triggers":0,"audit_absent":true,"streak_rows":5,"repair_candidates":1,"receipt_rows":11,"db_now_utc":"2026-12-30T01:44:37.825Z"}
 CHECK_PASS  after rollback a receipt writes no streak row again
 PASS  clean re-apply after rollback
 CHECK_PASS  re-applied: a receipt records the day again 1/1/2026-12-29
 ### apply.sql function body md5 (between "as $$" and "$$;", LF): dd68e4f442e0060a3c6cbb23394b229c
-PGLITE RESULT: PASS (29 checks)
+PGLITE RESULT: PASS (32 checks)

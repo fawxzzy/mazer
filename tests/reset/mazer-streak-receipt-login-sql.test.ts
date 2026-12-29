@@ -100,12 +100,30 @@ describe('receipt-login streak SQL (proposed 2026-12-29)', () => {
     const readme = read('README.md');
     expect(readme).toMatch(/^Status: \*\*PROPOSED, NOT APPLIED\.\*\*/m);
     expect(read('scratch-test/pglite/run-pglite.txt')).toMatch(/PGLITE RESULT: PASS/);
-    for (const log of ['run-pg17-pair.txt', 'run-pg17-repair-pair.txt']) {
+    for (const log of ['run-pg17-pair.txt', 'run-pg17-repair-pair.txt', 'run-pg17-cost-concurrency.txt']) {
       const text = read(`scratch-test/pg17/${log}`);
       expect(text).toMatch(/^SECTION [a-z-]+: PASS$/m);
       expect(text).not.toMatch(/^FAIL /m);
       expect(text).toContain(`### tested_file=docs/ops/sql-proposals/mazer-streak-receipt-login-20261229/apply.sql sha256=${createHash('sha256').update(apply, 'utf8').digest('hex')}`);
     }
+  });
+
+  test('claims stay honest: repair is needed for the reported player, the catch-all names what it misses', () => {
+    // Review 2026-12-29 (HOLD on b77d0d2d): "optional" repair and "never fails" overstated what the files do.
+    const readme = read('README.md');
+    const repair = read('repair.sql');
+    expect(readme).not.toMatch(/optional/i);
+    expect(repair).not.toMatch(/optional/i);
+    expect(readme).toMatch(/Repair is its own box, and the reported player needs it/);
+    for (const text of [readme, apply]) {
+      expect(text).not.toMatch(/a streak problem never fails/);
+      expect(text).toMatch(/query_canceled/);
+    }
+    // Every readback claim in the README points at a saved, timestamped output.
+    const readback = read('readback-20261229.txt');
+    expect(readback).toMatch(/ran_at \d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}Z \(UTC\)/);
+    expect(readback).toMatch(/^Unicornxxbb\|false\|true\|false\|/m);
+    expect(readback).not.toMatch(/@|[0-9a-f]{8}-[0-9a-f]{4}-/);
   });
 
   test('SHA256SUMS.txt matches every file (LF bytes)', () => {
