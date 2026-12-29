@@ -59,7 +59,7 @@ export const DAILY_TRY_COPY = {
   ]
 } as const;
 
-/** The play scene (dailyPlayView.ts): the board, the keys line, the move buttons and the finish status. */
+/** The play scene: the board, the keys line, the move buttons and the finish status. */
 export const DAILY_PLAY_COPY = {
   boardLabel: 'Daily maze. Move with the arrow keys or W A S D, swipe on the board, or use the buttons.',
   padLabel: 'Move buttons',

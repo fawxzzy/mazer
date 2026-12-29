@@ -4,7 +4,7 @@
  *
  * It only matters while the daily switch is on (legacyDailyLab.ts, also on by default). The daily SQL (start / retry / state / leaderboard RPCs and
  * the submit Edge Function) was APPLIED 2026-12-24 (docs/ops/sql-proposals/mazer-daily-maze-20261220-v3), so `on` reaches the
- * live server. The daily PLAY scene is built (2026-12-24, src/ui/daily/dailyPlayView.ts): Enter starts the server clock, the board
+ * live server. The daily PLAY scene (2026-12-24) was removed with the old Daily generator (2026-12-29, Mazer Generator refactor): Enter starts the server clock, the board
  * is played in the app, the move list goes to the server. The build default went ON at the owner go-live (2026-12-25), together
  * with DAILY_LAB_BUILD_DEFAULT (tests/legacy-runtime/build-default-flags-sweep.test.ts pins both).
  *

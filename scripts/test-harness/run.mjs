@@ -460,7 +460,7 @@ const BUILD_IN_FRAMES = /^t\d+$/;
 const BOARD_EFFECT_PAD_CSS = 10;
 /** Edge-stub reach (tiles): where a maze path crosses a board edge (the wrap tunnels, the entrance and exit) the renderer
  *  draws a stub outside the board rect, up to ~2.6 tiles (iphone-se, level 100, 2026-12-28, after the Daily moved onto the
- *  Endless generator; first taken for start/goal stubs, but the 0.6 % strip was a wrap row). That stub is maze content, so
+ *  Mazer Generator; first taken for start/goal stubs, but the 0.6 % strip was a wrap row). That stub is maze content, so
  *  each board's mask is padded by this many of ITS OWN tiles (at least BOARD_EFFECT_PAD_CSS). */
 const EDGE_STUB_TILES = 3;
 const boardPadCss = (board) => {

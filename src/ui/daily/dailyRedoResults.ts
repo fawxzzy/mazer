@@ -1,7 +1,7 @@
 /**
  * Daily redo (flag `dailyRedo`, Zac 2026-12-28): the ONE results menu over the frozen finished board. `buildDailyRedoResults`
  * is pure: the session snapshot in, the lines and buttons out (the same result rules the shipped results card uses,
- * dailyTryScreen.ts). `mountDailyResultsMenu` shows them in the app's existing dialog (the kit's ConfirmDialog, the one the
+ * the old dailyTryScreen.ts, removed 2026-12-29). `mountDailyResultsMenu` shows them in the app's existing dialog (the kit's ConfirmDialog, the one the
  * colour-blind question and the rating popup use), never a new sheet. It sits low with a light scrim so the board stays in view.
  */
 import '../dom/primitives.css';
