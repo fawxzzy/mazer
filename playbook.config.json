@@ -20,6 +20,14 @@
       "command": null
     },
     "rules": {
+      "requireEmulationHarness": [
+        {
+          "manifest": "docs/emulation-harness.json",
+          "requireReceipt": true,
+          "receipt": ".playbook/emulation-receipt.json",
+          "uiPaths": ["src", "public", "index.html", "scripts/test-harness"]
+        }
+      ],
       "requireNotesOnChanges": [
         {
           "whenChanged": ["src/**", "scripts/**", "tests/**"],
