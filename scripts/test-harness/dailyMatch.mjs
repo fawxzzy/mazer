@@ -156,3 +156,134 @@ export const diffDomSignatures = (a, b) => {
   const sb = new Set(b);
   return { onlyEndless: a.filter((x) => !sb.has(x)), onlyDaily: b.filter((x) => !sa.has(x)) };
 };
+
+/** The level announcer read window after the Enter tap (the harness samples it every animation frame). */
+export const ANNOUNCER_WINDOW_MS = 3500;
+/** What the Daily build-in shows where Endless shows its level number (src/legacy-runtime/dailyGameRun.ts). */
+export const DAILY_ANNOUNCER_WORD = 'DAILY LEVEL';
+
+/**
+ * One side's announcer verdict from per-frame QA reads ({ t, visible, alpha, word, bounds, gameW, gameH }). Endless must
+ * show its level number, Daily only DAILY_ANNOUNCER_WORD (never digits), inside the screen, at a readable peak alpha.
+ */
+export const summariseAnnouncer = (mode, samples) => {
+  const shown = samples.filter((s) => s.visible && s.alpha > 0.02);
+  const words = [...new Set(shown.map((s) => s.word))];
+  const peak = shown.reduce((m, s) => Math.max(m, s.alpha), 0);
+  const offscreen = shown.filter((s) => s.bounds && (s.bounds.x < -0.5 || s.bounds.y < -0.5 || s.bounds.x + s.bounds.w > s.gameW + 0.5 || s.bounds.y + s.bounds.h > s.gameH + 0.5));
+  const problems = [];
+  if (shown.length === 0) problems.push(`${mode}: the level announcer never drew in the first ${ANNOUNCER_WINDOW_MS} ms (${samples.length} frames read)`);
+  else if (mode === 'daily' && (words.length !== 1 || words[0] !== DAILY_ANNOUNCER_WORD)) problems.push(`daily: announcer showed ${JSON.stringify(words)}, expected only "${DAILY_ANNOUNCER_WORD}"`);
+  else if (mode === 'endless' && !words.every((word) => /^\d+$/.test(word ?? ''))) problems.push(`endless: announcer showed ${JSON.stringify(words)}, expected the level number`);
+  if (offscreen.length > 0) problems.push(`${mode}: announcer word outside the screen in ${offscreen.length} frames, e.g. ${JSON.stringify(offscreen[0].bounds)} on ${offscreen[0].gameW}x${offscreen[0].gameH}`);
+  if (shown.length > 0 && peak < 0.5) problems.push(`${mode}: announcer peak alpha ${peak} (< 0.5)`);
+  // The build-in itself (2026-12-28: Daily skipped it entirely, straight to an idle board, so the announcer never ran):
+  // the board's draw phase per frame and the first frame the board takes input.
+  const play = samples.filter((s) => s.mode === 'play' && typeof s.phase === 'string');
+  const phases = play.reduce((list, s) => (list[list.length - 1] === s.phase ? list : [...list, s.phase]), []);
+  const building = play.filter((s) => s.phase === 'building');
+  const readyMs = samples.find((s) => s.ready === true)?.t ?? null;
+  if (samples.some((s) => typeof s.phase === 'string') && building.length === 0) problems.push(`${mode}: the board never built in (draw phases after Enter ${JSON.stringify(phases)})`);
+  const cssBoxes = shown.map((s) => s.css).filter(Boolean);
+  return {
+    alphaCurve: shown.map((s) => ({ alpha: s.alpha, dt: s.t - shown[0].t })),
+    bounds: shown.find((s) => s.alpha === peak)?.bounds ?? null,
+    buildFirstMs: building[0]?.t ?? null,
+    buildFrames: building.length,
+    buildLastMs: building[building.length - 1]?.t ?? null,
+    cssBox: cssBoxes.length > 0 ? unionBox(cssBoxes) : null,
+    firstMs: shown[0]?.t ?? null,
+    frames: shown.length,
+    lastMs: shown[shown.length - 1]?.t ?? null,
+    peak,
+    phases,
+    problems,
+    read: samples.length,
+    readyMs,
+    words
+  };
+};
+
+/** The smallest box holding every box ({ x, y, w, h }). */
+export const unionBox = (boxes) => {
+  const x = Math.min(...boxes.map((b) => b.x));
+  const y = Math.min(...boxes.map((b) => b.y));
+  return { h: Math.max(...boxes.map((b) => b.y + b.h)) - y, w: Math.max(...boxes.map((b) => b.x + b.w)) - x, x, y };
+};
+
+/**
+ * Mean |alpha difference| of the two announcer fades, lined up on their first visible frame: each Endless frame against
+ * the Daily frame nearest the same offset (frames past the shorter fade count as alpha 0 on that side).
+ */
+export const alphaCurveGap = (curveE, curveD) => {
+  if (curveE.length === 0 || curveD.length === 0) return 1;
+  const at = (curve, dt) => {
+    if (dt > curve[curve.length - 1].dt + 34) return 0;
+    return curve.reduce((best, p) => (Math.abs(p.dt - dt) < Math.abs(best.dt - dt) ? p : best), curve[0]).alpha;
+  };
+  const total = curveE.reduce((sum, p) => sum + Math.abs(p.alpha - at(curveD, p.dt)), 0);
+  return Number((total / curveE.length).toFixed(3));
+};
+
+/** Max gap between the two sides' announcer start (Daily's Enter waits on its try start first), and min span share. */
+export const ANNOUNCER_START_SKEW_MS = 600;
+export const ANNOUNCER_MIN_SPAN_SHARE = 0.6;
+
+/**
+ * Endless vs Daily: Daily's announcer must be up in the same window Endless shows its number (start within
+ * ANNOUNCER_START_SKEW_MS, span at least ANNOUNCER_MIN_SPAN_SHARE of Endless's) and centred on the same spot (2 px).
+ */
+export const compareAnnouncers = (endless, daily) => {
+  const problems = [];
+  const notes = [];
+  if (!endless || !daily) return { notes, problems: [`announcer reads missing (endless ${endless ? 'read' : 'none'}, daily ${daily ? 'read' : 'none'})`] };
+  notes.push(`announcer endless ${JSON.stringify(endless.words)} ${endless.firstMs}-${endless.lastMs} ms; daily ${JSON.stringify(daily.words)} ${daily.firstMs}-${daily.lastMs} ms`);
+  if (endless.frames === 0 || daily.frames === 0) return { notes, problems };
+  const spanE = endless.lastMs - endless.firstMs;
+  const spanD = daily.lastMs - daily.firstMs;
+  if (Math.abs(daily.firstMs - endless.firstMs) > ANNOUNCER_START_SKEW_MS) problems.push(`announcer start differs: endless ${endless.firstMs} ms, daily ${daily.firstMs} ms after the tap (budget ${ANNOUNCER_START_SKEW_MS} ms)`);
+  if (spanD < spanE * ANNOUNCER_MIN_SPAN_SHARE) problems.push(`daily announcer up ${spanD} ms vs endless ${spanE} ms (< ${ANNOUNCER_MIN_SPAN_SHARE * 100}%)`);
+  const centre = (b) => (b ? { x: b.x + (b.w / 2), y: b.y + (b.h / 2) } : null);
+  const ce = centre(endless.bounds);
+  const cd = centre(daily.bounds);
+  if (ce && cd && (Math.abs(ce.x - cd.x) > 2 || Math.abs(ce.y - cd.y) > 2)) problems.push(`announcer centre differs: endless ${JSON.stringify(ce)}, daily ${JSON.stringify(cd)}`);
+  // Same font size: the glyph height matches (the word is longer, never smaller).
+  if (endless.bounds && daily.bounds && Math.abs(endless.bounds.h - daily.bounds.h) > ANNOUNCER_GLYPH_H_TOLERANCE) problems.push(`announcer glyph height differs: endless ${endless.bounds.h}, daily ${daily.bounds.h} game px`);
+  const gap = alphaCurveGap(endless.alphaCurve ?? [], daily.alphaCurve ?? []);
+  notes.push(`announcer fade: mean alpha gap ${gap} (budget ${ANNOUNCER_ALPHA_GAP_MAX}), peaks ${endless.peak} / ${daily.peak}`);
+  if (gap > ANNOUNCER_ALPHA_GAP_MAX) problems.push(`announcer fade differs: mean alpha gap ${gap} > ${ANNOUNCER_ALPHA_GAP_MAX}`);
+  return { notes, problems };
+};
+
+/** Build-in frames (t0..t2600) outside both boards and both announcer words: pixel share allowed to differ. */
+export const BUILD_IN_PIXEL_BUDGET = 0.01;
+export const ANNOUNCER_GLYPH_H_TOLERANCE = 1;
+export const ANNOUNCER_ALPHA_GAP_MAX = 0.15;
+/** Build-in timing budget: max(BUILD_SKEW_MIN_MS, BUILD_SKEW_SHARE of Endless's value). */
+export const BUILD_SKEW_MIN_MS = 120;
+export const BUILD_SKEW_SHARE = 0.25;
+
+/**
+ * Endless vs Daily build-in, from the per-frame draw phase: both build in, through the same phases, starting within
+ * ANNOUNCER_START_SKEW_MS of each other, building for the same time and taking input the same time after the build starts
+ * (each within max(BUILD_SKEW_MIN_MS, BUILD_SKEW_SHARE x Endless)). FAILS when Daily skips the build-in.
+ */
+export const compareBuildIns = (endless, daily) => {
+  const problems = [];
+  const notes = [];
+  if (!endless || !daily) return { notes, problems: [`build-in reads missing (endless ${endless ? 'read' : 'none'}, daily ${daily ? 'read' : 'none'})`] };
+  const span = (s) => (s.buildFirstMs === null ? null : s.buildLastMs - s.buildFirstMs);
+  const toReady = (s) => (s.buildFirstMs === null || s.readyMs === null ? null : s.readyMs - s.buildFirstMs);
+  notes.push(`build-in endless phases ${JSON.stringify(endless.phases)} building ${endless.buildFirstMs}-${endless.buildLastMs} ms (${endless.buildFrames} frames), ready ${endless.readyMs} ms; daily phases ${JSON.stringify(daily.phases)} building ${daily.buildFirstMs}-${daily.buildLastMs} ms (${daily.buildFrames} frames), ready ${daily.readyMs} ms`);
+  if (daily.buildFrames === 0) { problems.push(`daily skipped the build-in (phases ${JSON.stringify(daily.phases)}; endless built for ${endless.buildFrames} frames)`); return { notes, problems }; }
+  if (endless.buildFrames === 0) { problems.push(`endless never built in (phases ${JSON.stringify(endless.phases)})`); return { notes, problems }; }
+  if (JSON.stringify(endless.phases) !== JSON.stringify(daily.phases)) problems.push(`build-in phases differ: endless ${JSON.stringify(endless.phases)}, daily ${JSON.stringify(daily.phases)}`);
+  if (Math.abs(daily.buildFirstMs - endless.buildFirstMs) > ANNOUNCER_START_SKEW_MS) problems.push(`build-in start differs: endless ${endless.buildFirstMs} ms, daily ${daily.buildFirstMs} ms after the tap (budget ${ANNOUNCER_START_SKEW_MS} ms)`);
+  const budget = (v) => Math.max(BUILD_SKEW_MIN_MS, v * BUILD_SKEW_SHARE);
+  if (Math.abs(span(daily) - span(endless)) > budget(span(endless))) problems.push(`build-in length differs: endless ${span(endless)} ms, daily ${span(daily)} ms (budget ${Math.round(budget(span(endless)))} ms)`);
+  const re = toReady(endless);
+  const rd = toReady(daily);
+  if (re === null || rd === null) problems.push(`play-ready not seen in the read window (endless ${re}, daily ${rd} ms after the build start)`);
+  else if (Math.abs(rd - re) > budget(re)) problems.push(`time to play-ready differs: endless ${re} ms, daily ${rd} ms after the build start (budget ${Math.round(budget(re))} ms)`);
+  return { notes, problems };
+};

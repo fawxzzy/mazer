@@ -27,6 +27,7 @@ export type TestScenarioDriveStep =
   | 'enter-timeline-daily'
   | 'reload'
   | 'match-check'
+  | 'build-in-check'
   | 'daily-game-finish'
   | 'results-vs-menu';
 
@@ -71,6 +72,7 @@ export const TEST_SCENARIOS: readonly TestScenario[] = [
   { auth: 'signed-in', drive: ['wait-menu', 'enter-timeline-daily', 'daily-game-finish'], flags: { ...DAILY_STUB, dailyRedo: 'on', dailyStub: 'fresh', runtimeDiagnostics: '1' }, id: 'daily-redo-finish', mock: 'fresh', screen: 'daily finish popup', title: 'Daily redo flag on: Daily Enter runs the game play path, played to the goal, the results menu' },
   { auth: 'signed-in', drive: ['wait-menu', 'enter-timeline-daily', 'daily-game-finish'], flags: { ...DAILY_STUB, dailyRedo: 'on', dailySize: '31', dailyStub: 'fresh', runtimeDiagnostics: '1' }, id: 'daily-redo-size-31', mock: 'fresh', screen: 'daily finish popup', title: 'Daily redo flag on at 31 x 31 (Endless level 100, the start size Zac picked) played to the results menu' },
   { auth: 'signed-in', drive: ['wait-menu', 'enter-timeline-endless', 'reload', 'wait-menu', 'enter-timeline-daily', 'match-check', 'daily-game-finish', 'results-vs-menu'], flags: { ...DAILY_STUB, dailyRedo: 'on', dailyStub: 'fresh', runtimeDiagnostics: '1' }, id: 'daily-game-match', mock: 'fresh', screen: 'daily game vs endless', title: 'Daily redo flag on: Daily Enter shows the same game screen as Endless Enter (pixel + DOM diff outside the board), played to the results menu' },
+  { auth: 'signed-in', drive: ['wait-menu', 'enter-timeline-endless', 'reload', 'wait-menu', 'enter-timeline-daily', 'build-in-check', 'daily-game-finish'], flags: { ...DAILY_STUB, dailyRedo: 'on', dailyStub: 'fresh', runtimeDiagnostics: '1' }, id: 'daily-game-match-motion', mock: 'fresh', screen: 'daily game vs endless', title: 'Daily redo flag on, full motion: Daily Enter builds in like Endless Enter (draw phases, build length, time to play, announcer fade from the QA hook), played to the results menu' },
   { auth: 'signed-in', drive: ['wait-menu', 'enter-timeline-daily', 'daily-game-finish'], flags: { ...DAILY_STUB, dailyRedo: 'on', dailySize: '37', dailyStub: 'fresh', runtimeDiagnostics: '1' }, id: 'daily-redo-size-37', mock: 'fresh', screen: 'daily finish popup', title: 'Daily redo flag on at 37 x 37 (top of the proposed ladder) played to the results menu' },
   { auth: 'signed-in', drive: ['wait-menu', 'open-daily'], flags: { ...DAILY_STUB, dailyStub: 'cap' }, id: 'daily-cap', mock: 'fresh', screen: 'daily', title: 'Daily, every try used today' },
   { auth: 'signed-in', drive: ['wait-menu', 'open-daily'], flags: { ...DAILY_STUB, dailyStub: 'best' }, id: 'daily-best', mock: 'fresh', screen: 'daily', title: 'Daily, a top finish already on the board' },

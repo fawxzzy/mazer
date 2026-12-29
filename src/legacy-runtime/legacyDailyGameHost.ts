@@ -11,10 +11,10 @@ import { buildDailyMaze } from './dailyMazeCore';
 import { createDailyGameRun, type DailyGameRun } from './dailyGameRun';
 import { pinLegacyGatedKeys } from './legacyGatedKeyRun';
 import { openDailyLab, startDailyRedoGameTry, type DailyRedoGameTry } from './legacyDailyLabHost';
-
-/** What the build-in announcer draws where the level number goes during a Daily try (same glyphs, same animation). */
-export const DAILY_GAME_LEVEL_LABEL = 'DAILY LEVEL';
 import type { LegacyMazeSnapshot, LegacyPoint } from './legacyMaze';
+
+/** What the build-in announcer draws where the level number goes during a Daily try; one definition, in dailyGameRun.ts. */
+export { DAILY_GAME_LEVEL_LABEL } from './dailyGameRun';
 
 export interface LegacyDailyGameHostHooks {
   readonly now: () => number;

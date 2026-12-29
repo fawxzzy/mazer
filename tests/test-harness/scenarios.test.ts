@@ -30,7 +30,7 @@ describe('test scenario registry', () => {
   });
 
   test('daily redo (flag dailyRedo) is reachable in test mode: the steady picker, a played finish and the size preview', () => {
-    for (const id of ['mode-select-redo', 'mode-select-redo-streak', 'daily-redo-pay', 'daily-redo-finish', 'daily-redo-size-31', 'daily-redo-size-37', 'daily-game-match']) {
+    for (const id of ['mode-select-redo', 'mode-select-redo-streak', 'daily-redo-pay', 'daily-redo-finish', 'daily-redo-size-31', 'daily-redo-size-37', 'daily-game-match', 'daily-game-match-motion']) {
       expect(findTestScenario(id)?.flags.dailyRedo, id).toBe('on');
     }
     expect(findTestScenario('mode-select-redo')?.drive).toContain('slide-modes');
@@ -39,6 +39,8 @@ describe('test scenario registry', () => {
     expect(findTestScenario('daily-redo-finish')?.flags.runtimeDiagnostics).toBe('1');
     // The match proof: Endless Enter and Daily Enter frames compared outside the board, then the results menu.
     expect(findTestScenario('daily-game-match')?.drive).toEqual(['wait-menu', 'enter-timeline-endless', 'reload', 'wait-menu', 'enter-timeline-daily', 'match-check', 'daily-game-finish', 'results-vs-menu']);
+    // The same Enter in full motion (no match-check, so no reduced motion): the build-in compared from the QA hook.
+    expect(findTestScenario('daily-game-match-motion')?.drive).toEqual(['wait-menu', 'enter-timeline-endless', 'reload', 'wait-menu', 'enter-timeline-daily', 'build-in-check', 'daily-game-finish']);
     // 31 = Endless level 100 on a square (Zac's pick 2026-12-28); 37 = the top of the proposed ladder.
     expect(findTestScenario('daily-redo-size-31')?.flags.dailySize).toBe('31');
     expect(findTestScenario('daily-redo-size-37')?.flags.dailySize).toBe('37');

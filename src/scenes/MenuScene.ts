@@ -1482,6 +1482,21 @@ interface LegacyTrailPerfDiagnostics {
   perfectPathComputeCount: number;
 }
 
+interface LegacyLevelAnnouncerQaState {
+  visible: boolean;
+  word: string | null;
+  alpha: number;
+  daily: boolean;
+  mode: string;
+  /** The board's draw lifecycle (building = the tile build-in is running), so the harness can prove both modes build in. */
+  drawPhase: string;
+  sceneTimeMs: number;
+  /** Drawn word bounds in game px (scale applied); null while hidden. */
+  bounds: { x: number; y: number; w: number; h: number } | null;
+  gameW: number;
+  gameH: number;
+}
+
 interface LegacyQaDiagnosticsApi {
   movePlayPlayer(move: string): LegacyQaMoveResult;
   /** MAZER-UI-024: force the menu "online" count for screenshots (null = unknown, undefined = release); no network. */
@@ -1490,6 +1505,8 @@ interface LegacyQaDiagnosticsApi {
   holdBackdropColour(held: boolean, atMs?: number): void;
   /** The maze board's rectangle in game pixels (plus the game size, mode, player and goal), so harness pixel diffs can mask the maze. Diagnostics only. */
   getBoardRect(): { x: number; y: number; w: number; h: number; gameW: number; gameH: number; daily: boolean; mode: string; locked: boolean; player: LegacyPoint; goal: LegacyPoint };
+  /** The level announcer as last drawn (word, alpha, on-screen bounds in game px), so the harness can assert the Daily build-in shows "DAILY LEVEL" where Endless shows its number. Diagnostics only. */
+  getLevelAnnouncer(): LegacyLevelAnnouncerQaState;
   getTrailPerfDiagnostics(): LegacyTrailPerfDiagnostics | null;
   /** Player-facing Settings action; the internal overlay id remains options. */
   openSettingsOverlay(): LegacyQaOverlayResult;
@@ -2193,6 +2210,10 @@ export class MenuScene extends Phaser.Scene {
   // in that case, falling back to its own procedural glyph rendering only
   // if the tile-font texture failed to load.
   private levelAnnouncerNumberGlyphPool: Phaser.GameObjects.Image[] = [];
+  // QA readout only (getLevelAnnouncer): what drawLegacyLevelAnnouncer last put on screen.
+  private levelAnnouncerQaWord: string | null = null;
+  private levelAnnouncerQaAlpha = 0;
+  private levelAnnouncerQaBounds: { x: number; y: number; w: number; h: number } | null = null;
   // Wave 4D-B QA-only Teleport anchor-pose preview state -- see
   // resolveLegacyTeleportAnchorPreviewResult. null means no preview is active.
   // Reviewer-caught defect fixed: this used to be a bare target point with
@@ -3313,6 +3334,18 @@ export class MenuScene extends Phaser.Scene {
           y: c.y + (l.mazeTop * c.scaleY)
         };
       },
+      getLevelAnnouncer: (): LegacyLevelAnnouncerQaState => ({
+        alpha: this.levelAnnouncerQaAlpha,
+        bounds: this.levelAnnouncerQaBounds && { ...this.levelAnnouncerQaBounds },
+        daily: this.dailyGame.isActive(),
+        gameH: this.scale.height,
+        gameW: this.scale.width,
+        mode: this.mode,
+        drawPhase: this.menuStaticDrawLifecyclePhase,
+        sceneTimeMs: this.time.now,
+        visible: this.levelAnnouncerNumberGraphics?.visible === true && this.levelAnnouncerQaAlpha > 0,
+        word: this.levelAnnouncerQaWord
+      }),
       openSettingsOverlay: (): LegacyQaOverlayResult => this.handleLegacyQaOpenSettingsOverlay(),
       openOptionsOverlay: (): LegacyQaOverlayResult => this.handleLegacyQaOpenOptionsOverlay(),
       openPauseOverlay: (): LegacyQaOverlayResult => this.handleLegacyQaOpenPauseOverlay(),
@@ -10442,6 +10475,9 @@ export class MenuScene extends Phaser.Scene {
       // overlay) whenever it happened to already be visible the instant one
       // of these paths ran.
       this.levelAnnouncerNumberGlyphPool.forEach((image) => image.setVisible(false));
+      this.levelAnnouncerQaWord = null;
+      this.levelAnnouncerQaAlpha = 0;
+      this.levelAnnouncerQaBounds = null;
       return;
     }
 
@@ -10480,6 +10516,14 @@ export class MenuScene extends Phaser.Scene {
       .setScale(scale)
       .setAlpha(alpha)
       .setVisible(true);
+    this.levelAnnouncerQaWord = word;
+    this.levelAnnouncerQaAlpha = alpha;
+    this.levelAnnouncerQaBounds = {
+      h: glyphLayout.height * scale,
+      w: glyphLayout.width * scale,
+      x: centerX + (glyphLayout.left * scale),
+      y: centerY + (glyphLayout.top * scale)
+    };
   }
 
   // Renders the level-announcer's number as tile-block glyph cells (same

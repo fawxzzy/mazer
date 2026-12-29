@@ -4,6 +4,7 @@ import { createDailyGameRun, dailyMazeToGameMaze, DAILY_GAME_LEVEL_LABEL } from 
 import { syncLegacyBleedGatePassOver } from '../../src/legacy-runtime/legacyBleedGateState';
 import { applyLegacyGatedKeys, pinLegacyGatedKeys, resolveLegacyGatedKeyPinnedCells } from '../../src/legacy-runtime/legacyGatedKeyRun';
 import { advanceLegacyPlayStep } from '../../src/legacy-runtime/legacyPlayStep';
+import { consumeLegacyGenerationRequest, createLegacyGenerationRequest } from '../../src/legacy-runtime/legacyGenerationLifecycle';
 
 const DELTA: Record<string, [number, number]> = { D: [0, 1], L: [-1, 0], R: [1, 0], U: [0, -1] };
 const DAYS = ['2026-12-28', '2026-12-29', '2026-12-31', '2027-01-02', '2027-01-03'];
@@ -11,6 +12,25 @@ const DAYS = ['2026-12-28', '2026-12-29', '2026-12-31', '2027-01-02', '2027-01-0
 describe('Daily try on the game engine (dailyGameRun.ts)', () => {
   it('labels the build-in "DAILY LEVEL"', () => {
     expect(DAILY_GAME_LEVEL_LABEL).toBe('DAILY LEVEL');
+  });
+
+  // 2026-12-28: the Daily maze has no `generation` block, so the build-in (which reads its draw stage from
+  // maze.generation.executionPlan) was skipped and the board went straight to idle: no tile build, no "DAILY LEVEL".
+  it('a precomputed maze without a generation block gets the request plan, so the same build-in runs', () => {
+    const daily = dailyMazeToGameMaze(buildDailyMaze('2026-12-31'));
+    expect(daily.generation).toBeUndefined();
+    const request = createLegacyGenerationRequest({
+      currentSeed: daily.seed, dueAtMs: 0, mode: 'play', precomputedMazeOverride: daily, reason: 'play-start', scale: 50, seedOverride: daily.seed
+    });
+    const consumed = consumeLegacyGenerationRequest(request, 50);
+    expect(consumed.grid).toBe(daily.grid);
+    expect(consumed.generation?.executionPlan).toBe(request.executionPlan);
+    expect(consumed.generation?.executionPlan.find((stage) => stage.id === 6)?.executionKind).toBe('row-slice');
+    expect(consumed.generation?.buildKind).toBe(request.buildKind);
+    // a generated maze keeps its own block untouched
+    const generated = consumeLegacyGenerationRequest(createLegacyGenerationRequest({ currentSeed: 7, dueAtMs: 0, mode: 'play', reason: 'play-start', scale: 50 }), 50);
+    const again = consumeLegacyGenerationRequest({ ...request, precomputedMaze: generated }, 50);
+    expect(again).toBe(generated);
   });
 
   it('turns the core maze into a game maze without touching the core grid', () => {

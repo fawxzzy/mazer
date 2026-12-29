@@ -17,7 +17,7 @@ import { createServer } from 'node:net';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { chromium, webkit } from 'playwright';
-import { DOM_SIGNATURE_FN, MATCH_PIXEL_BUDGET, diffDomSignatures, diffScreens, sideBySide } from './dailyMatch.mjs';
+import { ANNOUNCER_WINDOW_MS, BUILD_IN_PIXEL_BUDGET, DOM_SIGNATURE_FN, MATCH_PIXEL_BUDGET, compareAnnouncers, compareBuildIns, diffDomSignatures, diffScreens, sideBySide, summariseAnnouncer, unionBox } from './dailyMatch.mjs';
 import { DEFAULT_PRESET_IDS, PRESETS, PRESET_CATEGORIES, findPreset } from './presets.mjs';
 
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '..', '..');
@@ -162,6 +162,61 @@ const slideTo = async (page, mode) => {
   for (let i = 0; i < 12 && (await activeMode(page)) !== mode; i += 1) { await page.keyboard.press('ArrowRight'); await sleep(250); }
   return (await activeMode(page)) === mode;
 };
+/**
+ * The level announcer, read every animation frame from the tap to ANNOUNCER_WINDOW_MS (window.__MAZER_QA__.getLevelAnnouncer:
+ * the word drawLegacyLevelAnnouncer last put on screen, its alpha and bounds). The first frame at or above
+ * ANNOUNCER_STILL_ALPHA also sleeps the Phaser loop so the runner can take an exact still of it (then wakes it).
+ */
+const ANNOUNCER_STILL_ALPHA = 0.85;
+const startAnnouncerSampler = (page) => page.evaluate(({ windowMs, stillAlpha }) => {
+  const samples = [];
+  const t0 = performance.now();
+  const w = window;
+  w.__mazerAnnouncer = { done: false, frozenAt: null, samples, stillTaken: false, t0, wokeAt: null };
+  const tick = () => {
+    const s = w.__MAZER_QA__?.getLevelAnnouncer?.();
+    const t = Math.round(performance.now() - t0);
+    const a = w.__mazerAnnouncer;
+    const frozen = a.frozenAt !== null && a.wokeAt === null;
+    // ready = the same test waitForPlay uses (play mode, board unlocked); css = the word bounds in page px, for the pixel mask.
+    let ready = false;
+    try { const r = w.__MAZER_QA__?.getBoardRect?.(); ready = Boolean(r && r.mode === 'play' && !r.locked); } catch { ready = false; }
+    const c = document.querySelector('canvas')?.getBoundingClientRect();
+    const css = s?.bounds && c ? { h: s.bounds.h * c.height / s.gameH, w: s.bounds.w * c.width / s.gameW, x: c.x + (s.bounds.x * c.width / s.gameW), y: c.y + (s.bounds.y * c.height / s.gameH) } : null;
+    if (s) samples.push({ alpha: Number(s.alpha.toFixed(3)), bounds: s.bounds, css, daily: s.daily, frozen, gameH: s.gameH, gameW: s.gameW, mode: s.mode, phase: s.drawPhase, ready, t, visible: s.visible, word: s.word });
+    if (s?.visible && s.alpha >= stillAlpha && !w.__mazerAnnouncer.stillTaken && w.__mazerAnnouncer.frozenAt === null) {
+      w.__mazerAnnouncer.frozenAt = t;
+      w.__MAZER_GAME__?.loop?.sleep();
+    }
+    if (t < windowMs) requestAnimationFrame(tick); else w.__mazerAnnouncer.done = true;
+  };
+  requestAnimationFrame(tick);
+}, { stillAlpha: ANNOUNCER_STILL_ALPHA, windowMs: ANNOUNCER_WINDOW_MS });
+/** If the sampler froze the loop on the announcer, take the still and wake the loop. */
+const serviceAnnouncerStill = async (page, shoot, mode, store) => {
+  const frozenAt = await page.evaluate(() => (window.__mazerAnnouncer?.stillTaken ? null : window.__mazerAnnouncer?.frozenAt ?? null));
+  if (frozenAt === null) return;
+  const state = await page.evaluate(() => window.__MAZER_QA__?.getLevelAnnouncer?.() ?? null);
+  const file = await shoot(`${mode}-announcer`);
+  store.announcerStills = { ...(store.announcerStills ?? {}), [mode]: { file, frozenAtMs: frozenAt, state } };
+  await page.evaluate(() => {
+    const a = window.__mazerAnnouncer;
+    a.stillTaken = true;
+    a.wokeAt = Math.round(performance.now() - a.t0);
+    window.__MAZER_GAME__?.loop?.wake();
+  });
+};
+/** Waits for the sampler window to end and returns its frames (frozen still frames dropped, later times shifted back). */
+const collectAnnouncerSamples = async (page) => {
+  await page.waitForFunction(() => window.__mazerAnnouncer?.done === true, null, { timeout: ANNOUNCER_WINDOW_MS + 8000 }).catch(() => undefined);
+  return page.evaluate(() => {
+    const a = window.__mazerAnnouncer;
+    if (!a) return { frozenAt: null, frozenMs: 0, samples: [] };
+    const frozenMs = a.frozenAt !== null && a.wokeAt !== null ? a.wokeAt - a.frozenAt : 0;
+    const samples = a.samples.filter((s) => !s.frozen).map((s) => (a.wokeAt !== null && s.t >= a.wokeAt ? { ...s, t: s.t - frozenMs } : s));
+    return { frozenAt: a.frozenAt, frozenMs, samples };
+  });
+};
 /** Build-in frames at fixed offsets from the tap, then the settled board, then three moves: the Endless vs Daily match frames. */
 const TIMELINE_MS = [0, 250, 700, 1400, 2600];
 const MATCH_MOVES = 3;
@@ -178,9 +233,20 @@ const enterTimeline = (mode) => async ({ page, preset, shoot, store }) => {
     frames.push({ board: await boardState(page), dom: await page.evaluate(DOM_SIGNATURE_FN), file, label });
   };
   await grab('tap');
+  await startAnnouncerSampler(page);
   const t0 = Date.now();
   await clickSel(page, '[data-mode-select-play]');
-  for (const ms of TIMELINE_MS) { await sleep(Math.max(0, (t0 + ms) - Date.now())); await grab(`t${ms}`); }
+  for (const ms of TIMELINE_MS) {
+    while (Date.now() < t0 + ms) { await serviceAnnouncerStill(page, shoot, mode, store); await sleep(10); }
+    await serviceAnnouncerStill(page, shoot, mode, store);
+    await grab(`t${ms}`);
+  }
+  await serviceAnnouncerStill(page, shoot, mode, store);
+  const announcer = await collectAnnouncerSamples(page);
+  // Never leave the loop asleep (the sampler froze it but the still was not taken).
+  await page.evaluate(() => window.__MAZER_GAME__?.loop?.wake());
+  const verdict = summariseAnnouncer(mode, announcer.samples);
+  store.announcer = { ...(store.announcer ?? {}), [mode]: { ...verdict, frozenAt: announcer.frozenAt, frozenMs: announcer.frozenMs, samples: announcer.samples } };
   await waitForPlay(page);
   // The canvas only hears the mouse once the DOM selector is gone: move it again so a canvas button under a stale
   // pointer position (hover state) is re-evaluated the same way on both sides.
@@ -208,7 +274,8 @@ const enterTimeline = (mode) => async ({ page, preset, shoot, store }) => {
     const p = await page.evaluate(() => window.__MAZER_QA__.resolveShortestPathToGoal());
     letters = p.found ? pathLetters(p.path, MATCH_MOVES) : [];
   }
-  const problems = [];
+  const problems = [...verdict.problems];
+  notes.push(`${mode} announcer: ${JSON.stringify(verdict.words)} shown ${verdict.firstMs ?? '-'}-${verdict.lastMs ?? '-'} ms after the tap in ${verdict.frames}/${verdict.read} frames, peak alpha ${verdict.peak}, bounds ${JSON.stringify(verdict.bounds)}${announcer.frozenAt !== null ? `; still at ${announcer.frozenAt} ms (loop held ${announcer.frozenMs} ms)` : '; no still (alpha never reached the still threshold)'}`);
   for (let i = 0; i < letters.length; i += 1) {
     if (!(await stepArrow(page, letters[i]))) { problems.push(`${mode} move ${i + 1} (${letters[i]}) did not move the player`); break; }
     if (mode === 'daily') store.dailyRouteUsed += 1;
@@ -220,21 +287,49 @@ const enterTimeline = (mode) => async ({ page, preset, shoot, store }) => {
   store.timelines = { ...(store.timelines ?? {}), [mode]: frames };
   return { shots: [], problems, notes };
 };
-/** Frames that must match strictly (the play screen at rest); build-in frames are timing-sensitive and only reported. */
+/**
+ * Frames that must match: the play screen at rest (budget MATCH_PIXEL_BUDGET) and the build-in frames (t0..t2600, budget
+ * BUILD_IN_PIXEL_BUDGET). Until 2026-12-28 the build-in frames were only reported and the settled frames masked a 24 %
+ * centre band, so a Daily that skipped the whole build-in still matched 0.000 %; now the band mask is only the
+ * announcer word's own box (both words, from the QA hook) and only on build-in frames.
+ */
 const STRICT_FRAMES = /^(settled|move\d)$/;
+const BUILD_IN_FRAMES = /^t\d+$/;
+/** Both sides' build-in, from the QA hook: draw phases, build length, time to play-ready, announcer word + fade. */
+const compareEnterTimelines = (store) => {
+  const ann = compareAnnouncers(store.announcer?.endless, store.announcer?.daily);
+  const build = compareBuildIns(store.announcer?.endless, store.announcer?.daily);
+  return { notes: [...build.notes, ...ann.notes], problems: [...build.problems, ...ann.problems] };
+};
+const buildInCheck = async ({ store }) => {
+  if (!store.announcer?.endless || !store.announcer?.daily) return { shots: [], skip: 'build-in-check needs both enter-timeline-endless and enter-timeline-daily' };
+  return { shots: [], ...compareEnterTimelines(store) };
+};
 const matchCheck = async ({ page, store, preset }) => {
   const e = store.timelines?.endless;
   const d = store.timelines?.daily;
   if (!e || !d) return { shots: [], skip: 'match-check needs both enter-timeline-endless and enter-timeline-daily' };
   const problems = [];
   const notes = [];
+  // The build-in and the level announcer: Daily builds in the same way and shows DAILY LEVEL in the same spot and window
+  // where Endless shows its number. Read from the QA hook every frame.
+  const timeline = compareEnterTimelines(store);
+  problems.push(...timeline.problems);
+  notes.push(...timeline.notes);
+  const wordBoxes = [store.announcer?.endless?.cssBox, store.announcer?.daily?.cssBox].filter(Boolean);
+  const wordMask = wordBoxes.length > 0 ? (({ h, w, x, y }) => ({ h: h + 8, w: w + 8, x: x - 4, y: y - 4 }))(unionBox(wordBoxes)) : null;
+  const se = store.announcerStills?.endless;
+  const sd = store.announcerStills?.daily;
+  if (se?.file && sd?.file) {
+    const pairOut = se.file.replace(/__\d+-endless-announcer\.png$/, '__announcer-pair.png');
+    await sideBySide(se.file, sd.file, [], preset.dpr, pairOut);
+    notes.push(`announcer stills side by side: ${pairOut} (endless ${JSON.stringify(se.state?.word)} at ${se.frozenAtMs} ms, daily ${JSON.stringify(sd.state?.word)} at ${sd.frozenAtMs} ms)`);
+  } else problems.push(`announcer stills missing (endless ${se?.file ? 'taken' : 'none'}, daily ${sd?.file ? 'taken' : 'none'})`);
   for (const fe of e) {
     const fd = d.find((f) => f.label === fe.label);
     if (!fd || !fe.file || !fd.file) { if (STRICT_FRAMES.test(fe.label)) problems.push(`${fe.label}: no Daily frame to compare`); continue; }
     const boards = [fe.board?.css, fd.board?.css].filter(Boolean).map((b) => ({ h: b.h + 4, w: b.w + 4, x: b.x - 2, y: b.y - 2 }));
-    const vh = preset.height;
-    const centre = fd.board?.css ? fd.board.css.y + (fd.board.css.h / 2) : vh / 2;
-    const masks = [...boards, { h: vh * 0.24, w: preset.width, x: 0, y: centre - (vh * 0.12) }];
+    const masks = BUILD_IN_FRAMES.test(fe.label) && wordMask ? [...boards, wordMask] : boards;
     const px = await diffScreens(fe.file, fd.file, masks, preset.dpr);
     // DOM inside the board (the route chevrons over the maze) is maze content: only the chrome outside the boards compares.
     const outsideBoards = (line) => {
@@ -249,9 +344,10 @@ const matchCheck = async ({ page, store, preset }) => {
     writeFileSync(pairOut.replace(/\.png$/, '.json'), JSON.stringify({ dom, masks, px }, null, 1));
     const domCount = dom.onlyEndless.length + dom.onlyDaily.length;
     notes.push(`${fe.label}: ${(px.realShare * 100).toFixed(3)}% px differ${px.realBox ? ` in ${JSON.stringify(px.realBox)}` : ''} (plus ${px.speckPatches ?? 0} recoloured backdrop star specks, ${(px.share * 100).toFixed(3)}% raw), DOM lines only-endless ${dom.onlyEndless.length} only-daily ${dom.onlyDaily.length}`);
-    if (!STRICT_FRAMES.test(fe.label)) continue;
+    const pxBudget = STRICT_FRAMES.test(fe.label) ? MATCH_PIXEL_BUDGET : BUILD_IN_FRAMES.test(fe.label) ? BUILD_IN_PIXEL_BUDGET : null;
+    if (pxBudget === null) continue;
     if (px.sizeMismatch) problems.push(`${fe.label}: screenshot sizes differ`);
-    else if (px.realShare > MATCH_PIXEL_BUDGET) problems.push(`${fe.label}: ${(px.realShare * 100).toFixed(3)}% of unmasked pixels differ outside star specks (budget ${(MATCH_PIXEL_BUDGET * 100).toFixed(1)}%) in ${JSON.stringify(px.realBox)}`);
+    else if (px.realShare > pxBudget) problems.push(`${fe.label}: ${(px.realShare * 100).toFixed(3)}% of unmasked pixels differ outside star specks (budget ${(pxBudget * 100).toFixed(1)}%) in ${JSON.stringify(px.realBox)}`);
     if (domCount > 0) problems.push(`${fe.label}: DOM differs: endless ${JSON.stringify(dom.onlyEndless.slice(0, 2))} daily ${JSON.stringify(dom.onlyDaily.slice(0, 2))}`);
   }
   return { shots: [], problems, notes };
@@ -387,6 +483,7 @@ const DRIVE_STEPS = {
     return { shots: [] };
   },
   'match-check': matchCheck,
+  'build-in-check': buildInCheck,
   'daily-game-finish': dailyGameFinish,
   'results-vs-menu': resultsVsMenu,
   'start-endless': async ({ page }) => {
