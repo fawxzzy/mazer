@@ -40,10 +40,9 @@ describe('test scenario registry', () => {
     // The match proof: Endless Enter and Daily Enter frames compared outside the board, then the results menu.
     expect(findTestScenario('daily-game-match')?.drive).toEqual(['wait-menu', 'enter-timeline-endless', 'reload', 'wait-menu', 'seed-exposure-daily-level', 'enter-timeline-daily', 'match-check', 'daily-game-finish', 'results-vs-menu']);
     // The same Enter in full motion (no match-check, so no reduced motion): the build-in compared from the QA hook.
-    // Zac 2026-12-29: mode select vs main menu box check (needs the QA hook) plus the two other time-left wordings.
+    // Zac 2026-12-29: mode select vs main menu box check (needs the QA hook) (time left reads "ENDS 08:59", Zac 2026-12-29 pick).
     expect(findTestScenario('mode-select-frontdoor')?.drive).toEqual(['wait-menu', 'frontdoor-box-check']);
     expect(findTestScenario('mode-select-frontdoor')?.flags).toMatchObject({ dailyRedo: 'on', runtimeDiagnostics: '1' });
-    expect(['time', 'bare'].map((w) => findTestScenario(`mode-select-frontdoor-${w}`)?.flags.dailyTime)).toEqual(['time', 'bare']);
     expect(findTestScenario('daily-game-match-motion')?.drive).toEqual(['wait-menu', 'enter-timeline-endless', 'reload', 'wait-menu', 'seed-exposure-daily-level', 'enter-timeline-daily', 'build-in-check', 'daily-game-finish']);
     // Same-engine proof (Zac 2026-12-28): the Daily try, then Endless at its seed and level, compared with no mask.
     expect(findTestScenario('daily-same-engine')?.drive).toEqual(['wait-menu', 'seed-exposure-daily-level', 'enter-timeline-daily', 'reload-as-endless', 'endless-preview-settled', 'same-engine-check']);

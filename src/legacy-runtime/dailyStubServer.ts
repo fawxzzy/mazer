@@ -120,6 +120,17 @@ export const createDailyStubServer = (options: DailyStubOptions = {}): DailyStub
     tries.push(t);
     return t;
   };
+  /**
+   * The salt of the try the player would get next, announced with the state (the salt-early proposal): the running try's own
+   * salt, the free first try when none exists, or the next paid retry while one can be bought. Nothing starts, nothing is spent.
+   */
+  const nextTry = (): { tryNo: number; salt: string } | null => {
+    const t = current();
+    if (t === null) return { salt: DAILY_STUB_SALT, tryNo: 1 };
+    if (t.status === 'started') return { salt: DAILY_STUB_SALT, tryNo: t.tryNo };
+    if (tries.length >= DAILY_MAX_TRIES_PER_DAY || spendable < DAILY_RETRY_COST_COINS) return null;
+    return { salt: DAILY_STUB_SALT, tryNo: tries.length + 1 };
+  };
   const rankOf = (ms: number): number => 1 + OTHERS.filter(([, other]) => other < ms).length;
 
   const rpcError = (code: string | undefined, text: string): NonNullable<DailyRpcResult['error']> => ({ code, message: text });
@@ -171,6 +182,7 @@ export const createDailyStubServer = (options: DailyStubOptions = {}): DailyStub
         data: {
           coinsSpent: spent,
           coinsTotal: spendable + spent,
+          nextTry: nextTry(),
           retriesLeft: retriesLeft(),
           retryCost: DAILY_RETRY_COST_COINS,
           serverNow: iso(now()),

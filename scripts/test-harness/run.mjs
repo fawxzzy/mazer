@@ -323,6 +323,8 @@ const waitPastSwitchGuide = async (page) => {
 const TIMELINE_MS = [0, 250, 700, 1400, 2600];
 /** Longest the Daily drive waits for the run to start after the tap (the game's own cap is 4 s). */
 const MAZE_WAIT_READ_MS = 6000;
+/** Longest the Daily drive rests on its card for the worker to finish the announced maze (a player's own dwell; server proposal grace ~3 s). */
+const DAILY_PREFETCH_DWELL_MAX_MS = 4000;
 const MATCH_MOVES = 3;
 const enterTimeline = (mode) => async ({ page, preset, shoot, store }) => {
   if (!(await slideTo(page, mode))) return { shots: [], skip: `no ${mode} tile in the mode rail` };
@@ -337,6 +339,19 @@ const enterTimeline = (mode) => async ({ page, preset, shoot, store }) => {
     frames.push({ board: await boardState(page), dom: await page.evaluate(DOM_SIGNATURE_FN), file, gatesLit: await page.evaluate(() => (window.__MAZER_QA__?.getBleedGates?.() ?? []).map((g) => g.lit)), label });
   };
   await grab('tap');
+  // Salt early: a player rests on the Daily card before Enter, and the worker builds its announced maze meanwhile. The drive
+  // rests the same way (until the build is ready, at most DAILY_PREFETCH_DWELL_MAX_MS) and reads what the Enter then waits for.
+  let prefetch = null;
+  if (mode === 'daily') {
+    const dwellStart = Date.now();
+    let read = null;
+    while (Date.now() - dwellStart < DAILY_PREFETCH_DWELL_MAX_MS) {
+      read = await page.evaluate(() => window.__MAZER_QA__?.getLevelAnnouncer?.()?.dailyPrefetch ?? null);
+      if (read?.status === 'ready') break;
+      await sleep(40);
+    }
+    prefetch = { ...(read ?? { active: false, status: null, upcoming: false }), dwellMs: Date.now() - dwellStart };
+  }
   // The Daily's sample window also covers its maze wait after the tap.
   await startAnnouncerSampler(page, mode === 'daily' ? MAZE_WAIT_READ_MS : 0);
   let t0 = Date.now();
@@ -412,6 +427,10 @@ const enterTimeline = (mode) => async ({ page, preset, shoot, store }) => {
   const leg = await nextLeg(page);
   const letters = pathLetters(leg.path, MATCH_MOVES);
   const problems = [...verdict.problems];
+  if (prefetch) {
+    notes.push(`daily salt early: rested ${prefetch.dwellMs} ms on the Daily card; at the tap the worker build was ${prefetch.active ? prefetch.status : 'not started'} (try announced: ${prefetch.upcoming})`);
+    if (!prefetch.active || prefetch.status !== 'ready') problems.push(`daily salt early: the maze was not ready after ${prefetch.dwellMs} ms on the Daily card (build ${prefetch.active ? prefetch.status : 'never started'}, try announced ${prefetch.upcoming})`);
+  }
   if (letters.length < MATCH_MOVES) problems.push(`${mode}: only ${letters.length} moves toward the ${leg.target} (fail-fast: the match needs ${MATCH_MOVES})`);
   if (mode === 'daily' && store.mazeFacts.daily?.daily !== true) problems.push('daily: no running Daily try after Enter (getMazeFacts().daily false)');
   notes.push(`${mode} announcer: ${JSON.stringify(verdict.words)} shown ${verdict.firstMs ?? '-'}-${verdict.lastMs ?? '-'} ms after the tap in ${verdict.frames}/${verdict.read} frames, peak alpha ${verdict.peak}, bounds ${JSON.stringify(verdict.bounds)}${announcer.frozenAt !== null ? `; still at ${announcer.frozenAt} ms (loop held ${announcer.frozenMs} ms)` : '; no still (alpha never reached the still threshold)'}`);
@@ -599,9 +618,23 @@ const dailyGameFinish = async ({ page, shoot, store }) => {
   if (!b) problems.push('board state unavailable (runtimeDiagnostics=1 missing?)');
   else if (b.player.x !== b.goal.x || b.player.y !== b.goal.y) problems.push(`player ${JSON.stringify(b.player)} is not on the goal ${JSON.stringify(b.goal)}`);
   const panel = await boxOf(page, '#mazer-daily-results .mazer-confirm-dialog');
-  const covered = overlapOf(panel, b?.css);
+  // Zac 2026-12-29 pick B: when the menu covers over half the board the board moves up (camera scroll, shiftY). Before = the
+  // same board with the shift added back; after = as drawn.
+  const shift = b?.shiftY ?? 0;
+  const boardAfter = b?.css ?? null;
+  const boardBefore = b ? { ...b.css, y: b.css.y + shift } : null;
+  const pct = (box) => (box && panel ? (overlapOf(panel, box) / (box.w * box.h)) * 100 : 0);
+  const coveredBefore = pct(boardBefore);
+  const coveredAfter = pct(boardAfter);
   store.resultsShot = await shoot('daily-results');
-  const notes = [`${route.length} route moves; results panel ${panel ? `${Math.round(panel.w)}x${Math.round(panel.h)} at y ${Math.round(panel.y)}` : 'missing'}; board ${b ? `y ${Math.round(b.css.y)}-${Math.round(b.css.y + b.css.h)}` : 'missing'}; ${covered > 0.5 ? `RESULTS MENU COVERS THE BOARD (${Math.round(covered)} css px2, ${b ? ((covered / (b.css.w * b.css.h)) * 100).toFixed(1) : '?'}% of the board)` : 'results menu clear of the board'}`];
+  const goalBottom = b ? b.css.y + (((b.goal.y + 1) / b.rows) * b.css.h) : null;
+  const notes = [`${route.length} route moves; results panel ${panel ? `${Math.round(panel.w)}x${Math.round(panel.h)} at y ${Math.round(panel.y)}` : 'missing'}; board ${b ? `y ${Math.round(b.css.y)}-${Math.round(b.css.y + b.css.h)}` : 'missing'}; results menu covers ${coveredBefore.toFixed(1)}% of the board before the shift, ${coveredAfter.toFixed(1)}% after (board moved up ${shift} px)`];
+  if (panel && b) {
+    if (coveredBefore > 50 && !(shift > 0 && coveredAfter < coveredBefore)) problems.push(`results menu covers ${coveredBefore.toFixed(1)}% of the board but the board did not move up (shift ${shift} px, ${coveredAfter.toFixed(1)}% after)`);
+    if (coveredBefore <= 50 && shift !== 0) problems.push(`results menu covers only ${coveredBefore.toFixed(1)}% of the board but the board moved up ${shift} px`);
+    if (goalBottom > panel.y + 1) problems.push(`the goal tile (bottom y ${Math.round(goalBottom)}) is under the results menu (top y ${Math.round(panel.y)})`);
+    if (b.css.y < -1 && shift > 0 && coveredAfter < 100) notes.push(`board top cropped ${Math.round(-b.css.y)} px so the goal stays in view`);
+  }
   if (!panel) problems.push('results menu panel missing');
   return { shots: [], problems, notes };
 };
@@ -698,7 +731,7 @@ const DRIVE_STEPS = {
       const ed = compareFrontDoorBoxes(slides.endless.boxes, slides.daily.boxes, { ...kinds, chip: 'word' }, { candidate: 'daily', reference: 'endless' });
       problems.push(...ed.problems.map((p) => `endless vs daily: ${p}`));
       notes.push(...ed.notes.map((n) => `endless vs daily: ${n}`));
-      if (!/^(ENDS |TIME: )?\d{2}:\d{2}$/i.test(slides.daily.boxes.chip?.text ?? '')) problems.push(`daily time left is not H:MM: ${JSON.stringify(slides.daily.boxes.chip?.text ?? null)}`);
+      if (!/^ENDS \d{2}:\d{2}$/i.test(slides.daily.boxes.chip?.text ?? '')) problems.push(`daily time left is not "ENDS HH:MM": ${JSON.stringify(slides.daily.boxes.chip?.text ?? null)}`);
       else notes.push(`daily time left reads ${JSON.stringify(slides.daily.boxes.chip.text)}; endless reads ${JSON.stringify(slides.endless.boxes.chip?.text ?? null)}`);
     }
     if (menuFile && slides.endless?.file && slides.daily?.file) {

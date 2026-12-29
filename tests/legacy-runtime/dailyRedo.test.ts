@@ -7,6 +7,8 @@ import {
   DAILY_REDO_START_SIZE,
   applyDailySizePreviewLadder,
   resolveDailyRedoEnterAction,
+  resolveDailyUpcomingTry,
+  resolveDailyResultsBoardShift,
   resolveDailyRedoFlag,
   resolveDailyRedoPlayAction,
   keepDailyRedoSnapshot,
@@ -56,7 +58,6 @@ describe('daily redo mode-select card', () => {
     const stats = buildDailyRedoCardStats({ nowMs: Date.UTC(2026, 11, 28, 14, 0), streak: 7 });
     // Zac 2026-12-29: time left as hours:minutes ("ENDS 10:00"), one chip.
     expect(stats).toEqual([{ label: 'Ends', value: '10:00' }]);
-    expect(buildDailyRedoCardStats({ nowMs: Date.UTC(2026, 11, 28, 14, 0), streak: 7 }, 'bare')).toEqual([{ label: '', value: '10:00' }]);
     expect(JSON.stringify(stats)).not.toMatch(/x 15|Streak|days/);
   });
 });
@@ -145,5 +146,41 @@ describe('daily size: Endless level 100 (Zac pick 2026-12-28), preview only unti
     expect(resolveDailySizePreviewLadder({ dev: true, redo: true, search: '?dailySize=31' })).toBeNull();
     expect(resolveDailySizePreviewLadder({ dev: true, search: '?dailyServer=stub&dailySize=32' })).toBeNull();
     expect(resolveDailySizePreviewLadder({ dev: true, search: '?dailyServer=stub&dailySize=43' })).toBeNull();
+  });
+});
+
+describe('results menu board shift (Zac 2026-12-29, pick B)', () => {
+  const se = { boardBottom: 656, boardTop: 83, goalBottom: 190, panelTop: 232, tile: 20 };
+  it('iPhone SE: the board moves up by its top margin, not past the screen top', () => {
+    expect(resolveDailyResultsBoardShift(se)).toBe(83);
+  });
+  it('does nothing when the menu is not up or covers half the board or less', () => {
+    expect(resolveDailyResultsBoardShift({ ...se, panelTop: null })).toBe(0);
+    expect(resolveDailyResultsBoardShift({ ...se, boardBottom: 698, boardTop: 22, goalBottom: 300, panelTop: 410 })).toBe(0);
+  });
+  it('keeps the goal tile above the menu, cropping the top rows if it must', () => {
+    expect(resolveDailyResultsBoardShift({ ...se, goalBottom: 400 })).toBe(188);
+  });
+  it('never moves the board more than the menu overlaps it', () => {
+    expect(resolveDailyResultsBoardShift({ boardBottom: 700, boardTop: 400, goalBottom: 450, panelTop: 650, tile: 20 })).toBe(0);
+    expect(resolveDailyResultsBoardShift({ boardBottom: 700, boardTop: 400, goalBottom: 690, panelTop: 300, tile: 20 })).toBe(300);
+  });
+});
+
+describe('upcoming Daily try (salt early)', () => {
+  const server = (patch: Partial<DailyTrySnapshot>): DailyTrySnapshot => ({
+    attempt: null, best: null, board: null, busy: false, day: '2026-12-20', dayStatus: 'none', last: null, localReason: null, mode: 'server',
+    notice: null, retriesLeft: 3, retryCost: 5, spendable: 40, streak: 0, triesUsed: 0, tryNo: null, tryStatus: null, upcoming: null, ...patch
+  });
+  it('answers the announced try, or the running try itself, else null', () => {
+    expect(resolveDailyUpcomingTry(null)).toBeNull();
+    expect(resolveDailyUpcomingTry(server({}))).toBeNull();
+    expect(resolveDailyUpcomingTry(server({ upcoming: { salt: '0123456789abcdef', tryNo: 1 } }))).toEqual({ day: '2026-12-20', salt: '0123456789abcdef', tryNo: 1 });
+    const attempt = { day: '2026-12-20', deadlineMs: 1, retriesLeft: 2, retryCost: 5, salt: 'fedcba9876543210', serverNowMs: 0, startedAtMs: 0, triesUsed: 1, tryNo: 1, tryStatus: 'started' as const };
+    expect(resolveDailyUpcomingTry(server({ attempt, upcoming: { salt: '0123456789abcdef', tryNo: 2 } }))).toEqual({ day: '2026-12-20', salt: 'fedcba9876543210', tryNo: 1 });
+  });
+  it('is unknown while loading or on the local lab (nothing to build)', () => {
+    expect(resolveDailyUpcomingTry(server({ mode: 'loading', upcoming: { salt: '0123456789abcdef', tryNo: 1 } }))).toBeNull();
+    expect(resolveDailyUpcomingTry(server({ mode: 'local', upcoming: { salt: '0123456789abcdef', tryNo: 1 } }))).toBeNull();
   });
 });

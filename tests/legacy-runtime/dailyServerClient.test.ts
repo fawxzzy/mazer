@@ -60,6 +60,14 @@ describe('daily server client: parsers', () => {
     expect(parseDailyStateAnswer({ ...STATE, serverNow: 'later' })).toBeNull();
   });
 
+  it('state: the optional nextTry (salt early) is read when valid and is null otherwise, never failing the state', () => {
+    expect(parseDailyStateAnswer(STATE)?.upcoming).toBeNull();
+    expect(parseDailyStateAnswer({ ...STATE, nextTry: { salt: SALT, tryNo: 2 } })?.upcoming).toEqual({ salt: SALT, tryNo: 2 });
+    expect(parseDailyStateAnswer({ ...STATE, nextTry: { salt: 'short', tryNo: 2 } })).toMatchObject({ today: '2026-12-20', upcoming: null });
+    expect(parseDailyStateAnswer({ ...STATE, nextTry: { salt: SALT, tryNo: 0 } })?.upcoming).toBeNull();
+    expect(parseDailyStateAnswer({ ...STATE, nextTry: 'soon' })?.upcoming).toBeNull();
+  });
+
   it('submit: 200 recorded, 422 kept, 409 stale, then the failure classes by status', () => {
     const recorded = parseDailySubmitAnswer({ data: { coinsFinish: 10, dayStatus: 'finished', improved: true, ok: true, serverMs: 40_000, status: 'finished', tryNo: 1 }, status: 200 });
     expect(recorded).toMatchObject({ kind: 'recorded', outcome: { coinsFinish: 10, coinsStreak: 0, improved: true, serverMs: 40_000 } });

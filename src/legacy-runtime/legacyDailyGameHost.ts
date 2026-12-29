@@ -8,6 +8,7 @@
  * No Phaser here; the results menu is a lazy DOM chunk (ui/daily/dailyRedoResults.ts).
  */
 import { createDailyGameRun, type DailyGameRun } from './dailyGameRun';
+import { resolveDailyUpcomingTry, type DailyUpcomingInfo } from './dailyRedo';
 import { openDailyLab, startDailyRedoGameTry, type DailyRedoGameTry } from './legacyDailyLabHost';
 import type { LegacyPoint } from './legacyMaze';
 import type { LegacyProgressionTrack } from './legacyProgression';
@@ -36,6 +37,8 @@ export class LegacyDailyGameHost {
   private menu: { close(): void } | null = null;
   private unsubscribe: (() => void) | null = null;
   private ticket = 0;
+  /** Set only inside withPreview: the not-yet-started try whose generator inputs the scene is resolving (salt early). */
+  private preview: DailyGameRun | null = null;
 
   constructor(private readonly hooks: LegacyDailyGameHostHooks) {}
 
@@ -55,13 +58,35 @@ export class LegacyDailyGameHost {
     void openDailyLab({ onClose, redo: true });
   }
 
+  /**
+   * The try the server announced for the NEXT Enter (salt early), from the session of the running try (the results menu is up
+   * and the state was re-read). Read-only: nothing starts, nothing is spent. Null when none is announced.
+   */
+  upcoming(): DailyUpcomingInfo | null {
+    return this.active ? resolveDailyUpcomingTry(this.active.started.server.session.snapshot()) : null;
+  }
+
+  /**
+   * Runs `resolve` with `generation()` answering for the announced try, so the scene resolves the generator inputs (track,
+   * exposure stage, seed) of a Daily maze it builds in the worker BEFORE Enter. Synchronous; never leaves the preview set.
+   */
+  withPreview<T>(info: DailyUpcomingInfo, resolve: (run: DailyGameRun) => T): T {
+    const run = createDailyGameRun(info.day, info.salt, info.tryNo);
+    this.preview = run;
+    try {
+      return resolve(run);
+    } finally {
+      this.preview = null;
+    }
+  }
+
   isActive(): boolean {
     return this.active !== null;
   }
 
   /** The generator inputs this try differs by from Endless (null off a Daily try): the Endless generator builds the maze. */
   generation(): { readonly exposureStage: number; readonly seed: number; readonly track: LegacyProgressionTrack } | null {
-    const run = this.active?.run;
+    const run = this.active?.run ?? this.preview;
     return run ? { exposureStage: run.exposureStage, seed: run.seed, track: run.track } : null;
   }
 

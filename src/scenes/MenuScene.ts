@@ -737,6 +737,8 @@ import {
 } from '../legacy-runtime/legacyModeSelectPlan';
 import { createLegacyModeSelectLayer } from '../legacy-runtime/legacyModeSelectLayer';
 import { DAILY_GAME_LEVEL_LABEL, DAILY_GAME_LEVEL_LABEL_MAX_WIDTH_SHARE, DAILY_GAME_MAZE_HOLD_MAX_MS, LegacyDailyGameHost } from '../legacy-runtime/legacyDailyGameHost';
+import { resolveDailyResultsBoardShift, type DailyUpcomingInfo } from '../legacy-runtime/dailyRedo';
+import { DAILY_LAB_MODE_ID } from '../legacy-runtime/legacyDailyLabHost';
 import {
   buildLegacyLeaderboardViewModel,
   resolveLegacyLeaderboardRequest,
@@ -1511,6 +1513,8 @@ interface LegacyLevelAnnouncerQaState {
   gameH: number;
   /** The last Daily try's maze wait (tap to START_RUN, scene ms) and whether the worker built it; null before any Daily. */
   dailyMazeStart: { waitedMs: number; source: 'worker' | 'inline' } | null;
+  /** Salt early: the Daily maze the worker builds ahead of Enter (status of the parked build; upcoming = the announced try). */
+  dailyPrefetch: { active: boolean; status: 'pending' | 'ready' | 'failed' | 'cancelled' | null; upcoming: boolean };
 }
 
 interface LegacyQaDiagnosticsApi {
@@ -1526,7 +1530,7 @@ interface LegacyQaDiagnosticsApi {
    *  level-preview sandbox reads), so a Daily try and a level-preview load share the same onboarding state. */
   seedHazardExposureAtLevel(level: number): boolean;
   /** The maze board's rectangle in game pixels (plus the game size, mode, player and goal), so harness pixel diffs can mask the maze. Diagnostics only. */
-  getBoardRect(): { x: number; y: number; w: number; h: number; cols: number; rows: number; gameW: number; gameH: number; daily: boolean; mode: string; locked: boolean; player: LegacyPoint; start: LegacyPoint; goal: LegacyPoint };
+  getBoardRect(): { x: number; y: number; w: number; h: number; cols: number; rows: number; gameW: number; gameH: number; daily: boolean; mode: string; locked: boolean; shiftY: number; player: LegacyPoint; start: LegacyPoint; goal: LegacyPoint };
   /** Level Preview only: the "PREVIEW L100" footer tag's text and box in game px, null when no tag is drawn. On a short phone it sits over the board's bottom rows, so the same-engine proof masks it on the Endless leg (iphone-se, 2026-12-28). */
   getPreviewBadge(): { text: string; x: number; y: number; w: number; h: number } | null;
   /** The level announcer as last drawn (word, alpha, on-screen bounds in game px), so the harness can assert the Daily build-in shows "DAILY LEVEL" where Endless shows its number. Diagnostics only. */
@@ -2208,6 +2212,14 @@ export class MenuScene extends Phaser.Scene {
     onHome: () => this.leaveDailyGameTry()
   });
   private dailyGameStarting = false;
+  // Salt early (Zac 2026-12-29): the try the server announced for the next Enter, and whether the worker slot holds (or is building) its maze.
+  private dailyUpcoming: DailyUpcomingInfo | null = null;
+  private dailyPrefetchActive = false;
+  // Pick B (Zac 2026-12-29): the board sits this many game px higher while the Daily results menu is up (camera scroll).
+  private dailyResultsShiftPx = 0;
+  private dailyResultsShiftTarget = 0;
+  private dailyResultsShiftCheckAtMs = 0;
+  private dailyResultsShiftTickAtMs = 0;
   /** Scene time the started Daily try began waiting for its worker maze (null when not waiting). */
   private dailyGameMazeHoldSinceMs: number | null = null;
   /** The last Daily try's start: how long it waited for its maze and where the maze came from (QA reads it). */
@@ -3394,13 +3406,14 @@ export class MenuScene extends Phaser.Scene {
           goal: copyPoint(this.maze.goal),
           locked: this.isLegacyPlayLifecycleInputLocked(),
           mode: this.mode,
+          shiftY: this.dailyResultsShiftPx,
           player: copyPoint(this.player),
           rows: this.maze.height,
           start: copyPoint(this.maze.start),
           h: this.maze.height * l.tileSize * c.scaleY,
           w: this.maze.width * l.tileSize * c.scaleX,
           x: c.x + (l.mazeLeft * c.scaleX),
-          y: c.y + (l.mazeTop * c.scaleY)
+          y: c.y + (l.mazeTop * c.scaleY) - this.cameras.main.scrollY
         };
       },
       getLevelAnnouncer: (): LegacyLevelAnnouncerQaState => ({
@@ -3408,6 +3421,7 @@ export class MenuScene extends Phaser.Scene {
         bounds: this.levelAnnouncerQaBounds && { ...this.levelAnnouncerQaBounds },
         daily: this.dailyGame.isActive(),
         dailyMazeStart: this.dailyGameMazeStart && { ...this.dailyGameMazeStart },
+        dailyPrefetch: { active: this.dailyPrefetchActive, status: this.dailyPrefetchActive ? this.playStartMazeSlot.peekStatus() : null, upcoming: this.dailyUpcoming !== null },
         gameH: this.scale.height,
         gameW: this.scale.width,
         mode: this.mode,
@@ -3968,10 +3982,15 @@ export class MenuScene extends Phaser.Scene {
     this.advanceLegacyMenuStaticDrawStage(time);
     this.releaseLegacyGenerationInputLockIfStuck(time);
     this.tickLegacyPresence(time);
+    if (this.dailyPrefetchActive && this.mode === 'menu' && this.overlay !== 'mode-select' && !this.dailyGameStarting) {
+      // The selector closed (Back) without Enter on Daily: the parked maze is the Daily's, so the Endless prefetch takes the slot back.
+      this.dropDailyMazePrefetch();
+    }
     if (this.mode === 'menu' && this.playStartMazePrefetchPrimed === false && !this.authGateAwaitingResolution && !this.pendingBootPlayStart) {
       this.primeLegacyPlayStartMazePrefetch();
     }
     this.tickDailyGameMazeHold(time);
+    this.tickDailyResultsShift(time);
     if (
       this.menuStaticDrawLifecyclePhase === 'deconstructing'
       && (
@@ -6925,6 +6944,11 @@ export class MenuScene extends Phaser.Scene {
     if (this.mode !== 'play') {
       return null;
     }
+    if (this.dailyPrefetchActive && dailySeed === undefined) {
+      // A Daily maze parked before Enter must never reach an Endless start (the slot label ignores the seed).
+      this.playStartMazeSlotInstance?.clear();
+    }
+    this.dailyPrefetchActive = false;
     this.playStartMazePrefetchPrimed = false;
     this.deconstructResetMazeSlot.warm();
     if (this.playStartMazeSlotInstance === null) {
@@ -13915,8 +13939,105 @@ export class MenuScene extends Phaser.Scene {
     const input = this.createLegacyPlayStartMazeJobInput(daily.seed);
     // The idle Endless prefetch must not replace this build before the start takes it.
     this.playStartMazePrefetchPrimed = true;
+    // Salt early: the worker already builds (or holds) exactly this seed, so Enter has nothing left to wait for.
+    if (this.dailyPrefetchActive && this.playStartMazeSlot.peekSeed(resolveLegacyMazeGenerationJobKey(input)) === daily.seed) {
+      return;
+    }
     if (!this.playStartMazeSlot.start(input, resolveLegacyMazeGenerationJobKey(input))) {
       this.releaseDailyGameMazeHold('inline');
+    }
+  }
+
+  // Daily results menu, pick B: while the menu covers over half the board, the whole view (the camera) moves up so the menu
+  // covers less of the board (resolveDailyResultsBoardShift keeps the goal tile in view). Eased; at once with Reduce Motion;
+  // back to 0 the moment play ends.
+  private tickDailyResultsShift(time: number): void {
+    const camera = this.cameras.main;
+    const dt = Math.max(0, time - this.dailyResultsShiftTickAtMs);
+    this.dailyResultsShiftTickAtMs = time;
+    if (this.mode !== 'play' || !this.dailyGame.isFinished()) {
+      this.dailyResultsShiftTarget = 0;
+      if (this.dailyResultsShiftPx !== 0) {
+        this.dailyResultsShiftPx = 0;
+        camera.scrollY = 0;
+      }
+      return;
+    }
+    if (time >= this.dailyResultsShiftCheckAtMs) {
+      this.dailyResultsShiftCheckAtMs = time + 160;
+      this.dailyResultsShiftTarget = this.measureDailyResultsShift();
+      // The results menu is up and the state was re-read: the next try's salt is announced, so its maze builds meanwhile.
+      const upcoming = this.dailyGame.upcoming();
+      if (upcoming !== null) {
+        this.prefetchDailyGameMaze(upcoming);
+      }
+    }
+    const gap = this.dailyResultsShiftTarget - this.dailyResultsShiftPx;
+    if (gap === 0) {
+      return;
+    }
+    this.dailyResultsShiftPx = this.prefersLegacyReducedMotion() || Math.abs(gap) < 1
+      ? this.dailyResultsShiftTarget
+      : Math.round(this.dailyResultsShiftPx + (gap * Math.min(1, dt / 110)));
+    camera.scrollY = this.dailyResultsShiftPx;
+  }
+
+  private measureDailyResultsShift(): number {
+    if (typeof document === 'undefined') {
+      return 0;
+    }
+    const canvas = document.querySelector('canvas');
+    const panel = document.querySelector('#mazer-daily-results .mazer-confirm-dialog');
+    const layout = this.boardOverlayLayout;
+    if (!canvas || !panel || layout.tileSize <= 0) {
+      return 0;
+    }
+    const box = canvas.getBoundingClientRect();
+    const toGame = box.height > 0 ? this.scale.height / box.height : 1;
+    const tile = layout.tileSize * this.boardZoomContainer.scaleY;
+    return resolveDailyResultsBoardShift({
+      boardBottom: this.boardZoomContainer.y + ((layout.mazeTop + (this.maze.height * layout.tileSize)) * this.boardZoomContainer.scaleY),
+      boardTop: this.boardZoomContainer.y + (layout.mazeTop * this.boardZoomContainer.scaleY),
+      goalBottom: this.boardZoomContainer.y + ((layout.mazeTop + ((this.maze.goal.y + 1) * layout.tileSize)) * this.boardZoomContainer.scaleY),
+      panelTop: (panel.getBoundingClientRect().top - box.top) * toGame,
+      tile
+    });
+  }
+
+  // Salt early: builds the announced Daily try's maze in the worker slot while the player is still on the mode select (or on the
+  // results menu), so Enter finds it ready. The slot holds one build: it only runs while the Daily is the selected card, and any
+  // other card, Back or a non-Daily start gives the slot back to the Endless prefetch (dropDailyMazePrefetch).
+  private prefetchDailyGameMaze(info: DailyUpcomingInfo): void {
+    const slot = this.playStartMazeSlot;
+    if (!slot.available || this.dailyGameMazeHoldSinceMs !== null) {
+      return;
+    }
+    const input = this.dailyGame.withPreview(info, (run) => this.createLegacyPlayStartMazeJobInput(run.seed));
+    const key = resolveLegacyMazeGenerationJobKey(input);
+    if (this.dailyPrefetchActive && slot.peekSeed(key) === input.seed) {
+      return;
+    }
+    this.dailyPrefetchActive = slot.start(input, key);
+    this.playStartMazePrefetchPrimed = true;
+  }
+
+  private dropDailyMazePrefetch(): void {
+    if (!this.dailyPrefetchActive) {
+      return;
+    }
+    this.dailyPrefetchActive = false;
+    this.playStartMazeSlotInstance?.clear();
+    this.playStartMazePrefetchPrimed = false;
+  }
+
+  // The selector's Daily card: prefetch only while it is the selected card of an open selector.
+  private syncDailyMazePrefetchForSelector(): void {
+    const onDaily = this.overlay === 'mode-select' && this.mode === 'menu' && !this.dailyGameStarting && !this.dailyGame.isActive()
+      && this.resolveModeSelectItems()[this.modeSelectIndex]?.id === DAILY_LAB_MODE_ID;
+    if (onDaily && this.dailyUpcoming !== null) {
+      this.prefetchDailyGameMaze(this.dailyUpcoming);
+    } else {
+      this.dropDailyMazePrefetch();
     }
   }
 
@@ -14011,6 +14132,10 @@ export class MenuScene extends Phaser.Scene {
         }
       },
       onDailyPlay: (pressAgeMs) => this.startDailyGameTry(pressAgeMs),
+      onDailyUpcoming: (upcoming) => {
+        this.dailyUpcoming = upcoming;
+        this.syncDailyMazePrefetchForSelector();
+      },
       onPlay: (index, pressAgeMs) => {
         if (this.isModeSelectInputGuarded(pressAgeMs)) {
           return;
@@ -14020,6 +14145,7 @@ export class MenuScene extends Phaser.Scene {
       },
       onSelect: (index) => {
         this.modeSelectIndex = index;
+        this.syncDailyMazePrefetchForSelector();
       },
       reducedMotion: this.prefersLegacyReducedMotion(),
       theme: this.darkModeEnabled ? 'dark' : 'default'

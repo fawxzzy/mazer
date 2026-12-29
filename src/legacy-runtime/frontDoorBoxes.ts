@@ -78,16 +78,6 @@ export const isFrontDoorBoxesUsable = (boxes: FrontDoorBoxes | null | undefined)
   return ok(boxes.title) && ok(boxes.play) && ok(boxes.menu) && cellOk(boxes.title.cell) && cellOk(boxes.play.cell);
 };
 
-/** Daily time-left wording (Zac 2026-12-29 asked for options): `ends` "ENDS 08:59" (pick), `time` "TIME: 08:59", `bare` "08:59". */
-export type DailyTimeWording = 'ends' | 'time' | 'bare';
-export const DAILY_TIME_WORDING_DEFAULT: DailyTimeWording = 'ends';
-
-/** `?dailyTime=ends|time|bare` flips the wording for the preview; anything else is the default. */
-export const resolveDailyTimeWording = (search: string): DailyTimeWording => {
-  const value = new URLSearchParams(search).get('dailyTime');
-  return value === 'time' || value === 'bare' || value === 'ends' ? value : DAILY_TIME_WORDING_DEFAULT;
-};
-
 /** Hours:minutes until the daily maze changes (00:00 UTC), two digits each: "08:59" (never negative). */
 export const formatDailyTimeLeftHm = (nowMs: number): string => {
   const day = 86_400_000;
@@ -97,10 +87,5 @@ export const formatDailyTimeLeftHm = (nowMs: number): string => {
   return `${String(Math.floor(total / 60)).padStart(2, '0')}:${String(total % 60).padStart(2, '0')}`;
 };
 
-/** The Daily chip's label and value for a wording (the chip shows `label value`, trimmed). */
-export const resolveDailyTimeChip = (nowMs: number, wording: DailyTimeWording): { readonly label: string; readonly value: string } => {
-  const value = formatDailyTimeLeftHm(nowMs);
-  if (wording === 'time') return { label: 'Time:', value };
-  if (wording === 'bare') return { label: '', value };
-  return { label: 'Ends', value };
-};
+/** The Daily chip's label and value (Zac 2026-12-29 pick: "ENDS 08:59"; the chip shows `label value`). */
+export const resolveDailyTimeChip = (nowMs: number): { readonly label: string; readonly value: string } => ({ label: 'Ends', value: formatDailyTimeLeftHm(nowMs) });

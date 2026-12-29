@@ -39,7 +39,8 @@ import {
   type DailyServerTransport,
   type DailyServerTry,
   type DailySubmitOutcome,
-  type DailyTryStatus
+  type DailyTryStatus,
+  type DailyUpcomingTry
 } from './dailyServerClient';
 
 /** Why the last action did not go through (shown as a calm in-flow notice, never red text). */
@@ -70,6 +71,8 @@ export interface DailyTrySnapshot {
   readonly streak: number;
   /** The running try (salt and the server clock), when one is running. */
   readonly attempt: DailyServerTry | null;
+  /** The salt the server announced for the NEXT try (free first try or a paid retry), read-only: nothing started or spent. */
+  readonly upcoming: DailyUpcomingTry | null;
   /** The day's best finished try (fastest server time, then fewest moves). */
   readonly best: { readonly serverMs: number; readonly moves: number | null } | null;
   /** The finish this session sent last (this try's time, the day's best, coins). */
@@ -97,6 +100,8 @@ export interface DailyTrySession {
   enter(): Promise<void>;
   /** "Try Again": a paid retry. */
   retry(): Promise<void>;
+  /** Re-reads today's state only (no start, no spend): refreshes `upcoming` after a finish or a day change. */
+  refresh(): Promise<void>;
   /** A finish of the running try. */
   submit(moves: string, clientMs: number): Promise<void>;
   /** Time left on the running try by the server's clock (ms, floored at 0), or null when none runs. */
@@ -122,7 +127,8 @@ const EMPTY: DailyTrySnapshot = {
   streak: 0,
   triesUsed: 0,
   tryNo: null,
-  tryStatus: null
+  tryStatus: null,
+  upcoming: null
 };
 
 export const createDailyTrySession = (options: DailyTrySessionOptions): DailyTrySession => {
@@ -164,7 +170,8 @@ export const createDailyTrySession = (options: DailyTrySessionOptions): DailyTry
       streak: state.streak,
       triesUsed: state.triesUsed,
       tryNo: state.todayTryNo,
-      tryStatus: state.todayTryStatus
+      tryStatus: state.todayTryStatus,
+      upcoming: state.upcoming
     });
   };
 
@@ -178,6 +185,7 @@ export const createDailyTrySession = (options: DailyTrySessionOptions): DailyTry
       triesUsed: attempt.triesUsed,
       tryNo: attempt.tryNo,
       tryStatus: attempt.tryStatus,
+      upcoming: null,
       ...extra
     });
   };
@@ -267,6 +275,14 @@ export const createDailyTrySession = (options: DailyTrySessionOptions): DailyTry
       }
     },
     pendingRequestId: () => pendingRetryId,
+    refresh: async () => {
+      if (snap.busy || snap.mode !== 'server') return;
+      try {
+        await readState();
+      } catch {
+        // Best effort: the prefetch is an optimisation, never a failure.
+      }
+    },
     remainingMs: () => (snap.attempt === null ? null : Math.max(0, snap.attempt.deadlineMs - (now() + clockOffsetMs))),
     retry: () => guard(async () => {
       // Fresh id per tap; reuse only the id of a tap that got no answer.

@@ -4,7 +4,6 @@ import {
   frontDoorBoxesToCss,
   isFrontDoorBoxesUsable,
   resolveDailyTimeChip,
-  resolveDailyTimeWording,
   resolveFrontDoorCssVars,
   type FrontDoorBoxes
 } from '../../src/legacy-runtime/frontDoorBoxes';
@@ -51,13 +50,7 @@ describe('Daily time left as hours:minutes (Zac 2026-12-29)', () => {
     expect(formatDailyTimeLeftHm(at(0, 0))).toBe('23:59');
   });
 
-  it('three wordings, ENDS by default, flipped by ?dailyTime=', () => {
-    expect(resolveDailyTimeWording('')).toBe('ends');
-    expect(resolveDailyTimeWording('?dailyTime=time')).toBe('time');
-    expect(resolveDailyTimeWording('?dailyTime=bare')).toBe('bare');
-    expect(resolveDailyTimeWording('?dailyTime=nope')).toBe('ends');
-    expect(resolveDailyTimeChip(at(15, 0), 'ends')).toEqual({ label: 'Ends', value: '09:00' });
-    expect(resolveDailyTimeChip(at(15, 0), 'time')).toEqual({ label: 'Time:', value: '09:00' });
-    expect(resolveDailyTimeChip(at(15, 0), 'bare')).toEqual({ label: '', value: '09:00' });
+  it('the chip reads ENDS hh:mm (Zac pick, one wording)', () => {
+    expect(resolveDailyTimeChip(at(15, 0))).toEqual({ label: 'Ends', value: '09:00' });
   });
 });

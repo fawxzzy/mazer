@@ -316,11 +316,13 @@ describe('build-in verdict (Daily builds the board in exactly like Endless)', ()
   test('the Daily waits for its worker maze after the tap: the wait is taken off the start, held to its budget, and a frozen frame fails', () => {
     const e = summariseAnnouncer('endless', timeline({ from: 150, to: 1200 }, 1300));
     // Built 800 ms later than Endless, all of it the reported maze wait, the page kept drawing: passes, with the wait in a note.
-    const waited = summariseAnnouncer('daily', asDaily(timeline({ from: 950, to: 2000 }, 2050), 800));
-    expect(waited.mazeWaitMs).toBe(800);
+    const waited = summariseAnnouncer('daily', asDaily(timeline({ from: 350, to: 1400 }, 1450), 200));
+    expect(waited.mazeWaitMs).toBe(200);
     const ok = compareBuildIns(e, waited);
     expect(ok.problems).toEqual([]);
-    expect(ok.notes.join()).toMatch(/daily maze: waited 800 ms for the worker build/);
+    expect(ok.notes.join()).toMatch(/daily maze: waited 200 ms for the worker build/);
+    // The pre-salt-early wait (about 0.8 s) is over the 400 ms budget now.
+    expect(compareBuildIns(e, summariseAnnouncer('daily', asDaily(timeline({ from: 950, to: 2000 }, 2050), 800))).problems.join()).toMatch(/waited 800 ms for its maze/);
     // The same late start without the wait read fails twice (no read, start differs).
     const unread = compareBuildIns(e, summariseAnnouncer('daily', timeline({ from: 950, to: 2000 }, 2050)));
     expect(unread.problems.join()).toMatch(/no maze-start read/);

@@ -424,8 +424,11 @@ export const BUILD_SKEW_MIN_MS = 120;
 export const BUILD_SKEW_SHARE = 0.25;
 /** Measured vs engine-formula build start to play-ready (one frame of detection on each end plus the preroll). */
 export const BUILD_FORMULA_TOLERANCE_MS = 150;
-/** Longest the Daily may wait for its worker maze after the tap (the game's own cap is DAILY_GAME_MAZE_HOLD_MAX_MS, 4 s). */
-export const DAILY_MAZE_WAIT_MAX_MS = 2500;
+/**
+ * Longest the Daily may wait for its maze after the tap. Salt early (2026-12-29): the worker builds it while the player rests on
+ * the Daily card, so Enter has no wait left (the game's own cap is DAILY_GAME_MAZE_HOLD_MAX_MS, 4 s). Before: 1.0-1.4 s (SE 1117 ms).
+ */
+export const DAILY_MAZE_WAIT_MAX_MS = 400;
 /** Longest single frame between the tap and the build-in beyond Endless's own (a main-thread maze build is ~1 s). */
 export const PRE_BUILD_FRAME_MAX_MS = 250;
 

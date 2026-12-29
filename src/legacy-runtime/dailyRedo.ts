@@ -127,6 +127,23 @@ export const keepDailyRedoSnapshot = (previous: DailyTrySnapshot | null, next: D
   next.mode === 'loading' && previous !== null && previous.mode === 'server' ? previous : next
 );
 
+/** The Daily try the player would play next, as the server announced it (salt early): enough to build its maze before Enter. */
+export interface DailyUpcomingInfo {
+  readonly day: string;
+  readonly tryNo: number;
+  readonly salt: string;
+}
+
+/**
+ * The next Daily try's day, number and salt, or null while unknown. A running try answers with its own salt (a resume
+ * plays the same maze); otherwise the announced `upcoming` of the state answer. Read-only: nothing starts, nothing is spent.
+ */
+export const resolveDailyUpcomingTry = (s: DailyTrySnapshot | null): DailyUpcomingInfo | null => {
+  if (s === null || s.mode !== 'server' || s.day === null) return null;
+  if (s.attempt !== null) return { day: s.attempt.day, salt: s.attempt.salt, tryNo: s.attempt.tryNo };
+  return s.upcoming === null ? null : { day: s.day, salt: s.upcoming.salt, tryNo: s.upcoming.tryNo };
+};
+
 export type DailyRedoEnterAction = 'enter' | 'retry' | 'resume' | 'wait' | 'none';
 
 /** What one tap on the Daily button does. `none`: the old screen handles it (sign in, offline, day used up). */
@@ -164,4 +181,34 @@ export const resolveDailySizePreviewLadder = (options: DailySizePreviewOptions):
 /** Writes a preview ladder over the core's weekday ladder in place (DEV + fake server only; the caller checks). */
 export const applyDailySizePreviewLadder = (target: readonly number[], ladder: readonly number[]): void => {
   (target as number[]).splice(0, target.length, ...ladder);
+};
+
+/** The results menu moves the board only when it covers more than this share of the board (Zac 2026-12-29, pick B). */
+export const DAILY_RESULTS_SHIFT_MIN_COVER = 0.5;
+
+export interface DailyResultsShiftInput {
+  /** The board's top and bottom on screen, before any shift (same unit as the rest). */
+  readonly boardTop: number;
+  readonly boardBottom: number;
+  /** The bottom edge of the goal tile the player stands on, and one tile's height (the margin kept above the menu). */
+  readonly goalBottom: number;
+  readonly tile: number;
+  /** The results menu's top edge, or null when it is not up. */
+  readonly panelTop: number | null;
+}
+
+/**
+ * Daily results menu, Zac 2026-12-29 pick B ("board shifts up"): how far the board moves up so the menu covers less of it.
+ * Only when the menu covers more than half of the board. The board never moves past the screen top (no row is cropped)
+ * and never more than the menu overlaps it; the goal tile the player stands on always stays above the menu, which may
+ * crop the top rows of a board whose goal is low. Pure: numbers in, pixels (>= 0) out.
+ */
+export const resolveDailyResultsBoardShift = (i: DailyResultsShiftInput): number => {
+  if (i.panelTop === null) return 0;
+  const height = i.boardBottom - i.boardTop;
+  const overlap = Math.max(0, i.boardBottom - Math.max(i.panelTop, i.boardTop));
+  if (height <= 0 || overlap / height <= DAILY_RESULTS_SHIFT_MIN_COVER) return 0;
+  const room = Math.max(0, i.boardTop);
+  const goalNeeds = Math.max(0, i.goalBottom + i.tile - i.panelTop);
+  return Math.round(Math.min(overlap, Math.max(Math.min(room, overlap), goalNeeds)));
 };

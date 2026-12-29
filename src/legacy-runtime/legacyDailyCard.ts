@@ -3,7 +3,7 @@
 // clock and the streak come in. The streak is the menu badge's own account streak (legacyAccountStreakDay.ts); with none
 // known the chip is left out (never 0, never a made-up number).
 import { dailyDateKeyForInstant, dailySizeForDate } from './dailyMazeCore';
-import { DAILY_TIME_WORDING_DEFAULT, resolveDailyTimeChip, type DailyTimeWording } from './frontDoorBoxes';
+import { resolveDailyTimeChip } from './frontDoorBoxes';
 
 export interface DailyCardFacts {
   readonly nowMs: number;
@@ -38,9 +38,6 @@ export const buildDailyCardStats = (facts: DailyCardFacts): readonly DailyCardSt
 
 /**
  * Daily redo (flag `dailyRedo`, Zac 2026-12-28): no Size and no Streak chip, only the time left (one row, like Endless).
- * Zac 2026-12-29: as hours:minutes in the Level chip's glyph look ("ENDS 08:59" by default; `?dailyTime=time|bare` for the
- * preview's other wordings, frontDoorBoxes.ts).
+ * Zac 2026-12-29: as hours:minutes in the Level chip's glyph look, "ENDS 08:59" (his pick; one wording, frontDoorBoxes.ts).
  */
-export const buildDailyRedoCardStats = (facts: DailyCardFacts, wording: DailyTimeWording = DAILY_TIME_WORDING_DEFAULT): readonly DailyCardStat[] => [
-  resolveDailyTimeChip(facts.nowMs, wording)
-];
+export const buildDailyRedoCardStats = (facts: DailyCardFacts): readonly DailyCardStat[] => [resolveDailyTimeChip(facts.nowMs)];

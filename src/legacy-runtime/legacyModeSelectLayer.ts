@@ -17,7 +17,7 @@ import {
 } from './legacyModeSelectPlan';
 import { resolveDailyLabStateFromWindow } from './legacyDailyLab';
 import { applyDailyLabToModeSelectItems, bindDailyLabUnlock, DAILY_LAB_MODE_ID, openDailyLab, prepareDailyRedoServer } from './legacyDailyLabHost';
-import { keepDailyRedoSnapshot, resolveDailyRedoFlagFromWindow, resolveDailyRedoPlayAction } from './dailyRedo';
+import { keepDailyRedoSnapshot, resolveDailyRedoFlagFromWindow, resolveDailyRedoPlayAction, resolveDailyUpcomingTry, type DailyUpcomingInfo } from './dailyRedo';
 import type { DailyTrySnapshot } from './dailyTrySession';
 import { frontDoorBoxesToCss, isFrontDoorBoxesUsable, type FrontDoorBoxes } from './frontDoorBoxes';
 
@@ -33,6 +33,8 @@ export interface LegacyModeSelectLayerShowOptions {
   readonly onPlay: (index: number, pressAgeMs: number) => void;
   /** Flag `dailyRedo`: Enter on Daily starts the try in the game itself (the Endless play path with the Daily config). */
   readonly onDailyPlay?: (pressAgeMs: number) => void;
+  /** Flag `dailyRedo`: the try the server announced for the Daily (salt early), each time it changes; the scene builds its maze before Enter. */
+  readonly onDailyUpcoming?: (upcoming: DailyUpcomingInfo | null) => void;
   readonly onBack: (pressAgeMs: number) => void;
   readonly onSelect: (index: number) => void;
   /** Flag `dailyRedo` (Zac 2026-12-29): the main menu boxes in game px (frontDoorBoxes.ts); null when the menu drew none. */
@@ -89,6 +91,17 @@ export const createLegacyModeSelectLayer = (deps: LegacyModeSelectLayerDeps): Le
   let redoSnapshot: DailyTrySnapshot | null = null;
   let redoUnsubscribe: (() => void) | null = null;
 
+  // The announced try, passed on only when it changes (a re-load blanks the snapshot for a moment: that is not news).
+  let announcedKey: string | null = null;
+  const announceUpcomingTry = (snapshot: DailyTrySnapshot): void => {
+    if (snapshot.mode === 'loading' || snapshot.busy) return;
+    const upcoming = resolveDailyUpcomingTry(snapshot);
+    const key = upcoming === null ? null : `${upcoming.day}|${upcoming.tryNo}|${upcoming.salt}`;
+    if (key === announcedKey) return;
+    announcedKey = key;
+    current?.onDailyUpcoming?.(upcoming);
+  };
+
   const loadOnce = (): Promise<MountModule> => {
     if (pending === null) {
       pending = load().catch((error: unknown) => {
@@ -106,6 +119,7 @@ export const createLegacyModeSelectLayer = (deps: LegacyModeSelectLayerDeps): Le
     painted = null;
     redoUnsubscribe?.();
     redoUnsubscribe = null;
+    announcedKey = null;
     const mounted = handle;
     handle = null;
     mounted?.close();
@@ -183,13 +197,17 @@ export const createLegacyModeSelectLayer = (deps: LegacyModeSelectLayerDeps): Le
           const mine = handle;
           void prepareDailyRedoServer().then((server) => {
             if (server === null || handle !== mine || mine === null) return;
+            // Salt early is the fake server's only (the live server hands the salt out at Enter): nothing to build before Enter there.
+            const announceUpcoming = (snapshot: DailyTrySnapshot): void => (server.stub ? announceUpcomingTry(snapshot) : undefined);
             redoUnsubscribe?.();
             redoUnsubscribe = server.session.subscribe((snapshot) => {
               redoSnapshot = keepDailyRedoSnapshot(redoSnapshot, snapshot);
               mine.rail?.refreshPlay();
+              announceUpcoming(snapshot);
             });
             redoSnapshot = keepDailyRedoSnapshot(redoSnapshot, server.session.snapshot());
             mine.rail?.refreshPlay();
+            announceUpcoming(server.session.snapshot());
             // Today's state again on every open (read-only), so a try finished since shows "Pay N to try again".
             if (server.session.snapshot().mode !== 'loading' && !server.session.snapshot().busy) void server.session.load();
           }).catch(() => undefined);

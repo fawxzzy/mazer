@@ -38,6 +38,32 @@ describe('daily try session (fake server)', () => {
     expect(session.remainingMs()).toBe(DAILY_STUB_TRY_MS);
   });
 
+  it('salt early: the state announces the next try (free first, then a paid retry); reading it starts and spends nothing', async () => {
+    const { session, stub } = setup();
+    await session.load();
+    expect(session.snapshot().upcoming).toEqual({ salt: DAILY_STUB_SALT, tryNo: 1 });
+    expect(session.snapshot()).toMatchObject({ attempt: null, triesUsed: 0 });
+    await session.refresh();
+    expect(session.snapshot()).toMatchObject({ attempt: null, triesUsed: 0, upcoming: { tryNo: 1 } });
+    expect(stub.spentTotal()).toBe(0);
+    await session.enter();
+    // The announced try is the one Enter then plays: same salt and number.
+    expect(session.snapshot().attempt).toMatchObject({ salt: DAILY_STUB_SALT, tryNo: 1 });
+    expect(session.snapshot().upcoming).toBeNull();
+    await session.submit(route(), 31_000);
+    expect(session.snapshot().upcoming).toEqual({ salt: DAILY_STUB_SALT, tryNo: 2 });
+    expect(stub.spentTotal()).toBe(0);
+    await session.retry();
+    expect(session.snapshot().attempt?.tryNo).toBe(2);
+  });
+
+  it('salt early: nothing is announced when no retry can be bought (not enough coins)', async () => {
+    const { session } = setup('poor');
+    await session.load();
+    expect(session.snapshot().triesUsed).toBe(1);
+    expect(session.snapshot().upcoming).toBeNull();
+  });
+
   it('time left follows the server clock even when the device clock is 10 minutes off', async () => {
     const { advance, session } = setup('fresh', { skewMs: 10 * 60_000 });
     await session.load();
