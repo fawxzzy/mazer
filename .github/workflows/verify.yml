@@ -283,8 +283,9 @@ jobs:
     runs-on: ubuntu-24.04
     # 20 -> 10: the job took 20-30 s (2026-12-19). Back to 20 (2026-12-28): it now also runs the emulation playthrough
     # (7 devices incl. WebKit) so the Playbook rule requireEmulationHarness can read a fresh receipt. 20 -> 25 (2026-12-29): it
-    # also runs the mode-parity check (Daily vs Endless, Chromium + WebKit, about 2 minutes).
-    timeout-minutes: 25
+    # also runs the mode-parity check (Daily vs Endless, Chromium + WebKit, about 2 minutes). 25 -> 32 (2026-12-29): the
+    # playthrough step cap went 10 -> 16 minutes (see that step).
+    timeout-minutes: 32
     env:
       PLAYBOOK_OFFICIAL_FALLBACK_SPEC: https://github.com/fawxzzy/playbook/releases/download/v0.90.0/playbook-cli-0.90.0.tgz
       PLAYBOOK_OFFICIAL_FALLBACK_SHA256: 662ff2db7a7214e9b4642a7a7759cbe0cf841515ba9111358dc28c9b38782100
@@ -314,8 +315,10 @@ jobs:
 
       # Writes .playbook/emulation-receipt.json (emulation-receipt.v1) on this exact commit; Playbook verify below
       # (rule requireEmulationHarness with requireReceipt) fails without it. Emulated browsers only, not a real phone.
+      # Step cap 10 -> 16 (2026-12-29): with daily-redo-finish (about 1-2 min per device, 7 devices) the run takes about 10m10s and
+      # hit the old 10-minute cap with 21 pass / 0 fail (PR 955, runs 52572981092 and 52586522073).
       - name: Run the emulation playthrough (default preset, one device per category)
-        timeout-minutes: 10
+        timeout-minutes: 16
         run: node scripts/test-harness/run.mjs --preset default --scenario menu-offline,daily-redo-finish,level-30
 
       # Mode parity (docs/ops/MAZER-TEST-HARNESS.md "Mode parity"): every manifest parityModes pair is driven side by side on a
