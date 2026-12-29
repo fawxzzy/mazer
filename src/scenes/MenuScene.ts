@@ -1520,7 +1520,9 @@ interface LegacyQaDiagnosticsApi {
    *  level-preview sandbox reads), so a Daily try and a level-preview load share the same onboarding state. */
   seedHazardExposureAtLevel(level: number): boolean;
   /** The maze board's rectangle in game pixels (plus the game size, mode, player and goal), so harness pixel diffs can mask the maze. Diagnostics only. */
-  getBoardRect(): { x: number; y: number; w: number; h: number; gameW: number; gameH: number; daily: boolean; mode: string; locked: boolean; player: LegacyPoint; goal: LegacyPoint };
+  getBoardRect(): { x: number; y: number; w: number; h: number; cols: number; rows: number; gameW: number; gameH: number; daily: boolean; mode: string; locked: boolean; player: LegacyPoint; start: LegacyPoint; goal: LegacyPoint };
+  /** Level Preview only: the "PREVIEW L100" footer tag's text and box in game px, null when no tag is drawn. On a short phone it sits over the board's bottom rows, so the same-engine proof masks it on the Endless leg (iphone-se, 2026-12-28). */
+  getPreviewBadge(): { text: string; x: number; y: number; w: number; h: number } | null;
   /** The level announcer as last drawn (word, alpha, on-screen bounds in game px), so the harness can assert the Daily build-in shows "DAILY LEVEL" where Endless shows its number. Diagnostics only. */
   getLevelAnnouncer(): LegacyLevelAnnouncerQaState;
   getTrailPerfDiagnostics(): LegacyTrailPerfDiagnostics | null;
@@ -3353,10 +3355,19 @@ export class MenuScene extends Phaser.Scene {
         this.backdropColourHeldAtMs = held ? (typeof atMs === 'number' && Number.isFinite(atMs) ? atMs : this.time.now) : null;
         this.backdropDirty = true;
       },
+      getPreviewBadge: () => {
+        const text = this.footerText.text;
+        if (!text) {
+          return null;
+        }
+        const r = this.footerText.getBounds();
+        return { h: r.height, text, w: r.width, x: r.x, y: r.y };
+      },
       getBoardRect: () => {
         const l = this.boardOverlayLayout;
         const c = this.boardZoomContainer;
         return {
+          cols: this.maze.width,
           daily: this.dailyGame.isActive(),
           gameH: this.scale.height,
           gameW: this.scale.width,
@@ -3364,6 +3375,8 @@ export class MenuScene extends Phaser.Scene {
           locked: this.isLegacyPlayLifecycleInputLocked(),
           mode: this.mode,
           player: copyPoint(this.player),
+          rows: this.maze.height,
+          start: copyPoint(this.maze.start),
           h: this.maze.height * l.tileSize * c.scaleY,
           w: this.maze.width * l.tileSize * c.scaleX,
           x: c.x + (l.mazeLeft * c.scaleX),

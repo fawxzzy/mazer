@@ -343,6 +343,17 @@ const BUILD_IN_FRAMES = /^t\d+$/;
 /** Board mask padding (css px): the start/goal glow is maze content and, on a tile at the board edge, spills up to ~8 css px
  *  past the board rect (2026-12-28: the Daily start sits on the left edge; iphone-se 0.36 % / iphone-15 0.18 % strips). */
 const BOARD_EFFECT_PAD_CSS = 10;
+/** Start/goal mask reach (tiles): a maze whose start or goal sits on a board edge draws its entrance/exit stub outside the
+ *  board rect, up to ~2.6 tiles on iphone-se at level 100 (2026-12-28, after the Daily moved onto the Endless generator).
+ *  That stub is maze content, so a box this many tiles around each side's own start and goal tile is masked as well. */
+const ENDPOINT_MASK_TILES = 3;
+const endpointMasks = (board) => {
+  const b = board?.css;
+  if (!b || !board.cols || !board.start || !board.goal) return [];
+  const t = b.w / board.cols;
+  const r = ENDPOINT_MASK_TILES * t;
+  return [board.start, board.goal].map((p) => ({ h: t + (2 * r), w: t + (2 * r), x: b.x + (p.x * t) - r, y: b.y + (p.y * t) - r }));
+};
 /** Both sides' build-in, from the QA hook: draw phases, build length, time to play-ready, announcer word + fade. */
 const compareEnterTimelines = (store) => {
   const ann = compareAnnouncers(store.announcer?.endless, store.announcer?.daily);
@@ -378,7 +389,8 @@ const matchCheck = async ({ page, store, preset }) => {
     if (!fd || !fe.file || !fd.file) { if (STRICT_FRAMES.test(fe.label)) problems.push(`${fe.label}: no Daily frame to compare`); continue; }
     const pad = BOARD_EFFECT_PAD_CSS;
     const boards = [fe.board?.css, fd.board?.css].filter(Boolean).map((b) => ({ h: b.h + (2 * pad), w: b.w + (2 * pad), x: b.x - pad, y: b.y - pad }));
-    const masks = BUILD_IN_FRAMES.test(fe.label) && wordMask ? [...boards, wordMask] : boards;
+    const ends = [...endpointMasks(fe.board), ...endpointMasks(fd.board)];
+    const masks = BUILD_IN_FRAMES.test(fe.label) && wordMask ? [...boards, ...ends, wordMask] : [...boards, ...ends];
     const px = await diffScreens(fe.file, fd.file, masks, preset.dpr);
     // DOM inside the board (the route chevrons over the maze) is maze content: only the chrome outside the boards compares.
     const outsideBoards = (line) => {
@@ -433,7 +445,14 @@ const sameEngineCheck = async ({ store, preset }) => {
     { h: boardE.h, w: big, x: boardE.x + boardE.w, y: boardE.y }
   ].filter((m) => m.w > 0 && m.h > 0);
   const coinMasks = (store.endlessCoinCells ?? []).map((c) => ({ h: tile + 4, w: tile + 4, x: boardE.x + (c.x * tile) - 2, y: boardE.y + (c.y * tile) - 2 }));
-  notes.push(`board region compared with ${coinMasks.length} Endless coin tile(s) masked (tile ${tile.toFixed(1)} css px)`);
+  // The Level Preview's "PREVIEW L100" footer tag is Endless preview chrome, not maze: on a short phone (iphone-se) it sits
+  // over the board's bottom rows. Masked on its own QA box, padded 3 css px; a missing box on a preview leg is a problem.
+  const badge = store.endlessPreviewBadge?.css;
+  if (!badge) problems.push('the Endless preview leg reported no "PREVIEW L" tag box (QA getPreviewBadge)');
+  const badgeMasks = badge ? [{ h: badge.h + 6, w: badge.w + 6, x: badge.x - 3, y: badge.y - 3 }] : [];
+  const overBoard = badge ? overlapOf(badge, boardE) > 0 : false;
+  notes.push(`board region compared with ${coinMasks.length} Endless coin tile(s) masked (tile ${tile.toFixed(1)} css px)${overBoard ? ` and the "${store.endlessPreviewBadge.text}" tag, which overlaps the board here` : ''}`);
+  coinMasks.push(...(overBoard ? badgeMasks : []));
   let compared = 0;
   for (const fe of e) {
     const fd = d.find((f) => f.label === fe.label);
@@ -635,6 +654,15 @@ const DRIVE_STEPS = {
     store.mazeFacts = { ...(store.mazeFacts ?? {}), endless: await page.evaluate(() => window.__MAZER_QA__?.getMazeFacts?.() ?? null) };
     notes.push(`endless: page query ${await page.evaluate(() => window.location.search)}`);
     store.endlessCoinCells = await page.evaluate(() => window.__MAZER_QA__?.getCoinDiagnostics?.()?.cells ?? []);
+    store.endlessPreviewBadge = await page.evaluate(() => {
+      const b = window.__MAZER_QA__?.getPreviewBadge?.();
+      const r = window.__MAZER_QA__?.getBoardRect?.();
+      const c = document.querySelector('canvas')?.getBoundingClientRect();
+      if (!b || !r || !c) return null;
+      const sx = c.width / r.gameW;
+      const sy = c.height / r.gameH;
+      return { text: b.text, css: { h: b.h * sy, w: b.w * sx, x: c.x + (b.x * sx), y: c.y + (b.y * sy) } };
+    });
     const p = await page.evaluate(() => window.__MAZER_QA__.resolveShortestPathToGoal());
     const letters = p.found ? pathLetters(p.path, MATCH_MOVES) : [];
     const problems = [];
