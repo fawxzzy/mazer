@@ -139,7 +139,8 @@ trigger for any backfill.
    receipt days on or after 2026-12-27 (the day the login streak went live) for signed-in accounts whose row does not
    hold that day. At 20:41 UTC that was 1 account, INFERRED from `readback-20261229.txt` (no saved
    `repair_candidates` then; see "Why"): hers, no row, receipts on 2026-12-29 only, would become `1/1/2026-12-29`.
-   `repair.sql`'s header comment says the same ("it would have been one account"); read it as this inference. At 21:00:29 UTC she got that row herself by signing in on a build with the streak code, and at
+   `repair.sql`'s header comment says the same ("it would have been one account"); read it as this inference.
+   At 21:00:29 UTC she got that row herself by signing in on a build with the streak code, and at
    21:10:57 UTC `repair_candidates = 0` (`readback-fresh-20261229.txt`). So `repair.sql` pins `v_expected = 0` and is
    not needed. If a fresh `preimage.sql` later shows `repair_candidates = N` above 0, set `v_expected` to N in
    `repair.sql` (that one line), regenerate `SHA256SUMS.txt`, and box the new sha256. Any other count refuses with
@@ -209,11 +210,14 @@ trigger for any backfill.
   repair-pair and pglite). Wrong owner: N/A. The guard pins a body, not an owner,
   and the new function is created by the applier, so a different login owner does not change what this apply does.
 - [x] **Concurrency and cost**: `run-pg17-cost-concurrency.txt`. Numbers and lock order are in "What changes" above.
-- [x] **Evidence logs carry sha256 headers**: the three `run-pg17-*.txt` logs, `readback-20261229.txt` and
-  `readback-fresh-20261229.txt` carry `### tested_file=... sha256=...`; the fresh readback also carries each query's
-  `ran_at` and full text. `run-pglite.txt` does not (supplementary run). `SHA256SUMS.txt` lists every file.
-- [x] **Independent review**: HOLD on `35ff98e3`, `b77d0d2d` and `44c18151`; each set of findings is fixed in the next
-  commit. A new review of this head is still required before any apply.
+- [x] **Evidence logs carry sha256 headers**: the three `run-pg17-*.txt` logs, `readback-fresh-20261229.txt` and
+  `readback-streak-states-scan-20261229.txt` carry `### tested_file=... sha256=...`; the two readbacks also carry each
+  query's `ran_at` and full text, and the pin test checks that text against the committed query file.
+  `readback-20261229.txt` is earlier reformatted output: its `### query_file_now=` lines give only the current query
+  file's sha256, not proof that text produced its rows. `run-pglite.txt` carries none (supplementary run).
+  `SHA256SUMS.txt` lists every file.
+- [x] **Independent review**: HOLD on `35ff98e3`, `b77d0d2d`, `44c18151` and `16842388`; each set of findings is fixed
+  in the next commit. A new review of this head is still required before any apply.
 - [ ] **Fresh read-only preimage** immediately before the apply, with `-IncludeVolatile`: Zac's step, at apply time.
 - [ ] **Boxes**: Zac's step. The `apply.sql` sha256. A `repair.sql` box only if that fresh preimage shows
   `repair_candidates` above 0 (Decision 5; 0 at 21:10:57 UTC). Rollback files and hashes are in `SHA256SUMS.txt`.
@@ -236,9 +240,11 @@ trigger for any backfill.
   the abort tests: login function missing (`PREIMAGE_MISSING_LOGIN`), `mazer_complete_level` missing
   (`PREIMAGE_MISSING_LOCK_FN`), repair before apply (`REPAIR_NEEDS_APPLY`), verbatim repair on 2 candidates
   (`REPAIR_ROW_COUNT`), second apply, and second repair (the repair runs the same `v_expected = 2` copy).
-- Read-only readbacks: `readback-20261229.txt` (20:41 UTC, the cause) and `readback-fresh-20261229.txt` (21:09:48-21:10:57
-  UTC: preimage, postimage, lock bodies, activity since 2026-12-01, cause, builds since 2026-12-24, the reported
-  account's row), each block with the query file's sha256, run time and query text.
+- Read-only readbacks: `readback-20261229.txt` (20:41 UTC, the cause; earlier output, reformatted, see its banner),
+  `readback-fresh-20261229.txt` (21:09:48-21:10:57 UTC: preimage, postimage, lock bodies, activity since 2026-12-01,
+  cause, builds since 2026-12-24, the reported account's row) and `readback-streak-states-scan-20261229.txt`
+  (21:55:14 UTC: every live function, view and user trigger that mentions `mazer_streak_states`); the last two carry
+  each block's query file sha256, run time and query text.
 - Stand-in gap: the scratch receipts table lets `authenticated` insert directly (`check (true)`); live has FORCE RLS,
   select-only for clients, and inserts through definer RPCs with `on conflict do nothing`. Not covered: the trigger
   firing inside those RPCs, and an AFTER trigger on a suppressed duplicate (it does not fire, which is harmless).
