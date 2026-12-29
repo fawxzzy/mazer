@@ -282,8 +282,9 @@ jobs:
     # Pinned like the verify job: ubuntu-latest is 26.04, where `playwright install` is unsupported (the playthrough needs it).
     runs-on: ubuntu-24.04
     # 20 -> 10: the job took 20-30 s (2026-12-19). Back to 20 (2026-12-28): it now also runs the emulation playthrough
-    # (7 devices incl. WebKit) so the Playbook rule requireEmulationHarness can read a fresh receipt.
-    timeout-minutes: 20
+    # (7 devices incl. WebKit) so the Playbook rule requireEmulationHarness can read a fresh receipt. 20 -> 25 (2026-12-29): it
+    # also runs the mode-parity check (Daily vs Endless, Chromium + WebKit, about 2 minutes).
+    timeout-minutes: 25
     env:
       PLAYBOOK_OFFICIAL_FALLBACK_SPEC: https://github.com/fawxzzy/playbook/releases/download/v0.86.0/playbook-cli-0.86.0.tgz
       PLAYBOOK_OFFICIAL_FALLBACK_SHA256: 150036fc2e019b7f678d672b41042a1cabfd0e12937809b3318ecd52a7f0155d
@@ -316,6 +317,14 @@ jobs:
       - name: Run the emulation playthrough (default preset, one device per category)
         timeout-minutes: 10
         run: node scripts/test-harness/run.mjs --preset default --scenario menu-offline,daily-fresh,level-30
+
+      # Mode parity (docs/ops/MAZER-TEST-HARNESS.md "Mode parity"): every manifest parityModes pair is driven side by side on a
+      # phone emulation and compared; writes .playbook/parity-receipt.json (parity-receipt.v1) and parity-<variant>-vs-<baseline>.png.
+      # Known-failing pairs print a WARN and stay listed; an unexpected failure, a missing receipt or a known failure that now
+      # passes fails this step. (Playbook-side rule is not possible here: the rule engine lives in the Playbook repo.)
+      - name: Run the mode-parity check (Daily vs Endless; known-failing pairs are reported, not hidden)
+        timeout-minutes: 8
+        run: npm run test:parity
 
       - name: Run Playbook verify
         run: |

@@ -34,7 +34,8 @@ export type TestScenarioDriveStep =
   | 'build-in-check'
   | 'frontdoor-box-check'
   | 'daily-game-finish'
-  | 'results-vs-menu';
+  | 'results-vs-menu'
+  | 'parity';
 
 export interface TestScenario {
   readonly id: string;
@@ -94,6 +95,9 @@ export const TEST_SCENARIOS: readonly TestScenario[] = [
   { auth: 'signed-in', flags: { previewLevel: '30' }, id: 'level-30', mock: 'fresh', screen: 'level sandbox', title: 'Level 30 sandbox' },
   { auth: 'signed-in', flags: { previewLevel: '120' }, id: 'level-120', mock: 'fresh', screen: 'level sandbox', title: 'Level 120 sandbox' },
   { auth: 'signed-in', drive: ['wait-menu', 'start-endless'], flags: {}, id: 'endless', mock: 'fresh', screen: 'endless run', title: 'Endless run started from the menu' },
+  // Mode parity (scripts/test-harness/parity/, docs/ops/MAZER-TEST-HARNESS.md "Mode parity"): the runner loads this state once per
+  // mode in docs/emulation-harness.json parityModes and compares measured facts; the landing shot is the plain menu.
+  { auth: 'signed-in', drive: ['parity'], flags: { ...DAILY_STUB, dailyStub: 'fresh' }, id: 'mode-parity', mock: 'fresh', screen: 'mode parity (two modes compared)', title: 'Mode parity: every variant mode against its baseline mode' },
   {
     auth: 'signed-in',
     drive: ['wait-menu', 'open-mode-select', 'slide-modes', 'open-daily', 'daily-enter', 'daily-play-finish', 'close-overlay', 'start-endless'],
