@@ -633,7 +633,7 @@ const dailyGameFinish = async ({ page, shoot, store }) => {
   const notes = [`${route.length} route moves; results panel ${panel ? `${Math.round(panel.w)}x${Math.round(panel.h)} at y ${Math.round(panel.y)}` : 'missing'}; board ${b ? `y ${Math.round(b.css.y)}-${Math.round(b.css.y + b.css.h)}` : 'missing'}; results menu covers ${coveredBefore.toFixed(1)}% of the board before the shift, ${coveredAfter.toFixed(1)}% after (board moved up ${shift} px)`];
   if (panel && b) {
     if (coveredBefore > 50 && !(shift > 0 && coveredAfter < coveredBefore)) problems.push(`results menu covers ${coveredBefore.toFixed(1)}% of the board but the board did not move up (shift ${shift} px, ${coveredAfter.toFixed(1)}% after)`);
-    if (coveredBefore <= 50 && shift !== 0) problems.push(`results menu covers only ${coveredBefore.toFixed(1)}% of the board but the board moved up ${shift} px`);
+    if (coveredBefore <= 50 && shift !== 0 && !(goalBottom + shift > panel.y + 1)) problems.push(`results menu covers only ${coveredBefore.toFixed(1)}% of the board but the board moved up ${shift} px`);
     if (goalBottom > panel.y + 1) problems.push(`the goal tile (bottom y ${Math.round(goalBottom)}) is under the results menu (top y ${Math.round(panel.y)})`);
     if (b.css.y < -1 && shift > 0 && coveredAfter < 100) notes.push(`board top cropped ${Math.round(-b.css.y)} px so the goal stays in view`);
   }

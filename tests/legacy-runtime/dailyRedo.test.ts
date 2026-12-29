@@ -161,6 +161,10 @@ describe('results menu board shift (Zac 2026-12-29, pick B)', () => {
   it('keeps the goal tile above the menu, cropping the top rows if it must', () => {
     expect(resolveDailyResultsBoardShift({ ...se, goalBottom: 400 })).toBe(188);
   });
+  it('moves the board just enough to clear the goal tile when the menu covers half the board or less (iPad, low goal)', () => {
+    expect(resolveDailyResultsBoardShift({ boardBottom: 1131, boardTop: 116, goalBottom: 973, panelTop: 866, tile: 25 })).toBe(132);
+    expect(resolveDailyResultsBoardShift({ boardBottom: 1131, boardTop: 116, goalBottom: 700, panelTop: 866, tile: 25 })).toBe(0);
+  });
   it('never moves the board more than the menu overlaps it', () => {
     expect(resolveDailyResultsBoardShift({ boardBottom: 700, boardTop: 400, goalBottom: 450, panelTop: 650, tile: 20 })).toBe(0);
     expect(resolveDailyResultsBoardShift({ boardBottom: 700, boardTop: 400, goalBottom: 690, panelTop: 300, tile: 20 })).toBe(300);

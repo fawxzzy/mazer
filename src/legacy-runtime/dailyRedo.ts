@@ -199,16 +199,20 @@ export interface DailyResultsShiftInput {
 
 /**
  * Daily results menu, Zac 2026-12-29 pick B ("board shifts up"): how far the board moves up so the menu covers less of it.
- * Only when the menu covers more than half of the board. The board never moves past the screen top (no row is cropped)
- * and never more than the menu overlaps it; the goal tile the player stands on always stays above the menu, which may
- * crop the top rows of a board whose goal is low. Pure: numbers in, pixels (>= 0) out.
+ * Over half the board covered: it moves up to its top margin (no row cropped), and never more than the menu overlaps it.
+ * At half or less it stays put unless the menu would sit on the goal tile (then just far enough to clear it). The goal tile
+ * the player stands on always stays above the menu, which may crop the top rows of a board whose goal is low.
+ * Pure: numbers in, pixels (>= 0) out.
  */
 export const resolveDailyResultsBoardShift = (i: DailyResultsShiftInput): number => {
   if (i.panelTop === null) return 0;
   const height = i.boardBottom - i.boardTop;
   const overlap = Math.max(0, i.boardBottom - Math.max(i.panelTop, i.boardTop));
-  if (height <= 0 || overlap / height <= DAILY_RESULTS_SHIFT_MIN_COVER) return 0;
-  const room = Math.max(0, i.boardTop);
+  if (height <= 0) return 0;
   const goalNeeds = Math.max(0, i.goalBottom + i.tile - i.panelTop);
+  // The menu covers half the board or less: the board stays put, unless the menu would sit on the goal tile (iPad, a big
+  // maze whose goal is low); then it moves just enough to clear the goal.
+  if (overlap / height <= DAILY_RESULTS_SHIFT_MIN_COVER) return Math.round(Math.min(overlap, goalNeeds));
+  const room = Math.max(0, i.boardTop);
   return Math.round(Math.min(overlap, Math.max(Math.min(room, overlap), goalNeeds)));
 };
