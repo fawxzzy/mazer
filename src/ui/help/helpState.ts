@@ -23,7 +23,7 @@
  *    points to the "Contact us" address instead of a text box;
  *  - a failed send keeps every field, so a retry loses nothing.
  */
-import { LEGACY_LEADERBOARD_COINS_NOTE, legacyLeaderboardStreakNote } from '../../legacy-runtime/legacyLeaderboardBoards';
+import { LEGACY_LEADERBOARD_COINS_NOTE, LEGACY_LEADERBOARD_STREAK_HELP_ANSWER } from '../../legacy-runtime/legacyLeaderboardBoards';
 import {
   LEGACY_MIN_AGE_RULE,
   LEGACY_NAME_RULES_HELP_ANSWER,
@@ -147,9 +147,10 @@ export interface HelpFaqRow {
  * Change the policy and these two lines together (tests/ui/help-state.test.ts pins them).
  *
  * `streak-board` and `coins-board` (leaderboards live, 2026-12-20) show only while the board's server function answered
- * the capability probe (resolveHelpFaqRows boards). Their answers are the SAME sentences as the note under the tab
+ * the capability probe (resolveHelpFaqRows boards). The Coins answer is the SAME sentence as the note under its tab
  * (legacyLeaderboardBoards.ts), pinned across both surfaces and the SQL proposal README in
- * tests/legacy-runtime/legacyLeaderboardBoardsWording.test.ts.
+ * tests/legacy-runtime/legacyLeaderboardBoardsWording.test.ts. The Streak tab has no note (Zac 2026-12-29), so its Help
+ * answer is its own sentence (LEGACY_LEADERBOARD_STREAK_HELP_ANSWER: login days only).
  */
 export const HELP_FAQ_ROWS: readonly HelpFaqRow[] = Object.freeze([
   Object.freeze({
@@ -180,8 +181,8 @@ export const HELP_FAQ_ROWS: readonly HelpFaqRow[] = Object.freeze([
   Object.freeze({
     id: 'streak-board' as const,
     question: 'Streak board',
-    // Same sentence as the Streak tab note, as it reads right now (login wording only once the login SQL answered).
-    get answer() { return legacyLeaderboardStreakNote(); }
+    // The Streak tab shows only its caption; this answer is the one place that says what it counts (login days only).
+    answer: LEGACY_LEADERBOARD_STREAK_HELP_ANSWER
   }),
   Object.freeze({
     id: 'coins-board' as const,

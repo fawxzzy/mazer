@@ -7,8 +7,8 @@
  *  - `live` (the build default): the signed-in account's REAL server state (legacyStreakSync.ts). No answer yet, a guest,
  *    Level Preview or a stopped sync (the functions are missing, an account mismatch) = no badge. The streak counts days
  *    signed in (Zac 2026-12-27): the first sight of the account each day records it, a signed-in account always shows
- *    at least day 1 (the grey day-0 badge of pick R20 A is retired). A finished level adds nothing (notePlayCompleted
- *    only matters while the login SQL is missing). The claim tap calls the
+ *    at least day 1 (the grey day-0 badge of pick R20 A is retired). A finished level adds nothing and sends nothing
+ *    (Zac 2026-12-29: the streak counts logins only; there is no finish hook here any more). The claim tap calls the
  *    server and shows its answer. Pay out on tap (Zac 2026-12-19): a `claimed` / `already_claimed` answer pulls the
  *    account coin balance right away (legacyStreakCoinPayout.ts). The server adds the claimed coins to that balance once
  *    the payout SQL is applied; the client never adds them itself (no double count).
@@ -147,12 +147,6 @@ export class StreakBadgePresenter {
     }).catch(() => {
       // Quiet: the balance catches up on the next maze install or sync.
     });
-  }
-
-  /** A level was finished (once per finish). Live only: records today's play for the signed-in account. */
-  notePlayCompleted(account: StreakBadgeAccountInput): void {
-    if (this.destroyed || !this.live) return;
-    void this.useAccount(account)?.recordPlay();
   }
 
   frame(input: StreakBadgeFrameInput): void {

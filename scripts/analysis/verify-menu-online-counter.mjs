@@ -3,7 +3,7 @@
  *
  * The online count used to be a header counter left of the title, then (2026-12-03) the last row of the main-menu
  * dropdown. Zac's 2026-12-08 picks (1B + 2B) moved it to the Leaderboard sheet: ONE "<dot> <n> online" counter in the
- * sheet's header block with the "ENDLESS" mode eyebrow and "Highest level reached" under it. Layout C (2026-12-19): the tab is left aligned over a hairline,
+ * sheet's header block with the "ENDLESS" mode eyebrow and "Highest level rankings" under it. Layout C (2026-12-19): the tab is left aligned over a hairline,
  * the description is on its own row under it, and the counter is on the right of that row. For each layout, on the real rendered canvas with the synthetic authenticated QA fixture and the top-3
  * leaderboard fixture (no network, no live account):
  *   1. no "Welcome" text and no `header-identity` label exists;
@@ -14,7 +14,7 @@
  *   4. the dropdown, opened by a real click with the count still set, reads the Guide and Sound header icon buttons
  *      (left of the toggle), then Mail, Profile, Leaderboard, Settings, (Help) and has NO "online" row; every row is inside
  *      the viewport;
- *   5. a real click on Leaderboard opens the sheet: the eyebrow "ENDLESS", the line "Highest level reached" and exactly
+ *   5. a real click on Leaderboard opens the sheet: the eyebrow "ENDLESS", the line "Highest level rankings" and exactly
  *      one counter reading "7" + "online"; the eyebrow's glyphs, the caption and the counter group are each centred on the
  *      sheet centre (within 1 px), the two rules are equal in length (within 1 px) and end 12 px from the glyphs, and the
  *      counter sits ABOVE the eyebrow (not on its line); nothing leaves the viewport;
@@ -225,7 +225,7 @@ const main = async () => {
         const sheet = await waitFor(() => readSheetHeader(page), (s) => s.overlay === 'leaderboard' && s.number?.text === '7' && s.word !== null, `${name}: the Leaderboard counter "7 online"`);
         await settle(page, 400);
         assert.equal(sheet.eyebrow?.text, 'ENDLESS', `${name}: the mode eyebrow is not ENDLESS: ${JSON.stringify(sheet.eyebrow)}`);
-        assert.equal(sheet.caption?.text, 'Highest level reached', `${name}: the eyebrow's line is wrong: ${JSON.stringify(sheet.caption)}`);
+        assert.equal(sheet.caption?.text, 'Highest level rankings', `${name}: the eyebrow's line is wrong: ${JSON.stringify(sheet.caption)}`);
         assert.equal(sheet.word.text, 'online', `${name}: the counter word is not "online"`);
         assert.equal(sheet.onlineWords, 1, `${name}: expected exactly one "online" text on the sheet, saw ${sheet.onlineWords}`);
         assert(sheet.word.box.right - TEXT_PAD_X <= viewport.width, `${name}: the counter ends outside the viewport`);

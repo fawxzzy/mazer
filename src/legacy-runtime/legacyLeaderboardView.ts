@@ -24,6 +24,7 @@ import type {
 } from './legacyLeaderboard';
 import type { LegacyGameModeId } from './legacyGameModes';
 import {
+  LEGACY_LEADERBOARD_CAPTIONS,
   buildLegacyLeaderboardBoardTabs,
   resolveLegacyLeaderboardBoard,
   type LegacyLeaderboardBoardDef,
@@ -100,9 +101,10 @@ export const LEGACY_LEADERBOARD_COPY = Object.freeze({
  * Header block under the exit row (Zac's picks 1B + 2B + D's under-text, 2026-12-08): the mode name as a letter-spaced
  * uppercase eyebrow on the left with one muted line under it that says what the board ranks. One line per registered
  * mode (the Record makes a new mode name its line). Plain text, never a pill or a tab: the mode is not tappable here.
+ * Endless ranks the same thing as the Level board, so it reads the Level caption from the one copy source.
  */
 export const LEGACY_LEADERBOARD_MODE_CAPTIONS: Readonly<Record<LegacyGameModeId, string>> = Object.freeze({
-  endless: 'Highest level reached'
+  endless: LEGACY_LEADERBOARD_CAPTIONS.level
 });
 
 /** The failure strings legacyLeaderboard.ts emits, matched (not shown) to choose a designed state. */
@@ -309,7 +311,7 @@ export interface LegacyLeaderboardViewOptions {
   /**
    * Boards (build default ON, `?lab=off` switches off): the selected board. Null/absent = the old Level-only sheet
    * (ENDLESS eyebrow, no board tabs: the flag is off, or no other board's server function answered the probe). Set = the
-   * Level | Streak | Coins tabs replace the eyebrow.
+   * Level | Daily | Coins | Streak tabs replace the eyebrow.
    */
   board?: LegacyLeaderboardBoardId | null;
   /** The boards whose server function answered (legacyLeaderboardBoardsLive.ts). Absent = every board. Level is always kept. */
@@ -376,18 +378,18 @@ export interface LegacyLeaderboardViewModel {
   /** Per-mode tab strip (lane L11): one Endless tab today; null for the signed-out and username-gate bodies. */
   modeTabs: LegacyLeaderboardModeTabsModel | null;
   /**
-   * The header block the sheet paints from the selected tab (2026-12-08): `ENDLESS` eyebrow + "Highest level reached".
+   * The header block the sheet paints from the selected tab (2026-12-08): `ENDLESS` eyebrow + "Highest level rankings".
    * Present exactly when `modeTabs` is (every board body, its loading/empty/failure states included).
    */
   modeHeader: { accessibilityLabel: string; caption: string; eyebrow: string } | null;
   /**
-   * Boards lab only: the Level | Streak | Coins tab row that replaces the eyebrow (layout C). Null on the live sheet and
+   * Boards only: the Level | Daily | Coins | Streak tab row that replaces the eyebrow (layout C). Null on the live sheet and
    * wherever `modeHeader` is null (signed-out and gate bodies).
    */
   boardTabs: LegacyLeaderboardBoardTabsModel | null;
   /**
-   * The one-sentence note under the board caption on the Streak and Coins boards (what the number counts); null on the
-   * Level board and on the old sheet. Shown in every phase of the board (loading, ready, empty, failure).
+   * The one-sentence note under the board caption on the Coins board (what the number counts); null on the Level, Daily
+   * and Streak boards (Zac 2026-12-29: "Streak gets only that line, no note under it") and on the old sheet. Shown in every phase of the board (loading, ready, empty, failure).
    */
   boardNote: string | null;
   /**
