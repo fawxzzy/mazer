@@ -3984,7 +3984,7 @@ export class MenuScene extends Phaser.Scene {
     this.tickLegacyPresence(time);
     if (this.dailyPrefetchActive && this.mode === 'menu' && this.overlay !== 'mode-select' && !this.dailyGameStarting) {
       // The selector closed (Back) without Enter on Daily: the parked maze is the Daily's, so the Endless prefetch takes the slot back.
-      this.dropDailyMazePrefetch();
+      this.releaseDailyMazeSlot();
     }
     if (this.mode === 'menu' && this.playStartMazePrefetchPrimed === false && !this.authGateAwaitingResolution && !this.pendingBootPlayStart) {
       this.primeLegacyPlayStartMazePrefetch();
@@ -14006,7 +14006,7 @@ export class MenuScene extends Phaser.Scene {
 
   // Salt early: builds the announced Daily try's maze in the worker slot while the player is still on the mode select (or on the
   // results menu), so Enter finds it ready. The slot holds one build: it only runs while the Daily is the selected card, and any
-  // other card, Back or a non-Daily start gives the slot back to the Endless prefetch (dropDailyMazePrefetch).
+  // other card, Back or a non-Daily start gives the slot back to the Endless prefetch (releaseDailyMazeSlot).
   private prefetchDailyGameMaze(info: DailyUpcomingInfo): void {
     const slot = this.playStartMazeSlot;
     if (!slot.available || this.dailyGameMazeHoldSinceMs !== null) {
@@ -14021,7 +14021,7 @@ export class MenuScene extends Phaser.Scene {
     this.playStartMazePrefetchPrimed = true;
   }
 
-  private dropDailyMazePrefetch(): void {
+  private releaseDailyMazeSlot(): void {
     if (!this.dailyPrefetchActive) {
       return;
     }
@@ -14037,7 +14037,7 @@ export class MenuScene extends Phaser.Scene {
     if (onDaily && this.dailyUpcoming !== null) {
       this.prefetchDailyGameMaze(this.dailyUpcoming);
     } else {
-      this.dropDailyMazePrefetch();
+      this.releaseDailyMazeSlot();
     }
   }
 

@@ -96,7 +96,7 @@ describe('daily redo v2 match check (scripts/test-harness/dailyMatch.mjs)', () =
   test('every drive step a scenario names exists in the runner', () => {
     const runner = readFileSync('scripts/test-harness/run.mjs', 'utf8');
     const steps = new Set(TEST_SCENARIOS.flatMap((s) => s.drive ?? []));
-    for (const step of steps) expect(runner.includes(`'${step}':`) || runner.includes(`  ${step}:`), step).toBe(true);
+    for (const step of steps) expect(runner.includes(`'${step}':`) || runner.includes(`  ${step}:`) || runner.includes(`DRIVE_STEPS.${step} =`), step).toBe(true);
   });
 });
 
