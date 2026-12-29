@@ -6,9 +6,12 @@ import {
   createDailyGameRun,
   createDailyGameTrack,
   DAILY_GAME_LEVEL_LABEL,
+  resolveDailyGameExposureStage,
   resolveDailyGameLevel
 } from '../../src/legacy-runtime/dailyGameRun';
 import { createLegacyLevelPreviewProgressionState } from '../../src/legacy-runtime/legacyLevelPreview';
+import { resolveHazardPreviewSeedRecord } from '../../src/legacy-runtime/legacyShardHint';
+import { resolveHazardExposureStage } from '../../src/mazer-core/hazards/exposure';
 
 const DAYS = ['2026-12-28', '2026-12-29', '2026-12-31', '2027-01-02', '2027-01-03'];
 
@@ -47,6 +50,18 @@ describe('Daily try = an Endless level with Daily values (dailyGameRun.ts)', () 
       expect(run).not.toHaveProperty('maze');
     }
     expect(createDailyGameRun(DAYS[0]!, 'a1', 1).seed).not.toBe(createDailyGameRun(DAYS[0]!, 'b2', 1).seed);
+  });
+
+  it('the key and Switch stage is the schedule stage for the Daily level, the same for every player', () => {
+    // Endless reads the player's own exposure record; a Daily must not (a newer player would get fewer keys on the same
+    // day's maze). The stage is the one a player who reached that level by the schedule has (the level-preview record).
+    for (const level of [1, 50, 100, 140]) {
+      expect(resolveDailyGameExposureStage(level)).toBe(resolveHazardExposureStage(resolveHazardPreviewSeedRecord(level), level));
+    }
+    const run = createDailyGameRun(DAYS[0]!, 'a1', 1);
+    expect(run.exposureStage).toBe(resolveDailyGameExposureStage(run.level));
+    expect(createDailyGameRun(DAYS[0]!, 'b2', 1).exposureStage).toBe(run.exposureStage);
+    expect(resolveDailyGameExposureStage(100)).toBeGreaterThan(0);
   });
 
   it('writes the game\'s steps as U/D/L/R letters, wraps as the short way round, diagonals x then y', () => {

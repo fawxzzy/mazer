@@ -17,7 +17,7 @@ import { createServer } from 'node:net';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { chromium, webkit } from 'playwright';
-import { ANNOUNCER_WINDOW_MS, BUILD_IN_PIXEL_BUDGET, DOM_SIGNATURE_FN, MATCH_PIXEL_BUDGET, compareAnnouncers, compareBuildIns, diffDomSignatures, diffScreens, sideBySide, summariseAnnouncer, unionBox } from './dailyMatch.mjs';
+import { ANNOUNCER_WINDOW_MS, BUILD_IN_PIXEL_BUDGET, DOM_SIGNATURE_FN, MATCH_PIXEL_BUDGET, compareAnnouncers, compareBoardRects, compareBuildIns, compareMazeFacts, diffDomSignatures, diffScreens, sideBySide, summariseAnnouncer, unionBox } from './dailyMatch.mjs';
 import { DEFAULT_PRESET_IDS, PRESETS, PRESET_CATEGORIES, findPreset } from './presets.mjs';
 
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '..', '..');
@@ -147,15 +147,36 @@ const pathLetters = (path, count) => {
   }
   return out;
 };
-/** The running Daily try's solver route (the app's own session and core maze modules). */
-const dailyRoute = (page) => page.evaluate(async () => {
-  const url = (part) => performance.getEntriesByType('resource').map((e) => e.name).filter((n) => n.includes(part)).pop() ?? part;
-  const host = await import(url('/src/legacy-runtime/legacyDailyLabHost.ts'));
-  const core = await import(url('/src/legacy-runtime/dailyMazeCore.ts'));
-  const server = await host.prepareDailyRedoServer();
-  const a = server?.session.snapshot().attempt;
-  return a ? core.solveDailyMaze(core.buildDailyMaze(a.day, a.salt)) : null;
-});
+/**
+ * Plays the running level to the goal through the real keyboard path, one leg at a time with the game's own solver over
+ * the grid as it stands: light every Switch it can reach, then take the next key, then walk to the goal (the lit-state
+ * solver's greedy witness order, legacyLitStateSolver.ts). Stops when `done(page)` turns true. Returns the move count or
+ * a problem.
+ */
+const PLAY_MAX_LEGS = 60;
+const playToGoal = async (page, done) => {
+  let moves = 0;
+  for (let leg = 0; leg < PLAY_MAX_LEGS; leg += 1) {
+    if (await done(page)) return { moves };
+    const plan = await page.evaluate(() => {
+      const qa = window.__MAZER_QA__;
+      const facts = qa.getMazeFacts();
+      const gate = qa.getBleedGates().find((g) => !g.lit && g.pathFromPlayer.length > 1);
+      if (gate) return { path: gate.pathFromPlayer, target: `Switch ${gate.x},${gate.y}` };
+      const key = facts.keys.cells[facts.keys.collected];
+      if (key) { const r = qa.resolveShortestPathTo(key); return { path: r.found ? r.path : [], target: `key ${facts.keys.collected + 1} at ${key.x},${key.y}` }; }
+      const g = qa.resolveShortestPathToGoal();
+      return { path: g.found ? g.path : [], target: 'goal' };
+    });
+    if (plan.path.length < 2) return { moves, problem: `no route to the ${plan.target} after ${moves} moves` };
+    for (const letter of pathLetters(plan.path, plan.path.length * 2)) {
+      if (!(await stepArrow(page, letter))) return { moves, problem: `move ${moves + 1} (${letter}) toward the ${plan.target} did not move the player` };
+      moves += 1;
+      if (await done(page)) return { moves };
+    }
+  }
+  return { moves, problem: `goal not reached in ${PLAY_MAX_LEGS} legs (${moves} moves)` };
+};
 const slideTo = async (page, mode) => {
   await openModeSelect(page);
   for (let i = 0; i < 12 && (await activeMode(page)) !== mode; i += 1) { await page.keyboard.press('ArrowLeft'); await sleep(250); if ((await activeMode(page)) === mode) break; }
@@ -217,20 +238,36 @@ const collectAnnouncerSamples = async (page) => {
     return { frozenAt: a.frozenAt, frozenMs, samples };
   });
 };
+/**
+ * The asleep Switch's guide line is timed (switchAsleepLook.ts SWITCH_GUIDE: first showing 6 s after the Switch was fully on
+ * screen, for 2 s, then every 45 s). Two legs reach their move frames at different times since that sighting, so one side
+ * caught the showing and the other did not (se7/se9 move3, 2026-12-28). Before the settled frame both legs wait until every
+ * asleep Switch is past its first showing, so the compared frames sit in the same quiet window and nothing is masked.
+ * Returns the wait in ms (reported as a note).
+ */
+const SWITCH_GUIDE_CLEAR_MS = 6000 + 2000 + 300;
+const waitPastSwitchGuide = async (page) => {
+  const gates = await page.evaluate(() => (window.__MAZER_QA__?.getBleedGates?.() ?? []).map((g) => ({ lit: g.lit, since: g.guideSinceSeenMs })));
+  const pending = gates.filter((g) => !g.lit).map((g) => (g.since === null ? 0 : g.since));
+  if (pending.length === 0) return 0;
+  const wait = Math.max(0, SWITCH_GUIDE_CLEAR_MS - Math.min(...pending));
+  if (wait > 0) await sleep(wait);
+  return wait;
+};
 /** Build-in frames at fixed offsets from the tap, then the settled board, then three moves: the Endless vs Daily match frames. */
 const TIMELINE_MS = [0, 250, 700, 1400, 2600];
 const MATCH_MOVES = 3;
 const enterTimeline = (mode) => async ({ page, preset, shoot, store }) => {
   if (!(await slideTo(page, mode))) return { shots: [], skip: `no ${mode} tile in the mode rail` };
   // Same colour clock on both sides: the rainbow backdrop stars hold at scene time 0 (not "now", which differs per load).
-  await page.evaluate(() => window.__MAZER_QA__?.holdBackdropColour?.(true, 0));
+  await page.evaluate(() => window.__MAZER_QA__?.holdBackdropColour?.(true, 0)); await page.evaluate(() => window.__MAZER_QA__?.holdPlayerColour?.(true));
   // Same pointer path on both sides (desktop presets hover canvas buttons): park the mouse at the bottom-left corner first;
   // the Enter click then moves it to the same Play button on both sides.
   if (!preset.touch) await page.mouse.move(1, preset.height - 1);
   const frames = [];
   const grab = async (label) => {
     const file = await shoot(`${mode}-${label}`);
-    frames.push({ board: await boardState(page), dom: await page.evaluate(DOM_SIGNATURE_FN), file, label });
+    frames.push({ board: await boardState(page), dom: await page.evaluate(DOM_SIGNATURE_FN), file, gatesLit: await page.evaluate(() => (window.__MAZER_QA__?.getBleedGates?.() ?? []).map((g) => g.lit)), label });
   };
   await grab('tap');
   await startAnnouncerSampler(page);
@@ -273,24 +310,20 @@ const enterTimeline = (mode) => async ({ page, preset, shoot, store }) => {
     await notice.click({ timeout: 4000 }).catch(() => undefined);
     await sleep(MS.settle);
   }
+  const guideWait = await waitPastSwitchGuide(page);
+  if (guideWait > 0) notes.push(`${mode}: waited ${Math.round(guideWait)} ms past the Switch guide showing before the settled frame`);
   await grab('settled');
-  let letters;
-  if (mode === 'daily') {
-    const route = await dailyRoute(page);
-    if (!route) return { shots: [], problems: ['daily: no running try after Enter'] };
-    store.dailyRoute = route;
-    store.dailyRouteUsed = 0;
-    letters = [...route].slice(0, MATCH_MOVES);
-  } else {
-    const p = await page.evaluate(() => window.__MAZER_QA__.resolveShortestPathToGoal());
-    letters = p.found ? pathLetters(p.path, MATCH_MOVES) : [];
-  }
+  // What the generator built (same-engine proof): read before any move.
+  store.mazeFacts = { ...(store.mazeFacts ?? {}), [mode]: await page.evaluate(() => window.__MAZER_QA__?.getMazeFacts?.() ?? null) };
+  // Both sides walk the game's own shortest path (a Daily try is an Endless maze, so the same solver applies).
+  const p = await page.evaluate(() => window.__MAZER_QA__.resolveShortestPathToGoal());
+  const letters = p.found ? pathLetters(p.path, MATCH_MOVES) : [];
   const problems = [...verdict.problems];
+  if (mode === 'daily' && store.mazeFacts.daily?.daily !== true) problems.push('daily: no running Daily try after Enter (getMazeFacts().daily false)');
   notes.push(`${mode} announcer: ${JSON.stringify(verdict.words)} shown ${verdict.firstMs ?? '-'}-${verdict.lastMs ?? '-'} ms after the tap in ${verdict.frames}/${verdict.read} frames, peak alpha ${verdict.peak}, bounds ${JSON.stringify(verdict.bounds)}${announcer.frozenAt !== null ? `; still at ${announcer.frozenAt} ms (loop held ${announcer.frozenMs} ms)` : '; no still (alpha never reached the still threshold)'}`);
   notes.push(...(verdict.notes ?? []));
   for (let i = 0; i < letters.length; i += 1) {
     if (!(await stepArrow(page, letters[i]))) { problems.push(`${mode} move ${i + 1} (${letters[i]}) did not move the player`); break; }
-    if (mode === 'daily') store.dailyRouteUsed += 1;
     await sleep(MS.step);
     await grab(`move${i + 1}`);
   }
@@ -368,13 +401,68 @@ const matchCheck = async ({ page, store, preset }) => {
   }
   return { shots: [], problems, notes };
 };
-const dailyGameFinish = async ({ page, shoot, store }) => {
-  let route = store.dailyRoute;
-  if (!route) { await waitForPlay(page).catch(() => undefined); route = await dailyRoute(page); store.dailyRouteUsed = 0; }
-  if (!route) return { shots: [], skip: 'no running Daily try to play' };
-  for (let i = store.dailyRouteUsed ?? 0; i < route.length; i += 1) {
-    if (!(await stepArrow(page, route[i]))) return { shots: [], problems: [`route move ${i + 1}/${route.length} (${route[i]}) did not move the player`] };
+/**
+ * Same-engine proof (Zac 2026-12-28): the Daily try at ladder size 31 vs Endless (level-preview load) at the SAME seed and
+ * the SAME level. Fail-fast: the maze facts must be identical (tiles digest, size, start, goal, keys, Switches) and the
+ * board must sit in the same rect (so it reaches the screen edges the same way). Pixels: the BOARD region (maze tiles,
+ * keys, Switches, wraps, player) must match with no mask except the Endless coins' own tiles (a Daily try has no level
+ * coins: the server pays it); the whole screen is also diffed with no mask at all and reported (the Endless side carries
+ * the coin counter and the dev-only "PREVIEW L100" tag; the chrome match is daily-game-match's job).
+ */
+/** The ladder-size-31 Daily level (the Endless level-100 board); the same-engine scenario pins dailySize=31. */
+const SAME_ENGINE_DAILY_LEVEL = 100;
+const sameEngineCheck = async ({ store, preset }) => {
+  const e = store.timelines?.endless;
+  const d = store.timelines?.daily;
+  if (!e || !d) return { shots: [], problems: ['same-engine-check needs the Daily timeline and the Endless preview frames'] };
+  const facts = compareMazeFacts(store.mazeFacts?.endless, store.mazeFacts?.daily);
+  const problems = [...facts.problems];
+  if (String(store.mazeFacts?.daily?.level) !== String(SAME_ENGINE_DAILY_LEVEL)) problems.push(`Daily level ${store.mazeFacts?.daily?.level} is not ${SAME_ENGINE_DAILY_LEVEL} (the onboarding record was written for ${SAME_ENGINE_DAILY_LEVEL})`);
+  const notes = [...facts.notes];
+  const boardE = e.find((f) => f.label === 'settled')?.board?.css;
+  const rect = compareBoardRects(boardE, d.find((f) => f.label === 'settled')?.board?.css, preset);
+  problems.push(...rect.problems);
+  notes.push(...rect.notes);
+  if (!boardE || !store.mazeFacts?.endless) return { shots: [], problems, notes };
+  const tile = boardE.w / store.mazeFacts.endless.width;
+  const big = 4000;
+  const outside = [
+    { h: Math.max(0, boardE.y), w: big, x: 0, y: 0 },
+    { h: big, w: big, x: 0, y: boardE.y + boardE.h },
+    { h: boardE.h, w: Math.max(0, boardE.x), x: 0, y: boardE.y },
+    { h: boardE.h, w: big, x: boardE.x + boardE.w, y: boardE.y }
+  ].filter((m) => m.w > 0 && m.h > 0);
+  const coinMasks = (store.endlessCoinCells ?? []).map((c) => ({ h: tile + 4, w: tile + 4, x: boardE.x + (c.x * tile) - 2, y: boardE.y + (c.y * tile) - 2 }));
+  notes.push(`board region compared with ${coinMasks.length} Endless coin tile(s) masked (tile ${tile.toFixed(1)} css px)`);
+  let compared = 0;
+  for (const fe of e) {
+    const fd = d.find((f) => f.label === fe.label);
+    if (!STRICT_FRAMES.test(fe.label)) continue;
+    if (!fd || !fe.file || !fd.file) { problems.push(`${fe.label}: no Daily frame to compare`); continue; }
+    const masks = [...outside, ...coinMasks];
+    const px = await diffScreens(fe.file, fd.file, masks, preset.dpr, { strict: true });
+    const whole = await diffScreens(fe.file, fd.file, [], preset.dpr, { strict: true });
+    const pairOut = fe.file.replace(/__\d+-endless-/, '__same-');
+    await sideBySide(fe.file, fd.file, coinMasks, preset.dpr, pairOut);
+    writeFileSync(pairOut.replace(/\.png$/, '.json'), JSON.stringify({ coinMasks, px, whole }, null, 1));
+    compared += 1;
+    if (JSON.stringify(fe.gatesLit) !== JSON.stringify(fd.gatesLit)) problems.push(`${fe.label}: Switch lit state differs: endless ${JSON.stringify(fe.gatesLit)}, daily ${JSON.stringify(fd.gatesLit)}`);
+    notes.push(`${fe.label}: board region ${(px.realShare * 100).toFixed(3)}% px differ${px.realBox ? ` in ${JSON.stringify(px.realBox)}` : ''}; whole screen, no mask: ${(whole.realShare * 100).toFixed(3)}%${whole.realBox ? ` in ${JSON.stringify(whole.realBox)}` : ''}`);
+    if (px.sizeMismatch) problems.push(`${fe.label}: screenshot sizes differ`);
+    else if (px.compared === 0) problems.push(`${fe.label}: no board pixels compared (fail-fast: masks cover the whole board)`);
+    else if (px.realShare > MATCH_PIXEL_BUDGET) problems.push(`${fe.label}: ${(px.realShare * 100).toFixed(3)}% of the board region differs (budget ${(MATCH_PIXEL_BUDGET * 100).toFixed(1)}%) in ${JSON.stringify(px.realBox)}`);
   }
+  if (compared < 1 + MATCH_MOVES) problems.push(`only ${compared} frames compared (fail-fast: the proof needs the settled frame and ${MATCH_MOVES} move frames)`);
+  return { shots: [], problems, notes };
+};
+const dailyGameFinish = async ({ page, shoot, store }) => {
+  await waitForPlay(page).catch(() => undefined);
+  const facts = await page.evaluate(() => window.__MAZER_QA__?.getMazeFacts?.() ?? null);
+  if (facts?.daily !== true) return { shots: [], skip: 'no running Daily try to play' };
+  const resultsOpen = (p) => p.locator('#mazer-daily-results').count().then((n) => n > 0);
+  const played = await playToGoal(page, resultsOpen);
+  if (played.problem) return { shots: [], problems: [played.problem] };
+  const route = { length: played.moves };
   await waitFor(page, '#mazer-daily-results', 15000);
   await sleep(MS.settle);
   const b = await boardState(page);
@@ -498,6 +586,67 @@ const DRIVE_STEPS = {
     await waitFor(page, 'canvas', 20000);
     return { shots: [] };
   },
+  // Same-engine proof: the next load plays Endless at the Daily try's own seed and level (?mazeSeed, ?previewLevel).
+  // Same-engine proof: both loads share one onboarding state. The level-preview load reads a player who reached the level
+  // by the schedule (every hazard met and introduced); this writes that same record for the signed-in test account before
+  // the Daily try, so neither side shows a first-time Key notice or hint the other lacks. same-engine-check fails if the
+  // Daily level is not SAME_ENGINE_DAILY_LEVEL.
+  'seed-exposure-daily-level': async ({ page }) => {
+    const ok = await page.evaluate((level) => window.__MAZER_QA__?.seedHazardExposureAtLevel?.(level) ?? false, SAME_ENGINE_DAILY_LEVEL);
+    return ok
+      ? { notes: [`key-onboarding record written as a player who reached level ${SAME_ENGINE_DAILY_LEVEL}`], shots: [] }
+      : { problems: ['seed-exposure-daily-level: the onboarding record could not be written'], shots: [] };
+  },
+  'reload-as-endless': async ({ page, store }) => {
+    const f = store.mazeFacts?.daily;
+    if (f?.daily !== true || f.level === null || typeof f.dailySeed !== 'number') return { shots: [], problems: ['reload-as-endless: no Daily maze facts to copy the seed and level from'] };
+    const u = new URL(page.url());
+    // The seed the Daily try handed the generator (not the built maze's own seed, which the generator picked from it).
+    u.searchParams.set('mazeSeed', String(f.dailySeed));
+    u.searchParams.set('previewLevel', String(f.level));
+    await page.goto(u.toString(), { waitUntil: 'domcontentloaded', timeout: 30000 });
+    await page.waitForFunction(() => window.__MAZER_TEST__ !== undefined, null, { timeout: 15000 });
+    await waitFor(page, 'canvas', 20000);
+    return { notes: [`reloaded as Endless with mazeSeed=${f.dailySeed} previewLevel=${f.level}`], shots: [] };
+  },
+  // The level-preview load boots straight into play (no menu, no Enter): settle it like enterTimeline does, then the
+  // settled frame, the maze facts and the same first moves of the game's own shortest path.
+  'endless-preview-settled': async ({ page, preset, shoot, store }) => {
+    await waitForPlay(page);
+    await page.evaluate(() => window.__MAZER_QA__?.holdBackdropColour?.(true, 0)); await page.evaluate(() => window.__MAZER_QA__?.holdPlayerColour?.(true));
+    if (!preset.touch) { await page.mouse.move(3, preset.height - 3); await page.mouse.move(1, preset.height - 1); }
+    await sleep(MS.settle);
+    const notes = [];
+    for (let i = 0; i < 3; i += 1) {
+      const notice = page.locator('.mazer-inflow-notice--open .mazer-status-banner__action').first();
+      if (!(await notice.count() > 0 && await notice.isVisible())) break;
+      notes.push(`endless: intro notice "${(await page.locator('.mazer-inflow-notice--open .mazer-status-banner__heading').first().textContent().catch(() => '')) ?? ''}" dismissed`);
+      await notice.click({ timeout: 4000 }).catch(() => undefined);
+      await sleep(MS.settle);
+    }
+    const frames = [];
+    const grab = async (label) => {
+      const file = await shoot(`endless-${label}`);
+      frames.push({ board: await boardState(page), dom: await page.evaluate(DOM_SIGNATURE_FN), file, gatesLit: await page.evaluate(() => (window.__MAZER_QA__?.getBleedGates?.() ?? []).map((g) => g.lit)), label });
+    };
+    const guideWait = await waitPastSwitchGuide(page);
+    if (guideWait > 0) notes.push(`endless: waited ${Math.round(guideWait)} ms past the Switch guide showing before the settled frame`);
+    await grab('settled');
+    store.mazeFacts = { ...(store.mazeFacts ?? {}), endless: await page.evaluate(() => window.__MAZER_QA__?.getMazeFacts?.() ?? null) };
+    notes.push(`endless: page query ${await page.evaluate(() => window.location.search)}`);
+    store.endlessCoinCells = await page.evaluate(() => window.__MAZER_QA__?.getCoinDiagnostics?.()?.cells ?? []);
+    const p = await page.evaluate(() => window.__MAZER_QA__.resolveShortestPathToGoal());
+    const letters = p.found ? pathLetters(p.path, MATCH_MOVES) : [];
+    const problems = [];
+    for (let i = 0; i < letters.length; i += 1) {
+      if (!(await stepArrow(page, letters[i]))) { problems.push(`endless move ${i + 1} (${letters[i]}) did not move the player`); break; }
+      await sleep(MS.step);
+      await grab(`move${i + 1}`);
+    }
+    store.timelines = { ...(store.timelines ?? {}), endless: frames };
+    return { notes, problems, shots: [] };
+  },
+  'same-engine-check': sameEngineCheck,
   'match-check': matchCheck,
   'build-in-check': buildInCheck,
   'daily-game-finish': dailyGameFinish,
@@ -530,7 +679,7 @@ const runCase = async (browser, preset, scenario, baseUrl, outDir, shots) => {
   });
   const page = await ctx.newPage();
   // The match proof compares two page loads: reduced motion keeps the seeded star field still, so the stars line up.
-  if (scenario.drive?.includes('match-check')) await page.emulateMedia({ reducedMotion: 'reduce' });
+  if (scenario.drive?.some((step) => step === 'match-check' || step === 'same-engine-check')) await page.emulateMedia({ reducedMotion: 'reduce' });
   await page.addInitScript(CLS_INIT);
   if (preset.standalone) await page.addInitScript(STANDALONE_INIT);
   await page.addInitScript(inset(preset.insets));

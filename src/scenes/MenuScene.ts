@@ -68,7 +68,8 @@ import {
   syncLegacyBleedGatePassOver
 } from '../legacy-runtime/legacyBleedGateState';
 import { resolveStartSpiralRotation } from '../render/endpointSpiral';
-import { resolvePlayerColour, resolveSharedBorderColor } from '../render/playerColour';
+import { resolvePlayerColour, resolveSharedBorderColor, setPlayerColour } from '../render/playerColour';
+import { resolveSwitchGuideSinceSeenMs } from '../render/switchAsleepLook';
 import {
   resolveBleedGlowColor,
   resolveBleedGlowEnvelope,
@@ -210,10 +211,11 @@ import { resolveLevelStarsEnabled } from '../legacy-runtime/legacyLevelStars';
 import { StreakBadgePresenter } from '../render/streakBadgePresenter';
 import { resolveStreakLabStateFromWindow } from '../legacy-runtime/legacyStreakLab';
 import { resolveCoinSpinEnabled } from '../legacy-runtime/coinSpinFlag';
-import { isShardIntroCard, seedHazardPreviewStorage } from '../legacy-runtime/legacyShardHint';
+import { isShardIntroCard, resolveHazardPreviewSeedRecord, seedHazardPreviewStorage } from '../legacy-runtime/legacyShardHint';
 import {
   HAZARD_EXPOSURE_STORAGE_KEY,
   createHazardOnboarding,
+  writeHazardExposureRecord,
   type HazardOnboarding
 } from '../legacy-runtime/legacyHazardOnboarding';
 import { resolveHazardAudioSound } from '../legacy-runtime/legacyHazardAudioEvents';
@@ -1511,6 +1513,12 @@ interface LegacyQaDiagnosticsApi {
   setPresenceCount(count: number | null | undefined): void;
   /** MAZER-VIS-066: hold the backdrop rainbow sweep at its current colour (true) or release it (false), so exact-pixel QA reads do not straddle a colour step. Diagnostics only. */
   holdBackdropColour(held: boolean, atMs?: number): void;
+  /** Harness only: hold the player colour (player, trail, lasers, edge-star fills, wrap tints) at the rainbow's colour at
+   *  clock 0 through the player-colour setter, so two loads at different clocks draw the same colour; false restores the rainbow. */
+  holdPlayerColour(held: boolean): void;
+  /** Harness only: write this account's key-onboarding record as a player who reached `level` by the schedule (what the
+   *  level-preview sandbox reads), so a Daily try and a level-preview load share the same onboarding state. */
+  seedHazardExposureAtLevel(level: number): boolean;
   /** The maze board's rectangle in game pixels (plus the game size, mode, player and goal), so harness pixel diffs can mask the maze. Diagnostics only. */
   getBoardRect(): { x: number; y: number; w: number; h: number; gameW: number; gameH: number; daily: boolean; mode: string; locked: boolean; player: LegacyPoint; goal: LegacyPoint };
   /** The level announcer as last drawn (word, alpha, on-screen bounds in game px), so the harness can assert the Daily build-in shows "DAILY LEVEL" where Endless shows its number. Diagnostics only. */
@@ -1547,11 +1555,15 @@ interface LegacyQaDiagnosticsApi {
   /**
    * Daily redo v2 same-engine proof (Zac 2026-12-28): what the generator built, so the harness can assert that a Daily
    * try and an Endless level at the same seed and level are the SAME maze (grid digest, keys, Switches, start, goal).
+   * `seed` is the built maze's own seed (the generator picks it from its candidates); `dailySeed` is the seed a Daily
+   * try hands the generator (null outside a try), i.e. the value an Endless load needs as ?mazeSeed= to rebuild it.
    */
-  getMazeFacts(): { daily: boolean; seed: number; width: number; height: number; start: LegacyPoint; goal: LegacyPoint; gridDigest: string; keys: { cells: LegacyPoint[]; collected: number; locked: boolean }; gates: { x: number; y: number; axis: string; line: number }[]; level: string | null };
+  getMazeFacts(): { daily: boolean; dailySeed: number | null; seed: number; width: number; height: number; start: LegacyPoint; goal: LegacyPoint; gridDigest: string; keys: { cells: LegacyPoint[]; collected: number; locked: boolean }; gates: { x: number; y: number; axis: string; line: number }[]; level: string | null };
   // MAZER-L10: the current maze's bleed gates and which are lit (read-only, for evidence scripts).
   // pathFromPlayer: the real wrap-aware solver's route from the player to the gate over the grid as it stands.
-  getBleedGates(): { x: number; y: number; axis: string; line: number; lit: boolean; pathFromPlayer: LegacyPoint[] }[];
+  // guideSinceSeenMs: the asleep Switch guide line's play clock (switchAsleepLook.ts; null = not seen yet), so a scripted capture can time
+  // its frames clear of the timed guide showing instead of masking it.
+  getBleedGates(): { x: number; y: number; axis: string; line: number; lit: boolean; pathFromPlayer: LegacyPoint[]; guideSinceSeenMs: number | null }[];
   /** Coins: the presenter's own readout (coins on the board, balance, persisted); null before the scene is built. */
   getCoinDiagnostics(): (ReturnType<CoinPlayPresenter['describe']> & { player: LegacyPoint; goal: LegacyPoint; start: LegacyPoint; maze: { width: number; height: number; seed: number; solutionLength: number }; hudKeepOut: readonly { left: number; top: number; cols: number; rows: number }[] | null; keyCells: LegacyPoint[] }) | null;
   // Retired with the old diamond/conduit presentation (the one procedural edge
@@ -3328,6 +3340,15 @@ export class MenuScene extends Phaser.Scene {
       movePlayPlayer: (move: string): LegacyQaMoveResult => this.handleLegacyQaPlayMove(move),
       setPresenceCount: (count: number | null | undefined): void => this.presence.setQaCount(count),
       // `atMs` (optional) holds at a fixed scene time instead of now, so two separate loads show the same colours.
+      seedHazardExposureAtLevel: (level: number): boolean => writeHazardExposureRecord(
+        createLegacyAuthScopedStorage(this.resolveBrowserLocalStorage(), HAZARD_EXPOSURE_STORAGE_KEY, this.authSnapshot),
+        resolveHazardPreviewSeedRecord(level)
+      ),
+      holdPlayerColour: (held: boolean): void => {
+        setPlayerColour(held ? resolvePlayerColour(null, 0, true) : null);
+        this.boardStaticDirty = true;
+        this.boardDynamicDirty = true;
+      },
       holdBackdropColour: (held: boolean, atMs?: number): void => {
         this.backdropColourHeldAtMs = held ? (typeof atMs === 'number' && Number.isFinite(atMs) ? atMs : this.time.now) : null;
         this.backdropDirty = true;
@@ -3397,6 +3418,7 @@ export class MenuScene extends Phaser.Scene {
         const keys = this.shards?.describe();
         return {
           daily: this.dailyGame.isActive(),
+          dailySeed: this.dailyGame.generation()?.seed ?? null,
           gates: (this.maze.bleedGates ?? []).map((gate) => ({ axis: gate.axis, line: gate.line, x: gate.x, y: gate.y })),
           goal: copyPoint(this.maze.goal),
           gridDigest: `${this.maze.width}x${this.maze.height}:${hash.toString(16)}`,
@@ -3424,7 +3446,8 @@ export class MenuScene extends Phaser.Scene {
         axis: gate.axis,
         line: gate.line,
         lit: isLegacyBleedGateTriggered(this.maze, gate),
-        pathFromPlayer: resolveLegacyPlayableShortestPath(resolveLegacyBleedGateViewGrid(this.maze), this.player, gate).path
+        pathFromPlayer: resolveLegacyPlayableShortestPath(resolveLegacyBleedGateViewGrid(this.maze), this.player, gate).path,
+        guideSinceSeenMs: resolveSwitchGuideSinceSeenMs(this.maze.bleedGates ?? [], gate, this.time.now)
       })),
       // The conduit/shell presentation was retired with the old diamond art; kept as a
       // null-returning shim so QA scripts that call it do not throw.
@@ -8159,8 +8182,12 @@ export class MenuScene extends Phaser.Scene {
   }
 
   // Play builds use the H6 onboarding stage so the intro cards and the maze agree; the menu demo keeps the default.
+  // Daily redo v2: a Daily try uses the schedule's stage for its level (the same for every player), not the player's own.
   private resolveLegacyHazardExposureStage(mode: LegacyGenerationMode, level: number): number | undefined {
-    return mode === 'play' ? this.resolveHazardOnboarding()?.exposureStageFor(level) : undefined;
+    if (mode !== 'play') {
+      return undefined;
+    }
+    return this.dailyGame.generation()?.exposureStage ?? this.resolveHazardOnboarding()?.exposureStageFor(level);
   }
 
   // A new maze is live: place its keys (the Switch cut, if any, was applied before this runs).
@@ -8760,6 +8787,17 @@ export class MenuScene extends Phaser.Scene {
     this.hudDirty = true;
     this.uiDirty = true;
     this.visualDiagnosticsLastPublishedAtMs = Number.NEGATIVE_INFINITY;
+  }
+
+  /**
+   * The level of the maze in play, for the level-gated teaching layers (the level-1 control hint card and its wordless
+   * chevron guide read it through their scene view). A Daily try plays the Daily's level (its track), never the player's
+   * own level: before this a level-1 player saw the level-1 chevron guide over the Daily maze (daily-same-engine harness
+   * run se10, 2026-12-28). Public because the overlays read it duck-typed
+   * through their scene view. The raw ordinal string, like the track's own level.
+   */
+  resolveLegacyPlayedLevel(): string {
+    return this.dailyGame.generation()?.track.level ?? this.progressionState.tracks.player.level;
   }
 
   private prefersLegacyReducedMotion(): boolean {

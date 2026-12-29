@@ -114,12 +114,22 @@ const raw = async (file) => {
   return { data, height: info.height, width: info.width };
 };
 
-/** Pixel diff of two screenshots outside `masks` (CSS px; `scale` = device pixel ratio). */
-export const diffScreens = async (fileA, fileB, masks, scale) => {
+/**
+ * Pixel diff of two screenshots outside `masks` (CSS px; `scale` = device pixel ratio).
+ * `strict: true` (the same-engine proof) counts EVERY differing pixel: no star-speck split. The speck split forgives small
+ * patches lit on both sides, which also swallowed real board marks such as a row of route chevrons on a lit floor
+ * (se10 move3, 2026-12-28: 0.000% reported over a visible difference). Use it whenever the backdrop is held.
+ */
+export const diffScreens = async (fileA, fileB, masks, scale, { strict = false } = {}) => {
   const [a, b] = await Promise.all([raw(fileA), raw(fileB)]);
   if (a.width !== b.width || a.height !== b.height) return { compared: 0, differing: 1, share: 1, realShare: 1, box: null, sizeMismatch: true };
+  const deviceMasks = toDevice(masks, scale, a.width, a.height);
+  if (strict) {
+    const r = diffRgba(a.data, b.data, a.width, a.height, deviceMasks, MATCH_CHANNEL_TOLERANCE, 0);
+    return { ...r, realBox: r.box, realPixels: r.differing, realShare: r.share, speckPatches: 0, speckPixels: 0 };
+  }
   const speckMaxSide = Math.round(MATCH_SPECK_MAX_SIDE_CSS * scale);
-  return diffRgba(a.data, b.data, a.width, a.height, toDevice(masks, scale, a.width, a.height), MATCH_CHANNEL_TOLERANCE, speckMaxSide);
+  return diffRgba(a.data, b.data, a.width, a.height, deviceMasks, MATCH_CHANNEL_TOLERANCE, speckMaxSide);
 };
 
 /** Endless left, Daily right, masks outlined in magenta, saved to `out`. */
@@ -423,5 +433,42 @@ export const compareBuildIns = (endless, daily) => {
   const rd = toReady(daily);
   if (re === null || rd === null) problems.push(`play-ready not seen in the read window (endless ${re}, daily ${rd} ms after the build start)`);
   else if (Math.abs(rd - re) > budget(re)) problems.push(`time to play-ready differs: endless ${re} ms, daily ${rd} ms after the build start (budget ${Math.round(budget(re))} ms)`);
+  return { notes, problems };
+};
+
+/**
+ * Same-engine proof (Zac 2026-12-28: "why is it using DIFFERENT code"): a Daily try and an Endless level at the same seed
+ * and the same level must be the SAME maze. Compares the QA hook's getMazeFacts() of both (tiles digest, size, start,
+ * goal, keys in order, Switches). Any difference is a problem: the Daily went through a second maze source again.
+ */
+export const compareMazeFacts = (endless, daily) => {
+  const problems = [];
+  if (!endless || !daily) return { notes: [], problems: [`maze facts missing (endless ${endless ? 'read' : 'none'}, daily ${daily ? 'read' : 'none'})`] };
+  if (daily.daily !== true) problems.push('the Daily side was not a Daily try (getMazeFacts().daily false)');
+  if (endless.daily !== false) problems.push('the Endless side ran as a Daily try');
+  for (const key of ['seed', 'width', 'height', 'gridDigest', 'level']) {
+    if (endless[key] !== daily[key]) problems.push(`maze ${key} differs: endless ${JSON.stringify(endless[key])}, daily ${JSON.stringify(daily[key])}`);
+  }
+  for (const key of ['start', 'goal']) {
+    if (JSON.stringify(endless[key]) !== JSON.stringify(daily[key])) problems.push(`maze ${key} differs: endless ${JSON.stringify(endless[key])}, daily ${JSON.stringify(daily[key])}`);
+  }
+  if (JSON.stringify(endless.keys?.cells ?? []) !== JSON.stringify(daily.keys?.cells ?? [])) problems.push(`keys differ: endless ${JSON.stringify(endless.keys?.cells)}, daily ${JSON.stringify(daily.keys?.cells)}`);
+  if (JSON.stringify(endless.gates ?? []) !== JSON.stringify(daily.gates ?? [])) problems.push(`Switches differ: endless ${JSON.stringify(endless.gates)}, daily ${JSON.stringify(daily.gates)}`);
+  const notes = [`maze facts: seed ${daily.seed}, level ${daily.level}, ${daily.width}x${daily.height} tiles, digest ${daily.gridDigest}, ${daily.keys?.cells?.length ?? 0} keys, ${daily.gates?.length ?? 0} Switches (endless ${problems.length === 0 ? 'identical' : 'DIFFERENT'})`];
+  return { notes, problems };
+};
+
+/** Board rects (css px) must be the same within this, so the Daily board reaches the screen edges exactly like Endless. */
+export const BOARD_RECT_TOLERANCE_CSS = 0.5;
+
+/** The board's on-screen rect and its gaps to the viewport edges, Endless vs Daily. */
+export const compareBoardRects = (endless, daily, viewport) => {
+  if (!endless || !daily) return { notes: [], problems: ['board rect missing'] };
+  const gaps = (b) => ({ bottom: Math.round(viewport.height - (b.y + b.h)), left: Math.round(b.x), right: Math.round(viewport.width - (b.x + b.w)), top: Math.round(b.y) });
+  const problems = [];
+  for (const key of ['x', 'y', 'w', 'h']) {
+    if (Math.abs(endless[key] - daily[key]) > BOARD_RECT_TOLERANCE_CSS) problems.push(`board ${key} differs: endless ${endless[key].toFixed(1)}, daily ${daily[key].toFixed(1)} css px`);
+  }
+  const notes = [`board edges (css px gap left/right/top/bottom): endless ${JSON.stringify(gaps(endless))}, daily ${JSON.stringify(gaps(daily))}`];
   return { notes, problems };
 };

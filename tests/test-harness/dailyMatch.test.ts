@@ -1,7 +1,10 @@
-import { readFileSync } from 'node:fs';
+import { mkdtempSync, readFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import sharp from 'sharp';
 import { describe, expect, test } from 'vitest';
 // @ts-expect-error plain .mjs harness module without type declarations
-import { DAILY_ANNOUNCER_MAX_WIDTH_SHARE, DAILY_ANNOUNCER_WORD, MATCH_CHANNEL_TOLERANCE, compareAnnouncers, compareBuildIns, diffDomSignatures, diffRgba, summariseAnnouncer } from '../../scripts/test-harness/dailyMatch.mjs';
+import { DAILY_ANNOUNCER_MAX_WIDTH_SHARE, DAILY_ANNOUNCER_WORD, MATCH_CHANNEL_TOLERANCE, compareAnnouncers, compareBoardRects, compareBuildIns, compareMazeFacts, diffDomSignatures, diffRgba, diffScreens, summariseAnnouncer } from '../../scripts/test-harness/dailyMatch.mjs';
 import { DAILY_GAME_LEVEL_LABEL, DAILY_GAME_LEVEL_LABEL_MAX_WIDTH_SHARE } from '../../src/legacy-runtime/dailyGameRun';
 import { TEST_SCENARIOS } from '../../src/testHarness/scenarios';
 
@@ -35,6 +38,27 @@ describe('daily redo v2 match check (scripts/test-harness/dailyMatch.mjs)', () =
     const b = solid(2, 2, [100 + MATCH_CHANNEL_TOLERANCE, 100, 100]);
     expect(diffRgba(a, b, 2, 2, []).differing).toBe(0);
     expect(diffRgba(a, solid(2, 2, [101 + MATCH_CHANNEL_TOLERANCE, 100, 100]), 2, 2, []).share).toBe(1);
+  });
+
+  test('strict mode counts a small mark on a lit floor that the speck split forgives (se10 route chevrons, 2026-12-28)', async () => {
+    const w = 40;
+    const h = 20;
+    const floor = solid(w, h, [74, 125, 94]);
+    const marked = floor.slice();
+    // A 5x5 chevron-sized patch, brighter green on the green floor: lit on both sides, smaller than the speck size.
+    for (let y = 4; y < 9; y += 1) for (let x = 6; x < 11; x += 1) marked.set([61, 220, 132, 255], ((y * w) + x) * 4);
+    const dir = mkdtempSync(join(tmpdir(), 'mazer-strict-diff-'));
+    const a = join(dir, 'a.png');
+    const b = join(dir, 'b.png');
+    await sharp(Buffer.from(floor), { raw: { channels: 4, height: h, width: w } }).png().toFile(a);
+    await sharp(Buffer.from(marked), { raw: { channels: 4, height: h, width: w } }).png().toFile(b);
+    const loose = await diffScreens(a, b, [], 1);
+    expect(loose.differing).toBe(25);
+    expect(loose.realShare).toBe(0);
+    const strict = await diffScreens(a, b, [], 1, { strict: true });
+    expect(strict.realPixels).toBe(25);
+    expect(strict.realShare).toBeCloseTo(25 / (w * h), 6);
+    expect(strict.realBox).toEqual({ x0: 6, x1: 10, y0: 4, y1: 8 });
   });
 
   test('a small star lit on both sides in another colour is a speck; a star that appears or a long ring is real', () => {
@@ -255,5 +279,36 @@ describe('build-in verdict (Daily builds the board in exactly like Endless)', ()
     expect(compareBuildIns(e, off).problems.join()).toMatch(/daily: build start to play-ready 1150 ms, the engine formula says 1650/);
     const never = summariseAnnouncer('daily', engine({ from: 150, to: 2100 }, 9999, 1650, 200));
     expect(compareBuildIns(e, never).problems.join()).toMatch(/daily: play-ready not seen/);
+  });
+});
+
+describe('same-engine proof: a Daily try and Endless at the same seed and level are the same maze', () => {
+  const facts = (over = {}) => ({ daily: false, gates: [{ axis: 'x', line: 3, x: 4, y: 5 }], goal: { x: 9, y: 2 }, gridDigest: '21x45:abc', height: 45, keys: { cells: [{ x: 1, y: 1 }], collected: 0, locked: true }, level: '100', seed: 7, start: { x: 0, y: 0 }, width: 21, ...over });
+
+  test('identical facts pass, and the note says identical', () => {
+    const r = compareMazeFacts(facts(), facts({ daily: true }));
+    expect(r.problems).toEqual([]);
+    expect(r.notes[0]).toContain('identical');
+  });
+
+  test('a different tile grid, size, key or Switch fails (a second maze source)', () => {
+    expect(compareMazeFacts(facts(), facts({ daily: true, gridDigest: '21x45:def' })).problems.join()).toContain('gridDigest');
+    expect(compareMazeFacts(facts(), facts({ daily: true, height: 21, width: 21 })).problems.join()).toContain('height');
+    expect(compareMazeFacts(facts(), facts({ daily: true, keys: { cells: [], collected: 0, locked: false } })).problems.join()).toContain('keys differ');
+    expect(compareMazeFacts(facts(), facts({ daily: true, gates: [] })).problems.join()).toContain('Switches differ');
+  });
+
+  test('fails fast when a side is missing or the Daily side is not a Daily try', () => {
+    expect(compareMazeFacts(null, facts({ daily: true })).problems).toHaveLength(1);
+    expect(compareMazeFacts(facts(), facts()).problems.join()).toContain('not a Daily try');
+  });
+
+  test('the board rect must match within half a css px; the note gives the gaps to each screen edge', () => {
+    const view = { height: 800, width: 400 };
+    const b = { h: 780, w: 400, x: 0, y: 10 };
+    const same = compareBoardRects(b, { ...b, x: 0.3 }, view);
+    expect(same.problems).toEqual([]);
+    expect(same.notes[0]).toContain('"left":0');
+    expect(compareBoardRects(b, { ...b, w: 300, x: 50 }, view).problems.length).toBeGreaterThan(0);
   });
 });

@@ -60,9 +60,9 @@ export class LegacyDailyGameHost {
   }
 
   /** The generator inputs this try differs by from Endless (null off a Daily try): the Endless generator builds the maze. */
-  generation(): { readonly seed: number; readonly track: LegacyProgressionTrack } | null {
+  generation(): { readonly exposureStage: number; readonly seed: number; readonly track: LegacyProgressionTrack } | null {
     const run = this.active?.run;
-    return run ? { seed: run.seed, track: run.track } : null;
+    return run ? { exposureStage: run.exposureStage, seed: run.seed, track: run.track } : null;
   }
 
   /** True once the try reached the goal: input stays locked, the board stays where it stopped. */

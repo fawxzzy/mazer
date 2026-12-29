@@ -18,6 +18,8 @@
 import { dailySeedForDate, dailySizeForDate } from './dailyMazeCore';
 import { LEGACY_BOARD_SIZE_RULE3_CAP_LEVEL, resolveLegacyBoardScaleForRule } from './legacyBoardScale';
 import { createLegacyLevelPreviewProgressionState } from './legacyLevelPreview';
+import { resolveHazardPreviewSeedRecord } from './legacyShardHint';
+import { resolveHazardExposureStage } from '../mazer-core/hazards/exposure';
 import type { LegacyPoint } from './legacyMaze';
 import { resolveLegacyBoardSizeRuleForSurface, type LegacyProgressionTrack } from './legacyProgression';
 
@@ -43,6 +45,14 @@ export const resolveDailyGameLevel = (size: number): number => {
 /** The progression track a player standing at `level` has (the same track the level-preview sandbox builds). */
 export const createDailyGameTrack = (level: number): LegacyProgressionTrack => createLegacyLevelPreviewProgressionState(level).tracks.player;
 
+/**
+ * The key-onboarding stage the try's keys and Switches use: the stage a player who reached `level` by the schedule has
+ * (the level-preview sandbox reads the same record). Endless reads the player's own record, which depends on what that
+ * player has met so far; a Daily must be the same maze for everyone, so it uses the schedule's stage for its level.
+ */
+export const resolveDailyGameExposureStage = (level: number): number =>
+  resolveHazardExposureStage(resolveHazardPreviewSeedRecord(level), level);
+
 export interface DailyGameRun {
   readonly day: string;
   readonly size: number;
@@ -50,6 +60,8 @@ export interface DailyGameRun {
   readonly seed: number;
   /** The track every generation input reads during the try (scale, profile, complexity, keys), in place of the player's. */
   readonly track: LegacyProgressionTrack;
+  /** The key-onboarding stage for the try's keys and Switches (resolveDailyGameExposureStage). */
+  readonly exposureStage: number;
   readonly tryNo: number;
   /** One accepted game step (from the player's tile before it to the tile after it). */
   noteStep(from: LegacyPoint, to: LegacyPoint, width: number, height: number): void;
@@ -71,6 +83,7 @@ export const createDailyGameRun = (day: string, salt: string, tryNo: number): Da
   let codes = '';
   return {
     day,
+    exposureStage: resolveDailyGameExposureStage(level),
     level,
     moves: () => codes,
     noteStep: (from, to, width, height) => {
