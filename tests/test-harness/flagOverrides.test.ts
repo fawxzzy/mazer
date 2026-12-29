@@ -22,4 +22,10 @@ describe('flag overrides', () => {
     expect(params.get('dailyServer')).toBe('stub');
     expect(params.has('nope')).toBe(false);
   });
+
+  test('an append flag takes a comma list: one repeated param per value, no duplicates', () => {
+    const params = new URLSearchParams('lab=daily');
+    applyFlagOverrides(params, { lab: 'daily,streak' });
+    expect(params.getAll('lab')).toEqual(['daily', 'streak']);
+  });
 });

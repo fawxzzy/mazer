@@ -20,7 +20,7 @@ const base = take('--base', 'http://127.0.0.1:3216');
 const dump = take('--dump', null);
 const PAGES = args.length > 0 ? args : [
   'feedback-options.html', 'feedback-options.html?state=sent&theme=dark', 'feedback-options.html?layout=sheet', 'feedback-options.html?layout=compact',
-  'help-options.html', 'shard-options.html', 'game-mode-options.html', 'colour-blind-options.html', 'daily-options.html',
+  'help-options.html', 'shard-options.html', 'game-mode-options.html', 'colour-blind-options.html',
   'board-cost-options.html', 'trail-perf-options.html', 'docs/ops/MAZER-CONTROLS-OPTIONS-2026-11-19.html', 'docs/ops/MAZER-MODE-SELECT-OPTIONS-2026-11-23.html'
 ];
 const SELECTOR = 'button,a[href],input,select,textarea,summary,[role=button],[role=tab],[role=radio],[tabindex]:not([tabindex="-1"])';

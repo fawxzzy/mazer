@@ -16,8 +16,9 @@ is answered from the stored outcome with no rebuild.
 | `submit.ts` | the request flow: CORS, 16 KB body cap (413), 401, body check (400), replay context, verdict, record. Pure of Deno, runs under Node in tests |
 | `verify.ts` | the pure verdict: fingerprint check, replay, reject reason |
 
-One copy of the rules: `verify.ts` and `submit.ts` import `src/legacy-runtime/dailyMazeCore.ts` by relative path; nothing
-here duplicates the maze. A test (`tests/legacy-runtime/dailyMazeServerParity.test.ts`) fails if a generator copy appears
+One copy of the v1 rules: `verify.ts` and `submit.ts` import the FROZEN `dailyMazeCore.ts` in this folder (the client now
+builds mazes with the Mazer Generator, `src/legacy-runtime/mazerGeneratorModes.ts`; see
+`docs/ops/sql-proposals/mazer-generator-submit-20261229`); nothing here duplicates the maze. A test (`tests/legacy-runtime/dailyMazeServerParity.test.ts`) fails if a generator copy appears
 under `supabase/` or if this folder gains an unexpected file.
 
 ## Deploy (owner-approved, NOT done in the PR that added this)

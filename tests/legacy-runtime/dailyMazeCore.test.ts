@@ -26,7 +26,7 @@ import {
   type DailyMaze,
   type DailyPoint,
   type DailySwitch
-} from '../../src/legacy-runtime/dailyMazeCore';
+} from '../../supabase/functions/mazer-daily-submit/dailyMazeCore';
 
 // ------------------------------------------------------------ independent checkers (not the module's own code)
 
@@ -380,7 +380,7 @@ describe('daily maze: scoring helpers', () => {
 
 describe('daily maze: server-safe module', () => {
   it('has no imports and no clock or random source, so the server copy runs the same code', () => {
-    const source = readFileSync('src/legacy-runtime/dailyMazeCore.ts', 'utf8').replace(/^\s*\/\/.*$/gm, '');
+    const source = readFileSync('supabase/functions/mazer-daily-submit/dailyMazeCore.ts', 'utf8').replace(/^\s*\/\/.*$/gm, '');
     expect(source).not.toMatch(/^\s*import\s/m);
     expect(source).not.toMatch(/\brequire\(/);
     expect(source).not.toMatch(/Math\.random|Date\.now|performance\.now|new Date\(\)|window\.|document\./);

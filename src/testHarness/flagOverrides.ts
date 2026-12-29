@@ -18,7 +18,7 @@ export interface FlagOverrideRow {
   readonly name: string;
   /** Query param the app reads. */
   readonly param: string;
-  /** `append` for the shared repeated `lab` param; `set` replaces the param. */
+  /** `append` for the shared repeated `lab` param (a comma list appends each value); `set` replaces the param. */
   readonly mode: 'set' | 'append';
   readonly values: FlagValueRule;
   /** Repo path of the module that reads the param. */
@@ -32,8 +32,8 @@ export const FLAG_OVERRIDES: readonly FlagOverrideRow[] = [
   { mode: 'set', name: 'dailyServer', note: 'off | on (live) | stub (DEV fake daily server)', param: 'dailyServer', source: 'src/legacy-runtime/dailyServerFlag.ts', values: ['off', 'on', 'stub'] },
   { mode: 'set', name: 'dailyStub', note: 'daily fake server starting day', param: 'dailyStub', source: 'src/legacy-runtime/dailyServerFlag.ts', values: ['fresh', 'ended', 'poor', 'cap', 'best', 'unranked', 'nameless', 'absent', 'guest', 'session', 'offline', 'resend'] },
   { mode: 'set', name: 'dailyOpen', note: 'open the Daily screen at boot', param: 'dailyOpen', source: 'src/legacy-runtime/legacyDailyLab.ts', values: 'any' },
-  { mode: 'set', name: 'dailyRedo', note: 'Daily redo lane (Zac playtest 2026-12-28): on | off', param: 'dailyRedo', pending: true, source: 'src/legacy-runtime/dailyRedo.ts', values: ['on', 'off'] },
-  { mode: 'set', name: 'dailySize', note: 'Daily redo size preview on the stub server', param: 'dailySize', pending: true, source: 'src/legacy-runtime/dailyRedo.ts', values: 'int' },
+  { mode: 'set', name: 'dailyRedo', note: 'Daily redo lane (Zac playtest 2026-12-28): on | off', param: 'dailyRedo', source: 'src/legacy-runtime/dailyRedo.ts', values: ['on', 'off'] },
+  { mode: 'set', name: 'dailySize', note: 'Daily redo size preview on the stub server', param: 'dailySize', source: 'src/legacy-runtime/dailyRedo.ts', values: 'int' },
   { mode: 'append', name: 'lab', note: 'shared lab switch (daily, streak, boards, off, ...)', param: 'lab', source: 'src/legacy-runtime/legacyDailyLab.ts', values: 'any' },
   { mode: 'set', name: 'streakDay', note: 'sample streak day (0 = broken)', param: 'streakDay', source: 'src/legacy-runtime/legacyStreakLab.ts', values: 'int' },
   { mode: 'set', name: 'streakClaim', note: 'sample streak claim state', param: 'streakClaim', source: 'src/legacy-runtime/legacyStreakLab.ts', values: 'any' },
@@ -71,7 +71,8 @@ export const applyFlagOverrides = (params: URLSearchParams, flags: Readonly<Reco
       continue;
     }
     if (row.mode === 'append') {
-      if (!params.getAll(row.param).includes(value)) params.append(row.param, value);
+      // A comma list adds one repeated param per value (`lab: 'daily,streak'` -> lab=daily&lab=streak).
+      for (const one of value.split(',')) if (one !== '' && !params.getAll(row.param).includes(one)) params.append(row.param, one);
     } else {
       params.set(row.param, value);
     }

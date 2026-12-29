@@ -10,6 +10,7 @@ export const PRESET_CATEGORIES = ['iphone-small', 'iphone-large', 'ipad', 'andro
 export const PRESETS = [
   { id: 'iphone-se', category: 'iphone-small', engine: 'chromium', width: 375, height: 667, dpr: 2, touch: true, mobile: true, insets: { top: 20, right: 0, bottom: 0, left: 0 } },
   { id: 'iphone-13-mini', category: 'iphone-small', engine: 'chromium', width: 375, height: 812, dpr: 3, touch: true, mobile: true, insets: { top: 50, right: 0, bottom: 34, left: 0 } },
+  { id: 'phone-320', category: 'iphone-small', engine: 'chromium', width: 320, height: 568, dpr: 2, touch: true, mobile: true, insets: { top: 20, right: 0, bottom: 0, left: 0 } },
   { id: 'iphone-15', category: 'iphone-large', engine: 'chromium', width: 393, height: 852, dpr: 3, touch: true, mobile: true, insets: { top: 59, right: 0, bottom: 34, left: 0 } },
   { id: 'iphone-pro-max', category: 'iphone-large', engine: 'chromium', width: 430, height: 932, dpr: 3, touch: true, mobile: true, insets: { top: 59, right: 0, bottom: 34, left: 0 } },
   { id: 'ipad-portrait', category: 'ipad', engine: 'chromium', width: 820, height: 1180, dpr: 2, touch: true, mobile: true, insets: { top: 24, right: 0, bottom: 20, left: 0 } },

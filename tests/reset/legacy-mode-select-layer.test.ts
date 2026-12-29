@@ -52,7 +52,8 @@ describe('mode-select layer controller (MAZER-MODE-002 look D)', () => {
     expect(options.comingSoonLabel).toBe('Coming soon');
     expect(options.items.map((item) => item.id)).toEqual(['endless', 'daily']);
     expect(options.resolvePlay(options.items[0])).toEqual({ disabled: false, label: 'Enter Endless' });
-    expect(options.resolvePlay(options.items[1])).toEqual({ disabled: false, label: 'Enter Daily' });
+    // Daily is playable only under flag `dailyRedo` (the old Daily screen is gone, 2026-12-29): flag off, the card says Coming soon.
+    expect(options.resolvePlay(options.items[1])).toEqual({ disabled: true, label: 'Coming soon' });
   });
 
   it('routes play / back / select to the latest show() callbacks', async () => {

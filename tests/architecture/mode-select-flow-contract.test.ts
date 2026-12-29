@@ -27,9 +27,12 @@ describe('mode-select flow contract (MAZER-MODE-002, look D)', () => {
   test('both Play entry points (tap anywhere and the Play button) go through the one mode-select hook', () => {
     // tap anywhere, the Play button and keyboard Enter on the menu.
     expect(menuScene.match(/this\.requestLegacyPlayStart\(\)/g)).toHaveLength(3);
-    // The only remaining direct START_RUN dispatch in the sheet region is the hook's in-run fallback and the item start.
+    // The only remaining direct START_RUN dispatches are the hook's in-run fallback, the item start, and the Daily try
+    // (Daily redo v2: a Daily try is the same START_RUN play run with a Daily config, runDailyGameTry).
     const direct = menuScene.match(/dispatchUiBridgeCommand\(\{ type: 'START_RUN' \}, \(\) => this\.startPlayMode\(\)\)/g) ?? [];
-    expect(direct).toHaveLength(2);
+    expect(direct).toHaveLength(3);
+    const daily = menuScene.slice(menuScene.indexOf('private runDailyGameTry(): void {'));
+    expect(daily.slice(0, daily.indexOf('\n  }'))).toContain("this.dispatchUiBridgeCommand({ type: 'START_RUN' }, () => this.startPlayMode());");
     expect(sheetRegion()).toContain("this.modeSelectInputGuardStartedAt = this.time.now;\n      this.openOverlay('mode-select');");
   });
 

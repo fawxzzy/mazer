@@ -10,7 +10,7 @@
  *
  * Pure except createDailyServerSupabaseTransport (the shared Mazer auth client, loaded lazily).
  */
-import { isValidDailySalt } from './dailyMazeCore';
+import { isValidDailySalt } from './dailyCalendar';
 import {
   DAILY_RETRY_REFUSALS,
   DAILY_SUBMIT_FUNCTION,
@@ -29,6 +29,11 @@ export interface DailySubmitBody {
   readonly clientMs: number;
   readonly fingerprint: string;
   readonly tryNo?: number;
+  /** `mazer-generator-v1`: the fingerprint is of the maze the Mazer Generator built and the player played (new contract). */
+  readonly contract?: string;
+  /** The played maze's width and height (the server rebuilds the maze at this size and compares). */
+  readonly width?: number;
+  readonly height?: number;
 }
 
 export interface DailyServerTransport {
@@ -148,8 +153,16 @@ export const parseDailyRetryAnswer = (data: unknown): DailyRetryAnswer | null =>
   return { attempt, ok: true, replayed: o.replayed === true, spendable, spent };
 };
 
+/** The salt the server will hand the NEXT try, issued early so the client can build the maze before Enter. */
+export interface DailyUpcomingTry {
+  readonly tryNo: number;
+  readonly salt: string;
+}
+
 export interface DailyServerState {
   readonly today: string;
+  /** Optional `nextTry` of the state answer (docs/ops/sql-proposals/mazer-daily-salt-early-20261229); null when absent or invalid. */
+  readonly upcoming: DailyUpcomingTry | null;
   readonly todayStatus: DailyDayStatus;
   /** The day's BEST finished try (fastest server time, then fewest moves) once todayStatus is `finished`. */
   readonly todayServerMs: number | null;
@@ -164,6 +177,14 @@ export interface DailyServerState {
   readonly spendable: number;
   readonly serverNowMs: number;
 }
+
+const parseUpcoming = (value: unknown): DailyUpcomingTry | null => {
+  const o = asObj(value);
+  if (o === null) return null;
+  const tryNo = count(o.tryNo, 1);
+  const salt = typeof o.salt === 'string' && isValidDailySalt(o.salt) ? o.salt : null;
+  return tryNo === null || salt === null ? null : { salt, tryNo };
+};
 
 export const parseDailyStateAnswer = (data: unknown): DailyServerState | null => {
   const o = asObj(data);
@@ -191,7 +212,8 @@ export const parseDailyStateAnswer = (data: unknown): DailyServerState | null =>
     todayStatus: status,
     todayTryNo: count(o.todayTryNo, 1),
     todayTryStatus: tryStatus(o.todayTryStatus),
-    triesUsed
+    triesUsed,
+    upcoming: parseUpcoming(o.nextTry)
   };
 };
 

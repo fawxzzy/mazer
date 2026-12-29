@@ -251,9 +251,25 @@ describe('MenuScene wiring (MAZER-PERF-009)', () => {
   });
 
   test('a pinned seed only takes a parked maze built for exactly that seed, and the loader cover also covers the hold', () => {
-    expect(scene).toContain('parked !== null && this.explicitRuntimeMazeSeed && parked.seed !== this.mazeSeed ? null : parked');
+    // Daily redo v2: the Daily's seed is a pinned seed too (its maze is built in this slot after the tap).
+    expect(scene).toContain('const pinned = dailySeed ?? (this.explicitRuntimeMazeSeed ? this.mazeSeed : undefined);');
+    expect(scene).toContain('return parked !== null && pinned !== undefined && parked.seed !== pinned ? null : parked;');
     expect(scene).toContain('this.authGateAwaitingResolution || this.bootPlayMazeHold.waiting');
     // While held with auth already resolved the label is positioned under the icon (it used to sit at 0,0) and neutral.
     expect(scene).toContain('const holdLayout = this.appLoader?.currentLayout;');
+  });
+
+  test('a Daily try builds its maze in the same play-start worker slot and waits for it, never inline on the main thread', () => {
+    // 2026-12-28: the Daily skipped the prefetch and built its level-100 maze inline after the tap (one ~1 s frame).
+    const arm = block('  private armDailyGameMazeHold(): void {', '  private tickDailyGameMazeHold(time: number): void {');
+    expect(arm).toContain('const input = this.createLegacyPlayStartMazeJobInput(daily.seed);');
+    expect(arm).toContain('this.playStartMazeSlot.start(input, resolveLegacyMazeGenerationJobKey(input))');
+    expect(arm).toContain('this.playStartMazePrefetchPrimed = true;');
+    const tick = block('  private tickDailyGameMazeHold(time: number): void {', '  private releaseDailyGameMazeHold(');
+    expect(tick).toContain("status === 'pending' && time - this.dailyGameMazeHoldSinceMs < DAILY_GAME_MAZE_HOLD_MAX_MS");
+    expect(scene).toContain('const prefetched = this.takeLegacyPlayStartMazePrefetch(daily?.seed);');
+    expect(scene).toContain('this.tickDailyGameMazeHold(time);');
+    // Both Daily starts (Enter and "Pay N to try again") go through the hold.
+    expect(scene.match(/this\.armDailyGameMazeHold\(\);/g)).toHaveLength(2);
   });
 });

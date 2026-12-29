@@ -12,7 +12,7 @@ import {
   dailyMazeFingerprint,
   replayDailyMoves,
   type DailyReplayFailure,
-} from '../../../src/legacy-runtime/dailyMazeCore.ts';
+} from './dailyMazeCore.ts';
 
 // Failures that point at the CLIENT, not at the route: it sent no moves, or it built a different maze than the server
 // (core version drift, a client bug). They are answered 422 WITHOUT recording, so the day's one scored try is not burned

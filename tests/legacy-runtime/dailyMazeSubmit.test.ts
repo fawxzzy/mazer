@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 
-import * as client from '../../src/legacy-runtime/dailyMazeCore';
-import { dailyBestMoves, dailyDetourMoves } from '../../src/ui/daily/dailyLabModel';
+import * as client from '../../supabase/functions/mazer-daily-submit/dailyMazeCore';
+import { dailyBestMoves, dailyDetourMoves } from './helpers/dailyFrozenRoutes';
 import {
   MAX_BODY_BYTES,
   MAX_TRY_NO,
