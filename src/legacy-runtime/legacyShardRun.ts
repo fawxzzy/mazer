@@ -30,7 +30,7 @@ import {
 } from '../mazer-core/hazards/shardPlacementRules';
 import { advanceShardProgress, computeShardLayer, isStarUnlocked, shardFloorDistances, type ShardLayerStatus } from '../mazer-core/hazards/shards';
 import { resolveLegacyGatedKeyReservedCells } from './legacyGatedKeyPlan';
-import { isLegacyGatedKeysPinned, resolveLegacyGatedKeyDigest, resolveLegacyGatedKeyPinnedCells } from './legacyGatedKeyRun';
+import { resolveLegacyGatedKeyDigest, resolveLegacyGatedKeyPinnedCells } from './legacyGatedKeyRun';
 import { createLegacyMazeHazardGraph } from './legacyHazardGraphAdapter';
 import type { LegacyMazeSnapshot, LegacyPoint } from './legacyMaze';
 
@@ -171,10 +171,6 @@ export class LegacyShardRun {
     // Keys behind Switches (manifest v4, legacyGatedKeyRun.ts): a play maze cut by the gated-key plan already knows its
     // keys, proved by the lit-state solver. They ship as-is; the placer below walls every gated wrap and could not.
     const pinned = options.mode === 'play' ? resolveLegacyGatedKeyPinnedCells(maze) : undefined;
-    // A Daily maze (redo v2) with no keys ships none: the placer never adds keys the Daily core did not make.
-    if (pinned !== undefined && pinned.length === 0 && isLegacyGatedKeysPinned(maze)) {
-      return { status: 'off', count: 0 };
-    }
     if (pinned !== undefined && pinned.length > 0) {
       this.width = maze.width;
       this.status = 'placed';

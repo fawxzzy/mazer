@@ -63,8 +63,8 @@ export const buildDailyRedoResults = (s: DailyTrySnapshot): DailyRedoResults => 
 
 export interface DailyResultsMenuOptions {
   readonly session: DailyTrySession;
-  /** The try this menu closes (share grid: the route only when it is the day's best). */
-  readonly played: { readonly maze: DailyMaze; readonly moves: string; readonly tryNo: number };
+  /** The try this menu closes (share grid: the route only when it is the day's best); null: no route grid. */
+  readonly played: { readonly maze: DailyMaze; readonly moves: string; readonly tryNo: number } | null;
   readonly onHome: () => void;
   readonly onAgain: () => void;
   /** "Send again" after a finish that did not get through. */

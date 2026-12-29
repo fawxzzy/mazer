@@ -363,6 +363,9 @@ describe('early next-level maze build (wrap ladder)', () => {
     const early = Object.assign(scene, {
       deconstructResetMazeSlot: slot,
       deconstructResetMazeSlotInstance: slot,
+      // No Daily try: generation reads the player's own track (Daily redo v2 swaps the track during a Daily try).
+      dailyGame: { generation: () => null, isActive: () => false },
+      resolveLegacyGenerationTrackForMode: (mode: 'play') => (MenuScene.prototype as unknown as { resolveLegacyGenerationTrackForMode: (this: EarlyScene, m: 'play') => unknown }).resolveLegacyGenerationTrackForMode.call(early, mode),
       resolveLegacyHazardJob: () => undefined,
       createLegacyDeconstructResetJobInput: proto.createLegacyDeconstructResetJobInput,
       resolveLegacyProgressionScaleForMode: () => scale,

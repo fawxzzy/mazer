@@ -2259,7 +2259,7 @@ describe('resolveLegacyMenuPathRenderFrame', () => {
     // MAZER-FLOW-007: every generation resolver picks its track by mode
     // (play -> player, menu -> ai-runner) through resolveLegacyGenerationTrack.
     expect(menuSceneSource).toContain('private resolveLegacyTargetComplexityForMode(mode: RuntimeMode): number');
-    expect(menuSceneSource).toContain('resolveLegacyGenerationTrack(this.progressionState, mode).targetComplexity');
+    expect(menuSceneSource).toContain('this.resolveLegacyGenerationTrackForMode(mode).targetComplexity');
     expect(menuSceneSource).toContain("const menuTrack = resolveLegacyGenerationTrack(this.progressionState, 'menu');");
     expect(menuSceneSource).toContain('targetComplexity: this.resolveLegacyTargetComplexityForMode(mode)');
     expect(menuSceneSource).toContain("targetComplexity: this.resolveLegacyTargetComplexityForMode('play')");
@@ -2578,7 +2578,7 @@ const runUpdate = new Function(`${compiledUpdate}; return update;`)() as (
 const createFrameHarness = (overrides: Record<string, unknown> = {}) => {
   const scene: Record<string, unknown> = {
     // Daily redo v2: an inert Daily host (no Daily try) stands in for the field initialiser.
-    dailyGame: { isActive: () => false, isFinished: () => false, tick: () => undefined, noteStep: () => undefined, maze: () => null, end: () => undefined, reset: () => undefined },
+    dailyGame: { isActive: () => false, isFinished: () => false, tick: () => undefined, noteStep: () => undefined, generation: () => null, end: () => undefined, reset: () => undefined },
     mode: 'menu', overlay: 'none', pendingAuthGateTransition: false,
     authGateAwaitingResolution: false, authGateLocked: false,
     pendingBootPlayStart: false, pendingGenerationRequest: null,
@@ -2646,7 +2646,7 @@ describe('Home demo maze shows no level number (pick Q3 B, 2026-12-26)', () => {
     graphics.setAlpha.mockReturnValue(graphics);
     graphics.setVisible.mockReturnValue(graphics);
     const scene: Record<string, unknown> = {
-      dailyGame: { isActive: () => false, isFinished: () => false, tick: () => undefined, noteStep: () => undefined, maze: () => null, end: () => undefined, reset: () => undefined },
+      dailyGame: { isActive: () => false, isFinished: () => false, tick: () => undefined, noteStep: () => undefined, generation: () => null, end: () => undefined, reset: () => undefined },
       drawLegacyGlyphWordTileBlock: vi.fn(),
       drawLegacyLevelAnnouncerNumberGlyph: vi.fn(),
       layout: { height: 844, width: 390 },

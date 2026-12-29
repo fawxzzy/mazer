@@ -1738,31 +1738,10 @@ export const shouldConsumeLegacyGenerationRequest = (
   nowMs: number
 ): boolean => request !== null && nowMs >= request.dueAtMs;
 
-// A maze built outside the generator (the Daily try's maze from dailyMazeCore, any other override) carries no
-// `generation` block, and the build-in reads its draw stage from `maze.generation.executionPlan`: without one the
-// board skipped straight to idle (no tile build-in, no level announcer). Daily redo v2, 2026-12-28. The request
-// already holds the plan for this mode/scale/profile, so the override gets exactly what a generated maze carries.
-const withLegacyRequestGeneration = (request: LegacyGenerationRequest, maze: LegacyMazeSnapshot): LegacyMazeSnapshot => (
-  maze.generation !== undefined
-    ? maze
-    : {
-      ...maze,
-      generation: {
-        budget: request.budget,
-        buildKind: request.buildKind,
-        executionPlan: request.executionPlan,
-        gate: request.gate,
-        profile: request.generationProfile ?? normalizeLegacyMazeGenerationProfile(undefined),
-        processStageIds: request.processStageIds,
-        stageCursor: resolveLegacyGenerationStageCursor(request.executionPlan, 'consumed-finalized')
-      }
-    }
-);
-
 export const consumeLegacyGenerationRequest = (
   request: LegacyGenerationRequest,
   scale: number
-): LegacyMazeSnapshot => request.precomputedMaze !== undefined ? withLegacyRequestGeneration(request, request.precomputedMaze) : createLegacyRuntimeMazeForMode(
+): LegacyMazeSnapshot => request.precomputedMaze ?? createLegacyRuntimeMazeForMode(
   request.mode,
   scale,
   request.seed,

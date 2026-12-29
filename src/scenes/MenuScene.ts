@@ -1542,6 +1542,13 @@ interface LegacyQaDiagnosticsApi {
   // request, continuing 5144999445. From is the real current player
   // position by default; to is always the real current goal.
   resolveShortestPathToGoal(from?: LegacyPoint): LegacyShortestPathResult;
+  /** The same solver to any tile (a key, a Switch), over the grid as it stands; for the harness play-to-goal driver. */
+  resolveShortestPathTo(target: LegacyPoint, from?: LegacyPoint): LegacyShortestPathResult;
+  /**
+   * Daily redo v2 same-engine proof (Zac 2026-12-28): what the generator built, so the harness can assert that a Daily
+   * try and an Endless level at the same seed and level are the SAME maze (grid digest, keys, Switches, start, goal).
+   */
+  getMazeFacts(): { daily: boolean; seed: number; width: number; height: number; start: LegacyPoint; goal: LegacyPoint; gridDigest: string; keys: { cells: LegacyPoint[]; collected: number; locked: boolean }; gates: { x: number; y: number; axis: string; line: number }[]; level: string | null };
   // MAZER-L10: the current maze's bleed gates and which are lit (read-only, for evidence scripts).
   // pathFromPlayer: the real wrap-aware solver's route from the player to the gate over the grid as it stands.
   getBleedGates(): { x: number; y: number; axis: string; line: number; lit: boolean; pathFromPlayer: LegacyPoint[] }[];
@@ -3378,6 +3385,29 @@ export class MenuScene extends Phaser.Scene {
         // MAZER-L10: over the grid as it stands (an unlit bleed gate's path is closed).
         resolveLegacyPlayableShortestPath(resolveLegacyBleedGateViewGrid(this.maze), from ?? this.player, this.maze.goal)
       ),
+      resolveShortestPathTo: (target: LegacyPoint, from?: LegacyPoint): LegacyShortestPathResult => (
+        resolveLegacyPlayableShortestPath(resolveLegacyBleedGateViewGrid(this.maze), from ?? this.player, target)
+      ),
+      getMazeFacts: () => {
+        // FNV-1a over the wall grid, row by row: two equal digests = the same tiles.
+        let hash = 0x811c9dc5;
+        for (const row of this.maze.grid) {
+          for (const open of row) hash = Math.imul(hash ^ (open ? 1 : 0), 0x01000193) >>> 0;
+        }
+        const keys = this.shards?.describe();
+        return {
+          daily: this.dailyGame.isActive(),
+          gates: (this.maze.bleedGates ?? []).map((gate) => ({ axis: gate.axis, line: gate.line, x: gate.x, y: gate.y })),
+          goal: copyPoint(this.maze.goal),
+          gridDigest: `${this.maze.width}x${this.maze.height}:${hash.toString(16)}`,
+          height: this.maze.height,
+          keys: { cells: (keys?.cells ?? []).map((p) => ({ x: p.x, y: p.y })), collected: keys?.collected ?? 0, locked: keys?.locked ?? false },
+          level: this.mode === 'play' ? this.resolveLegacyGenerationTrackForMode('play').level : null,
+          seed: this.maze.seed,
+          start: copyPoint(this.maze.start),
+          width: this.maze.width
+        };
+      },
       getCoinDiagnostics: () => (this.coins ? {
         ...this.coins.describe(),
         player: { x: this.player.x, y: this.player.y },
@@ -6655,7 +6685,7 @@ export class MenuScene extends Phaser.Scene {
     this.mazeSeed = request.seed;
     // Keys behind Switches (manifest v4): a play maze with keys and Switches gets its walls and moved Switches here,
     // before anything reads or draws it (legacyGatedKeyRun.ts; every other maze is returned as-is).
-    const gatedKeyLevel = parseLegacyTrackLevel(resolveLegacyGenerationTrack(this.progressionState, this.mode).level);
+    const gatedKeyLevel = parseLegacyTrackLevel(this.resolveLegacyGenerationTrackForMode(this.mode).level);
     this.boardTileLevel = gatedKeyLevel;
     this.maze = applyLegacyGatedKeys(generationState.maze, {
       mode: this.mode,
@@ -6767,18 +6797,20 @@ export class MenuScene extends Phaser.Scene {
 
   private rebuildMaze(nextDemoMoveAtMs = 0): void {
     const mode = this.mode;
-    // Daily redo v2: a Daily try plays today's maze through this same play path (no attempt-seed write).
-    const dailyMaze = mode === 'play' ? this.dailyGame.maze() : null;
-    const prefetched = dailyMaze !== null ? { maze: dailyMaze, seed: dailyMaze.seed } : this.takeLegacyPlayStartMazePrefetch();
+    // Daily redo v2 (Zac 2026-12-28: the same engine, only the values differ): a Daily try is generated right here by the
+    // Endless generator with today's seed; every resolver below reads the Daily level's track
+    // (resolveLegacyGenerationTrackForMode). No prefetched Endless maze and no attempt-seed write.
+    const daily = mode === 'play' ? this.dailyGame.generation() : null;
+    const prefetched = daily !== null ? null : this.takeLegacyPlayStartMazePrefetch();
     const seedOverride = mode === 'play'
-      ? dailyMaze !== null
-        ? dailyMaze.seed
+      ? daily !== null
+        ? daily.seed
         : this.explicitRuntimeMazeSeed
           ? this.mazeSeed
           : prefetched?.seed ?? this.createFreshLegacyPlayGenerationSeed()
       : undefined;
     const generationScale = this.resolveLegacyProgressionScaleForMode(mode);
-    if (mode === 'play' && dailyMaze === null && !this.explicitRuntimeMazeSeed && seedOverride !== undefined) {
+    if (mode === 'play' && daily === null && !this.explicitRuntimeMazeSeed && seedOverride !== undefined) {
       writeScopedLegacyAttemptSeed(
         this.resolveBrowserLocalStorage(), this.authSnapshot, createLegacyAttemptSeedContext(
           this.resolveLegacyBoardAspectRatioForMode('play', this.resolveLegacyProgressionScaleForMode('play')),
@@ -7394,7 +7426,7 @@ export class MenuScene extends Phaser.Scene {
   // starts in the worker, with a fresh seed and the progression the next level will have
   // (predictLegacyProgressionTrackAfterCycle). It is parked under its own label, so no other deconstruct can take it.
   private primeLegacyEarlyNextPlayMaze(): void {
-    if (this.mode !== 'play' || !this.deconstructResetMazeSlot.available) {
+    if (this.mode !== 'play' || !this.deconstructResetMazeSlot.available || this.dailyGame.isActive()) {
       return;
     }
     const track = this.progressionState.tracks.player;
@@ -8133,7 +8165,7 @@ export class MenuScene extends Phaser.Scene {
 
   // A new maze is live: place its keys (the Switch cut, if any, was applied before this runs).
   private installLegacyShardLayer(): void {
-    const level = parseLegacyTrackLevel(resolveLegacyGenerationTrack(this.progressionState, this.mode).level);
+    const level = parseLegacyTrackLevel(this.resolveLegacyGenerationTrackForMode(this.mode).level);
     const exposureStage = this.resolveLegacyHazardExposureStage(this.mode, level);
     this.shards?.install(this.maze, {
       mode: this.mode === 'play' ? 'play' : 'menu',
@@ -8188,7 +8220,7 @@ export class MenuScene extends Phaser.Scene {
       coins.clear();
       return;
     }
-    const level = parseLegacyTrackLevel(resolveLegacyGenerationTrack(this.progressionState, this.mode).level);
+    const level = parseLegacyTrackLevel(this.resolveLegacyGenerationTrackForMode(this.mode).level);
     const count = coins.install(this.maze, {
       level,
       avoid: this.resolveLegacyMenuDemoShardCells(),
@@ -8212,7 +8244,7 @@ export class MenuScene extends Phaser.Scene {
       return;
     }
     stars.install({
-      level: parseLegacyTrackLevel(resolveLegacyGenerationTrack(this.progressionState, this.mode).level),
+      level: parseLegacyTrackLevel(this.resolveLegacyGenerationTrackForMode(this.mode).level),
       maze: this.maze,
       keys: this.resolveLegacyMenuDemoShardCells(),
       storage: this.resolveBrowserLocalStorage(),
@@ -8232,7 +8264,7 @@ export class MenuScene extends Phaser.Scene {
       return;
     }
     share.install({
-      level: parseLegacyTrackLevel(resolveLegacyGenerationTrack(this.progressionState, this.mode).level),
+      level: parseLegacyTrackLevel(this.resolveLegacyGenerationTrackForMode(this.mode).level),
       maze: this.maze,
       keys: this.resolveLegacyMenuDemoShardCells(),
       scope: resolveLegacyAuthStorageScope({ userId: this.authSnapshot?.userId ?? null })
@@ -8468,7 +8500,7 @@ export class MenuScene extends Phaser.Scene {
     this.trail = nextStep.trail;
     this.appendLegacyPlayCyclePoint(nextStep.player);
     noteLegacyFirstTimeStep(this, previousPlayer, nextStep.player);
-    this.dailyGame.noteStep(previousPlayer, nextStep.player);
+    this.dailyGame.noteStep(previousPlayer, nextStep.player, this.maze.width, this.maze.height);
     if (this.shards) {
       this.noteLegacyShardArrival(nextStep.player);
     }
@@ -16527,10 +16559,17 @@ export class MenuScene extends Phaser.Scene {
   // MAZER-FLOW-007: play generates against the PLAYER's track, the menu demo
   // against the independent ai-runner track (see legacyMenuDemoTrack.ts). Every
   // generation resolver below goes through this one lookup.
+  // Daily redo v2: during a Daily try every play generation input (scale, profile, complexity, key count, board level)
+  // reads the Daily level's track instead of the player's, so the Endless generator builds the Daily at the ladder size.
+  private resolveLegacyGenerationTrackForMode(mode: RuntimeMode) {
+    const daily = mode === 'play' ? this.dailyGame.generation() : null;
+    return daily !== null ? daily.track : resolveLegacyGenerationTrack(this.progressionState, mode);
+  }
+
   private resolveLegacyProgressionScaleForMode(mode: RuntimeMode): number {
     return resolveLegacyProgressionGenerationScale(
       this.settings.scale,
-      resolveLegacyGenerationTrack(this.progressionState, mode),
+      this.resolveLegacyGenerationTrackForMode(mode),
       this.resolveLegacyProgressionScaleOptionsForMode(mode)
     );
   }
@@ -16544,7 +16583,7 @@ export class MenuScene extends Phaser.Scene {
 
   private resolveLegacyMazeGenerationProfileForMode(mode: RuntimeMode) {
     // See resolveLegacyProgressionScaleForMode's own comment.
-    const track = resolveLegacyGenerationTrack(this.progressionState, mode);
+    const track = this.resolveLegacyGenerationTrackForMode(mode);
     // Device-relative: how close this level's board already sits to what
     // THIS screen can legibly render drives feeder/bleed-path count now,
     // not just a fixed per-band number that assumes some unconfigured
@@ -16601,7 +16640,7 @@ export class MenuScene extends Phaser.Scene {
 
   private resolveLegacyTargetComplexityForMode(mode: RuntimeMode): number {
     // See resolveLegacyProgressionScaleForMode's own comment.
-    return resolveLegacyGenerationTrack(this.progressionState, mode).targetComplexity;
+    return this.resolveLegacyGenerationTrackForMode(mode).targetComplexity;
   }
 
   private appendLegacyPlayCyclePoint(point: LegacyPoint): void {

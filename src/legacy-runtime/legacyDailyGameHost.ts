@@ -1,17 +1,16 @@
 /**
  * Daily redo v2 (flag `dailyRedo`): the scene side of a Daily try played by the game itself. MenuScene runs its normal
- * play path (the one Endless Enter runs) and asks this host only four things: is a Daily try on (so: play this maze,
- * label it "DAILY LEVEL", no coins/stars/progression), note each accepted step, hold at the goal instead of the teardown
+ * play path (the one Endless Enter runs) and asks this host only four things: is a Daily try on (so: generate with the
+ * Daily seed and the Daily level's track, label it "DAILY LEVEL", no coins/stars/progression), note each accepted step, hold at the goal instead of the teardown
  * and next level, and show the results menu over the frozen board. The server rules are the shipped ones: the shared
  * session (dailyTrySession.ts) starts, submits and pays for every try.
  *
  * No Phaser here; the results menu is a lazy DOM chunk (ui/daily/dailyRedoResults.ts).
  */
-import { buildDailyMaze } from './dailyMazeCore';
 import { createDailyGameRun, type DailyGameRun } from './dailyGameRun';
-import { pinLegacyGatedKeys } from './legacyGatedKeyRun';
 import { openDailyLab, startDailyRedoGameTry, type DailyRedoGameTry } from './legacyDailyLabHost';
-import type { LegacyMazeSnapshot, LegacyPoint } from './legacyMaze';
+import type { LegacyPoint } from './legacyMaze';
+import type { LegacyProgressionTrack } from './legacyProgression';
 
 /** What the build-in announcer draws where the level number goes during a Daily try; one definition, in dailyGameRun.ts. */
 export { DAILY_GAME_LEVEL_LABEL, DAILY_GAME_LEVEL_LABEL_MAX_WIDTH_SHARE } from './dailyGameRun';
@@ -45,8 +44,7 @@ export class LegacyDailyGameHost {
     const ticket = ++this.ticket;
     const started = await startDailyRedoGameTry().catch(() => null);
     if (ticket !== this.ticket || started === null) return false;
-    const run = createDailyGameRun(buildDailyMaze(started.day, started.salt), started.tryNo);
-    pinLegacyGatedKeys(run.maze, run.keys);
+    const run = createDailyGameRun(started.day, started.salt, started.tryNo);
     this.closeMenu();
     this.active = { clientMs: 0, finished: false, run, started, startedAtMs: this.hooks.now() };
     return true;
@@ -61,9 +59,10 @@ export class LegacyDailyGameHost {
     return this.active !== null;
   }
 
-  /** The maze the game plays for this try (null off a Daily try). */
-  maze(): LegacyMazeSnapshot | null {
-    return this.active?.run.maze ?? null;
+  /** The generator inputs this try differs by from Endless (null off a Daily try): the Endless generator builds the maze. */
+  generation(): { readonly seed: number; readonly track: LegacyProgressionTrack } | null {
+    const run = this.active?.run;
+    return run ? { seed: run.seed, track: run.track } : null;
   }
 
   /** True once the try reached the goal: input stays locked, the board stays where it stopped. */
@@ -71,8 +70,8 @@ export class LegacyDailyGameHost {
     return this.active?.finished === true;
   }
 
-  noteStep(from: LegacyPoint, to: LegacyPoint): void {
-    this.active?.run.noteStep(from, to);
+  noteStep(from: LegacyPoint, to: LegacyPoint, width: number, height: number): void {
+    this.active?.run.noteStep(from, to, width, height);
   }
 
   /** Pause > Reset level: the same maze from the start. */
@@ -118,7 +117,8 @@ export class LegacyDailyGameHost {
       onAgain: () => this.hooks.onAgain(),
       onHome: () => this.hooks.onHome(),
       onResend: () => this.send(a),
-      played: { maze: a.run.daily, moves: a.run.moves(), tryNo: a.run.tryNo },
+      // No route grid: the share grid draws the Daily core's maze, which is not the maze the game played.
+      played: null,
       session
     });
     this.menu = handle;

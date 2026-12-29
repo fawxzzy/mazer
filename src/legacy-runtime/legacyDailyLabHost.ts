@@ -163,6 +163,11 @@ export interface DailyRedoGameTry {
 export const startDailyRedoGameTry = async (options: OpenDailyLabOptions = {}): Promise<DailyRedoGameTry | null> => {
   const server = await prepareDailyRedoServer(options);
   if (server === null) return null;
+  // The game builds the Daily with the Endless generator (dailyGameRun.ts), but the live server still replays every finish
+  // against the Daily core's own maze (supabase/functions/mazer-daily-submit/verify.ts) and would record a fair route as
+  // rejected and keep the paid retry. Until the server proposal in the PR lands, the redo game path plays on the fake
+  // server only; on the live server the shipped Daily screen handles the tap (no try is started).
+  if (!server.stub) return null;
   const session = server.session;
   if (session.snapshot().mode === 'loading' || session.snapshot().busy) await session.load();
   const act = resolveDailyRedoEnterAction(session.snapshot());
