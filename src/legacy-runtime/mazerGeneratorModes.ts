@@ -33,6 +33,7 @@ import { resolveHazardPreviewSeedRecord } from './legacyShardHint';
 import { resolveHazardExposureStage } from '../mazer-core/hazards/exposure';
 import { resolveLegacyBoardSizeRuleForSurface, type LegacyProgressionTrack } from './legacyProgression';
 import type { LegacyMazeSnapshot } from './legacyMaze';
+import { planLegacyCoins, type CoinPlanMaze, type CoinPlanOptions, type LegacyCoinPlan } from './legacyCoinPlan';
 
 /** The one generator's name, as the code, the parity manifest and the docs say it. */
 export const MAZER_GENERATOR_NAME = 'Mazer Generator';
@@ -67,6 +68,12 @@ export interface MazerModeConfig {
   readonly exposure: 'player-record' | 'schedule';
   /** The server contract the finish is sent under, or null when the mode sends nothing. */
   readonly submit: typeof MAZER_SUBMIT_CONTRACT | null;
+  /**
+   * Level coins on the board: 'by-level' = the coin plan's own ladder (Endless), 'none' = no coin is ever placed (Daily stays
+   * about finishing fast; its coins are the server's finish, streak and rank payouts). One setting read by `planMazerModeCoins`;
+   * no coin code path is mode-specific.
+   */
+  readonly coins: 'by-level' | 'none';
 }
 
 /** The inputs a mode fixed, ready to hand to the generator in place of the run's own. */
@@ -89,6 +96,7 @@ export const MAZER_LEVEL_SCALE_TOLERANCE = 0.1;
 
 /** Endless: fixes nothing. The seed, level, track and key stage are the player's own run's. */
 export const ENDLESS_MODE_CONFIG: MazerModeConfig = {
+  coins: 'by-level',
   exposure: 'player-record',
   fixed: null,
   id: 'endless',
@@ -102,6 +110,7 @@ export const ENDLESS_MODE_CONFIG: MazerModeConfig = {
  * The size ladder is the calendar's (dailyCalendar.ts), the seed hashes the day and the server's try salt.
  */
 export const DAILY_MODE_CONFIG: MazerModeConfig = {
+  coins: 'none',
   exposure: 'schedule',
   fixed: {
     seed: (key) => dailySeedForDate(key.day, key.salt),
@@ -115,6 +124,13 @@ export const DAILY_MODE_CONFIG: MazerModeConfig = {
 
 /** Every mode config; the generator's contract test walks this list. */
 export const MAZER_MODE_CONFIGS: readonly MazerModeConfig[] = [ENDLESS_MODE_CONFIG, DAILY_MODE_CONFIG];
+
+const NO_COINS_PLAN = (level: number): LegacyCoinPlan => Object.freeze({ level: Math.floor(level), coins: Object.freeze([]), wanted: 0, eligible: 0, spacing: 0 });
+
+/** The level coins of `maze` for `config`: the coin plan's ladder, or an empty plan when the mode's `coins` is 'none'. */
+export const planMazerModeCoins = (config: MazerModeConfig, maze: CoinPlanMaze, options: CoinPlanOptions): LegacyCoinPlan => (
+  config.coins === 'none' ? NO_COINS_PLAN(options.level) : planLegacyCoins(maze, options)
+);
 
 /** The Endless level whose play board scale reaches `size` (the first such level). */
 export const resolveMazerLevelForSize = (size: number): number => {

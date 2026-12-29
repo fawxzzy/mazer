@@ -19,6 +19,8 @@ call, but `DAILY_SERVER_ACCEPTS_MAZER_GENERATOR = false` (`src/legacy-runtime/da
 calm "not open yet" screen (`src/ui/daily/dailyUnavailableScreen.ts`). Flip that constant and the `dailyRedo` default only
 after the server change below is applied and read back.
 
+**Daily mazes carry no coins (Zac 2026-12-29).** The Daily mode config sets `coins: 'none'`; level coins are planned on the client after the maze is built, so the maze the server re-derives is unchanged and Option A and Option B are unaffected. The server's own Daily payouts (finish, streak, rank coins) are untouched.
+
 ## Client contract (built)
 
 Request body of `mazer-daily-submit`, new `contract: "mazer-generator-v1"`:

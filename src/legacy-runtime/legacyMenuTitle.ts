@@ -381,6 +381,9 @@ const LEGACY_GLYPH_LETTER_PATTERNS: Readonly<Record<string, readonly string[]>> 
   Z: ['11111', '00001', '00010', '00100', '01000', '10000', '11111'],
   // Flag dailyRedo (Zac 2026-12-29): the mode select's Back X and the Daily time left ("ENDS 08:59") in the same glyphs.
   X: ['10001', '10001', '01010', '00100', '01010', '10001', '10001'],
+  // Zac 2026-12-29: the Back X was too tall (5 wide x 7 tall). This one is a true 5 x 5 X centred in the 7 glyph rows (one blank row above and
+  // below), so it is as wide as it is tall; the mode select's front-door Back uses it (modeSelectFx.ts BACK_X_WORD).
+  '×': ['00000', '10001', '01010', '00100', '01010', '10001', '00000'],
   ':': ['00000', '00000', '00100', '00000', '00100', '00000', '00000'],
   // Standard 5x7 dot-matrix digit shapes, same stroke weight/convention as
   // the letters above -- added so the level-announcer's number (see

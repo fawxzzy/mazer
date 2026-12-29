@@ -8309,8 +8309,8 @@ export class MenuScene extends Phaser.Scene {
     if (!coins) {
       return;
     }
-    // A Daily try (redo v2) pays only through the server's Daily rules: no level coins.
-    if (this.mode !== 'play' || this.dailyGame.isActive()) {
+    // The mode config decides (Daily: coins 'none', so it stays about finishing fast; its coins are the server's payouts).
+    if (this.mode !== 'play' || this.dailyGame.modeConfig().coins === 'none') {
       coins.clear();
       return;
     }

@@ -9,3 +9,5 @@ Rule: a new mode is a config in `mazerGeneratorModes.ts`; a second generator or 
 Server: NOT changed. The deployed `mazer-daily-submit` still verifies the frozen v1 core, so live Daily is OFF (`DAILY_SERVER_ACCEPTS_MAZER_GENERATOR = false`) until the proposal `docs/ops/sql-proposals/mazer-generator-submit-20261229/README.md` is applied and the flag and `dailyRedo` default flip.
 
 Evidence: Endless golden hashes (`tests/legacy-runtime/mazerGeneratorGolden.test.ts`, captured on e047e16f before the refactor) pass unchanged; the parity gate row `generator-path` passes without `knownFailing`.
+
+Coins (Zac 2026-12-29): `MazerModeConfig.coins` is `'by-level'` (Endless) or `'none'` (Daily). `planMazerModeCoins` and the scene's coin install read only that field; no Daily-only coin path. Test: `tests/legacy-runtime/mazerModeCoins.test.ts`. Endless golden unchanged.

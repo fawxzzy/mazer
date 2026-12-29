@@ -43,6 +43,10 @@ const WORD_CACHE_LIMIT = 48;
 /** Glyph cell (CSS px) of a mode name and of BACK; the title picks 2..4 px to fit the layer. */
 const NAME_CELL = 3;
 const BACK_CELL = 2;
+/** The front-door Back X: a square 5 x 5 glyph (legacyMenuTitle.ts), as wide as it is tall (the 5 x 7 letter X read too tall). */
+const BACK_X_WORD = '×';
+/** The X spans this share of the button frame, the width of the menu button's three lines (0.56 of its frame). */
+const BACK_X_SPAN_SHARE = 0.56;
 const TITLE_MAX_WIDTH = 340;
 const LABEL_PAD = 16;
 const BACK_BORDER_WIDTH = 1.5;
@@ -147,7 +151,7 @@ export const startModeSelectFx = (layer: HTMLElement, starfield: ModeSelectStarf
   const addLabel = (host: HTMLElement | null, kind: LabelFx['kind']): void => {
     if (!host) return;
     // Back says BACK in glyphs, or an X on the front-door layout (the button's own text, "Back to menu", stays its accessible name).
-    const word = kind === 'back' ? (frontDoor ? 'X' : 'BACK') : (host.textContent ?? '').trim().toUpperCase();
+    const word = kind === 'back' ? (frontDoor ? BACK_X_WORD : 'BACK') : (host.textContent ?? '').trim().toUpperCase();
     if (!word || !isLegacyGlyphWordRenderable(word)) return;
     const canvas = doc.createElement('canvas');
     canvas.className = 'mms-label-fx';
@@ -303,9 +307,9 @@ export const startModeSelectFx = (layer: HTMLElement, starfield: ModeSelectStarf
       if (fx.kind === 'heading') {
         cell = titleCell ?? NAME_CELL;
       } else if (backX) {
-        // The X fills the menu button's frame with a 6 px margin, like the menu button's own three lines.
+        // The X is 5 cells wide and 5 tall and spans the width of the menu button's own three lines, centred in its frame.
         const r = fx.host.getBoundingClientRect();
-        cell = Math.max(2, Math.floor((Math.min(r.width, r.height) - 12) / 7));
+        cell = Math.max(2, Math.round((Math.min(r.width, r.height) * BACK_X_SPAN_SHARE) / 5));
       } else if (fx.kind === 'title') {
         const avail = Math.max(120, Math.min((layer.clientWidth || view.innerWidth) - 48, TITLE_MAX_WIDTH));
         const unit = resolveLegacyGlyphWordLayout(fx.word, 0, 0, 1).width;
