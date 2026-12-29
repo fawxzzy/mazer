@@ -5,7 +5,7 @@ import { describe, expect, test } from 'vitest';
 
 // The receipt-login SQL (docs/ops/sql-proposals/mazer-streak-receipt-login-20261229) is PROPOSED, NOT APPLIED.
 // Zac 2026-12-29: a signed-in player "played yesterday and her streak never went to 1 and she isn't on the board".
-// Cause: she ran a weeks-old cached build that never calls mazer_streak_login_v1, the ONLY writer of the login streak.
+// Cause: she ran a weeks-old cached build that never calls mazer_streak_login_v1 (or its play_v1 fallback), the only writers of the login streak.
 // The fix records the login day from the cycle receipt every build writes. These pins keep the trigger's rule byte-equal
 // to the live login rule, unable to fail a level completion, closed to clients, guarded, reversible, and hash-listed.
 const dir = resolve(__dirname, '../../docs/ops/sql-proposals/mazer-streak-receipt-login-20261229');

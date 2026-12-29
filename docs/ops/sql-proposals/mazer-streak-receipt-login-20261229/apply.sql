@@ -1,7 +1,7 @@
 -- mazer-streak-receipt-login-20261229: a finished level also records the login day. PROPOSED, NOT APPLIED.
 -- Why: on 2026-12-29 a signed-in player finished 15 levels on a weeks-old cached build (the PWA precache served it; the
 -- MAZER-PWA-006 deferred update never reloaded her visible session). That build predates the streak code, so it never
--- called mazer_streak_login_v1, and the streak (written ONLY by that client call) never went to 1. Every build since
+-- called mazer_streak_login_v1 (or its play_v1 fallback), the only writers, so the streak never went to 1. Every build since
 -- 2026-08 writes a cycle receipt through the security-definer completion RPCs, so the receipt is a server-seen proof
 -- that a signed-in account played on that UTC day, whatever build it runs.
 --

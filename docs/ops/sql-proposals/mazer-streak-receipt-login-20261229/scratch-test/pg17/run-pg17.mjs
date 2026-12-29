@@ -159,7 +159,25 @@ await section('pair', [F.apply, F.rollback, F.seed, F.preimage, F.postimage, ...
     log(`postimage-readback.sql: ${post.out || post.err}`);
     step('postimage-readback.sql: present, enabled O, definer, md5 = file, no client exec, login unchanged', post.status === 0
       && post.out.startsWith(`t|O|t|${fileMd5}|f|${LOGIN_MD5}|0|`), post.out);
+    step('postimage missed_today = 0 (every signed-in receipt today has its streak day)', post.out.endsWith('|0'), post.out);
   } finally { drop(db); }
+  // Guard on a drifted login body: the apply must refuse and leave the catalog as it was.
+  const dg = clone('drift');
+  try {
+    must(fileIn(dg, RUNNER, F.seed), 'seed');
+    must(q(dg, SUPER, "do $d$ declare v text; begin v := pg_catalog.pg_get_functiondef('mazer.mazer_streak_login_v1(uuid)'::regprocedure); "
+      + "v := pg_catalog.regexp_replace(v, '\\$function\\$', E'$function$\\n-- drift', ''); execute v; end $d$"), 'drift the login body');
+    const drifted = q(dg, RUNNER, "select md5(prosrc) from pg_proc where oid = 'mazer.mazer_streak_login_v1(uuid)'::regprocedure").out;
+    step('login body drifted for the guard test', drifted !== LOGIN_MD5 && drifted.length === 32, drifted);
+    const before = q(dg, RUNNER, "select count(*) from pg_trigger where tgrelid = 'mazer.mazer_cycle_receipts'::regclass and not tgisinternal").out;
+    const r = fileIn(dg, RUNNER, F.apply);
+    step('apply refuses a drifted login body with PREIMAGE_LOGIN_MD5', r.status !== 0 && /MAZER_STREAK_RECEIPT_LOGIN_PREIMAGE_LOGIN_MD5/.test(r.err), (r.err || r.out).split('\n')[0]);
+    const after = q(dg, RUNNER, "select (to_regprocedure('mazer.mazer_streak_receipt_login_v1()') is null)::text || '|' || (select count(*) from pg_trigger where tgrelid = 'mazer.mazer_cycle_receipts'::regclass and not tgisinternal)").out;
+    step('after the refusal: no trigger function, user trigger count unchanged', after === `true|${before}`, `${after} (before ${before})`);
+    must(clientReceipt(dg, 'f6'), 'receipt without the trigger');
+    const post = q(dg, RUNNER, lfText(F.postimage));
+    step('postimage missed_today counts a receipt with no streak day (the check fires)', post.status === 0 && post.out.endsWith('|1'), post.out);
+  } finally { drop(dg); }
 });
 
 // ------------------------------------------------------------------------------------------------- 2. repair pair
@@ -177,7 +195,7 @@ await section('repair-pair', [F.repair, F.rollbackRepair, F.apply, F.seed, F.see
     log(`rows before repair: ${before}`);
     const pre = q(db, RUNNER, lfText(F.postimage));
     log(`postimage-readback.sql before repair: ${pre.out}`);
-    step('repair_candidates = 2 (c3 no row, a8 stale; d4 anonymous and e5 before 12-27 excluded)', pre.out.endsWith('|0|2'), pre.out);
+    step('repair_candidates = 2 (c3 no row, a8 stale; d4 anonymous and e5 before 12-27 excluded); missed_today = 2 (c3, a8 seeded before the apply)', /\|0\|2\|2$/.test(pre.out), pre.out);
     const rep = fileIn(db, RUNNER, F.repair);
     step('repair.sql runs as postgres, reports rows=2', rep.status === 0 && /MAZER_STREAK_RECEIPT_REPAIR rows=2/.test(rep.err), rep.err.trim().split('\n').pop());
     step('c3: no row, receipts yesterday + today -> 2/2/today', rowOf(db, 'c3') === `2/2/${today}`, rowOf(db, 'c3'));
@@ -185,7 +203,7 @@ await section('repair-pair', [F.repair, F.rollbackRepair, F.apply, F.seed, F.see
     step('d4 (anonymous) and e5 (receipt before 12-27): still no row', rowOf(db, 'd4') === '' && rowOf(db, 'e5') === '');
     const after = q(db, RUNNER, lfText(F.postimage));
     log(`postimage-readback.sql after repair: ${after.out}`);
-    step('after repair: audit present, 0 candidates', after.out.endsWith('|1|0'), after.out);
+    step('after repair: audit present, 0 candidates, missed_today 0', after.out.endsWith('|1|0|0'), after.out);
     const again = fileIn(db, RUNNER, F.repair);
     step('second repair refused', again.status !== 0 && /MAZER_STREAK_RECEIPT_REPAIR_ALREADY_RUN/.test(again.err));
     const undo = fileIn(db, RUNNER, F.rollbackRepair);

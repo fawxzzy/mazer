@@ -2,6 +2,9 @@
 -- After apply.sql expect: receipt_fn_present, hook_enabled = 'O', definer true, fn_md5 = the body md5 printed by
 -- scratch-test/make-sums.mjs, client_exec false, login_md5 unchanged (ea47cde1e9689ef709d69c998f3943f5).
 -- After repair.sql expect audit_rows = the number it reported and repair_candidates = 0.
+-- missed_today = signed-in accounts with a receipt today (UTC) whose streak row does not hold today. The trigger's
+-- catch-all only warns into the Postgres log, so this is the check that it works: run it again on the first full UTC
+-- day after the apply and expect 0 (on the apply day, receipts from before the apply still count).
 select
   to_regprocedure('mazer.mazer_streak_receipt_login_v1()') is not null as receipt_fn_present,
   (select t.tgenabled::text from pg_catalog.pg_trigger t where t.tgrelid = 'mazer.mazer_cycle_receipts'::regclass
@@ -16,4 +19,9 @@ select
      join auth.users u on u.id = r.user_id and not coalesce(u.is_anonymous, false)
      left join mazer.mazer_streak_states s on s.user_id = r.user_id
    where r.created_at >= timestamptz '2026-12-27 00:00:00+00'
-     and (s.user_id is null or s.last_play_day < (pg_catalog.timezone('utc', r.created_at))::date)) as repair_candidates;
+     and (s.user_id is null or s.last_play_day < (pg_catalog.timezone('utc', r.created_at))::date)) as repair_candidates,
+  (select count(distinct r.user_id) from mazer.mazer_cycle_receipts r
+     join auth.users u on u.id = r.user_id and not coalesce(u.is_anonymous, false)
+     left join mazer.mazer_streak_states s on s.user_id = r.user_id
+   where r.created_at >= (pg_catalog.timezone('utc', pg_catalog.now()))::date::timestamp at time zone 'utc'
+     and (s.user_id is null or s.last_play_day < (pg_catalog.timezone('utc', pg_catalog.now()))::date)) as missed_today;

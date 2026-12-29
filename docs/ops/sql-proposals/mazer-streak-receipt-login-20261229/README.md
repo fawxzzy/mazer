@@ -19,7 +19,8 @@ box after the apply.
 - Those receipts carry `hazardScheduleVersion` 3; current builds send 4. The build that sent them predates the streak,
   coin and seen-marker code: a weeks-old copy served by the PWA precache. MAZER-PWA-006 applies an update only when the
   page is hidden AND the menu is idle, so a returning player plays the whole visible session on the old build.
-- The login streak is written ONLY by the client call `mazer_streak_login_v1` (12-27). An old build never makes it, so
+- The login streak is written only by client calls: `mazer_streak_login_v1` (12-27) and its fallback
+  `mazer_streak_play_v1` (`src/legacy-runtime/legacyStreakSync.ts`, same rule). An old build makes neither, so
   the row is never created, the badge cannot reach 1, and the board (which lists only accounts with a row, 12-27
   Decision 4) leaves the player out. Same pattern: one more signed-in account sent a receipt on 2026-12-26 from a
   pre-2026-11-29 build.
@@ -38,8 +39,14 @@ boundary (12-27 Decision 5) only explains why her evening "yesterday" is UTC 202
 | trigger `mazer_streak_receipt_login_after_insert` | NEW. `AFTER INSERT ON mazer.mazer_cycle_receipts FOR EACH ROW`. The existing BEFORE INSERT hook is untouched. |
 
 Not changed: the `mazer_streak_states` shape, the login/state/play/claim/board functions, receipt columns, coins, any
-existing row. No client change; nothing player-visible changes on a current build (its login call already records the
-day; the trigger then matches `where t.last_play_day < v_today` and does nothing).
+existing row. No client change. On a current build the sign-in call usually records the day first and the trigger's
+`where t.last_play_day < v_today` then does nothing. Exception (not verified on a device): a session that runs past
+UTC midnight now gets the new day from its first finished level instead of at the next sign-in.
+
+Known costs (review 2026-12-29, P3): the upsert's ON CONFLICT locks the player's streak row even when its WHERE is false,
+until the completion RPC commits; a sign-in or claim racing the same player's level finish can wait or be the deadlock
+victim (trigger-side errors are caught, the receipt stays). The trigger uses `now()`, so a future receipt backfill would
+stamp today for every account it touches: disable the trigger for any backfill.
 
 ## Decisions
 
@@ -64,6 +71,13 @@ day; the trigger then matches `where t.last_play_day < v_today` and does nothing
 3. `postimage-readback.sql` (read-only). Expect present, `hook_enabled = 'O'`, definer, `fn_md5` = the body md5 printed
    by `scratch-test/make-sums.mjs`, `client_exec = false`, login md5 unchanged.
 4. Optional, own owner box: `repair.sql`, then `postimage-readback.sql` again (`audit_present = 1`, `repair_candidates = 0`).
+   Before it, read `receipt_rows` from `preimage.sql`: the scan on `created_at` has no index and holds SHARE ROW
+   EXCLUSIVE, so sign-ins queue (up to the 3 s lock timeout) while it runs. The repair fills only days after
+   `last_play_day`, never a hole inside a streak. Read-only readback 2026-12-29 20:22 UTC: `receipt_rows = 28084`,
+   `repair_candidates = 1`, and `missed_today = 1` before any apply (the live check already sees the miss).
+5. Next full UTC day after the apply: `postimage-readback.sql` again, expect `missed_today = 0`. The trigger's catch-all
+   only warns into the Postgres log, so this is the proof it writes. Nonzero = open the logs for
+   `mazer_streak_receipt_login_v1 skipped` and run `rollback.sql` if the cause is not clear.
 
 ## Rollback
 
@@ -79,9 +93,16 @@ day; the trigger then matches `where t.last_play_day < v_today` and does nothing
   `auth.users.is_anonymous` and a minimal `mazer.mazer_cycle_receipts` with a BEFORE INSERT hook:
   `run-pg17-pair.txt` (apply/rollback pair, catalog equal after rollback, second apply refused; receipts written as
   `authenticated`: no row -> 1, same day no change, gap -> 1 best kept, anonymous skipped, a failing upsert warns and
-  the receipt stays, no client execute, md5 = file body, preimage/postimage run) and `run-pg17-repair-pair.txt`
+  the receipt stays, no client execute, md5 = file body, preimage/postimage run; a drifted login body makes the apply
+  refuse with `PREIMAGE_LOGIN_MD5` and leaves the catalog unchanged; `missed_today` = 0 with the trigger and 1 for a
+  receipt without it) and `run-pg17-repair-pair.txt`
   (repair/rollback-repair pair, rows as designed, every row equal to before after rollback-repair). Both PASS.
 - `scratch-test/pglite/run-pglite.cjs` (in-memory, superuser session): 29 checks PASS, `run-pglite.txt`.
+- Stand-in gap: the scratch receipts table lets `authenticated` insert directly (`check (true)`); live has FORCE RLS,
+  select-only for clients, and inserts through definer RPCs with `on conflict do nothing`. Not covered: the trigger
+  firing inside those RPCs, and an AFTER trigger on a suppressed duplicate (it does not fire, which is harmless).
+- `rollback-repair.sql` deletes a repair-created row even if the player really signed in later that day; her next
+  sign-in recreates it.
 - NOT exercised: lock waits between two live sessions. The repair takes the same share-row-exclusive lock as the 12-27
   backfill, whose concurrency run is `mazer-streak-login-20261227/scratch-test/pg17/run-pg17-concurrency.txt`.
 - Repo pin test: `tests/reset/mazer-streak-receipt-login-sql.test.ts` (trigger upsert = login upsert, guards, hashes).
