@@ -19,6 +19,7 @@ import { createServer } from 'node:net';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { chromium, webkit } from 'playwright';
+import { runParityStep } from './parity/drive.mjs';
 import { CLS_BUDGET, writeRunReceipt } from './run-receipt.mjs';
 import { DEFAULT_PRESET_IDS, PRESETS, PRESET_CATEGORIES, findPreset } from './presets.mjs';
 
@@ -28,7 +29,7 @@ const CONSOLE_ALLOW = [/CONTEXT_LOST_WEBGL/i, /loseContext/i, /GPU stall due to 
 const MS = { settle: 1200, step: 600 };
 
 const parseArgs = (argv) => {
-  const o = { preset: 'default', scenario: 'all', out: null, url: null, list: false, shots: true };
+  const o = { preset: 'default', scenario: 'all', out: null, url: null, list: false, shots: true, receipt: true };
   for (let i = 0; i < argv.length; i += 1) {
     const a = argv[i];
     if (a === '--preset') o.preset = argv[++i];
@@ -37,6 +38,7 @@ const parseArgs = (argv) => {
     else if (a === '--url') o.url = argv[++i];
     else if (a === '--list') o.list = true;
     else if (a === '--no-shots') o.shots = false;
+    else if (a === '--no-receipt') o.receipt = false;
     else throw new Error(`Unknown argument: ${a}`);
   }
   return o;
@@ -174,6 +176,9 @@ const DRIVE_STEPS = {
   }
 };
 
+// Mode parity (scripts/test-harness/parity/): loads two modes in this same emulation and compares measured facts.
+DRIVE_STEPS.parity = (h) => runParityStep(h);
+
 const browserFor = { chromium, webkit };
 
 const runCase = async (browser, preset, scenario, baseUrl, outDir, shots) => {
@@ -227,7 +232,7 @@ const runCase = async (browser, preset, scenario, baseUrl, outDir, shots) => {
       const step = DRIVE_STEPS[stepId];
       if (!step) { result.problems.push(`unknown drive step ${stepId}`); continue; }
       let out;
-      try { out = await step({ page }); } catch (e) { result.problems.push(`step ${stepId} failed: ${String(e.message).split('\n')[0]}`); break; }
+      try { out = await step({ page, ctx, preset, scenario, result, dir, baseUrl, root: ROOT, drive: DRIVE_STEPS, helpers: { openModeSelect, activeMode, clickSel } }); } catch (e) { result.problems.push(`step ${stepId} failed: ${String(e.message).split('\n')[0]}`); break; }
       if (out.skip) { result.skips.push(`${stepId}: ${out.skip}`); continue; }
       for (const label of out.shots) await shoot(label);
     }
@@ -294,7 +299,7 @@ const main = async () => {
     writeFileSync(join(outDir, 'report.json'), JSON.stringify(report, null, 2));
     writeFileSync(join(outDir, 'report.md'), renderMd(report));
     console.log(`\nreport: ${join(outDir, 'report.md')}\n${counts.pass} pass, ${counts.skips} pass-with-skips, ${counts.fail} fail${missing.length ? `; categories not covered by this run: ${missing.join(', ')}` : ''}`);
-    const rc = writeRunReceipt({ root: ROOT, results, presets, outDir, shots: args.shots });
+    const rc = args.receipt ? writeRunReceipt({ root: ROOT, results, presets, outDir, shots: args.shots }) : { skipped: '--no-receipt (a partial run must not overwrite the emulation receipt)' };
     console.log(rc.receipt ? `receipt: ${rc.outPath} (exitStatus ${rc.receipt.exitStatus})` : `receipt NOT written: ${rc.skipped}`);
     process.exitCode = counts.fail > 0 || (rc.receipt?.exitStatus ?? 0) !== 0 ? 1 : 0;
   } finally {

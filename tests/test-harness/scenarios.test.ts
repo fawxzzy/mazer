@@ -26,6 +26,6 @@ describe('test scenario registry', () => {
 
   test('covers the screens the emulation rule names', () => {
     const ids = TEST_SCENARIOS.map((s) => s.id);
-    for (const id of ['menu', 'mode-select', 'daily-fresh', 'daily-finish', 'signed-out', 'age-gate', 'level-30', 'playthrough']) expect(ids).toContain(id);
+    for (const id of ['menu', 'mode-select', 'daily-fresh', 'daily-finish', 'signed-out', 'age-gate', 'level-30', 'playthrough', 'mode-parity']) expect(ids).toContain(id);
   });
 });
