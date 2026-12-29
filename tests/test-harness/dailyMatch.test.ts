@@ -1,8 +1,8 @@
 import { readFileSync } from 'node:fs';
 import { describe, expect, test } from 'vitest';
 // @ts-expect-error plain .mjs harness module without type declarations
-import { DAILY_ANNOUNCER_WORD, MATCH_CHANNEL_TOLERANCE, compareAnnouncers, compareBuildIns, diffDomSignatures, diffRgba, summariseAnnouncer } from '../../scripts/test-harness/dailyMatch.mjs';
-import { DAILY_GAME_LEVEL_LABEL } from '../../src/legacy-runtime/dailyGameRun';
+import { DAILY_ANNOUNCER_MAX_WIDTH_SHARE, DAILY_ANNOUNCER_WORD, MATCH_CHANNEL_TOLERANCE, compareAnnouncers, compareBuildIns, diffDomSignatures, diffRgba, summariseAnnouncer } from '../../scripts/test-harness/dailyMatch.mjs';
+import { DAILY_GAME_LEVEL_LABEL, DAILY_GAME_LEVEL_LABEL_MAX_WIDTH_SHARE } from '../../src/legacy-runtime/dailyGameRun';
 import { TEST_SCENARIOS } from '../../src/testHarness/scenarios';
 
 /** A width x height RGBA buffer filled with one colour. */
@@ -122,6 +122,27 @@ describe('level announcer verdict (Daily shows DAILY LEVEL where Endless shows i
     const small = run('DAILY LEVEL').map((f) => (f.bounds ? { ...f, bounds: { ...f.bounds, h: 20, y: 105 } } : f));
     expect(compareAnnouncers(e, summariseAnnouncer('daily', small)).problems.join()).toMatch(/glyph height differs/);
   });
+
+  test('a smaller glyph passes only when the label at the number size would not fit the width (largest whole cell)', () => {
+    // Endless "1": cell 7 (h 49). Daily 66 columns on a 300 px screen: 7 px cells = 462 px, cannot fit 0.86 x 300 = 258.
+    const e = summariseAnnouncer('endless', run('1').map((f) => (f.bounds ? { ...f, bounds: { h: 49, w: 35, x: 132, y: 85 } } : f)));
+    const fitted = run('DAILY LEVEL').map((f) => (f.bounds ? { ...f, bounds: { h: 21, w: 198, x: 51, y: 99 } } : f));
+    expect(compareAnnouncers(e, summariseAnnouncer('daily', fitted)).problems).toEqual([]);
+    // 2 px cells would leave room for 3 px ones: not width-bound, so it is just too small.
+    const tooSmall = run('DAILY LEVEL').map((f) => (f.bounds ? { ...f, bounds: { h: 14, w: 132, x: 84, y: 102 } } : f));
+    expect(compareAnnouncers(e, summariseAnnouncer('daily', tooSmall)).problems.join()).toMatch(/glyph height differs/);
+    expect(DAILY_ANNOUNCER_MAX_WIDTH_SHARE).toBe(DAILY_GAME_LEVEL_LABEL_MAX_WIDTH_SHARE);
+  });
+
+  test('the fade is compared head on the start and tail on the end, so a longer hold (bigger maze) still matches', () => {
+    const fade = (from: number, to: number) => [frame(0, null, 0), ...Array.from({ length: 1 + ((to - from) / 50) }, (_, i) => {
+      const t = from + (i * 50);
+      return frame(t, 'w', Math.min(1, (t - from) / 300, (to - t) / 300 + 0.01));
+    })];
+    const e = summariseAnnouncer('endless', fade(100, 1900).map((f) => (f.word ? { ...f, word: '1' } : f)));
+    const d = summariseAnnouncer('daily', fade(100, 2900).map((f) => (f.word ? { ...f, word: 'DAILY LEVEL' } : f)));
+    expect(compareAnnouncers(e, d).problems).toEqual([]);
+  });
 });
 
 describe('build-in verdict (Daily builds the board in exactly like Endless)', () => {
@@ -154,5 +175,20 @@ describe('build-in verdict (Daily builds the board in exactly like Endless)', ()
     expect(compareBuildIns(e, summariseAnnouncer('daily', timeline({ from: 150, to: 400 }, 1300))).problems.join()).toMatch(/build-in length differs/);
     expect(compareBuildIns(e, summariseAnnouncer('daily', timeline({ from: 900, to: 1950 }, 2050))).problems.join()).toMatch(/build-in start differs/);
     expect(compareBuildIns(e, summariseAnnouncer('daily', timeline({ from: 150, to: 1200 }, 200))).problems.join()).toMatch(/time to play-ready differs/);
+  });
+
+  // With the QA hook's engine numbers: each side against its own formula, on the engine clock (scene = t + 5000).
+  const engine = (build: { from: number; to: number }, readyAt: number, expectedReadyMs: number, tiles: number) => timeline(build, readyAt)
+    .map((f) => ({ ...f, buildTiles: f.phase === 'building' ? tiles : 0, expectedReadyMs: f.phase === 'building' ? expectedReadyMs : 0, scene: f.t + 5000 }));
+
+  test('a bigger Daily maze that builds longer by the engine formula passes; one off its formula fails', () => {
+    const e = summariseAnnouncer('endless', engine({ from: 150, to: 1200 }, 1300, 1150, 120));
+    expect(e.sceneToReadyMs).toBe(1150);
+    const longer = summariseAnnouncer('daily', engine({ from: 150, to: 1700 }, 1800, 1650, 200));
+    expect(compareBuildIns(e, longer).problems).toEqual([]);
+    const off = summariseAnnouncer('daily', engine({ from: 150, to: 1200 }, 1300, 1650, 200));
+    expect(compareBuildIns(e, off).problems.join()).toMatch(/daily: build start to play-ready 1150 ms, the engine formula says 1650/);
+    const never = summariseAnnouncer('daily', engine({ from: 150, to: 2100 }, 9999, 1650, 200));
+    expect(compareBuildIns(e, never).problems.join()).toMatch(/daily: play-ready not seen/);
   });
 });

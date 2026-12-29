@@ -14,7 +14,7 @@ import { openDailyLab, startDailyRedoGameTry, type DailyRedoGameTry } from './le
 import type { LegacyMazeSnapshot, LegacyPoint } from './legacyMaze';
 
 /** What the build-in announcer draws where the level number goes during a Daily try; one definition, in dailyGameRun.ts. */
-export { DAILY_GAME_LEVEL_LABEL } from './dailyGameRun';
+export { DAILY_GAME_LEVEL_LABEL, DAILY_GAME_LEVEL_LABEL_MAX_WIDTH_SHARE } from './dailyGameRun';
 
 export interface LegacyDailyGameHostHooks {
   readonly now: () => number;

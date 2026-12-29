@@ -733,7 +733,7 @@ import {
   type LegacyModeSelectItem
 } from '../legacy-runtime/legacyModeSelectPlan';
 import { createLegacyModeSelectLayer } from '../legacy-runtime/legacyModeSelectLayer';
-import { DAILY_GAME_LEVEL_LABEL, LegacyDailyGameHost } from '../legacy-runtime/legacyDailyGameHost';
+import { DAILY_GAME_LEVEL_LABEL, DAILY_GAME_LEVEL_LABEL_MAX_WIDTH_SHARE, LegacyDailyGameHost } from '../legacy-runtime/legacyDailyGameHost';
 import {
   buildLegacyLeaderboardViewModel,
   resolveLegacyLeaderboardRequest,
@@ -1490,6 +1490,11 @@ interface LegacyLevelAnnouncerQaState {
   mode: string;
   /** The board's draw lifecycle (building = the tile build-in is running), so the harness can prove both modes build in. */
   drawPhase: string;
+  /** Tiles in the current build-in order (0 when no build is armed); the build length scales with it (introTimeline). */
+  buildTileCount: number;
+  /** The engine's own intro-start-to-input-unlock time for this maze (resolveIntroInputUnlockMs), so the harness compares
+   *  each mode against its own formula instead of against a different-size maze. */
+  expectedReadyMs: number;
   sceneTimeMs: number;
   /** Drawn word bounds in game px (scale applied); null while hidden. */
   bounds: { x: number; y: number; w: number; h: number } | null;
@@ -3342,6 +3347,8 @@ export class MenuScene extends Phaser.Scene {
         gameW: this.scale.width,
         mode: this.mode,
         drawPhase: this.menuStaticDrawLifecyclePhase,
+        buildTileCount: this.menuStaticDrawTileOrder.length,
+        expectedReadyMs: resolveIntroInputUnlockMs(this.prefersLegacyReducedMotion(), this.menuStaticDrawTileOrder.length),
         sceneTimeMs: this.time.now,
         visible: this.levelAnnouncerNumberGraphics?.visible === true && this.levelAnnouncerQaAlpha > 0,
         word: this.levelAnnouncerQaWord
@@ -10508,7 +10515,7 @@ export class MenuScene extends Phaser.Scene {
     const word = this.dailyGame.isActive() ? DAILY_GAME_LEVEL_LABEL : levelDigits;
     const baseCellSize = Math.max(2, Math.round(numberFontSize / 9));
     const columns = resolveLegacyGlyphWordLayout(word, 0, 0, 1).columns;
-    const cellSize = word === levelDigits ? baseCellSize : Math.max(2, Math.min(baseCellSize, Math.floor((this.layout.width * 0.86) / Math.max(1, columns))));
+    const cellSize = word === levelDigits ? baseCellSize : Math.max(2, Math.min(baseCellSize, Math.floor((this.layout.width * DAILY_GAME_LEVEL_LABEL_MAX_WIDTH_SHARE) / Math.max(1, columns))));
     const glyphLayout = resolveLegacyGlyphWordLayout(word, 0, 0, cellSize);
     this.drawLegacyLevelAnnouncerNumberGlyph(this.levelAnnouncerNumberGraphics, glyphLayout, time, revealProgress);
     this.levelAnnouncerNumberGraphics

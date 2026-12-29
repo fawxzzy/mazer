@@ -18,6 +18,9 @@ import type { LegacyMazeSnapshot, LegacyPoint } from './legacyMaze';
 
 /** Shown where Endless shows "Level N" while the board builds in (same glyph font, same reveal). */
 export const DAILY_GAME_LEVEL_LABEL = 'DAILY LEVEL';
+/** The label keeps the Endless number's cell size unless that is wider than this share of the screen; then the cells
+ *  shrink to the largest whole size that fits (11 letters cannot fit a phone at the 1-digit size). */
+export const DAILY_GAME_LEVEL_LABEL_MAX_WIDTH_SHARE = 0.86;
 
 const isWrapBorder = (daily: DailyMaze, index: number, x: number, y: number): boolean => {
   const wrap = daily.switches[index]!.wrap;

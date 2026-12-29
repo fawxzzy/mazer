@@ -183,7 +183,7 @@ const startAnnouncerSampler = (page) => page.evaluate(({ windowMs, stillAlpha })
     try { const r = w.__MAZER_QA__?.getBoardRect?.(); ready = Boolean(r && r.mode === 'play' && !r.locked); } catch { ready = false; }
     const c = document.querySelector('canvas')?.getBoundingClientRect();
     const css = s?.bounds && c ? { h: s.bounds.h * c.height / s.gameH, w: s.bounds.w * c.width / s.gameW, x: c.x + (s.bounds.x * c.width / s.gameW), y: c.y + (s.bounds.y * c.height / s.gameH) } : null;
-    if (s) samples.push({ alpha: Number(s.alpha.toFixed(3)), bounds: s.bounds, css, daily: s.daily, frozen, gameH: s.gameH, gameW: s.gameW, mode: s.mode, phase: s.drawPhase, ready, t, visible: s.visible, word: s.word });
+    if (s) samples.push({ alpha: Number(s.alpha.toFixed(3)), bounds: s.bounds, buildTiles: s.buildTileCount ?? null, css, daily: s.daily, expectedReadyMs: s.expectedReadyMs ?? null, frozen, scene: Math.round(s.sceneTimeMs), gameH: s.gameH, gameW: s.gameW, mode: s.mode, phase: s.drawPhase, ready, t, visible: s.visible, word: s.word });
     if (s?.visible && s.alpha >= stillAlpha && !w.__mazerAnnouncer.stillTaken && w.__mazerAnnouncer.frozenAt === null) {
       w.__mazerAnnouncer.frozenAt = t;
       w.__MAZER_GAME__?.loop?.sleep();

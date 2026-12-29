@@ -158,9 +158,13 @@ export const diffDomSignatures = (a, b) => {
 };
 
 /** The level announcer read window after the Enter tap (the harness samples it every animation frame). */
-export const ANNOUNCER_WINDOW_MS = 3500;
+export const ANNOUNCER_WINDOW_MS = 5000;
 /** What the Daily build-in shows where Endless shows its level number (src/legacy-runtime/dailyGameRun.ts). */
 export const DAILY_ANNOUNCER_WORD = 'DAILY LEVEL';
+/** Width share the label may take before its cells shrink (DAILY_GAME_LEVEL_LABEL_MAX_WIDTH_SHARE, pinned by a test). */
+export const DAILY_ANNOUNCER_MAX_WIDTH_SHARE = 0.86;
+/** Glyph rows of the tile-block font (5x7 bitmap, resolveLegacyGlyphWordLayout). */
+export const GLYPH_ROWS = 7;
 
 /**
  * One side's announcer verdict from per-frame QA reads ({ t, visible, alpha, word, bounds, gameW, gameH }). Endless must
@@ -182,7 +186,12 @@ export const summariseAnnouncer = (mode, samples) => {
   const play = samples.filter((s) => s.mode === 'play' && typeof s.phase === 'string');
   const phases = play.reduce((list, s) => (list[list.length - 1] === s.phase ? list : [...list, s.phase]), []);
   const building = play.filter((s) => s.phase === 'building');
-  const readyMs = samples.find((s) => s.ready === true)?.t ?? null;
+  const readySample = samples.find((s) => s.ready === true);
+  const readyMs = readySample?.t ?? null;
+  // Engine clock (scene time) from the first building frame to the first play-ready frame: immune to the still freeze.
+  const sceneToReadyMs = building[0] && readySample && Number.isFinite(building[0].scene) && Number.isFinite(readySample.scene) ? readySample.scene - building[0].scene : null;
+  const expectedReadyMs = building.map((s) => s.expectedReadyMs).find((v) => Number.isFinite(v) && v > 0) ?? null;
+  const buildTiles = building.map((s) => s.buildTiles).find((v) => Number.isFinite(v) && v > 0) ?? null;
   if (samples.some((s) => typeof s.phase === 'string') && building.length === 0) problems.push(`${mode}: the board never built in (draw phases after Enter ${JSON.stringify(phases)})`);
   const cssBoxes = shown.map((s) => s.css).filter(Boolean);
   return {
@@ -191,7 +200,10 @@ export const summariseAnnouncer = (mode, samples) => {
     buildFirstMs: building[0]?.t ?? null,
     buildFrames: building.length,
     buildLastMs: building[building.length - 1]?.t ?? null,
+    buildTiles,
     cssBox: cssBoxes.length > 0 ? unionBox(cssBoxes) : null,
+    expectedReadyMs,
+    gameW: samples.find((s) => Number.isFinite(s.gameW))?.gameW ?? null,
     firstMs: shown[0]?.t ?? null,
     frames: shown.length,
     lastMs: shown[shown.length - 1]?.t ?? null,
@@ -200,6 +212,7 @@ export const summariseAnnouncer = (mode, samples) => {
     problems,
     read: samples.length,
     readyMs,
+    sceneToReadyMs,
     words
   };
 };
@@ -212,17 +225,33 @@ export const unionBox = (boxes) => {
 };
 
 /**
- * Mean |alpha difference| of the two announcer fades, lined up on their first visible frame: each Endless frame against
- * the Daily frame nearest the same offset (frames past the shorter fade count as alpha 0 on that side).
+ * Mean |alpha difference| of the two announcer fades. The hold between fade-in and fade-out lasts as long as the build
+ * (introTimeline: clamp(tiles / 70 per s, 2000, 3200) ms), so a bigger maze holds longer with the same fades: each Endless
+ * frame in the first half of its curve is lined up on the first visible frame, each in the second half on the last one,
+ * against the Daily frame nearest that offset (an offset outside the Daily curve counts as alpha 0).
  */
 export const alphaCurveGap = (curveE, curveD) => {
   if (curveE.length === 0 || curveD.length === 0) return 1;
+  const spanE = curveE[curveE.length - 1].dt;
+  const spanD = curveD[curveD.length - 1].dt;
   const at = (curve, dt) => {
-    if (dt > curve[curve.length - 1].dt + 34) return 0;
+    if (dt < -34 || dt > curve[curve.length - 1].dt + 34) return 0;
     return curve.reduce((best, p) => (Math.abs(p.dt - dt) < Math.abs(best.dt - dt) ? p : best), curve[0]).alpha;
   };
-  const total = curveE.reduce((sum, p) => sum + Math.abs(p.alpha - at(curveD, p.dt)), 0);
+  const total = curveE.reduce((sum, p) => sum + Math.abs(p.alpha - at(curveD, p.dt <= spanE / 2 ? p.dt : spanD - (spanE - p.dt))), 0);
   return Number((total / curveE.length).toFixed(3));
+};
+
+/**
+ * Cell sizes of the two words (glyph height / GLYPH_ROWS) and whether Daily's smaller cells are forced by the width:
+ * one more px per cell would push its columns past DAILY_ANNOUNCER_MAX_WIDTH_SHARE of the screen.
+ */
+export const glyphFit = (boundsE, boundsD, gameW) => {
+  const cellE = Number((boundsE.h / GLYPH_ROWS).toFixed(2));
+  const cellD = Number((boundsD.h / GLYPH_ROWS).toFixed(2));
+  const columns = Math.round(boundsD.w / Math.max(0.01, cellD));
+  const widthBound = Number.isFinite(gameW) && (Math.round(cellD) + 1) * columns > (gameW * DAILY_ANNOUNCER_MAX_WIDTH_SHARE) - 1;
+  return { cellD, cellE, columns, widthBound };
 };
 
 /** Max gap between the two sides' announcer start (Daily's Enter waits on its try start first), and min span share. */
@@ -247,8 +276,13 @@ export const compareAnnouncers = (endless, daily) => {
   const ce = centre(endless.bounds);
   const cd = centre(daily.bounds);
   if (ce && cd && (Math.abs(ce.x - cd.x) > 2 || Math.abs(ce.y - cd.y) > 2)) problems.push(`announcer centre differs: endless ${JSON.stringify(ce)}, daily ${JSON.stringify(cd)}`);
-  // Same font size: the glyph height matches (the word is longer, never smaller).
-  if (endless.bounds && daily.bounds && Math.abs(endless.bounds.h - daily.bounds.h) > ANNOUNCER_GLYPH_H_TOLERANCE) problems.push(`announcer glyph height differs: endless ${endless.bounds.h}, daily ${daily.bounds.h} game px`);
+  // Same font size: the glyph height matches, unless the 11-letter label at the number's cell size would be wider than
+  // DAILY_ANNOUNCER_MAX_WIDTH_SHARE of the screen; then it must be the largest whole cell size that fits (never smaller).
+  if (endless.bounds && daily.bounds) {
+    const glyph = glyphFit(endless.bounds, daily.bounds, daily.gameW);
+    notes.push(`announcer glyph: endless cell ${glyph.cellE} px, daily cell ${glyph.cellD} px x ${glyph.columns} columns on ${daily.gameW} px (${glyph.widthBound ? 'width-bound' : 'same size'})`);
+    if (glyph.cellD > glyph.cellE + 0.2 || (Math.abs(endless.bounds.h - daily.bounds.h) > ANNOUNCER_GLYPH_H_TOLERANCE && !glyph.widthBound)) problems.push(`announcer glyph height differs: endless ${endless.bounds.h}, daily ${daily.bounds.h} game px (not width-bound: ${glyph.columns} columns x ${glyph.cellD + 1} px fits ${daily.gameW} px)`);
+  }
   const gap = alphaCurveGap(endless.alphaCurve ?? [], daily.alphaCurve ?? []);
   notes.push(`announcer fade: mean alpha gap ${gap} (budget ${ANNOUNCER_ALPHA_GAP_MAX}), peaks ${endless.peak} / ${daily.peak}`);
   if (gap > ANNOUNCER_ALPHA_GAP_MAX) problems.push(`announcer fade differs: mean alpha gap ${gap} > ${ANNOUNCER_ALPHA_GAP_MAX}`);
@@ -262,6 +296,8 @@ export const ANNOUNCER_ALPHA_GAP_MAX = 0.15;
 /** Build-in timing budget: max(BUILD_SKEW_MIN_MS, BUILD_SKEW_SHARE of Endless's value). */
 export const BUILD_SKEW_MIN_MS = 120;
 export const BUILD_SKEW_SHARE = 0.25;
+/** Measured vs engine-formula build start to play-ready (one frame of detection on each end plus the preroll). */
+export const BUILD_FORMULA_TOLERANCE_MS = 150;
 
 /**
  * Endless vs Daily build-in, from the per-frame draw phase: both build in, through the same phases, starting within
@@ -280,6 +316,17 @@ export const compareBuildIns = (endless, daily) => {
   if (JSON.stringify(endless.phases) !== JSON.stringify(daily.phases)) problems.push(`build-in phases differ: endless ${JSON.stringify(endless.phases)}, daily ${JSON.stringify(daily.phases)}`);
   if (Math.abs(daily.buildFirstMs - endless.buildFirstMs) > ANNOUNCER_START_SKEW_MS) problems.push(`build-in start differs: endless ${endless.buildFirstMs} ms, daily ${daily.buildFirstMs} ms after the tap (budget ${ANNOUNCER_START_SKEW_MS} ms)`);
   const budget = (v) => Math.max(BUILD_SKEW_MIN_MS, v * BUILD_SKEW_SHARE);
+  // The build length is the engine's: clamp(tiles / 70 per s, 2000, 3200) ms + the laser (introTimeline). The two mazes
+  // differ in size (Endless level 1 vs the Daily square), so when the QA hook gives each side its own expected
+  // time-to-ready, each side is held to ITS formula (engine clock, freeze-immune) instead of to the other maze's length.
+  if (Number.isFinite(endless.expectedReadyMs) && Number.isFinite(daily.expectedReadyMs)) {
+    notes.push(`build-in timing: endless ${endless.buildTiles} tiles, expected ${endless.expectedReadyMs} ms, measured ${endless.sceneToReadyMs} ms; daily ${daily.buildTiles} tiles, expected ${daily.expectedReadyMs} ms, measured ${daily.sceneToReadyMs} ms (engine clock, build start to play-ready)`);
+    for (const [name, side] of [['endless', endless], ['daily', daily]]) {
+      if (side.sceneToReadyMs === null) problems.push(`${name}: play-ready not seen in the read window (expected ${side.expectedReadyMs} ms after the build start)`);
+      else if (Math.abs(side.sceneToReadyMs - side.expectedReadyMs) > BUILD_FORMULA_TOLERANCE_MS) problems.push(`${name}: build start to play-ready ${side.sceneToReadyMs} ms, the engine formula says ${side.expectedReadyMs} ms for ${side.buildTiles} tiles (budget ${BUILD_FORMULA_TOLERANCE_MS} ms)`);
+    }
+    return { notes, problems };
+  }
   if (Math.abs(span(daily) - span(endless)) > budget(span(endless))) problems.push(`build-in length differs: endless ${span(endless)} ms, daily ${span(daily)} ms (budget ${Math.round(budget(span(endless)))} ms)`);
   const re = toReady(endless);
   const rd = toReady(daily);
