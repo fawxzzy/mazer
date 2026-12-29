@@ -436,6 +436,43 @@ describe('StreakBadgePresenter (live, server state only)', () => {
     expect(f.updates.at(-1)).toMatchObject({ claimReady: true, day: 1, neverStarted: false });
   });
 
+  test('missed-day reset (Zac 2026-12-29): the menu left open over two midnights shows day 1, never the stale 6, and sends the owed login once', async () => {
+    const f = fakeBadge();
+    const DAY = 86_400_000;
+    let nowMs = Date.UTC(2026, 11, 19, 12, 0, 0);
+    const clock = { clearTimeout: () => undefined, now: () => nowMs, setTimeout: () => 1 };
+    const names: string[] = [];
+    const restarted = state({ bestStreak: 6, claimable: true, currentStreak: 1, lastPlayDay: '2026-12-21', today: '2026-12-21' });
+    const replies: LegacyAccountSyncRpcResult[] = [{ data: state(), error: null }, { data: restarted, error: null }];
+    const transport: LegacyAccountSyncTransport = { rpc: async (name) => { names.push(name); return replies.shift() ?? MISSING; } };
+    const sync = createLegacyStreakAccountSync({ scheduler: clock, transport, userId: USER });
+    const presenter = new StreakBadgePresenter(LIVE, { loadBadge: f.loadBadge, resolveSync: () => sync });
+    presenter.frame({ account: signedIn, header: HEADER, visible: true });
+    await flush();
+    presenter.frame({ account: signedIn, header: HEADER, visible: true });
+    await flush();
+    expect(f.mounted[0]).toMatchObject({ day: 6 });
+    expect(readAccountStreakDay()).toBe(6);
+
+    // Same day, many frames: nothing more is sent.
+    presenter.frame({ account: signedIn, header: HEADER, visible: true });
+    await flush();
+    expect(names).toEqual([LEGACY_STREAK_LOGIN_RPC]);
+
+    // Two UTC midnights pass with the menu up (the app never left it).
+    nowMs += 2 * DAY;
+    presenter.frame({ account: signedIn, header: HEADER, visible: true });
+    // Before the owed login answers the dead 6 is already gone: day 1 (signed in today), on the badge and the Daily chip.
+    expect(f.updates.at(-1)).toMatchObject({ day: 1 });
+    expect(readAccountStreakDay()).toBe(1);
+    await flush();
+    presenter.frame({ account: signedIn, header: HEADER, visible: true });
+    await flush();
+    expect(names).toEqual([LEGACY_STREAK_LOGIN_RPC, LEGACY_STREAK_LOGIN_RPC]);
+    expect(f.updates.at(-1)).toMatchObject({ day: 1 });
+    presenter.destroy();
+  });
+
   test('signing out drops the badge', async () => {
     const f = fakeBadge();
     const { sync } = liveSync([{ data: state(), error: null }]);
@@ -472,6 +509,8 @@ describe('the daily "+ coin" never stays (owner bug 2026-12-27: it sat next to t
         return sync.answer;
       }),
       claiming: false,
+      currentStreakNow: () => sync.state?.currentStreak ?? null,
+      noteClientDay: vi.fn(() => undefined),
       recordPlay: vi.fn(async () => undefined),
       refresh: vi.fn(async () => undefined),
       state: initial as StreakServerState | null,

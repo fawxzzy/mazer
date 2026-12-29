@@ -158,6 +158,9 @@ export class StreakBadgePresenter {
   frame(input: StreakBadgeFrameInput): void {
     if (this.destroyed) return;
     if (this.live && input.account) this.useAccount(input.account);
+    // A new UTC day while the app stays open (left on the menu over midnight): the owed login goes out once, before any
+    // automatic claim below, so a claim never runs on yesterday's answer.
+    if (this.live) this.sync?.noteClientDay();
     this.onMenu = input.visible;
     // Left the menu: the "+N" flash is over for good. It never waits for the player to come back.
     if (!input.visible) this.earned = null;
@@ -260,8 +263,11 @@ export class StreakBadgePresenter {
     // Only "no server answer yet" (or a stopped sync) hides the badge: never a made-up streak. A LOGIN streak (Zac
     // 2026-12-27): this account is signed in today, so today is a login day and the streak is at least 1. A server 0 (the
     // login SQL not applied yet, or a held answer from before midnight) still shows day 1, never the grey day-0 badge.
+    // Missed-day reset (Zac 2026-12-29): a held answer from an earlier client day with a full day missed reads 0 (so day
+    // 1), never yesterday's number, until the owed login answers.
     if (!sync || !state) return null;
-    return { claimCoins: state.claimCoins, claimReady: this.tapCoinShown(), day: signedInStreakDay(state.currentStreak), neverStarted: false };
+    const current = sync.currentStreakNow() ?? state.currentStreak;
+    return { claimCoins: state.claimCoins, claimReady: this.tapCoinShown(), day: signedInStreakDay(current), neverStarted: false };
   }
 
   private props(header: StreakBadgeHeaderInput, view: StreakBadgeView): StreakBadgeProps {

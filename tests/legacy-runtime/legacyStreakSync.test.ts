@@ -17,6 +17,7 @@ import {
   mergeStreakServerState,
   parseStreakServerState,
   resetLegacyStreakAccountSyncsForTests,
+  streakCurrentOnClientDay,
   streakLoginOwed,
   streakUtcDay,
   type StreakServerState,
@@ -352,6 +353,113 @@ describe('login streak: pure day rules', () => {
     expect(streakLoginOwed(loggedIn(), null, '2026-12-19')).toBe(true);
     expect(streakLoginOwed(loggedIn(), '2026-12-19', '2026-12-20')).toBe(true);
     expect(streakLoginOwed(loggedIn(), '2026-12-19', '2026-12-19')).toBe(false);
+  });
+});
+
+// Missed-day reset (Zac 2026-12-29: "Check whether the streak counter resets to 0 when a player hasn't logged in for 24
+// hours (missed a day). If it doesn't, add that."). The server read already answers 0 after a missed day; these pin the
+// same rule for an answer the client still holds from an earlier day (an app left open on the menu over midnight).
+describe('missed-day reset: a held answer reads 0 once a full day is missed', () => {
+  // Signed in on 2026-12-19 with a 5-day run; the answer arrived on the client's 2026-12-19.
+  const held = loggedIn({ bestStreak: 7, currentStreak: 5, lastPlayDay: '2026-12-19', today: '2026-12-19' });
+
+  test('today (same client day): unchanged', () => {
+    expect(streakCurrentOnClientDay(held, '2026-12-19', '2026-12-19')).toBe(5);
+  });
+
+  test('logged in yesterday: kept (the streak is still alive, today\'s login makes it 6)', () => {
+    expect(streakCurrentOnClientDay(held, '2026-12-19', '2026-12-20')).toBe(5);
+  });
+
+  test('last logged in 2 days ago: 0, and stays 0 for every later day', () => {
+    expect(streakCurrentOnClientDay(held, '2026-12-19', '2026-12-21')).toBe(0);
+    expect(streakCurrentOnClientDay(held, '2026-12-19', '2027-01-05')).toBe(0);
+  });
+
+  test('UTC midnight boundary: 23:59:59.999 is still the old day, 00:00:00.000 is the next', () => {
+    const lastMs = Date.UTC(2026, 11, 20, 23, 59, 59, 999);
+    const nextMs = Date.UTC(2026, 11, 21, 0, 0, 0, 0);
+    expect(streakCurrentOnClientDay(held, '2026-12-19', streakUtcDay(lastMs))).toBe(5);
+    expect(streakCurrentOnClientDay(held, '2026-12-19', streakUtcDay(nextMs))).toBe(0);
+  });
+
+  test('a read answered before today\'s login (last day = yesterday): kept today, 0 the next day', () => {
+    const beforeLogin = answer({ currentStreak: 4, lastPlayDay: '2026-12-18', playedToday: false, today: '2026-12-19' });
+    expect(streakCurrentOnClientDay(beforeLogin, '2026-12-19', '2026-12-19')).toBe(4);
+    expect(streakCurrentOnClientDay(beforeLogin, '2026-12-19', '2026-12-20')).toBe(0);
+  });
+
+  test('client day against client day: a device clock a day off the server changes nothing', () => {
+    // The server said 2026-12-19, the device thought it was 2026-12-18 when the answer came: one client day later is
+    // the server's yesterday-logged case (kept), two is the missed day (0).
+    expect(streakCurrentOnClientDay(held, '2026-12-18', '2026-12-19')).toBe(5);
+    expect(streakCurrentOnClientDay(held, '2026-12-18', '2026-12-20')).toBe(0);
+  });
+
+  test('nothing recorded and a clock that ran backwards are never made up', () => {
+    expect(streakCurrentOnClientDay(answer({ currentStreak: 0, lastPlayDay: null, bestStreak: 0 }), '2026-12-19', '2026-12-25')).toBe(0);
+    expect(streakCurrentOnClientDay(held, '2026-12-19', '2026-12-17')).toBe(5);
+  });
+
+  test('a session left open over two midnights: reads 0 at once, sends the owed login once, then shows the server (1)', async () => {
+    const s = scheduler();
+    const restarted = loggedIn({ bestStreak: 7, currentStreak: 1, lastPlayDay: '2026-12-21', today: '2026-12-21' });
+    const t = fakeTransport([{ data: held, error: null }, { data: restarted, error: null }]);
+    const sync = createLegacyStreakAccountSync({ scheduler: s, transport: t, userId: USER });
+    sync.noteClientDay();
+    await sync.refresh();
+    expect(sync.currentStreakNow()).toBe(5);
+    sync.noteClientDay();
+    await flush();
+    expect(t.calls).toHaveLength(1);
+
+    s.advance(DAY_MS);
+    expect(sync.currentStreakNow()).toBe(5);
+    s.advance(DAY_MS);
+    // Two client days later with nothing sent yet: yesterday's 5 is dead, never shown.
+    expect(sync.currentStreakNow()).toBe(0);
+    sync.noteClientDay();
+    sync.noteClientDay();
+    await flush();
+    expect(t.calls.map((c) => c.name)).toEqual([LEGACY_STREAK_LOGIN_RPC, LEGACY_STREAK_LOGIN_RPC]);
+    // The next login restarts at 1 (the server's upsert), best kept.
+    expect(sync.currentStreakNow()).toBe(1);
+    expect(sync.state).toMatchObject({ bestStreak: 7, currentStreak: 1, playedToday: true });
+    sync.noteClientDay();
+    await flush();
+    expect(t.calls).toHaveLength(2);
+  });
+
+  test('before the login SQL (fallback): a new client day re-reads the state, and its 0 is shown', async () => {
+    const s = scheduler();
+    const dead = answer({ currentStreak: 0, lastPlayDay: '2026-12-19', playedToday: false, today: '2026-12-21' });
+    const t = preLogin(fakeTransport([{ data: held, error: null }, { data: dead, error: null }]));
+    const sync = createLegacyStreakAccountSync({ scheduler: s, transport: t, userId: USER });
+    sync.noteClientDay();
+    await sync.refresh();
+    expect(sync.loginAvailable).toBe(false);
+    s.advance(2 * DAY_MS);
+    sync.noteClientDay();
+    await flush();
+    expect(t.calls.map((c) => c.name)).toEqual([LEGACY_STREAK_STATE_RPC, LEGACY_STREAK_STATE_RPC]);
+    expect(sync.currentStreakNow()).toBe(0);
+  });
+
+  test('nothing held or a stopped sync: noteClientDay sends nothing', async () => {
+    const s = scheduler();
+    const t = fakeTransport([{ data: null, error: { code: '28000', message: 'mismatch' } }]);
+    const sync = createLegacyStreakAccountSync({ scheduler: s, transport: t, userId: USER });
+    sync.noteClientDay();
+    s.advance(DAY_MS);
+    sync.noteClientDay();
+    expect(t.calls).toHaveLength(0);
+    await sync.refresh();
+    expect(sync.stoppedBy).not.toBeNull();
+    s.advance(DAY_MS);
+    sync.noteClientDay();
+    await flush();
+    expect(t.calls).toHaveLength(1);
+    expect(sync.currentStreakNow()).toBeNull();
   });
 });
 

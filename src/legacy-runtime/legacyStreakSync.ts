@@ -8,7 +8,10 @@
  *   mazer_streak_claim_v1   the daily claim (once per UTC day, once the day is recorded); answer adds `status`
  *
  * The streak is a LOGIN streak (Zac 2026-12-27): consecutive UTC days the account was signed in, nothing else. The
- * first signed-in day is day 1, a missed day starts again at 1, never 0. It is NOT tied to finishing a level, the Daily
+ * first signed-in day is day 1, a missed day starts again at 1, never 0. Between the missed day and that next login the
+ * stored streak is dead: the server read answers 0, and a held answer from an earlier client day reads 0 too
+ * (`currentStreakNow`, Zac 2026-12-29); a session left open over midnight sends the owed login itself (`noteClientDay`).
+ * It is NOT tied to finishing a level, the Daily
  * maze or a coin claim: the first sight of the account each (client) day sends the login call, a level finish sends
  * nothing more. The answer's `lastPlayDay` / `playedToday` keep their SQL names and mean "the last recorded day" /
  * "today is recorded" (a login; before the login SQL, a play).
@@ -155,6 +158,17 @@ export interface LegacyStreakAccountSync {
   /** The claim coin was tapped. Never retried on its own; never sent while nothing is claimable. */
   claim(): Promise<StreakClaimOutcome>;
   readonly claiming: boolean;
+  /**
+   * The current streak to show now: `state.currentStreak`, or 0 once the client's UTC day has moved past the held answer
+   * with a full day missed (streakCurrentOnClientDay). Null while nothing is held.
+   */
+  currentStreakNow(): number | null;
+  /**
+   * Called once per frame by the badge presenter: when the client's UTC day changes while the session stays open (an app
+   * left on the menu over midnight), sends the owed login call (or, before the login SQL, a state read) once. Cheap and
+   * allocation-free on every other frame.
+   */
+  noteClientDay(): void;
   /** Called whenever `state` (or stoppedBy) changes. Returns the unsubscribe. */
   subscribe(listener: () => void): () => void;
   dispose(): void;
@@ -190,6 +204,26 @@ export const streakLoginOwed = (held: StreakServerState | null, loginClientDay: 
   held === null || !held.playedToday || loginClientDay !== clientDay
 );
 
+const MS_PER_DAY = 86_400_000;
+/** Whole UTC days since 1970-01-01 of a `YYYY-MM-DD` day (the strings this file holds are already checked). */
+const utcDayIndex = (day: string): number => Math.floor(Date.parse(`${day}T00:00:00Z`) / MS_PER_DAY);
+
+/**
+ * Pure (missed-day reset, Zac 2026-12-29): the current streak a held server answer still means on the client's UTC day
+ * `clientDay`, when that answer arrived on the client's day `answerClientDay`. The server's read already shows 0 once a
+ * full day was missed (mazer_streak_state_build_v1: `last_play_day >= today - 1`), but a held answer from an earlier day
+ * would keep yesterday's number on screen (an app left open on the menu over midnight). The same rule as the SQL, moved
+ * forward by the days the client clock has run since the answer (client day against client day, so a skewed device
+ * clock cannot shift it): the last recorded day is today or yesterday = kept, older = 0. The badge floors 0 to day 1
+ * for a signed-in player and the owed login call records today (the next login = 1).
+ */
+export const streakCurrentOnClientDay = (held: StreakServerState, answerClientDay: string, clientDay: string): number => {
+  const elapsed = utcDayIndex(clientDay) - utcDayIndex(answerClientDay);
+  if (!(elapsed > 0)) return held.currentStreak;
+  if (held.lastPlayDay === null) return 0;
+  return utcDayIndex(held.lastPlayDay) >= utcDayIndex(held.today) + elapsed - 1 ? held.currentStreak : 0;
+};
+
 export const createLegacyStreakAccountSync = (options: LegacyStreakAccountSyncOptions): LegacyStreakAccountSync => {
   const { userId, transport } = options;
   const scheduler = options.scheduler ?? defaultScheduler;
@@ -212,6 +246,10 @@ export const createLegacyStreakAccountSync = (options: LegacyStreakAccountSyncOp
   let loginAvailable = true;
   /** The client's UTC day of the last good login answer (null = none this session). */
   let loginClientDay: string | null = null;
+  /** The client's UTC day when the held `state` last took a good answer (null = nothing held). */
+  let stateClientDay: string | null = null;
+  /** The client's UTC day index the last `noteClientDay` saw (null = not yet called). */
+  let notedDayIndex: number | null = null;
   const loginOwed = (): boolean => loginAvailable && streakLoginOwed(state, loginClientDay, streakUtcDay(scheduler.now()));
 
   const notify = (): void => {
@@ -280,6 +318,7 @@ export const createLegacyStreakAccountSync = (options: LegacyStreakAccountSyncOp
     const merged = mergeStreakServerState(state, parsed);
     const changed = JSON.stringify(merged) !== JSON.stringify(state);
     state = merged;
+    stateClientDay = streakUtcDay(lastGoodAt);
     if (changed) notify();
     return response.data;
   };
@@ -368,6 +407,21 @@ export const createLegacyStreakAccountSync = (options: LegacyStreakAccountSyncOp
     refresh: () => refreshInternal(false),
     recordPlay: recordPlayInternal,
     claim: claimInternal,
+    currentStreakNow() {
+      if (state === null) return null;
+      const clientDay = streakUtcDay(scheduler.now());
+      return streakCurrentOnClientDay(state, stateClientDay ?? clientDay, clientDay);
+    },
+    noteClientDay() {
+      const dayIndex = Math.floor(scheduler.now() / MS_PER_DAY);
+      if (dayIndex === notedDayIndex) return;
+      const first = notedDayIndex === null;
+      notedDayIndex = dayIndex;
+      // The first sight is already read by the presenter's own refresh; nothing held means that read is still out.
+      if (first || state === null || !active()) return;
+      // A new client day with the session open: the login is owed (never throttled); before the login SQL, re-read.
+      void refreshInternal(true);
+    },
     subscribe(listener) {
       listeners.add(listener);
       return () => { listeners.delete(listener); };
