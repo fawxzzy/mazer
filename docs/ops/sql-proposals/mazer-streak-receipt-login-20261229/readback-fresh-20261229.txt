@@ -1,0 +1,261 @@
+# Fresh read-only readbacks via sb-query.ps1 (SELECT-only wrapper), 2026-12-29, one run per query (ran_at = start time, UTC).
+# Counts and usernames only; no ids, emails or tokens. Each block: tested_file + sha256 (LF-normalised), ran_at, the query text, the rows.
+
+### tested_file=docs/ops/sql-proposals/mazer-streak-receipt-login-20261229/preimage.sql sha256=c118f99dd5eaeb408ecd33636db18fd395b6bbd6a631227e60b888c6c921d9a3 (LF-normalised)
+### ran_at=2026-12-29T21:10:57Z exit=0 rows=1
+### query:
+#   -- Read-only preimage for mazer-streak-receipt-login-20261229 (wrapper-safe: one statement, no danger words).
+#   -- Expect: login_md5 = ea47cde1e9689ef709d69c998f3943f5, receipt_fn_absent and receipt_hook_absent true,
+#   -- receipt_user_triggers = 1 (the typed-columns hook only), audit_absent true. repair_candidates = signed-in accounts
+#   -- with a receipt on a UTC day on or after 2026-12-27 that their streak row does not hold (readback-fresh-20261229.txt:
+#   -- 0; repair.sql's v_expected must equal it). receipt_rows sizes the repair scan (created_at has no index;
+#   -- repair.sql holds SHARE ROW EXCLUSIVE while it scans). lock_bodies_match = 5 means the five lock-order bodies
+#   -- (completion x2, play, claim, coin sync) have the md5s the apply.sql guard pins.
+#   select
+#     (select pg_catalog.md5(p.prosrc) from pg_catalog.pg_proc p where p.oid = to_regprocedure('mazer.mazer_streak_login_v1(uuid)')) as login_md5,
+#     to_regprocedure('mazer.mazer_streak_receipt_login_v1()') is null as receipt_fn_absent,
+#     not exists (select 1 from pg_catalog.pg_trigger t where t.tgrelid = 'mazer.mazer_cycle_receipts'::regclass
+#                 and t.tgname = 'mazer_streak_receipt_login_after_insert') as receipt_hook_absent,
+#     (select count(*) from pg_catalog.pg_trigger t where t.tgrelid = 'mazer.mazer_cycle_receipts'::regclass and not t.tgisinternal) as receipt_user_triggers,
+#     to_regclass('mazer.mazer_streak_receipt_repair_20261229') is null as audit_absent,
+#     (select count(*) from mazer.mazer_streak_states) as streak_rows,
+#     (select count(distinct r.user_id) from mazer.mazer_cycle_receipts r
+#        join auth.users u on u.id = r.user_id and not coalesce(u.is_anonymous, false)
+#        left join mazer.mazer_streak_states s on s.user_id = r.user_id
+#      where r.created_at >= timestamptz '2026-12-27 00:00:00+00'
+#        and (s.user_id is null or s.last_play_day < (pg_catalog.timezone('utc', r.created_at))::date)) as repair_candidates,
+#     (select count(*) from mazer.mazer_cycle_receipts) as receipt_rows,
+#     pg_catalog.timezone('utc', pg_catalog.now()) as db_now_utc,
+#     (select count(*) from (values
+#         ('mazer.mazer_complete_level(bigint,uuid,text,bigint,integer,uuid,text,integer,text,timestamp with time zone,jsonb)', 'd129e05890030950a57f886cda01f836'),
+#         ('mazer.mazer_complete_ai_level(uuid,text,bigint,integer,uuid,text,integer,text,timestamp with time zone,jsonb)', '4cdfa9905ad8230f4214c9a003557ff6'),
+#         ('mazer.mazer_streak_play_v1(uuid)', '038e4e7680d96194204d81535eefa06d'),
+#         ('mazer.mazer_streak_claim_v1(uuid)', '03e81eec77c827f4a94d951bb759f551'),
+#         ('mazer.mazer_coin_sync_v1(uuid,jsonb)', '0858cba14f09780c064bec27e27c7b5f')
+#       ) as x(sig, want)
+#      join pg_catalog.pg_proc p on p.oid = to_regprocedure(x.sig) and pg_catalog.md5(p.prosrc) = x.want) as lock_bodies_match;
+audit_absent|db_now_utc|lock_bodies_match|login_md5|receipt_fn_absent|receipt_hook_absent|receipt_rows|receipt_user_triggers|repair_candidates|streak_rows
+true|2026-12-29 21:11:02.487593|5|ea47cde1e9689ef709d69c998f3943f5|true|true|28084|1|0|4
+
+### tested_file=docs/ops/sql-proposals/mazer-streak-receipt-login-20261229/postimage-readback.sql sha256=0d7acb449f709a4cc4ddafcbf56d36fa38fe4f6af7ec804512ba2b90d40357fc (LF-normalised)
+### ran_at=2026-12-29T21:09:48Z exit=0 rows=1
+### query:
+#   -- Read-only postimage for mazer-streak-receipt-login-20261229 (wrapper-safe: one statement, no danger words).
+#   -- After apply.sql expect: receipt_fn_present, hook_enabled = 'O', definer true, fn_md5 = the body md5 printed by
+#   -- scratch-test/make-sums.mjs, client_exec false, login_md5 unchanged (ea47cde1e9689ef709d69c998f3943f5).
+#   -- After repair.sql expect audit_rows = the number it reported and repair_candidates = 0.
+#   -- missed_today = signed-in accounts with a receipt today (UTC) whose streak row does not hold today. The trigger's
+#   -- catch-all only warns into the Postgres log, so this is the check that it works: run it again on the first full UTC
+#   -- day after the apply and expect 0 (on the apply day, receipts from before the apply still count).
+#   -- receipts_today = signed-in receipts today (UTC). missed_today = 0 proves nothing when receipts_today = 0: the check
+#   -- passes only with receipts_today > 0 AND missed_today = 0; with no receipts, run it again on a later day.
+#   select
+#     to_regprocedure('mazer.mazer_streak_receipt_login_v1()') is not null as receipt_fn_present,
+#     (select t.tgenabled::text from pg_catalog.pg_trigger t where t.tgrelid = 'mazer.mazer_cycle_receipts'::regclass
+#        and t.tgname = 'mazer_streak_receipt_login_after_insert') as hook_enabled,
+#     (select p.prosecdef from pg_catalog.pg_proc p where p.oid = to_regprocedure('mazer.mazer_streak_receipt_login_v1()')) as definer,
+#     (select pg_catalog.md5(p.prosrc) from pg_catalog.pg_proc p where p.oid = to_regprocedure('mazer.mazer_streak_receipt_login_v1()')) as fn_md5,
+#     coalesce(pg_catalog.has_function_privilege('authenticated', to_regprocedure('mazer.mazer_streak_receipt_login_v1()'), 'execute'), false)
+#       or coalesce(pg_catalog.has_function_privilege('anon', to_regprocedure('mazer.mazer_streak_receipt_login_v1()'), 'execute'), false) as client_exec,
+#     (select pg_catalog.md5(p.prosrc) from pg_catalog.pg_proc p where p.oid = to_regprocedure('mazer.mazer_streak_login_v1(uuid)')) as login_md5,
+#     (select count(*) from pg_catalog.pg_class c where c.oid = to_regclass('mazer.mazer_streak_receipt_repair_20261229')) as audit_present,
+#     (select count(distinct r.user_id) from mazer.mazer_cycle_receipts r
+#        join auth.users u on u.id = r.user_id and not coalesce(u.is_anonymous, false)
+#        left join mazer.mazer_streak_states s on s.user_id = r.user_id
+#      where r.created_at >= timestamptz '2026-12-27 00:00:00+00'
+#        and (s.user_id is null or s.last_play_day < (pg_catalog.timezone('utc', r.created_at))::date)) as repair_candidates,
+#     (select count(distinct r.user_id) from mazer.mazer_cycle_receipts r
+#        join auth.users u on u.id = r.user_id and not coalesce(u.is_anonymous, false)
+#        left join mazer.mazer_streak_states s on s.user_id = r.user_id
+#      where r.created_at >= (pg_catalog.timezone('utc', pg_catalog.now()))::date::timestamp at time zone 'utc'
+#        and (s.user_id is null or s.last_play_day < (pg_catalog.timezone('utc', pg_catalog.now()))::date)) as missed_today,
+#     (select count(*) from mazer.mazer_cycle_receipts r
+#        join auth.users u on u.id = r.user_id and not coalesce(u.is_anonymous, false)
+#      where r.created_at >= (pg_catalog.timezone('utc', pg_catalog.now()))::date::timestamp at time zone 'utc') as receipts_today;
+audit_present|client_exec|definer|fn_md5|hook_enabled|login_md5|missed_today|receipt_fn_present|receipts_today|repair_candidates
+0|false||||ea47cde1e9689ef709d69c998f3943f5|0|false|15|0
+
+### tested_file=docs/ops/sql-proposals/mazer-streak-receipt-login-20261229/readback-lock-bodies-20261229.sql sha256=bff90da8e020e0d2a5aff05d6ba7b274acf3ef4d145c4832795d56f8e31273f9 (LF-normalised)
+### ran_at=2026-12-29T21:09:56Z exit=0 rows=6
+### query:
+#   -- Read-only readback for mazer-streak-receipt-login-20261229 (wrapper-safe: one statement, no danger words).
+#   -- The LIVE body md5 (md5(prosrc), the value a guard pins) of every function the lock-order argument rests on:
+#   -- the two completion RPCs, the login, play and claim calls, and the coin sync. Compare with the off-repo capture
+#   -- 01-functions.json (tmp/streak-receipt-preimage-20261229) and with the guard in apply.sql.
+#   select n.nspname as schema_name,
+#          p.proname as function_name,
+#          pg_catalog.pg_get_function_identity_arguments(p.oid) as identity_args,
+#          pg_catalog.pg_get_userbyid(p.proowner) as owner,
+#          pg_catalog.md5(p.prosrc) as md5_stored,
+#          pg_catalog.length(p.prosrc) - pg_catalog.length(pg_catalog.replace(p.prosrc, pg_catalog.chr(13), '')) as cr_count
+#   from pg_catalog.pg_proc p
+#   join pg_catalog.pg_namespace n on n.oid = p.pronamespace
+#   where n.nspname = 'mazer'
+#     and p.proname in ('mazer_complete_level', 'mazer_complete_ai_level', 'mazer_streak_login_v1', 'mazer_streak_play_v1',
+#                       'mazer_streak_claim_v1', 'mazer_coin_sync_v1')
+#   order by 2, 3;
+cr_count|function_name|identity_args|md5_stored|owner|schema_name
+0|mazer_coin_sync_v1|p_expected_user_id uuid, p_events jsonb|0858cba14f09780c064bec27e27c7b5f|postgres|mazer
+0|mazer_complete_ai_level|p_expected_user_id uuid, p_completed_level text, p_maze_seed bigint, p_maze_size integer, p_client_run_id uuid, p_ruleset_id text, p_recipe_version integer, p_recipe_hash text, p_completed_at timestamp with time zone, p_receipt jsonb|4cdfa9905ad8230f4214c9a003557ff6|postgres|mazer
+0|mazer_complete_level|p_expected_revision bigint, p_expected_user_id uuid, p_completed_level text, p_maze_seed bigint, p_maze_size integer, p_client_run_id uuid, p_ruleset_id text, p_recipe_version integer, p_recipe_hash text, p_completed_at timestamp with time zone, p_receipt jsonb|d129e05890030950a57f886cda01f836|postgres|mazer
+0|mazer_streak_claim_v1|p_expected_user_id uuid|03e81eec77c827f4a94d951bb759f551|postgres|mazer
+0|mazer_streak_login_v1|p_expected_user_id uuid|ea47cde1e9689ef709d69c998f3943f5|postgres|mazer
+0|mazer_streak_play_v1|p_expected_user_id uuid|038e4e7680d96194204d81535eefa06d|postgres|mazer
+
+### tested_file=docs/ops/sql-proposals/mazer-streak-receipt-login-20261229/readback-activity-20261229.sql sha256=9af6efb13c46aad6a53fc15b90a29b7becbafcd3cc95c4430dae2cac2539b154 (LF-normalised)
+### ran_at=2026-12-29T21:10:00Z exit=0 rows=37
+### query:
+#   -- Read-only activity readback for mazer-streak-receipt-login-20261229 (wrapper-safe: one statement, no danger words).
+#   -- Question: do current builds upload cycle receipts (remote progression on), or did nobody finish a level?
+#   -- Per UTC day since 2026-12-01, counts only (no usernames, no ids), one row per source:
+#   --   receipt_hz<N>     cycle receipts by hazardScheduleVersion found anywhere in the receipt json ('none' = absent)
+#   --   coin_grant        coin events (one per collected coin in a finished level, synced by mazer_coin_sync_v1)
+#   --   level_star        level star rows created or changed that day (one per finished level with a better result)
+#   --   progression       progression rows changed that day
+#   --   streak_touch      streak rows changed that day (sign-in, play or claim)
+#   --   daily_finish      daily maze attempts finished that day
+#   -- accounts = distinct accounts, signed_in = non-anonymous accounts, rows = rows.
+#   with ev as (
+#     select r.user_id, r.created_at as at,
+#            'receipt_hz' || coalesce(pg_catalog.jsonb_path_query_first(r.receipt, 'strict $.**.hazardScheduleVersion') #>> '{}', 'none') as source
+#     from mazer.mazer_cycle_receipts r
+#     where r.created_at >= timestamptz '2026-12-01 00:00:00+00'
+#     union all
+#     select c.user_id, c.created_at, 'coin_grant' from mazer.mazer_coin_events c
+#     where c.created_at >= timestamptz '2026-12-01 00:00:00+00'
+#     union all
+#     select l.user_id, l.updated_at, 'level_star' from mazer.mazer_level_stars l
+#     where l.updated_at >= timestamptz '2026-12-01 00:00:00+00'
+#     union all
+#     select p.user_id, p.updated_at, 'progression' from mazer.mazer_progression_states p
+#     where p.updated_at >= timestamptz '2026-12-01 00:00:00+00'
+#     union all
+#     select s.user_id, s.updated_at, 'streak_touch' from mazer.mazer_streak_states s
+#     where s.updated_at >= timestamptz '2026-12-01 00:00:00+00'
+#     union all
+#     select a.user_id, a.finished_at, 'daily_finish' from mazer.mazer_daily_attempts a
+#     where a.finished_at >= timestamptz '2026-12-01 00:00:00+00'
+#   )
+#   select (pg_catalog.timezone('utc', ev.at))::date as day,
+#          ev.source,
+#          count(distinct ev.user_id) as accounts,
+#          count(distinct ev.user_id) filter (where not coalesce(u.is_anonymous, false)) as signed_in,
+#          count(*) as rows
+#   from ev
+#   left join auth.users u on u.id = ev.user_id
+#   group by 1, 2
+#   order by 1, 2;
+accounts|day|rows|signed_in|source
+1|2026-12-01|4|1|receipt_hz3
+1|2026-12-01|12|1|receipt_hznone
+1|2026-12-02|1|1|receipt_hz3
+1|2026-12-03|6|1|receipt_hz3
+1|2026-12-07|1|1|receipt_hz2
+1|2026-12-08|3|1|receipt_hz3
+2|2026-12-09|2|2|receipt_hz3
+2|2026-12-10|3|2|receipt_hz3
+1|2026-12-10|1|1|receipt_hz4
+3|2026-12-13|107|3|coin_grant
+1|2026-12-13|1|1|progression
+3|2026-12-13|39|3|receipt_hz4
+1|2026-12-15|23|1|coin_grant
+1|2026-12-15|6|1|receipt_hz4
+2|2026-12-16|12|2|coin_grant
+1|2026-12-16|1|1|progression
+1|2026-12-16|10|1|receipt_hz4
+2|2026-12-17|12|2|coin_grant
+2|2026-12-17|2|2|progression
+2|2026-12-17|4|2|receipt_hz4
+1|2026-12-18|3|1|coin_grant
+1|2026-12-18|1|1|progression
+1|2026-12-18|6|1|receipt_hz4
+1|2026-12-19|24|1|coin_grant
+1|2026-12-19|1|1|progression
+1|2026-12-19|8|1|receipt_hz4
+1|2026-12-20|1|1|receipt_hz4
+1|2026-12-26|1|1|daily_finish
+1|2026-12-26|1|1|level_star
+1|2026-12-26|1|1|progression
+1|2026-12-26|1|1|receipt_hznone
+1|2026-12-28|1|1|daily_finish
+1|2026-12-28|1|1|streak_touch
+1|2026-12-29|3|1|coin_grant
+1|2026-12-29|1|1|progression
+1|2026-12-29|15|1|receipt_hz3
+3|2026-12-29|3|3|streak_touch
+
+### tested_file=docs/ops/sql-proposals/mazer-streak-receipt-login-20261229/readback-cause-20261229.sql sha256=95e73b150e888dccc0339f6b48c90013752cdab6f3ab8b450319214c78ffe60c (LF-normalised)
+### ran_at=2026-12-29T21:10:05Z exit=0 rows=1
+### query:
+#   -- Read-only cause readback for mazer-streak-receipt-login-20261229 (wrapper-safe: one statement, no danger words).
+#   -- Lists usernames only (no emails, no ids) for signed-in or anonymous accounts with a cycle receipt since UTC 2026-12-26
+#   -- that either have no streak row or sent a receipt with hazardScheduleVersion below 4 (an old cached build).
+#   -- passes_board_filter is the mazer_leaderboard_streak_v1 filter (username not null and not leaderboard_hidden); the
+#   -- board also needs a streak row. authenticated_config shows the client role's statement_timeout.
+#   with recent as (
+#     select r.user_id,
+#            (pg_catalog.timezone('utc', r.created_at))::date as day,
+#            pg_catalog.jsonb_path_query_first(r.receipt, 'strict $.**.hazardScheduleVersion') #>> '{}' as hazard_version
+#     from mazer.mazer_cycle_receipts r
+#     where r.created_at >= timestamptz '2026-12-26 00:00:00+00'
+#   )
+#   select
+#     p.username,
+#     coalesce(u.is_anonymous, false) as anonymous,
+#     coalesce(p.username is not null and not p.leaderboard_hidden, false) as passes_board_filter,
+#     s.user_id is not null as has_streak_row,
+#     s.best_streak,
+#     s.last_play_day,
+#     count(*) as receipts,
+#     min(x.day) as first_day,
+#     max(x.day) as last_day,
+#     pg_catalog.string_agg(distinct coalesce(x.hazard_version, 'none'), ',') as hazard_versions,
+#     (select pg_catalog.array_to_string(r.rolconfig, ',') from pg_catalog.pg_roles r where r.rolname = 'authenticated') as authenticated_config
+#   from recent x
+#   join auth.users u on u.id = x.user_id
+#   left join mazer.mazer_profiles p on p.user_id = x.user_id
+#   left join mazer.mazer_streak_states s on s.user_id = x.user_id
+#   group by p.username, u.is_anonymous, p.leaderboard_hidden, s.user_id, s.best_streak, s.last_play_day
+#   having s.user_id is null
+#       or pg_catalog.bool_or(x.hazard_version ~ '^[0-9]+$' and x.hazard_version::int < 4)
+#   order by min(x.day), p.username;
+anonymous|authenticated_config|best_streak|first_day|has_streak_row|hazard_versions|last_day|last_play_day|passes_board_filter|receipts|username
+false|statement_timeout=8s|1|2026-12-29|true|3|2026-12-29|2026-12-29|true|15|Unicornxxbb
+
+### tested_file=docs/ops/sql-proposals/mazer-streak-receipt-login-20261229/readback-builds-20261229.sql sha256=c87ef9b19f5f8978cc063de4e7cea744c0e2474b568855c20e175242b1f89e8d (LF-normalised)
+### ran_at=2026-12-29T21:10:10Z exit=0 rows=2
+### query:
+#   -- Read-only build-version readback for mazer-streak-receipt-login-20261229 (wrapper-safe: one statement, no danger words).
+#   -- Per UTC day since 2026-12-24: hazardScheduleVersion found anywhere in the receipt json ('none' = absent), distinct
+#   -- accounts, receipts, and whether any of those accounts has no streak row. Counts only, no usernames or ids.
+#   select (pg_catalog.timezone('utc', r.created_at))::date as day, coalesce(pg_catalog.jsonb_path_query_first(r.receipt, 'strict $.**.hazardScheduleVersion') #>> '{}', 'none') as hz, count(distinct r.user_id) as accounts, count(*) as receipts, pg_catalog.bool_or(s.user_id is null) as any_without_row from mazer.mazer_cycle_receipts r left join mazer.mazer_streak_states s on s.user_id = r.user_id where r.created_at >= timestamptz '2026-12-24 00:00:00+00' group by 1, 2 order by 1, 2;
+accounts|any_without_row|day|hz|receipts
+1|false|2026-12-26|none|1
+1|false|2026-12-29|3|15
+
+### tested_file=docs/ops/sql-proposals/mazer-streak-receipt-login-20261229/readback-followup-20261229.sql sha256=681c67bd4a50b0943c5c158086948761593665baddaddd7c4a1711b12c20610c (LF-normalised)
+### ran_at=2026-12-29T21:10:15Z exit=0 rows=1
+### query:
+#   -- Read-only follow-up readback for mazer-streak-receipt-login-20261229 (wrapper-safe: one statement, no danger words).
+#   -- For the reported account only (username, no ids): when its streak row appeared and what it holds, its coin events
+#   -- (a coin-syncing build is at least 2026-12-12, so a coin event after the old-build receipts shows a reload), and the
+#   -- time range of its cycle receipts. All times UTC.
+#   select p.username,
+#          s.current_streak,
+#          s.best_streak,
+#          s.last_play_day,
+#          s.last_claim_day,
+#          pg_catalog.timezone('utc', s.created_at) as streak_row_created_utc,
+#          pg_catalog.timezone('utc', s.updated_at) as streak_row_updated_utc,
+#          (select count(*) from mazer.mazer_coin_events c where c.user_id = p.user_id) as coin_events,
+#          (select pg_catalog.timezone('utc', min(c.created_at)) from mazer.mazer_coin_events c where c.user_id = p.user_id) as first_coin_utc,
+#          (select pg_catalog.timezone('utc', max(c.created_at)) from mazer.mazer_coin_events c where c.user_id = p.user_id) as last_coin_utc,
+#          (select count(*) from mazer.mazer_cycle_receipts r where r.user_id = p.user_id) as receipts,
+#          (select pg_catalog.timezone('utc', min(r.created_at)) from mazer.mazer_cycle_receipts r where r.user_id = p.user_id) as first_receipt_utc,
+#          (select pg_catalog.timezone('utc', max(r.created_at)) from mazer.mazer_cycle_receipts r where r.user_id = p.user_id) as last_receipt_utc,
+#          (select pg_catalog.timezone('utc', pr.updated_at) from mazer.mazer_progression_states pr where pr.user_id = p.user_id) as progression_updated_utc
+#   from mazer.mazer_profiles p
+#   left join mazer.mazer_streak_states s on s.user_id = p.user_id
+#   where p.username = 'Unicornxxbb';
+best_streak|coin_events|current_streak|first_coin_utc|first_receipt_utc|last_claim_day|last_coin_utc|last_play_day|last_receipt_utc|progression_updated_utc|receipts|streak_row_created_utc|streak_row_updated_utc|username
+1|3|1|2026-12-29 21:00:59.220288|2026-11-12 02:06:43.91175|2026-12-29|2026-12-29 21:01:07.319887|2026-12-29|2026-12-29 04:58:57.152489|2026-12-29 04:58:57.160342|207|2026-12-29 21:00:29.639834|2026-12-29 21:00:29.80496|Unicornxxbb

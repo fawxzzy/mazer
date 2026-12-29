@@ -13,6 +13,12 @@
 //                rollback) + a clone: preimage, apply, receipts written as `authenticated`, md5 = file body, postimage.
 //   repair-pair  scratch-pg.mjs pair repair.sql / rollback-repair.sql on (boards seed + missed receipts + apply.sql) + a
 //                clone: rows after repair as designed, every streak row equal to before after rollback-repair.
+//                repair.sql pins v_expected = 0 (the live count); this seed has 2 candidates, so the pair runs a copy
+//                with v_expected = 2 written to --dir (its sha256 is logged) and the verbatim file must refuse with
+//                ROW_COUNT expected=0 got=2 and leave no audit table.
+// The template also holds the two live completion RPCs (extracted verbatim from the 20260828153000 migration; their
+// md5(prosrc) = the apply.sql lock-order guard values), so the guard passes on the faithful shape and a drifted
+// complete_level body is refused with PREIMAGE_LOCK_MD5.
 // NOT exercised here: lock waits between two sessions (repair uses the same share-row-exclusive lock as the 12-27
 // backfill, whose concurrency run is mazer-streak-login-20261227/scratch-test/pg17/run-pg17-concurrency.txt).
 import { spawn, spawnSync } from 'node:child_process';
@@ -49,6 +55,16 @@ const PREREQ = [
   'docs/ops/sql-proposals/mazer-streak-login-20261227/apply.sql',
 ];
 const LOGIN_MD5 = 'ea47cde1e9689ef709d69c998f3943f5';
+const COMPLETION = 'supabase/migrations/20260828153000_mazer_maze_seed_unsigned32_widen.sql';
+// The two completion RPCs, verbatim from the migration (create function .. \n$$;), for the lock-order guard.
+const completionFns = () => {
+  const t = readFileSync(join(process.cwd(), COMPLETION), 'utf8').replace(/\r\n/g, '\n');
+  return ['mazer.mazer_complete_level(', 'mazer.mazer_complete_ai_level('].map((name) => {
+    const s0 = t.indexOf(`create function ${name}`);
+    if (s0 < 0) throw new Error(`no ${name} in ${COMPLETION}`);
+    return t.slice(s0, t.indexOf('\n$$;', s0) + 4);
+  }).join('\n\n') + '\n';
+};
 const OUT = (name) => join(ROOT, REL, 'scratch-test', 'pg17', name);
 const SCRATCH = join(ROOT, 'scripts', 'db-scratch', 'scratch-pg.mjs');
 const PG_BIN = process.env.MAZER_SCRATCH_PG_BIN ?? 'C:\\Program Files\\PostgreSQL\\17\\bin';
@@ -113,13 +129,18 @@ function pairLog(log, step, a) {
 // ------------------------------------------------------------------------------------------------- cluster
 if (!existsSync(join(dir, 'scratch.json'))) {
   console.log(sh('init', ['--dir', dir, '--port', port]).trim());
-  const extras = [F.appStub, ...PREREQ, F.standinReceipts].flatMap((f) => ['--extra', f]);
+  const lockFns = join(dir, 'completion-fns.sql');
+  writeFileSync(lockFns, completionFns());
+  const extras = [F.appStub, ...PREREQ, F.standinReceipts, lockFns].flatMap((f) => ['--extra', f]);
   console.log(sh('build', ['--dir', dir, '--extra-super', F.stubSuper, '--extra-super', F.standinSuper, ...extras]).trim());
 }
 const version = q('postgres', SUPER, 'select version()').out;
 const runnerRole = q('postgres', SUPER, "select rolsuper::text||','||rolbypassrls::text from pg_roles where rolname='postgres'").out;
 console.log(`cluster: ${version}; runner postgres super,bypassrls=${runnerRole}`);
-const BUILD = [F.stubSuper, F.standinSuper, F.appStub, ...PREREQ, F.standinReceipts];
+const BUILD = [F.stubSuper, F.standinSuper, F.appStub, ...PREREQ, F.standinReceipts, COMPLETION];
+// postimage-readback.sql columns, in order.
+const POST = ['present', 'enabled', 'definer', 'fn_md5', 'client_exec', 'login_md5', 'audit_present', 'repair_candidates', 'missed_today', 'receipts_today'];
+const col = (out, name) => out.split('|')[POST.indexOf(name)];
 const applySql = lfText(F.apply);
 const bodyAt = applySql.indexOf('as $$') + 5;
 const fileMd5 = createHash('md5').update(applySql.slice(bodyAt, applySql.indexOf('$$;', bodyAt)), 'utf8').digest('hex');
@@ -139,6 +160,7 @@ await section('pair', [F.apply, F.rollback, F.seed, F.preimage, F.postimage, ...
     log(`preimage.sql: ${pre.out || pre.err}`);
     step('preimage.sql runs as postgres; login md5 = guard; function + hook absent; 1 user trigger', pre.status === 0
       && pre.out.startsWith(`${LOGIN_MD5}|t|t|1|t|`), pre.out);
+    step('preimage.sql lock_bodies_match = 5 (both completion RPCs, play, claim, coin sync at the guard md5s)', pre.out.split('|').at(-1) === '5', pre.out.split('|').at(-1));
     must(fileIn(db, RUNNER, F.apply), 'apply');
     const md5 = q(db, RUNNER, "select md5(prosrc) from pg_proc where oid = 'mazer.mazer_streak_receipt_login_v1()'::regprocedure").out;
     step('md5(prosrc) = the apply.sql body (LF)', md5 === fileMd5, `${md5} vs ${fileMd5}`);
@@ -159,7 +181,8 @@ await section('pair', [F.apply, F.rollback, F.seed, F.preimage, F.postimage, ...
     log(`postimage-readback.sql: ${post.out || post.err}`);
     step('postimage-readback.sql: present, enabled O, definer, md5 = file, no client exec, login unchanged', post.status === 0
       && post.out.startsWith(`t|O|t|${fileMd5}|f|${LOGIN_MD5}|0|`), post.out);
-    step('postimage missed_today = 0 (every signed-in receipt today has its streak day)', post.out.endsWith('|0'), post.out);
+    step('postimage missed_today = 0 with receipts_today > 0 (every signed-in receipt today has its streak day)',
+      col(post.out, 'missed_today') === '0' && Number(col(post.out, 'receipts_today')) > 0, post.out);
   } finally { drop(db); }
   // Guard on a drifted login body: the apply must refuse and leave the catalog as it was.
   const dg = clone('drift');
@@ -176,17 +199,40 @@ await section('pair', [F.apply, F.rollback, F.seed, F.preimage, F.postimage, ...
     step('after the refusal: no trigger function, user trigger count unchanged', after === `true|${before}`, `${after} (before ${before})`);
     must(clientReceipt(dg, 'f6'), 'receipt without the trigger');
     const post = q(dg, RUNNER, lfText(F.postimage));
-    step('postimage missed_today counts a receipt with no streak day (the check fires)', post.status === 0 && post.out.endsWith('|1'), post.out);
+    step('postimage missed_today counts a receipt with no streak day (the check fires)', post.status === 0
+      && col(post.out, 'missed_today') === '1' && col(post.out, 'receipts_today') === '1', post.out);
   } finally { drop(dg); }
+  // Lock-order guard on a drifted completion body: the apply must refuse and leave the catalog as it was.
+  const dl = clone('lockdrift');
+  try {
+    must(fileIn(dl, RUNNER, F.seed), 'seed');
+    const sig = 'mazer.mazer_complete_level(bigint,uuid,text,bigint,integer,uuid,text,integer,text,timestamp with time zone,jsonb)';
+    must(q(dl, SUPER, `do $d$ declare v text; begin v := pg_catalog.pg_get_functiondef('${sig}'::regprocedure); `
+      + "v := pg_catalog.regexp_replace(v, '\\$function\\$', E'$function$\\n-- drift', ''); execute v; end $d$"), 'drift the complete_level body');
+    const drifted = q(dl, RUNNER, `select md5(prosrc) from pg_proc where oid = '${sig}'::regprocedure`).out;
+    step('complete_level body drifted for the lock guard test', drifted !== 'd129e05890030950a57f886cda01f836' && drifted.length === 32, drifted);
+    const before = q(dl, RUNNER, "select count(*) from pg_trigger where tgrelid = 'mazer.mazer_cycle_receipts'::regclass and not tgisinternal").out;
+    const r = fileIn(dl, RUNNER, F.apply);
+    step('apply refuses a drifted completion body with PREIMAGE_LOCK_MD5', r.status !== 0 && /MAZER_STREAK_RECEIPT_LOGIN_PREIMAGE_LOCK_MD5/.test(r.err), (r.err || r.out).split('\n')[0]);
+    const after = q(dl, RUNNER, "select (to_regprocedure('mazer.mazer_streak_receipt_login_v1()') is null)::text || '|' || (select count(*) from pg_trigger where tgrelid = 'mazer.mazer_cycle_receipts'::regclass and not tgisinternal)").out;
+    step('after the lock refusal: no trigger function, user trigger count unchanged', after === `true|${before}`, `${after} (before ${before})`);
+  } finally { drop(dl); }
 });
 
 // ------------------------------------------------------------------------------------------------- 2. repair pair
 await section('repair-pair', [F.repair, F.rollbackRepair, F.apply, F.seed, F.seedReceipts, F.preimage, F.postimage, ...BUILD, F.runner], async ({ log, step }) => {
   const seedPlus = join(dir, 'seed-receipts-plus-apply.sql');
   writeFileSync(seedPlus, `${lfText(F.seed)}\n${lfText(F.seedReceipts)}\n${applySql}\n`);
+  // repair.sql pins v_expected = 0 (the live count at the saved readback); this seed has 2 candidates.
+  const repairText = lfText(F.repair);
+  const pin = 'v_expected constant integer := 0;';
+  step('repair.sql pins v_expected = 0 exactly once', repairText.split(pin).length === 2);
+  const repair2 = join(dir, 'repair-v_expected-2.sql');
+  writeFileSync(repair2, repairText.replace(pin, 'v_expected constant integer := 2;'));
+  log(`## repair copy for this seed: ${repair2} sha256=${createHash('sha256').update(readFileSync(repair2)).digest('hex')} (repair.sql with v_expected 0 -> 2, nothing else)`);
   log(`## UTC today ${today}; seed = boards seed + scratch-test/pg17/seed-receipts.sql + apply.sql (missed receipt days)`);
-  log('## scratch-pg.mjs pair --apply repair.sql --rollback rollback-repair.sql --seed <seed + receipts + apply> --reapply --schemas mazer');
-  pairLog(log, step, ['--apply', F.repair, '--rollback', F.rollbackRepair, '--seed', seedPlus, '--reapply', '--schemas', 'mazer']);
+  log('## scratch-pg.mjs pair --apply <repair copy, v_expected 2> --rollback rollback-repair.sql --seed <seed + receipts + apply> --reapply --schemas mazer');
+  pairLog(log, step, ['--apply', repair2, '--rollback', F.rollbackRepair, '--seed', seedPlus, '--reapply', '--schemas', 'mazer']);
   const db = clone('rep');
   try {
     // seed-receipts.sql updates auth.users (owned by supabase_auth_admin; postgres has update there, as in production).
@@ -195,16 +241,23 @@ await section('repair-pair', [F.repair, F.rollbackRepair, F.apply, F.seed, F.see
     log(`rows before repair: ${before}`);
     const pre = q(db, RUNNER, lfText(F.postimage));
     log(`postimage-readback.sql before repair: ${pre.out}`);
-    step('repair_candidates = 2 (c3 no row, a8 stale; d4 anonymous and e5 before 12-27 excluded); missed_today = 2 (c3, a8 seeded before the apply)', /\|0\|2\|2$/.test(pre.out), pre.out);
-    const rep = fileIn(db, RUNNER, F.repair);
-    step('repair.sql runs as postgres, reports rows=2', rep.status === 0 && /MAZER_STREAK_RECEIPT_REPAIR rows=2/.test(rep.err), rep.err.trim().split('\n').pop());
+    step('repair_candidates = 2 (c3 no row, a8 stale; d4 anonymous and e5 before 12-27 excluded); missed_today = 2 (c3, a8 seeded before the apply)',
+      [col(pre.out, 'audit_present'), col(pre.out, 'repair_candidates'), col(pre.out, 'missed_today')].join('|') === '0|2|2', pre.out);
+    const verbatim = fileIn(db, RUNNER, F.repair);
+    step('verbatim repair.sql (v_expected 0) refuses ROW_COUNT expected=0 got=2', verbatim.status !== 0
+      && /MAZER_STREAK_RECEIPT_REPAIR_ROW_COUNT expected=0 got=2/.test(verbatim.err), (verbatim.err || verbatim.out).trim().split('\n')[0]);
+    step('after the refusal: no audit table, every streak row unchanged', q(db, RUNNER, "select to_regclass('mazer.mazer_streak_receipt_repair_20261229') is null").out === 't'
+      && rowsOf(db) === before);
+    const rep = fileIn(db, RUNNER, repair2);
+    step('repair copy (v_expected 2) runs as postgres, reports rows=2', rep.status === 0 && /MAZER_STREAK_RECEIPT_REPAIR rows=2/.test(rep.err), rep.err.trim().split('\n').pop());
     step('c3: no row, receipts yesterday + today -> 2/2/today', rowOf(db, 'c3') === `2/2/${today}`, rowOf(db, 'c3'));
     step('a8: 50/50 last 2026-12-18, receipt today -> 1/50/today', rowOf(db, 'a8') === `1/50/${today}`, rowOf(db, 'a8'));
     step('d4 (anonymous) and e5 (receipt before 12-27): still no row', rowOf(db, 'd4') === '' && rowOf(db, 'e5') === '');
     const after = q(db, RUNNER, lfText(F.postimage));
     log(`postimage-readback.sql after repair: ${after.out}`);
-    step('after repair: audit present, 0 candidates, missed_today 0', after.out.endsWith('|1|0|0'), after.out);
-    const again = fileIn(db, RUNNER, F.repair);
+    step('after repair: audit present, 0 candidates, missed_today 0',
+      [col(after.out, 'audit_present'), col(after.out, 'repair_candidates'), col(after.out, 'missed_today')].join('|') === '1|0|0', after.out);
+    const again = fileIn(db, RUNNER, repair2);
     step('second repair refused', again.status !== 0 && /MAZER_STREAK_RECEIPT_REPAIR_ALREADY_RUN/.test(again.err));
     const undo = fileIn(db, RUNNER, F.rollbackRepair);
     step('rollback-repair.sql runs, deleted=1 restored=1 kept=0', undo.status === 0 && /deleted=1 restored=1 kept=0/.test(undo.err), undo.err.trim().split('\n').pop());

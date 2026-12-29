@@ -6,7 +6,8 @@ import { describe, expect, test } from 'vitest';
 // The receipt-login SQL (docs/ops/sql-proposals/mazer-streak-receipt-login-20261229) is PROPOSED, NOT APPLIED.
 // Zac 2026-12-29: a signed-in player "played yesterday and her streak never went to 1 and she isn't on the board".
 // Cause: she ran a weeks-old cached build that never calls mazer_streak_login_v1 (or its play_v1 fallback), the only writers of the login streak.
-// The fix records the login day from the cycle receipt every build writes. These pins keep the trigger's rule byte-equal
+// The fix records the login day from the cycle receipt of any build that uploads level receipts (builds made with
+// VITE_MAZER_REMOTE_PROGRESSION on, old ones included). These pins keep the trigger's rule byte-equal
 // to the live login rule, unable to fail a level completion, closed to clients, guarded, reversible, and hash-listed.
 const dir = resolve(__dirname, '../../docs/ops/sql-proposals/mazer-streak-receipt-login-20261229');
 const read = (name: string) => readFileSync(resolve(dir, name), 'utf8').replace(/\r\n/g, '\n');
@@ -114,7 +115,11 @@ describe('receipt-login streak SQL (proposed 2026-12-29)', () => {
     const repair = read('repair.sql');
     expect(readme).not.toMatch(/optional/i);
     expect(repair).not.toMatch(/optional/i);
-    expect(readme).toMatch(/Repair is its own box, and the reported player needs it/);
+    // 2026-12-29 21:00:29 UTC she got her row by signing in on a current build; 21:10:57 UTC repair_candidates = 0.
+    expect(readme).toMatch(/Repair is its own box, and it is not needed now/);
+    expect(readme).not.toMatch(/the reported player needs it|She is the only account affected|whatever build it runs|Every build since/);
+    expect(repair).toMatch(/^-- NOT NEEDED as of 2026-12-29 21:10 UTC/m);
+    expect(apply).not.toMatch(/every build|whatever build/i);
     for (const text of [readme, apply]) {
       expect(text).not.toMatch(/a streak problem never fails/);
       expect(text).toMatch(/query_canceled/);
@@ -124,6 +129,63 @@ describe('receipt-login streak SQL (proposed 2026-12-29)', () => {
     expect(readback).toMatch(/ran_at \d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}Z \(UTC\)/);
     expect(readback).toMatch(/^Unicornxxbb\|false\|true\|false\|/m);
     expect(readback).not.toMatch(/@|[0-9a-f]{8}-[0-9a-f]{4}-/);
+    // Review 2026-12-29 (HOLD on 44c18151): every readback file the README cites exists, is non-empty and carries no ids.
+    const cited = [...new Set([...readme.matchAll(/`(readback-[\w-]+\.txt)`/g)].map((m) => m[1]))];
+    expect(cited).toEqual(expect.arrayContaining(['readback-20261229.txt', 'readback-fresh-20261229.txt']));
+    for (const f of cited) {
+      const text = read(f);
+      expect(text.trim().length, f).toBeGreaterThan(0);
+      expect(text, f).not.toMatch(/@|[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-/);
+    }
+    // Each fresh block names the query file with its current sha256, a run time and the query text.
+    const fresh = read('readback-fresh-20261229.txt');
+    const blocks = [...fresh.matchAll(/^### tested_file=docs\/ops\/sql-proposals\/mazer-streak-receipt-login-20261229\/(\S+) sha256=([0-9a-f]{64})/gm)];
+    expect(blocks.length).toBeGreaterThanOrEqual(7);
+    for (const [, f, h] of blocks) expect(createHash('sha256').update(read(f), 'utf8').digest('hex'), f).toBe(h);
+    expect((fresh.match(/^### ran_at=\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}Z /gm) ?? []).length).toBe(blocks.length);
+    expect((fresh.match(/^### query:$/gm) ?? []).length).toBe(blocks.length);
+  });
+
+  test('repair.sql pins its row count to the fresh preimage repair_candidates (0 at 21:10:57 UTC)', () => {
+    const repair = stripComments(read('repair.sql'));
+    const m = /v_expected constant integer := (\d+);/.exec(repair);
+    expect(m).not.toBeNull();
+    expect(repair).toContain("raise exception 'MAZER_STREAK_RECEIPT_REPAIR_ROW_COUNT expected=% got=%', v_expected, v_rows;");
+    expect(repair.indexOf('v_expected constant')).toBeGreaterThan(repair.indexOf('insert into mazer.mazer_streak_receipt_repair_20261229'));
+    expect(repair.indexOf('v_expected constant')).toBeLessThan(repair.indexOf('do $replay$'));
+    const fresh = read('readback-fresh-20261229.txt').split('\n');
+    const head = fresh.findIndex((l) => l.startsWith('audit_absent|') && l.includes('|repair_candidates|'));
+    expect(head).toBeGreaterThan(-1);
+    const cols = fresh[head].split('|');
+    const vals = fresh[head + 1].split('|');
+    expect(vals[cols.indexOf('repair_candidates')]).toBe(m?.[1]);
+    expect(vals[cols.indexOf('lock_bodies_match')]).toBe('5');
+    expect(read('README.md')).toContain('set `v_expected` to N');
+  });
+
+  test('lock-order guard: the five md5s in apply.sql = preimage.sql = the repo bodies', () => {
+    const lockMd5 = (sql: string) => Object.fromEntries([...sql.matchAll(/\('(mazer\.[a-z_0-9]+)\([^']*\)', '([0-9a-f]{32})'\)/g)].map((m) => [m[1], m[2]]));
+    const fromApply = lockMd5(code);
+    expect(lockMd5(read('preimage.sql'))).toEqual(fromApply);
+    const proposals = resolve(dir, '..');
+    const repoFile = (rel: string) => readFileSync(resolve(proposals, rel), 'utf8').replace(/\r\n/g, '\n');
+    const completion = repoFile('../../../supabase/migrations/20260828153000_mazer_maze_seed_unsigned32_widen.sql');
+    const claim = repoFile('mazer-streak-claim-20261219/apply.sql');
+    const payout = repoFile('mazer-streak-payout-20261219/apply.sql');
+    expect(fromApply).toEqual({
+      'mazer.mazer_complete_level': md5(bodyAfter(completion, 'create function mazer.mazer_complete_level(')),
+      'mazer.mazer_complete_ai_level': md5(bodyAfter(completion, 'create function mazer.mazer_complete_ai_level(')),
+      'mazer.mazer_streak_play_v1': md5(bodyAfter(claim, 'create function mazer.mazer_streak_play_v1(')),
+      'mazer.mazer_streak_claim_v1': md5(bodyAfter(claim, 'create function mazer.mazer_streak_claim_v1(')),
+      'mazer.mazer_coin_sync_v1': md5(bodyAfter(payout, 'create or replace function mazer.mazer_coin_sync_v1(')),
+    });
+    expect(fromApply['mazer.mazer_complete_level']).toBe('d129e05890030950a57f886cda01f836');
+    expect(code).toContain("raise exception 'MAZER_STREAK_RECEIPT_LOGIN_PREIMAGE_MISSING_LOCK_FN %', v_fn.sig;");
+    expect(code).toContain("raise exception 'MAZER_STREAK_RECEIPT_LOGIN_PREIMAGE_LOCK_MD5 % live=%', v_fn.sig, v_live;");
+    const fresh = read('readback-fresh-20261229.txt');
+    for (const [name, want] of Object.entries(fromApply)) {
+      expect(fresh, name).toMatch(new RegExp(`^0\\|${name.slice('mazer.'.length)}\\|[^\\n]*\\|${want}\\|postgres\\|mazer$`, 'm'));
+    }
   });
 
   test('SHA256SUMS.txt matches every file (LF bytes)', () => {

@@ -8,6 +8,9 @@
 // the receipt, a client-role receipt insert still writes the streak, login after receipt changes nothing) -> second
 // apply refused -> postimage -> repair (replays receipt days; best and last day never lowered, current follows the login rule) -> rollback-repair (exact undo, moved-on rows
 // kept) -> rollback -> clean re-apply -> stored body md5 = file body md5.
+// The two live completion RPCs are installed verbatim from supabase/migrations/20260828153000 (the apply.sql lock-order
+// guard pins their md5s); repair.sql pins v_expected = 0 (the live count), so the repair here runs a copy with
+// v_expected = this seed's candidate count, and the verbatim file must refuse with ROW_COUNT.
 // KNOWN DIFFERENCES from production: pglite's session user is a SUPERUSER (definer = superuser, not postgres); one
 // session only, so lock waits are not exercised; the real receipt table has more columns and a BEFORE INSERT hook.
 const { createRequire } = require('node:module');
@@ -65,6 +68,10 @@ const LOGIN_MD5 = 'ea47cde1e9689ef709d69c998f3943f5';
   await must('boards seed', read(join(boards, 'scratch-test', 'pg17', 'seed.sql')));
   await must('boards apply.sql (real, live since 2026-12-24)', read(join(boards, 'apply.sql')));
   await must('login apply.sql (real, live since 2026-12-27)', read(join(loginDir, 'apply.sql')));
+  const completion = read(join(repo, 'supabase', 'migrations', '20260828153000_mazer_maze_seed_unsigned32_widen.sql'));
+  const fnText = (name) => { const s0 = completion.indexOf(`create function ${name}`); return completion.slice(s0, completion.indexOf('\n$$;', s0) + 4); };
+  await must('completion RPCs complete_level + complete_ai_level (real, verbatim from the 20260828153000 migration)',
+    `${fnText('mazer.mazer_complete_level(')}\n\n${fnText('mazer.mazer_complete_ai_level(')}\n`);
   await must('stand-ins: auth.users.is_anonymous + minimal mazer.mazer_cycle_receipts', `
     alter table auth.users add column is_anonymous boolean not null default false;
     insert into auth.users (id, is_anonymous) values ('${U('d9')}', true), ('${U('e7')}', false);
@@ -81,6 +88,7 @@ const LOGIN_MD5 = 'ea47cde1e9689ef709d69c998f3943f5';
   const pre = await one(read(join(proposal, 'preimage.sql')));
   check('preimage.sql reads the expected state', pre.login_md5 === LOGIN_MD5 && pre.receipt_fn_absent && pre.receipt_hook_absent
     && pre.audit_absent, JSON.stringify(pre));
+  check('preimage.sql lock_bodies_match = 5 (completion x2, play, claim, coin sync at the guard md5s)', Number(pre.lock_bodies_match) === 5, String(pre.lock_bodies_match));
 
   // Receipts made BEFORE the apply (the repair replays them later): e7 on yesterday and today.
   const today = (await one("select (timezone('utc', now()))::date::text as d")).d;
@@ -93,6 +101,10 @@ const LOGIN_MD5 = 'ea47cde1e9689ef709d69c998f3943f5';
   await db.exec('alter function mazer.mazer_streak_login_v1(uuid) rename to mazer_streak_login_v1_hidden');
   await refused('apply with the login function missing is refused', apply, 'MAZER_STREAK_RECEIPT_LOGIN_PREIMAGE_MISSING_LOGIN');
   await db.exec('alter function mazer.mazer_streak_login_v1_hidden(uuid) rename to mazer_streak_login_v1');
+  const cl = 'mazer.mazer_complete_level(bigint,uuid,text,bigint,integer,uuid,text,integer,text,timestamp with time zone,jsonb)';
+  await db.exec(`alter function ${cl} rename to mazer_complete_level_hidden`);
+  await refused('apply with a lock-order body (complete_level) missing is refused', apply, 'MAZER_STREAK_RECEIPT_LOGIN_PREIMAGE_MISSING_LOCK_FN');
+  await db.exec(`alter function ${cl.replace('mazer_complete_level(', 'mazer_complete_level_hidden(')} rename to mazer_complete_level`);
   await refused('repair before apply is refused', read(join(proposal, 'repair.sql')), 'MAZER_STREAK_RECEIPT_REPAIR_NEEDS_APPLY');
   check('abort tests left no trigger function behind', (await one("select to_regprocedure('mazer.mazer_streak_receipt_login_v1()') is null as gone")).gone === true);
   await must('apply.sql (unchanged file)', apply);
@@ -145,8 +157,16 @@ const LOGIN_MD5 = 'ea47cde1e9689ef709d69c998f3943f5';
   await db.query(`insert into mazer.mazer_cycle_receipts (user_id, created_at) values ('${U('a1')}', now())`);
   await db.exec(`alter table mazer.mazer_cycle_receipts enable trigger mazer_streak_receipt_login_after_insert`);
   const a1Before = fmt(await row('a1'));
-  const repair = read(join(proposal, 'repair.sql'));
-  await must('repair.sql', repair);
+  const repairFile = read(join(proposal, 'repair.sql'));
+  const pin = 'v_expected constant integer := 0;';
+  check('repair.sql pins v_expected = 0 exactly once', repairFile.split(pin).length === 2);
+  const candidates = Number((await one(read(join(proposal, 'postimage-readback.sql')))).repair_candidates);
+  check('this seed has 2 repair candidates (e7 no row, a1 stale)', candidates === 2, String(candidates));
+  await refused('verbatim repair.sql (v_expected 0) refuses on 2 candidates', repairFile, 'MAZER_STREAK_RECEIPT_REPAIR_ROW_COUNT expected=0 got=2');
+  check('... and leaves no audit table', (await one("select to_regclass('mazer.mazer_streak_receipt_repair_20261229') is null as gone")).gone);
+  const repair = repairFile.replace(pin, `v_expected constant integer := ${candidates};`);
+  console.log(`### repair copy: repair.sql with v_expected 0 -> ${candidates}, sha256 ${createHash('sha256').update(repair, 'utf8').digest('hex')}`);
+  await must('repair.sql copy (v_expected = 2)', repair);
   check('repair: e7 (no row, receipts yesterday + today) -> 2/2/today', fmt(await row('e7')) === `2/2/${today}`, fmt(await row('e7')));
   check('repair: a1 (row 3 days old, best 7, receipts yesterday + today) -> 2/7/today, best kept', fmt(await row('a1')) === `2/7/${today}`, `${a1Before} -> ${fmt(await row('a1'))}`);
   check('repair: f6 (already holds today) untouched', fmt(await row('f6')) === `1/5/${today}`);
