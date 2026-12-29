@@ -15,7 +15,7 @@
  *  - A finish that paid coins calls `onEarned` (and a paid retry `onSpent`) so the device pulls the account coin balance.
  *  - Never throws, never rejects. Listeners are called after every change.
  */
-import { buildDailyMaze, dailyMazeFingerprint } from './dailyMazeCore';
+import { MAZER_SUBMIT_CONTRACT, mazerMazeFingerprint, type MazerPlayedMaze } from './mazerGeneratorModes';
 import {
   DAILY_LEADERBOARD_RPC,
   DAILY_RETRY_RPC,
@@ -103,7 +103,8 @@ export interface DailyTrySession {
   /** Re-reads today's state only (no start, no spend): refreshes `upcoming` after a finish or a day change. */
   refresh(): Promise<void>;
   /** A finish of the running try. */
-  submit(moves: string, clientMs: number): Promise<void>;
+  /** Sends a finish. `played` is the maze the player actually played (the Mazer Generator's), whose fingerprint rides along. */
+  submit(moves: string, clientMs: number, played: MazerPlayedMaze): Promise<void>;
   /** Time left on the running try by the server's clock (ms, floored at 0), or null when none runs. */
   remainingMs(): number | null;
   /** The request id a network-failed retry tap will re-send (tests and the lab bar). */
@@ -322,11 +323,20 @@ export const createDailyTrySession = (options: DailyTrySessionOptions): DailyTry
       }
     }),
     snapshot: () => snap,
-    submit: (moves, clientMs) => guard(async () => {
+    submit: (moves, clientMs, played) => guard(async () => {
       const attempt = snap.attempt;
       if (attempt === null) return;
-      const fingerprint = dailyMazeFingerprint(buildDailyMaze(attempt.day, attempt.salt));
-      const result = await transport.submit({ clientMs: Math.max(0, Math.round(clientMs)), day: attempt.day, fingerprint, moves, tryNo: attempt.tryNo });
+      // The fingerprint is of the maze the Mazer Generator built and the player played, never of a second generator's maze.
+      const result = await transport.submit({
+        clientMs: Math.max(0, Math.round(clientMs)),
+        contract: MAZER_SUBMIT_CONTRACT,
+        day: attempt.day,
+        fingerprint: mazerMazeFingerprint(played),
+        height: played.height,
+        moves,
+        tryNo: attempt.tryNo,
+        width: played.width
+      });
       const answer = parseDailySubmitAnswer(result);
       if (answer.kind === 'kept') {
         set({ notice: { kind: 'kept', spendable: null } });

@@ -6,7 +6,8 @@
  * rank on ties, coins once per day). Loaded only behind `?dailyServer=stub` in a dev build (dailyServerFlag.ts), so it is
  * never in a production bundle's start path.
  */
-import { DAILY_SIZE_BY_WEEKDAY, dailyDateKeyForInstant } from './dailyMazeCore';
+import { DAILY_SIZE_BY_WEEKDAY, dailyDateKeyForInstant } from './dailyCalendar';
+import { MAZER_SUBMIT_CONTRACT } from './mazerGeneratorModes';
 import { applyDailySizePreviewLadder } from './dailyRedo';
 import { DAILY_MAX_PAID_RETRIES, DAILY_MAX_TRIES_PER_DAY, DAILY_RETRY_COST_COINS, DAILY_SERVER_MAZE_VERSION } from './dailyRetryContract';
 import { dailyFinishCoins, dailyStreakCoins } from './dailyCoinRules';
@@ -227,6 +228,11 @@ export const createDailyStubServer = (options: DailyStubOptions = {}): DailyStub
     if (!t || t.status !== 'started') return { data: { ok: false, reason: 'no-attempt' }, status: 409 };
     if (body.tryNo !== undefined && body.tryNo !== t.tryNo) return { data: { ok: false, reason: 'stale-try' }, status: 409 };
     if (body.moves.length === 0) return { data: { ok: false, reason: 'empty', tryKept: true }, status: 422 };
+    // The Mazer Generator contract: the finish carries the fingerprint and size of the maze that was played. The fake server
+    // only checks their shape; the real server re-derives the maze (docs/ops/sql-proposals/mazer-generator-submit-20261229/).
+    if (body.contract === MAZER_SUBMIT_CONTRACT && (!/^[0-9a-f]{32}$/.test(body.fingerprint) || !(body.width! > 0) || !(body.height! > 0))) {
+      return { data: { ok: false, reason: 'fingerprint', tryKept: true }, status: 422 };
+    }
     const before = best();
     t.status = 'finished';
     t.serverMs = Math.max(1, Math.round(body.clientMs));

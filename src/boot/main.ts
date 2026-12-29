@@ -375,7 +375,7 @@ const boot = async (): Promise<void> => {
   } else {
     installLegacyControlHint(window, game);
   }
-  // Daily maze (MAZER-CHAL-001, default on since 2026-12-25): remembers ?lab=daily, opens the screen on ?dailyOpen=<state>.
+  // Daily maze (MAZER-CHAL-001, default on since 2026-12-25): remembers ?lab=daily (the old ?dailyOpen=<state> sample screen is gone).
   installDailyLabBoot();
   viewportGeometry.subscribe((geometry) => {
     if (game) {

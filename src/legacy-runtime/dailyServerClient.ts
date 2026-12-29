@@ -10,7 +10,7 @@
  *
  * Pure except createDailyServerSupabaseTransport (the shared Mazer auth client, loaded lazily).
  */
-import { isValidDailySalt } from './dailyMazeCore';
+import { isValidDailySalt } from './dailyCalendar';
 import {
   DAILY_RETRY_REFUSALS,
   DAILY_SUBMIT_FUNCTION,
@@ -29,6 +29,11 @@ export interface DailySubmitBody {
   readonly clientMs: number;
   readonly fingerprint: string;
   readonly tryNo?: number;
+  /** `mazer-generator-v1`: the fingerprint is of the maze the Mazer Generator built and the player played (new contract). */
+  readonly contract?: string;
+  /** The played maze's width and height (the server rebuilds the maze at this size and compares). */
+  readonly width?: number;
+  readonly height?: number;
 }
 
 export interface DailyServerTransport {

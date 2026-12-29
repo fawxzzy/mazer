@@ -8,11 +8,10 @@ import '../dom/primitives.css';
 import { createConfirmDialog } from '../dom/ConfirmDialog';
 import { createMazerButton } from '../dom/MazerButton';
 import { readAccountStreakDay } from '../../legacy-runtime/legacyAccountStreakDay';
-import type { DailyMaze } from '../../legacy-runtime/dailyMazeCore';
 import { DAILY_REDO_HOME_LABEL, DAILY_REDO_SHARE_LABEL, resolveDailyRedoPlayAction, type DailyRedoPlayAction } from '../../legacy-runtime/dailyRedo';
 import type { DailyTrySession, DailyTrySnapshot } from '../../legacy-runtime/dailyTrySession';
 import type { ShareSheetHandle } from '../shareCard/shareCardSheet';
-import { buildDailyResultShareCard, withAccountLoginStreak } from './dailyResultShare';
+import { buildDailyResultShareCard, withAccountLoginStreak, type DailyPlayedTry } from './dailyResultShare';
 import { DAILY_PLAY_COPY, DAILY_TRY_COPY, dailyCoinsEarnedLine, dailyHoldPlaceLine, dailyRankLine, dailyRunLine, dailyUnrankedLine } from './dailyTryCopy';
 
 export interface DailyRedoResults {
@@ -64,7 +63,7 @@ export const buildDailyRedoResults = (s: DailyTrySnapshot): DailyRedoResults => 
 export interface DailyResultsMenuOptions {
   readonly session: DailyTrySession;
   /** The try this menu closes (share grid: the route only when it is the day's best); null: no route grid. */
-  readonly played: { readonly maze: DailyMaze; readonly moves: string; readonly tryNo: number } | null;
+  readonly played: DailyPlayedTry | null;
   readonly onHome: () => void;
   readonly onAgain: () => void;
   /** "Send again" after a finish that did not get through. */

@@ -736,7 +736,7 @@ import {
   type LegacyModeSelectItem
 } from '../legacy-runtime/legacyModeSelectPlan';
 import { createLegacyModeSelectLayer } from '../legacy-runtime/legacyModeSelectLayer';
-import { DAILY_GAME_LEVEL_LABEL, DAILY_GAME_LEVEL_LABEL_MAX_WIDTH_SHARE, DAILY_GAME_MAZE_HOLD_MAX_MS, LegacyDailyGameHost } from '../legacy-runtime/legacyDailyGameHost';
+import { DAILY_GAME_LEVEL_LABEL_MAX_WIDTH_SHARE, DAILY_GAME_MAZE_HOLD_MAX_MS, LegacyDailyGameHost } from '../legacy-runtime/legacyDailyGameHost';
 import { resolveDailyResultsBoardShift, type DailyUpcomingInfo } from '../legacy-runtime/dailyRedo';
 import { DAILY_LAB_MODE_ID } from '../legacy-runtime/legacyDailyLabHost';
 import {
@@ -6876,7 +6876,7 @@ export class MenuScene extends Phaser.Scene {
   private rebuildMaze(nextDemoMoveAtMs = 0): void {
     const mode = this.mode;
     // Daily redo v2 (Zac 2026-12-28: the same engine, only the values differ): a Daily try is generated right here by the
-    // Endless generator with today's seed; every resolver below reads the Daily level's track
+    // Mazer Generator with today's seed; every resolver below reads the Daily level's track
     // (resolveLegacyGenerationTrackForMode). No prefetched Endless maze and no attempt-seed write.
     const daily = mode === 'play' ? this.dailyGame.generation() : null;
     // The Daily takes the maze the same worker slot built for exactly its seed (armDailyGameMazeHold), as Endless takes its
@@ -8611,7 +8611,7 @@ export class MenuScene extends Phaser.Scene {
       if (this.dailyGame.isActive() || holdBrowserTutorialAtGoal()) {
         this.boardDynamicDirty = true;
         this.playLegacySoundEffect('goal');
-        this.dailyGame.finish(typeof document === 'undefined' ? null : document);
+        this.dailyGame.finish(typeof document === 'undefined' ? null : document, this.maze);
         return { accepted: true, events: [{ type: 'player-reached-goal', entityId: 'player' }] };
       }
       const firstGoalArrival = this.playCompletedAtMs === null;
@@ -10666,7 +10666,7 @@ export class MenuScene extends Phaser.Scene {
     // reveal math, just no longer discarding the value already computed.
     this.levelAnnouncerNumberGlyphPool.forEach((image) => image.setVisible(false));
     // Daily redo v2: "DAILY LEVEL" where the number goes, same glyphs and animation, cells fitted to the width.
-    const word = this.dailyGame.isActive() ? DAILY_GAME_LEVEL_LABEL : levelDigits;
+    const word = this.dailyGame.modeConfig().levelLabel ?? levelDigits;
     const baseCellSize = Math.max(2, Math.round(numberFontSize / 9));
     const columns = resolveLegacyGlyphWordLayout(word, 0, 0, 1).columns;
     const cellSize = word === levelDigits ? baseCellSize : Math.max(2, Math.min(baseCellSize, Math.floor((this.layout.width * DAILY_GAME_LEVEL_LABEL_MAX_WIDTH_SHARE) / Math.max(1, columns))));
@@ -16836,7 +16836,7 @@ export class MenuScene extends Phaser.Scene {
   // against the independent ai-runner track (see legacyMenuDemoTrack.ts). Every
   // generation resolver below goes through this one lookup.
   // Daily redo v2: during a Daily try every play generation input (scale, profile, complexity, key count, board level)
-  // reads the Daily level's track instead of the player's, so the Endless generator builds the Daily at the ladder size.
+  // reads the Daily level's track instead of the player's, so the Mazer Generator builds the Daily at the ladder size.
   private resolveLegacyGenerationTrackForMode(mode: RuntimeMode) {
     const daily = mode === 'play' ? this.dailyGame.generation() : null;
     return daily !== null ? daily.track : resolveLegacyGenerationTrack(this.progressionState, mode);

@@ -8,12 +8,12 @@
  * With it off nothing here runs and the Daily flow is exactly the shipped one. Coins, rank and the server rules are untouched:
  * the same session (dailyTrySession.ts) and the same RPCs carry every try.
  *
- * Size (Zac's pick 2026-12-28: "start the Daily at the size Endless reaches at level 100"): the server replays every
- * finish with the same maze core bytes (dailyMazeCore.ts, imported by the Edge Function), so the live size is pinned by
- * the server's weekday ladder and moves only with the server change in docs/ops/sql-proposals/mazer-daily-size-20261228/
- * (proposal, not applied). Until then the new ladder exists for the preview only: in a DEV build on the fake server
- * (`dailyServer=stub`) the redo plays DAILY_REDO_SIZE_BY_WEEKDAY, and `dailySize=N` pins every weekday to N. Both are the
- * real generator at that size and nothing reaches production.
+ * Size (Zac's pick 2026-12-28: "start the Daily at the size Endless reaches at level 100"): the deployed server replays every
+ * finish with its own frozen v1 maze core (supabase/functions/mazer-daily-submit/dailyMazeCore.ts), so the live size is pinned by
+ * that weekday ladder (dailyCalendar.ts DAILY_SIZE_BY_WEEKDAY) and moves only with the server change in
+ * docs/ops/sql-proposals/mazer-generator-submit-20261229/ (proposal, not applied). Until then the new ladder exists for the
+ * preview only: in a DEV build on the fake server (`dailyServer=stub`) the redo plays DAILY_REDO_SIZE_BY_WEEKDAY, and
+ * `dailySize=N` pins every weekday to N. Both are the Mazer Generator at that size and nothing reaches production.
  */
 import { DAILY_RETRY_COST_COINS } from './dailyRetryContract';
 import type { DailyTrySnapshot } from './dailyTrySession';

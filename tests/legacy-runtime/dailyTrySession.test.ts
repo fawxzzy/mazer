@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from 'vitest';
-import { buildDailyMaze, solveDailyMaze } from '../../src/legacy-runtime/dailyMazeCore';
+import { MAZER_SUBMIT_CONTRACT, mazerMazeFingerprint, type MazerPlayedMaze } from '../../src/legacy-runtime/mazerGeneratorModes';
 import { DAILY_MAX_TRIES_PER_DAY, DAILY_RETRY_COST_COINS } from '../../src/legacy-runtime/dailyRetryContract';
 import type { DailyServerTransport } from '../../src/legacy-runtime/dailyServerClient';
 import { createDailyStubServer, DAILY_STUB_SALT, DAILY_STUB_TRY_MS, DAILY_STUB_USER_ID } from '../../src/legacy-runtime/dailyStubServer';
@@ -22,7 +22,10 @@ const setup = (preset: DailyStubPreset = 'fresh', extra: { guest?: boolean; abse
   const session = createDailyTrySession({ now: () => clock - (extra.skewMs ?? 0), onEarned, onSpent, transport: stub });
   return { advance: (ms: number) => { clock += ms; }, onEarned, onSpent, session, stub };
 };
-const route = (): string => solveDailyMaze(buildDailyMaze('2026-12-20', DAILY_STUB_SALT)) ?? '';
+// The fake server does not replay a route (the real one will, with the Mazer Generator: the SQL proposal); a finish carries
+// the maze that was played, as a small fixture here.
+const route = (): string => 'RRDD';
+const PLAYED: MazerPlayedMaze = { goal: { x: 4, y: 4 }, grid: Array.from({ length: 5 }, () => Array.from({ length: 5 }, () => true)), height: 5, seed: 7, start: { x: 0, y: 0 }, width: 5 };
 
 describe('daily try session (fake server)', () => {
   it('a fresh day: Enter starts the free first try with the server salt and clock', async () => {
@@ -50,7 +53,7 @@ describe('daily try session (fake server)', () => {
     // The announced try is the one Enter then plays: same salt and number.
     expect(session.snapshot().attempt).toMatchObject({ salt: DAILY_STUB_SALT, tryNo: 1 });
     expect(session.snapshot().upcoming).toBeNull();
-    await session.submit(route(), 31_000);
+    await session.submit(route(), 31_000, PLAYED);
     expect(session.snapshot().upcoming).toEqual({ salt: DAILY_STUB_SALT, tryNo: 2 });
     expect(stub.spentTotal()).toBe(0);
     await session.retry();
@@ -89,7 +92,7 @@ describe('daily try session (fake server)', () => {
     const { session } = setup();
     await session.load();
     await session.enter();
-    await session.submit(route(), 40_000);
+    await session.submit(route(), 40_000, PLAYED);
     const s = session.snapshot();
     expect(s.attempt).toBeNull();
     expect(s.best?.serverMs).toBe(40_000);
@@ -117,7 +120,7 @@ describe('daily try session (fake server)', () => {
     const { session } = setup('ended');
     await session.load();
     await session.retry();
-    await session.submit(route(), 90_000);
+    await session.submit(route(), 90_000, PLAYED);
     const s = session.snapshot();
     expect(s.last).toMatchObject({ improved: false, coinsFinish: 0, coinsStreak: 0, serverMs: 90_000 });
     expect(s.best?.serverMs).toBe(52_300);
@@ -131,7 +134,7 @@ describe('daily try session (fake server)', () => {
     await session.load();
     const before = session.snapshot().spendable!;
     await session.retry();
-    await session.submit(route(), 30_000);
+    await session.submit(route(), 30_000, PLAYED);
     const s = session.snapshot();
     expect(s.last).toMatchObject({ improved: true, coinsFinish: 0, coinsStreak: 0, serverMs: 30_000 });
     expect(s.spendable).toBe(before - DAILY_RETRY_COST_COINS);
@@ -142,7 +145,7 @@ describe('daily try session (fake server)', () => {
     const { onEarned, session } = setup();
     await session.load();
     await session.enter();
-    await session.submit(route(), 40_000);
+    await session.submit(route(), 40_000, PLAYED);
     expect(session.snapshot().last!.coinsFinish).toBeGreaterThan(0);
     expect(onEarned).toHaveBeenCalledTimes(1);
   });
@@ -166,7 +169,7 @@ describe('daily try session (fake server)', () => {
     const { session, stub } = setup('ended');
     await session.load();
     await session.retry();
-    await session.submit(route(), 70_000);
+    await session.submit(route(), 70_000, PLAYED);
     await session.retry();
     expect(stub.retryIds).toHaveLength(2);
     expect(stub.retryIds[0]).not.toBe(stub.retryIds[1]);
@@ -206,7 +209,7 @@ describe('daily try session (fake server)', () => {
     const transport: DailyServerTransport = { ...stub, submit: async () => ({ data: { ok: false, reason: 'stale-try' }, status: 409 }) };
     const s2 = createDailyTrySession({ now: () => T0, transport });
     await s2.load();
-    await s2.submit(route(), 40_000);
+    await s2.submit(route(), 40_000, PLAYED);
     expect(s2.snapshot().notice?.kind).toBe('stale');
     expect(s2.snapshot().attempt?.tryNo).toBe(1);
   });
@@ -218,14 +221,14 @@ describe('daily try session (fake server)', () => {
     await paid.session.load();
     await paid.session.enter();
     expect(paid.onEarned).not.toHaveBeenCalled();
-    await paid.session.submit(route(), 40_000);
+    await paid.session.submit(route(), 40_000, PLAYED);
     expect(paid.session.snapshot().last!.coinsFinish + paid.session.snapshot().last!.coinsStreak).toBeGreaterThan(0);
     expect(paid.onEarned).toHaveBeenCalledTimes(1);
     expect(paid.onEarned).toHaveBeenCalledWith(DAILY_STUB_USER_ID);
     const slower = setup('ended');
     await slower.session.load();
     await slower.session.retry();
-    await slower.session.submit(route(), 90_000);
+    await slower.session.submit(route(), 90_000, PLAYED);
     expect(slower.session.snapshot().last).toMatchObject({ coinsFinish: 0, coinsStreak: 0 });
     expect(slower.onEarned).not.toHaveBeenCalled();
   });
@@ -234,13 +237,13 @@ describe('daily try session (fake server)', () => {
     const kept = setup();
     await kept.session.load();
     await kept.session.enter();
-    await kept.session.submit('', 40_000);
+    await kept.session.submit('', 40_000, PLAYED);
     expect(kept.onEarned).not.toHaveBeenCalled();
     const stub = createDailyStubServer({ now: () => T0, preset: 'fresh' });
     const throwing = createDailyTrySession({ now: () => T0, onEarned: () => { throw new Error('pull'); }, transport: stub });
     await throwing.load();
     await throwing.enter();
-    await throwing.submit(route(), 40_000);
+    await throwing.submit(route(), 40_000, PLAYED);
     expect(throwing.snapshot().attempt).toBeNull();
     expect(throwing.snapshot().best?.serverMs).toBe(40_000);
   });
@@ -249,7 +252,7 @@ describe('daily try session (fake server)', () => {
     const { session } = setup();
     await session.load();
     await session.enter();
-    await session.submit('', 40_000);
+    await session.submit('', 40_000, PLAYED);
     expect(session.snapshot().notice?.kind).toBe('kept');
     expect(session.snapshot().attempt?.tryNo).toBe(1);
   });
@@ -276,10 +279,10 @@ describe('daily try session (fake server)', () => {
     const { session } = setup('resend');
     await session.load();
     await session.enter();
-    await session.submit(route(), 40_000);
+    await session.submit(route(), 40_000, PLAYED);
     expect(session.snapshot().attempt).not.toBeNull();
     expect(session.snapshot().notice?.kind).toBe('network');
-    await session.submit(route(), 40_000);
+    await session.submit(route(), 40_000, PLAYED);
     expect(session.snapshot().attempt).toBeNull();
   });
 
@@ -344,5 +347,21 @@ describe('daily try session (fake server)', () => {
     const session = createDailyTrySession({ now: () => T0, transport });
     await session.load();
     expect(session.snapshot()).toMatchObject({ localReason: 'account', mode: 'local' });
+  });
+
+  it('a finish carries the Mazer Generator contract and the fingerprint of the maze that was played', async () => {
+    const stub = createDailyStubServer({ now: () => T0 });
+    const submit = vi.fn(stub.submit);
+    const session = createDailyTrySession({ now: () => T0, transport: { ...stub, submit } });
+    await session.load();
+    await session.enter();
+    await session.submit(route(), 31_000, PLAYED);
+    expect(submit).toHaveBeenCalledTimes(1);
+    const body = submit.mock.calls[0]![0];
+    expect(body).toMatchObject({ contract: MAZER_SUBMIT_CONTRACT, height: 5, tryNo: 1, width: 5 });
+    expect(body.fingerprint).toBe(mazerMazeFingerprint(PLAYED));
+    expect(body.fingerprint).toMatch(/^[0-9a-f]{32}$/);
+    // A different maze is a different fingerprint (the server re-derives and compares).
+    expect(mazerMazeFingerprint({ ...PLAYED, seed: 8 })).not.toBe(body.fingerprint);
   });
 });

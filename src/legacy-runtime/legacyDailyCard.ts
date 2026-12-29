@@ -2,7 +2,7 @@
 // showed (today's size, the streak, the countdown to the next maze) so ONE tap on the card starts today's maze. Pure: the
 // clock and the streak come in. The streak is the menu badge's own account streak (legacyAccountStreakDay.ts); with none
 // known the chip is left out (never 0, never a made-up number).
-import { dailyDateKeyForInstant, dailySizeForDate } from './dailyMazeCore';
+import { dailyDateKeyForInstant, dailySizeForDate } from './dailyCalendar';
 import { resolveDailyTimeChip } from './frontDoorBoxes';
 
 export interface DailyCardFacts {

@@ -1,7 +1,7 @@
 import { readFileSync, readdirSync, statSync } from 'node:fs';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
-import { dailySeedForDate, dailySizeForDate } from '../../src/legacy-runtime/dailyMazeCore';
+import { dailySeedForDate, dailySizeForDate } from '../../src/legacy-runtime/dailyCalendar';
 import {
   createDailyGameRun,
   createDailyGameTrack,
@@ -77,8 +77,8 @@ describe('Daily try = an Endless level with Daily values (dailyGameRun.ts)', () 
   });
 
   // Zac 2026-12-28: "why is it using DIFFERENT code". The Daily used to be built by the Daily core and injected as a
-  // precomputed maze with pinned keys; it must be built by the Endless generator. No second maze source may come back.
-  it('no Daily maze source outside the Endless generator: no core maze handed to the game, no pinned keys', () => {
+  // precomputed maze with pinned keys; it must be built by the Mazer Generator. No second maze source may come back.
+  it('no Daily maze source outside the Mazer Generator: no core maze handed to the game, no pinned keys', () => {
     const banned = /dailyMazeToGameMaze|pinLegacyGatedKeys|isLegacyGatedKeysPinned|withLegacyRequestGeneration/;
     const hits = sourceFiles(join(__dirname, '../../src')).filter((path) => banned.test(readFileSync(path, 'utf8')));
     expect(hits).toEqual([]);

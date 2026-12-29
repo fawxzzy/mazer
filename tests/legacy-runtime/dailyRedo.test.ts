@@ -15,7 +15,10 @@ import {
   resolveDailySizePreviewLadder
 } from '../../src/legacy-runtime/dailyRedo';
 import { buildDailyRedoCardStats } from '../../src/legacy-runtime/legacyDailyCard';
-import { DAILY_SIZE_BY_WEEKDAY, buildDailyMaze, solveDailyMaze } from '../../src/legacy-runtime/dailyMazeCore';
+import { DAILY_SIZE_BY_WEEKDAY, dailySizeForDate } from '../../src/legacy-runtime/dailyCalendar';
+import { createDailyGameRun } from '../../src/legacy-runtime/dailyGameRun';
+import { createLegacyMazeGenerationJobInput, runLegacyMazeGenerationJob } from '../../src/legacy-runtime/legacyMazeGenerationJob';
+import { resolveLegacyMazeGenerationProfileForProgression, resolveLegacyProgressionGenerationScale, resolveLegacyProgressionScaleDetail } from '../../src/legacy-runtime/legacyProgression';
 import { LEGACY_BOARD_SIZE_RULE_LATEST, resolveLegacyBoardDimensions, resolveLegacyBoardScaleForRule } from '../../src/legacy-runtime/legacyBoardScale';
 import { normalizeGridDimension } from '../../src/legacy-runtime/legacyMaze';
 import { DAILY_RETRY_COST_COINS } from '../../src/legacy-runtime/dailyRetryContract';
@@ -111,16 +114,35 @@ describe('daily size: Endless level 100 (Zac pick 2026-12-28), preview only unti
   it('the live core ladder is untouched (the server pins it until the v3 proposal is applied)', () => {
     expect(DAILY_SIZE_BY_WEEKDAY).toEqual([15, 17, 19, 21, 21, 23, 25]);
   });
-  it('every weekday of the proposed ladder builds and solves with the real generator', () => {
+  it('every weekday of the proposed ladder builds and solves with the Mazer Generator (Daily mode config)', () => {
     const live = [...DAILY_SIZE_BY_WEEKDAY];
     try {
       applyDailySizePreviewLadder(DAILY_SIZE_BY_WEEKDAY, DAILY_REDO_SIZE_BY_WEEKDAY);
       // 2027-01-04 is a Monday (UTC): one week covers every weekday of the ladder.
       for (let d = 0; d < 7; d += 1) {
         const day = new Date(Date.parse('2027-01-04T12:00:00Z') + d * 86_400_000).toISOString().slice(0, 10);
-        const maze = buildDailyMaze(day);
-        expect(maze.size).toBe(DAILY_REDO_SIZE_BY_WEEKDAY[d]);
-        expect(solveDailyMaze(maze)).not.toBeNull();
+        const run = createDailyGameRun(day, '', 1);
+        expect(run.size).toBe(DAILY_REDO_SIZE_BY_WEEKDAY[d]);
+        const options = { surface: 'play' as const, viewport: { width: 390, height: 844, safeArea: { top: 47, right: 0, bottom: 34, left: 0 }, useFloatingTouchControls: true } };
+        const scale = resolveLegacyProgressionGenerationScale(1, run.track, options);
+        const { fraction, sizeRule } = resolveLegacyProgressionScaleDetail(1, run.track, options);
+        const profile = resolveLegacyMazeGenerationProfileForProgression(run.track, { fraction, sizeRule });
+        const maze = runLegacyMazeGenerationJob(createLegacyMazeGenerationJobInput({ aspectRatio: 390 / 844, mode: 'play', profile, scale, seed: run.seed, selection: { targetComplexity: run.track.targetComplexity } }));
+        // The start reaches the goal over open tiles (the base maze; keys and Switches are a layer on top).
+        const seen = new Set<string>([`${maze.start.x},${maze.start.y}`]);
+        const queue = [maze.start];
+        while (queue.length > 0) {
+          const at = queue.shift()!;
+          for (const [dx, dy] of [[1, 0], [-1, 0], [0, 1], [0, -1]] as const) {
+            const x = at.x + dx;
+            const y = at.y + dy;
+            if (maze.grid[y]?.[x] === true && !seen.has(`${x},${y}`)) {
+              seen.add(`${x},${y}`);
+              queue.push({ x, y });
+            }
+          }
+        }
+        expect(seen.has(`${maze.goal.x},${maze.goal.y}`), day).toBe(true);
       }
     } finally {
       applyDailySizePreviewLadder(DAILY_SIZE_BY_WEEKDAY, live);
@@ -131,7 +153,7 @@ describe('daily size: Endless level 100 (Zac pick 2026-12-28), preview only unti
     const live = [...DAILY_SIZE_BY_WEEKDAY];
     try {
       createDailyStubServer({ sizeLadder: [33, 33, 33, 33, 33, 33, 33] });
-      expect(buildDailyMaze('2027-01-04').size).toBe(33);
+      expect(dailySizeForDate('2027-01-04')).toBe(33);
       createDailyStubServer({ sizeLadder: null });
       expect(DAILY_SIZE_BY_WEEKDAY).toEqual(Array(7).fill(33));
     } finally {

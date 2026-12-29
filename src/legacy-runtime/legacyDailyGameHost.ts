@@ -10,7 +10,8 @@
 import { createDailyGameRun, type DailyGameRun } from './dailyGameRun';
 import { resolveDailyUpcomingTry, type DailyUpcomingInfo } from './dailyRedo';
 import { openDailyLab, startDailyRedoGameTry, type DailyRedoGameTry } from './legacyDailyLabHost';
-import type { LegacyPoint } from './legacyMaze';
+import type { LegacyMazeSnapshot, LegacyPoint } from './legacyMaze';
+import { DAILY_MODE_CONFIG, ENDLESS_MODE_CONFIG, type MazerModeConfig } from './mazerGeneratorModes';
 import type { LegacyProgressionTrack } from './legacyProgression';
 
 /** What the build-in announcer draws where the level number goes during a Daily try; one definition, in dailyGameRun.ts. */
@@ -30,6 +31,8 @@ interface ActiveTry {
   startedAtMs: number;
   clientMs: number;
   finished: boolean;
+  /** The maze the player played (the Mazer Generator's), set at the finish: its fingerprint goes with the moves. */
+  played: LegacyMazeSnapshot | null;
 }
 
 export class LegacyDailyGameHost {
@@ -49,7 +52,7 @@ export class LegacyDailyGameHost {
     if (ticket !== this.ticket || started === null) return false;
     const run = createDailyGameRun(started.day, started.salt, started.tryNo);
     this.closeMenu();
-    this.active = { clientMs: 0, finished: false, run, started, startedAtMs: this.hooks.now() };
+    this.active = { clientMs: 0, finished: false, played: null, run, started, startedAtMs: this.hooks.now() };
     return true;
   }
 
@@ -84,7 +87,12 @@ export class LegacyDailyGameHost {
     return this.active !== null;
   }
 
-  /** The generator inputs this try differs by from Endless (null off a Daily try): the Endless generator builds the maze. */
+  /** The mode config the scene reads its label and fixed inputs from: the Daily's during a Daily try, else Endless's. */
+  modeConfig(): MazerModeConfig {
+    return this.active !== null || this.preview !== null ? DAILY_MODE_CONFIG : ENDLESS_MODE_CONFIG;
+  }
+
+  /** The generator inputs the Daily mode config fixes for this try (null off a Daily try): the Mazer Generator builds the maze. */
   generation(): { readonly exposureStage: number; readonly seed: number; readonly track: LegacyProgressionTrack } | null {
     const run = this.active?.run ?? this.preview;
     return run ? { exposureStage: run.exposureStage, seed: run.seed, track: run.track } : null;
@@ -107,11 +115,12 @@ export class LegacyDailyGameHost {
   }
 
   /** The player reached the goal: send the moves, freeze, and open the results menu. */
-  finish(doc: Document | null): void {
+  finish(doc: Document | null, maze: LegacyMazeSnapshot): void {
     const a = this.active;
     if (!a || a.finished) return;
     a.finished = true;
     a.clientMs = Math.max(0, Math.round(this.hooks.now() - a.startedAtMs));
+    a.played = maze;
     this.send(a);
     if (doc !== null) void this.openMenu(doc, a);
   }
@@ -142,8 +151,8 @@ export class LegacyDailyGameHost {
       onAgain: () => this.hooks.onAgain(),
       onHome: () => this.hooks.onHome(),
       onResend: () => this.send(a),
-      // No route grid: the share grid draws the Daily core's maze, which is not the maze the game played.
-      played: null,
+      // No route grid: the share text carries the played maze's size only (the picture's route is the share card's own).
+      played: a.played === null ? null : { grid: null, hasSwitch: false, moves: a.run.moves(), size: `${a.played.width}x${a.played.height}`, tryNo: a.started.tryNo },
       session
     });
     this.menu = handle;
@@ -151,7 +160,8 @@ export class LegacyDailyGameHost {
   }
 
   private send(a: ActiveTry): void {
-    void a.started.server.session.submit(a.run.moves(), a.clientMs).catch(() => undefined);
+    if (a.played === null) return;
+    void a.started.server.session.submit(a.run.moves(), a.clientMs, a.played).catch(() => undefined);
   }
 
   private closeMenu(): void {

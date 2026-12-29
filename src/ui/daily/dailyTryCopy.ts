@@ -16,8 +16,13 @@ import {
   DAILY_TRY_AGAIN_LABEL
 } from '../../legacy-runtime/dailyRetryContract';
 import type { DailyTryNoticeKind, DailyTrySnapshot } from '../../legacy-runtime/dailyTrySession';
-import { ordinal } from './dailyLabModel';
 import { formatDailyTime } from './dailyShare';
+
+export const ordinal = (n: number): string => {
+  const mod100 = n % 100;
+  if (mod100 >= 11 && mod100 <= 13) return `${n}th`;
+  return `${n}${['th', 'st', 'nd', 'rd'][n % 10] ?? 'th'}`;
+};
 
 const coins = (n: number): string => `${n} ${n === 1 ? 'coin' : 'coins'}`;
 
