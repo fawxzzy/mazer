@@ -20,6 +20,7 @@
       "command": null
     },
     "rules": {
+      "requireAgentEntry": [{ "file": "AGENTS.md", "command": "node scripts/playbook-runtime.mjs" }],
       "requireEmulationHarness": [
         {
           "manifest": "docs/emulation-harness.json",
@@ -80,5 +81,20 @@
         }
       ]
     }
+  },
+  "coreReuse": {
+    "enabled": true,
+    "base": "origin/main",
+    "cores": [
+      { "id": "maze-generator", "paths": ["src/domain/maze/**", "src/domain/mazeV2/**", "src/legacy-runtime/legacyMaze*.ts"], "description": "the one maze generator and its passes (Endless and every mode run it)" },
+      { "id": "game-board", "paths": ["src/legacy-runtime/legacyBoard*.ts", "src/legacy-runtime/legacyPlay*.ts", "src/legacy-runtime/legacyMazeRenderFrame.ts"], "description": "the one play board: sizing, plan, play lifecycle and render frame" }
+    ],
+    "watch": ["src/**"],
+    "patterns": [
+      { "id": "second-generator", "identRegex": "(Daily|Variant|Mode)\\w*Maze(Core|Generator)|ToGameMaze", "message": "a second maze generator for a mode or variant", "core": "maze-generator" },
+      { "id": "second-screen", "pathRegex": "(^|/)(ui|scenes?)/(?:.*/)?(daily|variant)\\w*(Screen|Scene|Board)\\w*\\.ts$", "message": "a second game screen or board for a mode or variant", "core": "game-board" }
+    ],
+    "similarity": { "minTokenJaccard": 0.6, "minShapeJaccard": 0.85 },
+    "justifications": "docs/core-reuse-justifications.json"
   }
 }
