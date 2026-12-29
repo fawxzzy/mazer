@@ -295,6 +295,9 @@ const enterTimeline = (mode) => async ({ page, preset, shoot, store }) => {
  */
 const STRICT_FRAMES = /^(settled|move\d)$/;
 const BUILD_IN_FRAMES = /^t\d+$/;
+/** Board mask padding (css px): the start/goal glow is maze content and, on a tile at the board edge, spills up to ~8 css px
+ *  past the board rect (2026-12-28: the Daily start sits on the left edge; iphone-se 0.36 % / iphone-15 0.18 % strips). */
+const BOARD_EFFECT_PAD_CSS = 10;
 /** Both sides' build-in, from the QA hook: draw phases, build length, time to play-ready, announcer word + fade. */
 const compareEnterTimelines = (store) => {
   const ann = compareAnnouncers(store.announcer?.endless, store.announcer?.daily);
@@ -328,7 +331,8 @@ const matchCheck = async ({ page, store, preset }) => {
   for (const fe of e) {
     const fd = d.find((f) => f.label === fe.label);
     if (!fd || !fe.file || !fd.file) { if (STRICT_FRAMES.test(fe.label)) problems.push(`${fe.label}: no Daily frame to compare`); continue; }
-    const boards = [fe.board?.css, fd.board?.css].filter(Boolean).map((b) => ({ h: b.h + 4, w: b.w + 4, x: b.x - 2, y: b.y - 2 }));
+    const pad = BOARD_EFFECT_PAD_CSS;
+    const boards = [fe.board?.css, fd.board?.css].filter(Boolean).map((b) => ({ h: b.h + (2 * pad), w: b.w + (2 * pad), x: b.x - pad, y: b.y - pad }));
     const masks = BUILD_IN_FRAMES.test(fe.label) && wordMask ? [...boards, wordMask] : boards;
     const px = await diffScreens(fe.file, fd.file, masks, preset.dpr);
     // DOM inside the board (the route chevrons over the maze) is maze content: only the chrome outside the boards compares.
