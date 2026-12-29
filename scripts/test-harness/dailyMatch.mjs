@@ -194,8 +194,15 @@ export const summariseAnnouncer = (mode, samples) => {
   const buildTiles = building.map((s) => s.buildTiles).find((v) => Number.isFinite(v) && v > 0) ?? null;
   if (samples.some((s) => typeof s.phase === 'string') && building.length === 0) problems.push(`${mode}: the board never built in (draw phases after Enter ${JSON.stringify(phases)})`);
   const cssBoxes = shown.map((s) => s.css).filter(Boolean);
+  // Engine clock (scene time) for the announcer span and fade when every shown frame carries it: a reduced-motion intro
+  // is one 200 ms crossfade, so a wall-clock span over a handful of frames (one long first frame, the still freeze)
+  // swings 2-5x between two identical timelines (2026-12-28: 23 ms vs 134 ms on the same engine formula).
+  const sceneClock = shown.length > 0 && shown.every((s) => Number.isFinite(s.scene));
+  const clock = (s) => (sceneClock ? s.scene : s.t);
   return {
-    alphaCurve: shown.map((s) => ({ alpha: s.alpha, dt: s.t - shown[0].t })),
+    alphaCurve: shown.map((s) => ({ alpha: s.alpha, dt: clock(s) - clock(shown[0]) })),
+    clock: sceneClock ? 'scene' : 'wall',
+    span: shown.length > 0 ? clock(shown[shown.length - 1]) - clock(shown[0]) : null,
     bounds: shown.find((s) => s.alpha === peak)?.bounds ?? null,
     buildFirstMs: building[0]?.t ?? null,
     buildFrames: building.length,
@@ -268,10 +275,14 @@ export const compareAnnouncers = (endless, daily) => {
   if (!endless || !daily) return { notes, problems: [`announcer reads missing (endless ${endless ? 'read' : 'none'}, daily ${daily ? 'read' : 'none'})`] };
   notes.push(`announcer endless ${JSON.stringify(endless.words)} ${endless.firstMs}-${endless.lastMs} ms; daily ${JSON.stringify(daily.words)} ${daily.firstMs}-${daily.lastMs} ms`);
   if (endless.frames === 0 || daily.frames === 0) return { notes, problems };
-  const spanE = endless.lastMs - endless.firstMs;
-  const spanD = daily.lastMs - daily.firstMs;
+  // Span on the engine clock when both sides carry it (summariseAnnouncer), else wall clock after the tap.
+  const sameClock = endless.clock === 'scene' && daily.clock === 'scene' && Number.isFinite(endless.span) && Number.isFinite(daily.span);
+  const spanE = sameClock ? endless.span : endless.lastMs - endless.firstMs;
+  const spanD = sameClock ? daily.span : daily.lastMs - daily.firstMs;
+  const clockName = sameClock ? 'engine clock' : 'wall clock';
+  notes.push(`announcer span (${clockName}): endless ${spanE} ms, daily ${spanD} ms`);
   if (Math.abs(daily.firstMs - endless.firstMs) > ANNOUNCER_START_SKEW_MS) problems.push(`announcer start differs: endless ${endless.firstMs} ms, daily ${daily.firstMs} ms after the tap (budget ${ANNOUNCER_START_SKEW_MS} ms)`);
-  if (spanD < spanE * ANNOUNCER_MIN_SPAN_SHARE) problems.push(`daily announcer up ${spanD} ms vs endless ${spanE} ms (< ${ANNOUNCER_MIN_SPAN_SHARE * 100}%)`);
+  if (spanD < spanE * ANNOUNCER_MIN_SPAN_SHARE) problems.push(`daily announcer up ${spanD} ms vs endless ${spanE} ms on the ${clockName} (< ${ANNOUNCER_MIN_SPAN_SHARE * 100}%)`);
   const centre = (b) => (b ? { x: b.x + (b.w / 2), y: b.y + (b.h / 2) } : null);
   const ce = centre(endless.bounds);
   const cd = centre(daily.bounds);

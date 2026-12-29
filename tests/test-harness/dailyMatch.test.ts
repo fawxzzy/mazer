@@ -143,6 +143,20 @@ describe('level announcer verdict (Daily shows DAILY LEVEL where Endless shows i
     const d = summariseAnnouncer('daily', fade(100, 2900).map((f) => (f.word ? { ...f, word: 'DAILY LEVEL' } : f)));
     expect(compareAnnouncers(e, d).problems).toEqual([]);
   });
+
+  test('a reduced-motion 200 ms crossfade is compared on the engine clock, so a long first frame on the wall clock passes', () => {
+    // Same engine timeline (digitAlpha = 1 - t / 200) on both sides; Daily's wall clock squeezes it into 3 frames.
+    const cross = (word: string, walls: number[], scenes: number[]) => walls.map((t, i) => ({ ...frame(t, word, Number((1 - (scenes[i] / 200)).toFixed(3))), scene: 5000 + scenes[i] }));
+    const e = summariseAnnouncer('endless', cross('1', [177, 200, 230, 260, 290, 311], [17, 50, 83, 117, 150, 183]));
+    const d = summariseAnnouncer('daily', cross('DAILY LEVEL', [73, 85, 96], [17, 100, 183]));
+    expect(e.clock).toBe('scene');
+    const verdict = compareAnnouncers(e, d);
+    expect(verdict.problems).toEqual([]);
+    expect(verdict.notes.join()).toMatch(/span \(engine clock\): endless 166 ms, daily 166 ms/);
+    // The engine clock still catches a Daily label cut short.
+    const cut = summariseAnnouncer('daily', cross('DAILY LEVEL', [73, 85, 96], [17, 33, 50]));
+    expect(compareAnnouncers(e, cut).problems.join()).toMatch(/up 33 ms vs endless 166 ms on the engine clock/);
+  });
 });
 
 describe('build-in verdict (Daily builds the board in exactly like Endless)', () => {
