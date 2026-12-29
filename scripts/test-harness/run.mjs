@@ -155,6 +155,18 @@ const pathLetters = (path, count) => {
  * solver's greedy witness order, legacyLitStateSolver.ts). Stops when `done(page)` turns true. Returns the move count or
  * a problem.
  */
+/** The next leg of the walk, by the game's own solver over the grid as it stands: an unlit reachable Switch, else the
+ *  next key, else the goal (a maze with keys has no route to the goal until they are taken). */
+const nextLeg = (page) => page.evaluate(() => {
+  const qa = window.__MAZER_QA__;
+  const facts = qa.getMazeFacts();
+  const gate = qa.getBleedGates().find((g) => !g.lit && g.pathFromPlayer.length > 1);
+  if (gate) return { path: gate.pathFromPlayer, target: `Switch ${gate.x},${gate.y}` };
+  const key = facts.keys.cells[facts.keys.collected];
+  if (key) { const r = qa.resolveShortestPathTo(key); return { path: r.found ? r.path : [], target: `key ${facts.keys.collected + 1} at ${key.x},${key.y}` }; }
+  const g = qa.resolveShortestPathToGoal();
+  return { path: g.found ? g.path : [], target: 'goal' };
+});
 const PLAY_MAX_LEGS = 60;
 /** How long the walker waits on the goal tile for the finish (the board holds first). */
 const GOAL_FINISH_WAIT_MS = 5000;
@@ -162,16 +174,7 @@ const playToGoal = async (page, done) => {
   let moves = 0;
   for (let leg = 0; leg < PLAY_MAX_LEGS; leg += 1) {
     if (await done(page)) return { moves };
-    const plan = await page.evaluate(() => {
-      const qa = window.__MAZER_QA__;
-      const facts = qa.getMazeFacts();
-      const gate = qa.getBleedGates().find((g) => !g.lit && g.pathFromPlayer.length > 1);
-      if (gate) return { path: gate.pathFromPlayer, target: `Switch ${gate.x},${gate.y}` };
-      const key = facts.keys.cells[facts.keys.collected];
-      if (key) { const r = qa.resolveShortestPathTo(key); return { path: r.found ? r.path : [], target: `key ${facts.keys.collected + 1} at ${key.x},${key.y}` }; }
-      const g = qa.resolveShortestPathToGoal();
-      return { path: g.found ? g.path : [], target: 'goal' };
-    });
+    const plan = await nextLeg(page);
     if (plan.path.length === 1 && plan.target === 'goal') {
       // On the goal already: the finish opens after the board hold, so the walker waits for it instead of calling the
       // goal unreachable (2026-12-28: the results opened ~1 s after the last step and the next leg read a 1-tile route).
@@ -245,7 +248,9 @@ const collectAnnouncerSamples = async (page) => {
     const a = window.__mazerAnnouncer;
     if (!a) return { frozenAt: null, frozenMs: 0, samples: [] };
     const frozenMs = a.frozenAt !== null && a.wokeAt !== null ? a.wokeAt - a.frozenAt : 0;
-    const samples = a.samples.filter((s) => !s.frozen).map((s) => (a.wokeAt !== null && s.t >= a.wokeAt ? { ...s, t: s.t - frozenMs } : s));
+    // A sample that ends a frame gap overlapping a harness screenshot is flagged (harnessShot): that gap is the shot, not the game.
+    const inShot = (prevT, t) => Number.isFinite(a.shotFrom) && Number.isFinite(a.shotTo) && t >= a.shotFrom && prevT <= a.shotTo;
+    const samples = a.samples.filter((s) => !s.frozen).map((s, i, all) => ({ ...s, harnessShot: i > 0 && inShot(all[i - 1].t, s.t) })).map((s) => (a.wokeAt !== null && s.t >= a.wokeAt ? { ...s, t: s.t - frozenMs } : s));
     return { frozenAt: a.frozenAt, frozenMs, samples };
   });
 };
@@ -296,7 +301,15 @@ const enterTimeline = (mode) => async ({ page, preset, shoot, store }) => {
     while (Date.now() - waitStart < MAZE_WAIT_READ_MS) {
       const started = await page.evaluate(() => window.__MAZER_QA__?.getLevelAnnouncer?.()?.dailyMazeStart ?? null);
       if (started) break;
-      if (!waitShot && Date.now() - waitStart >= 250) { waitShot = true; await shoot(`${mode}-maze-wait`); }
+      if (!waitShot && Date.now() - waitStart >= 250) {
+        // A screenshot stalls the page's frames (iphone-15 2026-12-28: one 413-540 ms gap that the Endless leg, with no shot
+        // there, never had); the sampler marks the window so that gap is not read as the game freezing.
+        waitShot = true;
+        const mark = (key) => page.evaluate((k) => { const a = window.__mazerAnnouncer; if (a) a[k] = Math.round(performance.now() - a.t0); }, key);
+        await mark('shotFrom');
+        await shoot(`${mode}-maze-wait`);
+        await mark('shotTo');
+      }
       await serviceAnnouncerStill(page, shoot, mode, store);
       await sleep(10);
     }
@@ -345,9 +358,12 @@ const enterTimeline = (mode) => async ({ page, preset, shoot, store }) => {
   // What the generator built (same-engine proof): read before any move.
   store.mazeFacts = { ...(store.mazeFacts ?? {}), [mode]: await page.evaluate(() => window.__MAZER_QA__?.getMazeFacts?.() ?? null) };
   // Both sides walk the game's own shortest path (a Daily try is an Endless maze, so the same solver applies).
-  const p = await page.evaluate(() => window.__MAZER_QA__.resolveShortestPathToGoal());
-  const letters = p.found ? pathLetters(p.path, MATCH_MOVES) : [];
+  // The first leg of the same walk playToGoal takes (2026-12-28: on ipad-portrait the goal had no route before the keys,
+  // so the old goal-only path gave no moves and the move frames were silently missing).
+  const leg = await nextLeg(page);
+  const letters = pathLetters(leg.path, MATCH_MOVES);
   const problems = [...verdict.problems];
+  if (letters.length < MATCH_MOVES) problems.push(`${mode}: only ${letters.length} moves toward the ${leg.target} (fail-fast: the match needs ${MATCH_MOVES})`);
   if (mode === 'daily' && store.mazeFacts.daily?.daily !== true) problems.push('daily: no running Daily try after Enter (getMazeFacts().daily false)');
   notes.push(`${mode} announcer: ${JSON.stringify(verdict.words)} shown ${verdict.firstMs ?? '-'}-${verdict.lastMs ?? '-'} ms after the tap in ${verdict.frames}/${verdict.read} frames, peak alpha ${verdict.peak}, bounds ${JSON.stringify(verdict.bounds)}${announcer.frozenAt !== null ? `; still at ${announcer.frozenAt} ms (loop held ${announcer.frozenMs} ms)` : '; no still (alpha never reached the still threshold)'}`);
   notes.push(...(verdict.notes ?? []));
@@ -704,9 +720,9 @@ const DRIVE_STEPS = {
       const sy = c.height / r.gameH;
       return { text: b.text, css: { h: b.h * sy, w: b.w * sx, x: c.x + (b.x * sx), y: c.y + (b.y * sy) } };
     });
-    const p = await page.evaluate(() => window.__MAZER_QA__.resolveShortestPathToGoal());
-    const letters = p.found ? pathLetters(p.path, MATCH_MOVES) : [];
-    const problems = [];
+    const leg = await nextLeg(page);
+    const letters = pathLetters(leg.path, MATCH_MOVES);
+    const problems = letters.length < MATCH_MOVES ? [`endless: only ${letters.length} moves toward the ${leg.target} (fail-fast: the match needs ${MATCH_MOVES})`] : [];
     for (let i = 0; i < letters.length; i += 1) {
       if (!(await stepArrow(page, letters[i]))) { problems.push(`endless move ${i + 1} (${letters[i]}) did not move the player`); break; }
       await sleep(MS.step);

@@ -320,6 +320,9 @@ describe('build-in verdict (Daily builds the board in exactly like Endless)', ()
     // The 2026-12-28 stall: one ~1 s frame before the build-in (the maze built on the main thread) fails.
     const frozen = asDaily(timeline({ from: 950, to: 2000 }, 2050), 800, 'inline').filter((f) => f.t <= 100 || f.t >= 1000);
     expect(compareBuildIns(e, summariseAnnouncer('daily', frozen)).problems.join()).toMatch(/daily froze 900 ms in one frame/);
+    // The same gap, flagged as the runner's own screenshot (harnessShot), is not the game freezing.
+    const shot = frozen.map((f) => (f.t >= 1000 && f.t < 1050 ? { ...f, harnessShot: true } : f));
+    expect(compareBuildIns(e, summariseAnnouncer('daily', shot)).problems.join()).not.toMatch(/froze/);
   });
 });
 

@@ -236,7 +236,9 @@ export const summariseAnnouncer = (mode, samples) => {
   // and the longest frame from the tap to the build start (a main-thread maze build shows up here as one long frame).
   const mazeStart = [...samples].reverse().find((s) => s.mazeStart && Number.isFinite(s.mazeStart.waitedMs))?.mazeStart ?? null;
   const preBuild = samples.filter((s) => building.length === 0 || s.t <= building[0].t);
-  const longestPreBuildFrameMs = preBuild.length > 1 ? Math.max(...preBuild.slice(1).map((s, i) => s.t - preBuild[i].t)) : null;
+  // Gaps the runner's own screenshot caused (harnessShot) are not the game's frames.
+  const gaps = preBuild.slice(1).map((s, i) => (s.harnessShot ? 0 : s.t - preBuild[i].t));
+  const longestPreBuildFrameMs = gaps.length > 0 ? Math.max(...gaps) : null;
   const lastShown = shown[shown.length - 1];
   const afterLast = lastShown ? samples.find((s) => Number.isFinite(s.scene) && s.scene > lastShown.scene) : undefined;
   return {
