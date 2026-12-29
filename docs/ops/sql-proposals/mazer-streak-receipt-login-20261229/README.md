@@ -17,10 +17,13 @@ fresh preimage shows `repair_candidates` above 0 (see Order step 4).
 ## Why (evidence, read-only, 2026-12-29)
 
 - The account is a real signed-in (non-anonymous) account that passes the board filter (named, not hidden), and it has
-  no streak row. Saved read-only output: `readback-20261229.txt` (query `readback-cause-20261229.sql`, ran
-  2026-12-29T20:41:41Z, usernames only).
-- At 20:41 UTC it had **no** `mazer_streak_states` row, while it had 15 cycle receipts on UTC 2026-12-29 (04:38-04:58),
-  and no coin events, seen markers, mail rows or daily attempts at all.
+  no streak row. Saved read-only output: `readback-20261229.txt` (ran 2026-12-29T20:41:41Z, usernames only). That file
+  is earlier output the worker reformatted: its column names follow an earlier wording of `readback-cause-20261229.sql`
+  and `readback-builds-20261229.sql`, and the rows cannot be re-run to the same result because the account self-healed
+  at 21:00:29 UTC. The re-runs of both committed queries, with run time and query text, are in `readback-fresh-20261229.txt`.
+- At 20:41 UTC it had **no** `mazer_streak_states` row (`has_streak_row = false`), while it had 15 cycle receipts on
+  UTC 2026-12-29, the last at 04:58:57 (`last_receipt_utc` in `readback-fresh-20261229.txt`), and no coin event before
+  21:00:59 UTC (its first, same file).
 - Those receipts carry `hazardScheduleVersion` 3. Builds from 2026-12-10 (#813) to 2026-12-24 sent 4, and builds since
   #921 (2026-12-24) send no `hazardScheduleVersion` at all (that PR removed the receipt field). So version 3 means a
   build older than 2026-12-10: it predates the streak, coin and seen-marker code, a weeks-old copy served by the PWA
@@ -35,8 +38,10 @@ fresh preimage shows `repair_candidates` above 0 (see Order step 4).
   the row is never created, the badge cannot reach 1, and the board (which lists only accounts with a row, 12-27
   Decision 4) leaves the player out.
 - What the counts cover: `repair_candidates` counts signed-in accounts with a receipt on a UTC day on or after
-  2026-12-27 that their streak row does not hold. It was 1 (her) at 20:41 UTC (`readback-20261229.txt`) and is 0 at
-  21:10:57 UTC (`readback-fresh-20261229.txt`). Since 2026-12-24, receipts came from 2 accounts (query
+  2026-12-27 that their streak row does not hold. At 20:41 UTC it was 1 (her), INFERRED, not a saved count: no query
+  returned `repair_candidates` then; `readback-20261229.txt` shows her `has_streak_row = false`, and its builds rows show
+  2026-12-29 as the only receipt day on or after 2026-12-27, with 1 account and `any_without_streak_row = true`. The
+  saved count is 0 at 21:10:57 UTC (`preimage.sql`, `readback-fresh-20261229.txt`). Since 2026-12-24, receipts came from 2 accounts (query
   `readback-builds-20261229.sql`): hers, and one with a single receipt on 2026-12-26 with no hazard version (current builds
   send none, but so did some receipts on 2026-12-01, so the build is not proven); that account has a streak row. An old-build player who finished no level, or whose build uploads no
   receipts, leaves no trace these counts can see, so "no other case" means only "no other case in the receipt data".
@@ -71,10 +76,13 @@ UTC midnight now gets the new day from its first finished level instead of at th
 
 What "does not fail a completion" means exactly: plpgsql `when others` catches every error except `query_canceled`
 and `assert_failure`. The trigger body has no assert. `query_canceled` comes from `statement_timeout` (the
-`authenticated` role has `statement_timeout=8s`, `readback-20261229.txt`). The trigger's `lock_timeout 3s` ends its
-wait for the streak row first, with a WARNING (`55P03`), and the receipt commits (PG17 `cost-concurrency` (c)). So a
-streak error never fails a level completion, except when the completion has already spent about 5 s or more before
-its receipt insert. That case would hit the same timeout without the trigger.
+`authenticated` role has `statement_timeout=8s`, `readback-20261229.txt` and `readback-fresh-20261229.txt`). The
+trigger's `lock_timeout 3s` normally ends its wait for the streak row first, with a WARNING (`55P03`), and the receipt
+commits (PG17 `cost-concurrency` (c)). The exception: a completion that has already spent about 5 to 8 s when its
+receipt insert runs, and then meets a busy streak row (an open sign-in, play or claim for the same account). Without
+the trigger it would commit inside 8 s; with the trigger waiting up to 3 s it can pass 8 s and be cancelled with
+`query_canceled`, which `when others` does not catch, so that level completion fails. Not measured on live; it needs a
+slow completion and a same-account streak call at the same moment.
 
 Lock order (live bodies, read-only 2026-12-29; full md5(prosrc) in brackets, captured at 20:37 UTC in the off-repo
 `01-functions.json` and confirmed by `readback-lock-bodies-20261229.sql` at 21:09:56 UTC, `readback-fresh-20261229.txt`):
@@ -87,7 +95,19 @@ Lock order (live bodies, read-only 2026-12-29; full md5(prosrc) in brackets, cap
   `apply.sql`; play and claim in `mazer-streak-claim-20261219/apply.sql`.
 - `mazer_coin_sync_v1` [0858cba14f09780c064bec27e27c7b5f]: takes its own advisory lock, then plain-reads the progression
   and streak rows (no row lock). Repo body: `mazer-streak-payout-20261219/apply.sql`.
-- No other live `mazer` function touches `mazer_streak_states`.
+- Live scan (read-only, 2026-12-29T21:55:14Z, query `readback-streak-states-scan-20261229.sql`, saved in
+  `readback-streak-states-scan-20261229.txt`): nine live functions mention `mazer_streak_states`, and there is no view
+  and no user trigger on the table. Four are the bodies above: login, play and claim (they write and lock the streak
+  row) and the coin sync (plain read). The other five
+  only plain-read the table (no `for update`/`for share`, no insert/update/delete, no `lock table`; each repo body is
+  `stable`, and its md5(prosrc) equals the live md5 in the scan, pin test):
+  `mazer_coin_spendable_v1` [2d57e8603d1ff7a9d4d66441b55ca40a] (`mazer-daily-maze-20261220-v3/apply.sql`),
+  `mazer_coin_state_v1` [9057c7abd86dd980f8db257229df6ccc] (`mazer-streak-payout-20261219/apply.sql`),
+  `mazer_leaderboard_coins_v1` [07d7f9a972ef4fb8b270ab2f8aa3f969] (`mazer-boards-20261219/apply.sql`),
+  `mazer_leaderboard_streak_v1` [bf9213b0460b29ebeadf4635dae05c15] (`mazer-streak-login-20261227/apply.sql`),
+  `mazer_streak_state_build_v1` [7c106af9f8016cc3ea77639f92ca1d76] (`mazer-streak-claim-20261219/apply.sql`).
+  A plain read takes no row lock, so none of them changes the lock order. The guard does not pin these five (a later
+  change to one of them would not refuse the apply); `preimage.sql` does not re-check them.
 - Guard: `apply.sql`'s preflight checks all five non-login md5s above (plus the login one). A missing body refuses with
   `MAZER_STREAK_RECEIPT_LOGIN_PREIMAGE_MISSING_LOCK_FN`, a changed one with `..._PREIMAGE_LOCK_MD5`; either way nothing
   is written, because a changed body may change the lock order this argument rests on. `preimage.sql` shows
@@ -117,8 +137,9 @@ trigger for any backfill.
    WARNING.
 5. **Repair is its own box, and it is not needed now.** `apply.sql` writes no existing row. `repair.sql` replays
    receipt days on or after 2026-12-27 (the day the login streak went live) for signed-in accounts whose row does not
-   hold that day. At 20:41 UTC that was exactly 1 account (hers: no row, receipts on 2026-12-29 only, would become
-   `1/1/2026-12-29`). At 21:00:29 UTC she got that row herself by signing in on a build with the streak code, and at
+   hold that day. At 20:41 UTC that was 1 account, INFERRED from `readback-20261229.txt` (no saved
+   `repair_candidates` then; see "Why"): hers, no row, receipts on 2026-12-29 only, would become `1/1/2026-12-29`.
+   `repair.sql`'s header comment says the same ("it would have been one account"); read it as this inference. At 21:00:29 UTC she got that row herself by signing in on a build with the streak code, and at
    21:10:57 UTC `repair_candidates = 0` (`readback-fresh-20261229.txt`). So `repair.sql` pins `v_expected = 0` and is
    not needed. If a fresh `preimage.sql` later shows `repair_candidates = N` above 0, set `v_expected` to N in
    `repair.sql` (that one line), regenerate `SHA256SUMS.txt`, and box the new sha256. Any other count refuses with
@@ -135,7 +156,10 @@ trigger for any backfill.
 1. `preimage.sql` (read-only, wrapper-safe). Expect `login_md5 = ea47cde1...`, `receipt_fn_absent`, `receipt_hook_absent`,
    `receipt_user_triggers = 1`, `audit_absent`, `lock_bodies_match = 5`. `repair_candidates` = the count `repair.sql`
    would touch; it must equal `repair.sql`'s `v_expected` (0 at 21:10:57 UTC).
-2. `apply.sql` (owner box on its sha256).
+2. `apply.sql` (owner box on its sha256). `CREATE TRIGGER` takes a SHARE ROW EXCLUSIVE lock on
+   `mazer_cycle_receipts` (lock_timeout 3s): while it waits for that lock and until the apply commits, level
+   completions queue behind it, for up to about 3 s. If it cannot get the lock in 3 s, the apply fails and writes
+   nothing; run it again.
 3. `postimage-readback.sql` (read-only). Expect present, `hook_enabled = 'O'`, definer, `fn_md5` = the body md5 printed
    by `scratch-test/make-sums.mjs`, `client_exec = false`, login md5 unchanged.
 4. Only if step 1 showed `repair_candidates` above 0 (Decision 5; not needed at 21:10:57 UTC): set `v_expected`, re-hash,
@@ -218,8 +242,10 @@ trigger for any backfill.
 - Stand-in gap: the scratch receipts table lets `authenticated` insert directly (`check (true)`); live has FORCE RLS,
   select-only for clients, and inserts through definer RPCs with `on conflict do nothing`. Not covered: the trigger
   firing inside those RPCs, and an AFTER trigger on a suppressed duplicate (it does not fire, which is harmless).
-- `rollback-repair.sql` deletes a repair-created row even if the player really signed in later that day; her next
-  sign-in recreates it.
+- `rollback-repair.sql` cannot tell a repaired day from a real sign-in later that same UTC day (the sign-in finds the
+  day already held and changes nothing). So it deletes a repair-created row, and it also puts an existing row's old
+  values back (its claim day unchanged), even if the player really signed in later that day. Her next sign-in or
+  finished level that day records the day again.
 - `run-pg17-cost-concurrency.txt`: PASS. It covers:
   - cost: trigger off vs on, 2,000 receipts, 3 runs;
   - (a) sign-in held open, then a receipt for the same account;

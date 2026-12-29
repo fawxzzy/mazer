@@ -1,10 +1,19 @@
-# Read-only readbacks via sb-query.ps1 (SELECT only), ran_at 2026-12-29T20:41:41Z (UTC)
-### tested_file=docs/ops/sql-proposals/mazer-streak-receipt-login-20261229/readback-cause-20261229.sql sha256=95e73b150e888dccc0339f6b48c90013752cdab6f3ab8b450319214c78ffe60c (LF-normalised)
+# EARLIER OUTPUT, reformatted by the worker. Read-only readbacks via sb-query.ps1 (SELECT only), ran_at 2026-12-29T20:41:41Z (UTC).
+# Not a verbatim capture: the worker copied the rows into this layout. The column names follow an earlier wording of the
+# two queries (the builds output says hazard_version / any_without_streak_row where the committed query says hz /
+# any_without_row; the cause output's authenticated_config column is printed as its own line below the row).
+# Not re-runnable to the same rows: the account self-healed at 2026-12-29T21:00:29Z (readback-fresh-20261229.txt).
+# Neither query returns repair_candidates. The README's "1 candidate at 20:41 UTC" is INFERRED from these rows
+# (has_streak_row = false; 2026-12-29 is the only receipt day on or after 2026-12-27, 1 account, any_without_streak_row = true).
+# Each "### query_file_now" line names the committed query file and the sha256 of its CURRENT text (LF-normalised); it
+# does not prove that this exact text produced the rows below. The re-runs of both files, with run time and query
+# text, are in readback-fresh-20261229.txt.
+### query_file_now=docs/ops/sql-proposals/mazer-streak-receipt-login-20261229/readback-cause-20261229.sql sha256=95e73b150e888dccc0339f6b48c90013752cdab6f3ab8b450319214c78ffe60c (LF-normalised)
 username|anonymous|passes_board_filter|has_streak_row|best_streak|last_play_day|receipts|first_day|last_day|hazard_versions
 Unicornxxbb|false|true|false|||15|2026-12-29|2026-12-29|3
 authenticated role config: statement_timeout=8s
 
-### tested_file=docs/ops/sql-proposals/mazer-streak-receipt-login-20261229/readback-builds-20261229.sql sha256=c87ef9b19f5f8978cc063de4e7cea744c0e2474b568855c20e175242b1f89e8d (LF-normalised)
+### query_file_now=docs/ops/sql-proposals/mazer-streak-receipt-login-20261229/readback-builds-20261229.sql sha256=c87ef9b19f5f8978cc063de4e7cea744c0e2474b568855c20e175242b1f89e8d (LF-normalised)
 day|hazard_version|accounts|receipts|any_without_streak_row
 2026-12-26|none|1|1|false
 2026-12-29|3|1|15|true

@@ -109,7 +109,7 @@ describe('receipt-login streak SQL (proposed 2026-12-29)', () => {
     }
   });
 
-  test('claims stay honest: repair is needed for the reported player, the catch-all names what it misses', () => {
+  test('claims stay honest: repair not needed now, the 20:41 count is inferred, the catch-all names what it misses', () => {
     // Review 2026-12-29 (HOLD on b77d0d2d): "optional" repair and "never fails" overstated what the files do.
     const readme = read('README.md');
     const repair = read('repair.sql');
@@ -129,6 +129,14 @@ describe('receipt-login streak SQL (proposed 2026-12-29)', () => {
     expect(readback).toMatch(/ran_at \d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}Z \(UTC\)/);
     expect(readback).toMatch(/^Unicornxxbb\|false\|true\|false\|/m);
     expect(readback).not.toMatch(/@|[0-9a-f]{8}-[0-9a-f]{4}-/);
+    // Review 2026-12-29 (HOLD on 16842388): readback-20261229.txt is earlier output in an earlier column wording, it
+    // holds no repair_candidates, and the 20:41 count of 1 is an inference, never a saved number.
+    expect(readback).toMatch(/^# EARLIER OUTPUT, reformatted by the worker\./);
+    expect(readback).not.toMatch(/repair_candidates\s*=|^### tested_file=/m);
+    expect(readback).toMatch(/INFERRED/);
+    expect(readme).toMatch(/At 20:41 UTC it was 1 \(her\), INFERRED, not a saved count/);
+    expect(readme).toMatch(/At 20:41 UTC that was 1 account, INFERRED/);
+    expect(readme).not.toMatch(/exactly 1 account|04:38|seen markers, mail rows|would hit the same timeout/);
     // Review 2026-12-29 (HOLD on 44c18151): every readback file the README cites exists, is non-empty and carries no ids.
     const cited = [...new Set([...readme.matchAll(/`(readback-[\w-]+\.txt)`/g)].map((m) => m[1]))];
     expect(cited).toEqual(expect.arrayContaining(['readback-20261229.txt', 'readback-fresh-20261229.txt']));
@@ -186,6 +194,78 @@ describe('receipt-login streak SQL (proposed 2026-12-29)', () => {
     for (const [name, want] of Object.entries(fromApply)) {
       expect(fresh, name).toMatch(new RegExp(`^0\\|${name.slice('mazer.'.length)}\\|[^\\n]*\\|${want}\\|postgres\\|mazer$`, 'm'));
     }
+  });
+
+  test('every saved readback .txt is pinned: block list, query-file sha256, run time and query text', () => {
+    // Review 2026-12-29 (HOLD on 16842388, mutation M1): a changed sha256 or block header in ANY saved readback must fail.
+    const prefix = 'docs/ops/sql-proposals/mazer-streak-receipt-login-20261229/';
+    const sha256 = (s: string) => createHash('sha256').update(s, 'utf8').digest('hex');
+    const blocks: Record<string, string[]> = {
+      'readback-20261229.txt': ['query_file_now=readback-cause-20261229.sql', 'query_file_now=readback-builds-20261229.sql'],
+      'readback-fresh-20261229.txt': [
+        'tested_file=preimage.sql', 'tested_file=postimage-readback.sql', 'tested_file=readback-lock-bodies-20261229.sql',
+        'tested_file=readback-activity-20261229.sql', 'tested_file=readback-cause-20261229.sql',
+        'tested_file=readback-builds-20261229.sql', 'tested_file=readback-followup-20261229.sql',
+      ],
+      'readback-streak-states-scan-20261229.txt': ['tested_file=readback-streak-states-scan-20261229.sql'],
+    };
+    expect(readdirSync(dir).filter((f) => /^readback-.*\.txt$/.test(f)).sort()).toEqual(Object.keys(blocks).sort());
+    for (const [file, want] of Object.entries(blocks)) {
+      const lines = read(file).split('\n');
+      const heads = lines.map((l, i) => [l, i] as const).filter(([l]) => /sha256/.test(l) && l.startsWith('###'));
+      const parsed = heads.map(([l, i]) => {
+        const m = /^### (tested_file|query_file_now)=(\S+) sha256=([0-9a-f]{64}) \(LF-normalised\)$/.exec(l);
+        expect(m, `${file}:${i + 1} malformed block header`).not.toBeNull();
+        return { kind: m![1], path: m![2], hash: m![3], at: i };
+      });
+      expect(parsed.map((p) => `${p.kind}=${p.path.slice(prefix.length)}`), file).toEqual(want);
+      for (const p of parsed) {
+        expect(p.path.startsWith(prefix), `${file}:${p.at + 1}`).toBe(true);
+        const query = read(p.path.slice(prefix.length));
+        expect(sha256(query), `${file}:${p.at + 1}`).toBe(p.hash);
+        if (p.kind !== 'tested_file') continue;
+        // A tested_file block carries its run time and the exact committed query text.
+        expect(lines[p.at + 1], `${file}:${p.at + 2}`).toMatch(/^### ran_at=\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}Z exit=0 rows=\d+$/);
+        expect(lines[p.at + 2]).toBe('### query:');
+        const text = query.replace(/\n$/, '').split('\n');
+        expect(lines.slice(p.at + 3, p.at + 3 + text.length).map((l) => l.replace(/^# {0,3}/, '')), `${file}:${p.at + 4}`).toEqual(text);
+      }
+    }
+    // The scan's row count matches its rows.
+    const scan = read('readback-streak-states-scan-20261229.txt');
+    const scanRows = scan.split('\n').filter((l) => /^(function|view|trigger)\|/.test(l));
+    expect(scan).toContain(`rows=${scanRows.length}`);
+  });
+
+  test('live scan: no view or trigger on the streak table; every function that mentions it is pinned or a plain stable read', () => {
+    // README "Lock order": the scan (2026-12-29T21:55:14Z) found nine functions. Four are pinned by the guard; the other
+    // five are matched here to repo bodies with the same md5(prosrc) and read for row locks or writes on the table.
+    const scan = read('readback-streak-states-scan-20261229.txt');
+    const rows = scan.split('\n').filter((l) => /^(function|view|trigger)\|/.test(l)).map((l) => l.split('|'));
+    expect(rows.filter(([kind]) => kind !== 'function')).toEqual([]);
+    const live = Object.fromEntries(rows.map(([, obj, h]) => [obj.slice('mazer.'.length, obj.indexOf('(')), h]));
+    const proposals = resolve(dir, '..');
+    const repoFile = (rel: string) => readFileSync(resolve(proposals, rel), 'utf8').replace(/\r\n/g, '\n');
+    const pinned = Object.fromEntries([...code.matchAll(/\('mazer\.([a-z_0-9]+)\([^']*\)', '([0-9a-f]{32})'\)/g)].map((m) => [m[1], m[2]]));
+    const readers: Record<string, [string, string]> = {
+      mazer_coin_spendable_v1: ['mazer-daily-maze-20261220-v3/apply.sql', 'create function mazer.mazer_coin_spendable_v1('],
+      mazer_coin_state_v1: ['mazer-streak-payout-20261219/apply.sql', 'create or replace function mazer.mazer_coin_state_v1('],
+      mazer_leaderboard_coins_v1: ['mazer-boards-20261219/apply.sql', 'create function mazer.mazer_leaderboard_coins_v1('],
+      mazer_leaderboard_streak_v1: ['mazer-streak-login-20261227/apply.sql', 'create or replace function mazer.mazer_leaderboard_streak_v1('],
+      mazer_streak_state_build_v1: ['mazer-streak-claim-20261219/apply.sql', 'create function mazer.mazer_streak_state_build_v1('],
+    };
+    expect(Object.keys(live).sort()).toEqual([...Object.keys(pinned).filter((n) => n in live), 'mazer_streak_login_v1', ...Object.keys(readers)].sort());
+    expect(live.mazer_streak_login_v1).toBe(LOGIN_MD5);
+    for (const n of Object.keys(pinned)) if (n in live) expect(live[n], n).toBe(pinned[n]);
+    for (const [n, [rel, header]] of Object.entries(readers)) {
+      const sql = repoFile(rel);
+      const body = bodyAfter(sql, header);
+      expect(md5(body), n).toBe(live[n]);
+      expect(sql.slice(sql.indexOf(header), sql.indexOf('as $$', sql.indexOf(header))), n).toMatch(/^\s*stable\s*$/m);
+      expect(body, n).toContain('mazer.mazer_streak_states');
+      expect(body, n).not.toMatch(/for (update|share|no key update|key share)|lock table|\b(insert|update|delete|merge)\b/i);
+    }
+    expect(read('README.md')).toMatch(/only plain-read the table/);
   });
 
   test('SHA256SUMS.txt matches every file (LF bytes)', () => {
