@@ -213,6 +213,10 @@ export const summariseAnnouncer = (mode, samples) => {
   // shortens the measured build, WebKit 2026-12-28: 2271 vs 2500 ms), else that first building frame itself.
   const buildStartScene = building[0] && Number.isFinite(building[0].scene) ? building[0].scene - (Number.isFinite(building[0].intro) ? building[0].intro : 0) : null;
   const sceneToReadyMs = buildStartScene !== null && readySample && Number.isFinite(readySample.scene) ? readySample.scene - buildStartScene : null;
+  // The play-ready moment lies inside the frame that first read it: that frame's scene-time span is the read's resolution
+  // (ipad-portrait 2026-12-29: one long frame at the hand-over read 411 ms for a 200 ms reduced-motion build).
+  const beforeReady = readySample ? samples[samples.indexOf(readySample) - 1] : undefined;
+  const readyFrameMs = readySample && beforeReady && Number.isFinite(readySample.scene) && Number.isFinite(beforeReady.scene) ? readySample.scene - beforeReady.scene : 0;
   const expectedReadyMs = building.map((s) => s.expectedReadyMs).find((v) => Number.isFinite(v) && v > 0) ?? null;
   const buildTiles = building.map((s) => s.buildTiles).find((v) => Number.isFinite(v) && v > 0) ?? null;
   if (samples.some((s) => typeof s.phase === 'string') && building.length === 0 && !unsampled) problems.push(`${mode}: the board never built in (draw phases after Enter ${JSON.stringify(phases)})`);
@@ -270,6 +274,7 @@ export const summariseAnnouncer = (mode, samples) => {
     problems,
     read: samples.length,
     readyMs,
+    readyFrameMs,
     sceneToReadyMs,
     words
   };
@@ -459,6 +464,7 @@ export const compareBuildIns = (endless, daily) => {
     notes.push(`build-in timing: endless ${endless.buildTiles} tiles, expected ${endless.expectedReadyMs} ms, measured ${endless.sceneToReadyMs} ms; daily ${daily.buildTiles} tiles, expected ${daily.expectedReadyMs} ms, measured ${daily.sceneToReadyMs} ms (engine clock, build start to play-ready)`);
     for (const [name, side] of [['endless', endless], ['daily', daily]]) {
       if (side.sceneToReadyMs === null) problems.push(`${name}: play-ready not seen in the read window (expected ${side.expectedReadyMs} ms after the build start)`);
+      else if (side.sceneToReadyMs - side.expectedReadyMs > BUILD_FORMULA_TOLERANCE_MS && side.sceneToReadyMs - (side.readyFrameMs ?? 0) - side.expectedReadyMs <= BUILD_FORMULA_TOLERANCE_MS) notes.push(`${name}: play-ready read ${side.sceneToReadyMs} ms in a ${side.readyFrameMs} ms frame; the frame before it (${side.sceneToReadyMs - side.readyFrameMs} ms) is inside the ${side.expectedReadyMs} +/- ${BUILD_FORMULA_TOLERANCE_MS} ms formula, so the read is within its resolution`);
       else if (Math.abs(side.sceneToReadyMs - side.expectedReadyMs) > BUILD_FORMULA_TOLERANCE_MS) problems.push(`${name}: build start to play-ready ${side.sceneToReadyMs} ms, the engine formula says ${side.expectedReadyMs} ms for ${side.buildTiles} tiles (budget ${BUILD_FORMULA_TOLERANCE_MS} ms)`);
     }
     return { notes, problems };

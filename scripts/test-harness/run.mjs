@@ -170,6 +170,14 @@ const nextLeg = (page) => page.evaluate(() => {
 const PLAY_MAX_LEGS = 60;
 /** How long the walker waits on the goal tile for the finish (the board holds first). */
 const GOAL_FINISH_WAIT_MS = 5000;
+/** Dismisses an open first-time notice; true when one was open. */
+const dismissNotice = async (page) => {
+  const action = page.locator('.mazer-inflow-notice--open .mazer-status-banner__action').first();
+  if (!(await action.count() > 0 && await action.isVisible().catch(() => false))) return false;
+  await action.click({ timeout: 4000 }).catch(() => undefined);
+  await sleep(300);
+  return true;
+};
 const playToGoal = async (page, done) => {
   let moves = 0;
   for (let leg = 0; leg < PLAY_MAX_LEGS; leg += 1) {
@@ -184,7 +192,9 @@ const playToGoal = async (page, done) => {
     }
     if (plan.path.length < 2) return { moves, problem: `no route to the ${plan.target} after ${moves} moves` };
     for (const letter of pathLetters(plan.path, plan.path.length * 2)) {
-      if (!(await stepArrow(page, letter))) return { moves, problem: `move ${moves + 1} (${letter}) toward the ${plan.target} did not move the player` };
+      // A first-time mechanic notice (NEW WRAP, iphone-15-webkit 2026-12-29) holds input until dismissed, in Endless and
+      // the Daily alike: dismiss it and retry the step once.
+      if (!(await stepArrow(page, letter)) && !(await dismissNotice(page) && await stepArrow(page, letter))) return { moves, problem: `move ${moves + 1} (${letter}) toward the ${plan.target} did not move the player` };
       moves += 1;
       if (await done(page)) return { moves };
     }
@@ -207,7 +217,7 @@ const startAnnouncerSampler = (page, extraMs = 0) => page.evaluate(({ windowMs, 
   const samples = [];
   const t0 = performance.now();
   const w = window;
-  w.__mazerAnnouncer = { done: false, frozenAt: null, samples, stillTaken: false, t0, wokeAt: null };
+  w.__mazerAnnouncer = { done: false, frozenAt: null, lastAlpha: 0, peakAlpha: 0, samples, stillTaken: false, t0, wokeAt: null };
   const tick = () => {
     const s = w.__MAZER_QA__?.getLevelAnnouncer?.();
     const t = Math.round(performance.now() - t0);
@@ -219,7 +229,11 @@ const startAnnouncerSampler = (page, extraMs = 0) => page.evaluate(({ windowMs, 
     const c = document.querySelector('canvas')?.getBoundingClientRect();
     const css = s?.bounds && c ? { h: s.bounds.h * c.height / s.gameH, w: s.bounds.w * c.width / s.gameW, x: c.x + (s.bounds.x * c.width / s.gameW), y: c.y + (s.bounds.y * c.height / s.gameH) } : null;
     if (s) samples.push({ alpha: Number(s.alpha.toFixed(3)), bounds: s.bounds, buildTiles: s.buildTileCount ?? null, css, daily: s.daily, mazeStart: s.dailyMazeStart ?? null, expectedReadyMs: s.expectedReadyMs ?? null, frozen, intro: Number.isFinite(s.introElapsedMs) ? Math.round(s.introElapsedMs) : null, armed: s.digitAlreadyVisible === true, scene: Math.round(s.sceneTimeMs), gameH: s.gameH, gameW: s.gameW, mode: s.mode, phase: s.drawPhase, ready, t, visible: s.visible, word: s.word });
-    if (s?.visible && s.alpha >= stillAlpha && !w.__mazerAnnouncer.stillTaken && w.__mazerAnnouncer.frozenAt === null) {
+    // A short reduced-motion crossfade can peak between two frames (iphone-15 2026-12-29: Endless level 1 read 0.828, then
+    // 0.49): the first frame past a peak of at least half alpha is taken instead, so a side is never left without a still.
+    const pastPeak = s?.visible && a.peakAlpha >= 0.5 && s.alpha < a.lastAlpha;
+    if (s?.visible) { a.peakAlpha = Math.max(a.peakAlpha ?? 0, s.alpha); a.lastAlpha = s.alpha; }
+    if (s?.visible && (s.alpha >= stillAlpha || pastPeak) && !w.__mazerAnnouncer.stillTaken && w.__mazerAnnouncer.frozenAt === null) {
       w.__mazerAnnouncer.frozenAt = t;
       w.__MAZER_GAME__?.loop?.sleep();
     }
@@ -427,6 +441,10 @@ const matchCheck = async ({ page, store, preset }) => {
     const pairOut = se.file.replace(/__\d+-endless-announcer\.png$/, '__announcer-pair.png');
     await sideBySide(se.file, sd.file, [], preset.dpr, pairOut);
     notes.push(`announcer stills side by side: ${pairOut} (endless ${JSON.stringify(se.state?.word)} at ${se.frozenAtMs} ms, daily ${JSON.stringify(sd.state?.word)} at ${sd.frozenAtMs} ms)`);
+  } else if (store.announcer?.endless?.unsampled || store.announcer?.daily?.unsampled) {
+    // One frame longer than the whole reduced-motion build (noted by build-in-check): no frame showed the word, so no still
+    // can exist on that side; the full-motion scenario carries the stills.
+    notes.push(`announcer stills not paired: the ${store.announcer?.endless?.unsampled ? 'endless' : 'daily'} build-in was not sampled (one frame longer than the build)`);
   } else problems.push(`announcer stills missing (endless ${se?.file ? 'taken' : 'none'}, daily ${sd?.file ? 'taken' : 'none'})`);
   for (const fe of e) {
     const fd = d.find((f) => f.label === fe.label);

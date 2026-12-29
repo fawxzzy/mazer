@@ -299,6 +299,16 @@ describe('build-in verdict (Daily builds the board in exactly like Endless)', ()
     expect(compareBuildIns(e, longer).problems).toEqual([]);
     const off = summariseAnnouncer('daily', engine({ from: 150, to: 1200 }, 1300, 1650, 200));
     expect(compareBuildIns(e, off).problems.join()).toMatch(/daily: build start to play-ready 1150 ms, the engine formula says 1650/);
+    // Ready read late only because one long frame straddled the hand-over: the frame before it is in the formula, so it passes
+    // with a note; the same late read after a normal frame still fails.
+    const onTime = asDaily(engine({ from: 150, to: 1700 }, 1800, 1650, 200));
+    const lastBuild = onTime.filter((f) => f.phase === 'building').at(-1)!;
+    const straddled = onTime.map((f) => (f.ready ? { ...f, scene: lastBuild.scene + 260, t: f.t + 210 } : f)).filter((f, i, all) => !f.ready || f === all.find((g) => g.ready));
+    const s = summariseAnnouncer('daily', straddled);
+    expect(s.sceneToReadyMs).toBeGreaterThan(1650 + 150);
+    const r = compareBuildIns(e, s);
+    expect(r.problems.join()).not.toMatch(/engine formula says/);
+    expect(r.notes.join()).toMatch(/within its resolution/);
     const never = summariseAnnouncer('daily', engine({ from: 150, to: 2100 }, 9999, 1650, 200));
     expect(compareBuildIns(e, never).problems.join()).toMatch(/daily: play-ready not seen/);
   });
