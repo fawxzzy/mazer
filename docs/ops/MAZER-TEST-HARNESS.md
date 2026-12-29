@@ -1,4 +1,4 @@
-# Mazer test harness (emulation harness, 2026-12-28)
+﻿# Mazer test harness (emulation harness, 2026-12-28)
 
 Standing rule (Zac, 2026-12-28): every app must be fully emulatable by Claude on any device. UI work that cannot be reached in test mode is incomplete. Manifest: `docs/emulation-harness.json`.
 
