@@ -325,7 +325,9 @@ export const compareAnnouncers = (endless, daily) => {
   const spanD = sameClock ? daily.span : daily.lastMs - daily.firstMs;
   const clockName = sameClock ? 'engine clock' : 'wall clock';
   notes.push(`announcer span (${clockName}): endless ${spanE} ms, daily ${spanD} ms`);
-  if (Math.abs(daily.firstMs - endless.firstMs) > ANNOUNCER_START_SKEW_MS) problems.push(`announcer start differs: endless ${endless.firstMs} ms, daily ${daily.firstMs} ms after the tap (budget ${ANNOUNCER_START_SKEW_MS} ms)`);
+  // The Daily's maze wait after the tap (compareBuildIns holds it to its own budget) is taken off its start here too.
+  const mazeWait = Number.isFinite(daily.mazeWaitMs) ? daily.mazeWaitMs : 0;
+  if (Math.abs((daily.firstMs - mazeWait) - endless.firstMs) > ANNOUNCER_START_SKEW_MS) problems.push(`announcer start differs: endless ${endless.firstMs} ms, daily ${daily.firstMs} ms after the tap less its ${mazeWait} ms maze wait (budget ${ANNOUNCER_START_SKEW_MS} ms)`);
   if (spanD < spanE * ANNOUNCER_MIN_SPAN_SHARE) problems.push(`daily announcer up ${spanD} ms vs endless ${spanE} ms on the ${clockName} (< ${ANNOUNCER_MIN_SPAN_SHARE * 100}%)`);
   const centre = (b) => (b ? { x: b.x + (b.w / 2), y: b.y + (b.h / 2) } : null);
   const ce = centre(endless.bounds);

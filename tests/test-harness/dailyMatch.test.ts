@@ -116,6 +116,14 @@ describe('level announcer verdict (Daily shows DAILY LEVEL where Endless shows i
     expect(compareAnnouncers(e, d).problems).toEqual([]);
   });
 
+  test('the Daily label starts its maze wait later than the Endless number and still passes; without the wait read it fails', () => {
+    const e = summariseAnnouncer('endless', run('12'));
+    const late = run('DAILY LEVEL', 1300, 2100);
+    const waited = summariseAnnouncer('daily', late.map((f) => ({ ...f, mazeStart: { source: 'worker', waitedMs: 1200 } })));
+    expect(compareAnnouncers(e, waited).problems).toEqual([]);
+    expect(compareAnnouncers(e, summariseAnnouncer('daily', late)).problems.join()).toMatch(/announcer start differs/);
+  });
+
   test('a missing Daily label fails (never drew)', () => {
     const d = summariseAnnouncer('daily', [frame(0, null, 0), frame(500, null, 0)]);
     expect(d.problems.join()).toMatch(/never drew/);

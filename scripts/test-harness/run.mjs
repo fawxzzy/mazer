@@ -189,7 +189,7 @@ const slideTo = async (page, mode) => {
  * ANNOUNCER_STILL_ALPHA also sleeps the Phaser loop so the runner can take an exact still of it (then wakes it).
  */
 const ANNOUNCER_STILL_ALPHA = 0.85;
-const startAnnouncerSampler = (page) => page.evaluate(({ windowMs, stillAlpha }) => {
+const startAnnouncerSampler = (page, extraMs = 0) => page.evaluate(({ windowMs, stillAlpha }) => {
   const samples = [];
   const t0 = performance.now();
   const w = window;
@@ -212,7 +212,7 @@ const startAnnouncerSampler = (page) => page.evaluate(({ windowMs, stillAlpha })
     if (t < windowMs) requestAnimationFrame(tick); else w.__mazerAnnouncer.done = true;
   };
   requestAnimationFrame(tick);
-}, { stillAlpha: ANNOUNCER_STILL_ALPHA, windowMs: ANNOUNCER_WINDOW_MS });
+}, { stillAlpha: ANNOUNCER_STILL_ALPHA, windowMs: ANNOUNCER_WINDOW_MS + extraMs });
 /** If the sampler froze the loop on the announcer, take the still and wake the loop. */
 const serviceAnnouncerStill = async (page, shoot, mode, store) => {
   const frozenAt = await page.evaluate(() => (window.__mazerAnnouncer?.stillTaken ? null : window.__mazerAnnouncer?.frozenAt ?? null));
@@ -229,7 +229,7 @@ const serviceAnnouncerStill = async (page, shoot, mode, store) => {
 };
 /** Waits for the sampler window to end and returns its frames (frozen still frames dropped, later times shifted back). */
 const collectAnnouncerSamples = async (page) => {
-  await page.waitForFunction(() => window.__mazerAnnouncer?.done === true, null, { timeout: ANNOUNCER_WINDOW_MS + 8000 }).catch(() => undefined);
+  await page.waitForFunction(() => window.__mazerAnnouncer?.done === true, null, { timeout: ANNOUNCER_WINDOW_MS + MAZE_WAIT_READ_MS + 8000 }).catch(() => undefined);
   return page.evaluate(() => {
     const a = window.__mazerAnnouncer;
     if (!a) return { frozenAt: null, frozenMs: 0, samples: [] };
@@ -256,6 +256,8 @@ const waitPastSwitchGuide = async (page) => {
 };
 /** Build-in frames at fixed offsets from the tap, then the settled board, then three moves: the Endless vs Daily match frames. */
 const TIMELINE_MS = [0, 250, 700, 1400, 2600];
+/** Longest the Daily drive waits for the run to start after the tap (the game's own cap is 4 s). */
+const MAZE_WAIT_READ_MS = 6000;
 const MATCH_MOVES = 3;
 const enterTimeline = (mode) => async ({ page, preset, shoot, store }) => {
   if (!(await slideTo(page, mode))) return { shots: [], skip: `no ${mode} tile in the mode rail` };
@@ -270,9 +272,25 @@ const enterTimeline = (mode) => async ({ page, preset, shoot, store }) => {
     frames.push({ board: await boardState(page), dom: await page.evaluate(DOM_SIGNATURE_FN), file, gatesLit: await page.evaluate(() => (window.__MAZER_QA__?.getBleedGates?.() ?? []).map((g) => g.lit)), label });
   };
   await grab('tap');
-  await startAnnouncerSampler(page);
-  const t0 = Date.now();
+  // The Daily's sample window also covers its maze wait after the tap.
+  await startAnnouncerSampler(page, mode === 'daily' ? MAZE_WAIT_READ_MS : 0);
+  let t0 = Date.now();
   await clickSel(page, '[data-mode-select-play]');
+  // The Daily's seed comes from the server at the tap, so its maze is built (worker) after it and the run starts when it is
+  // ready (QA dailyMazeStart). That wait is reported and budgeted by build-in-check / match-check; the build-in frames are
+  // timed from the run start on both sides (Endless: the tap), with one still of the wait itself.
+  if (mode === 'daily') {
+    const waitStart = Date.now();
+    let waitShot = false;
+    while (Date.now() - waitStart < MAZE_WAIT_READ_MS) {
+      const started = await page.evaluate(() => window.__MAZER_QA__?.getLevelAnnouncer?.()?.dailyMazeStart ?? null);
+      if (started) break;
+      if (!waitShot && Date.now() - waitStart >= 250) { waitShot = true; await shoot(`${mode}-maze-wait`); }
+      await serviceAnnouncerStill(page, shoot, mode, store);
+      await sleep(10);
+    }
+    t0 = Date.now();
+  }
   // Re-park the mouse as soon as the mode-select DOM is gone (the canvas starts hearing it then), so no canvas button
   // keeps a hover state from the Enter click during the build-in frames (desktop-720 2026-12-28: the HUD menu button
   // differed at t250-t2600 and matched at settled, after the later re-park).
