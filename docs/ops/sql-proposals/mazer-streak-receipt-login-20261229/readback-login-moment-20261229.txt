@@ -1,0 +1,396 @@
+# Read-only readbacks via sb-query.ps1 (SELECT-only wrapper), 2026-12-29: which server-side moment counts as "logged on".
+# Counts, timestamps, client ids and the reported username only; no person ids, emails, tokens, IPs or user agents.
+# Each block: tested_file + sha256 (LF-normalised), ran_at (from the query result), the query text, the result JSON.
+
+### tested_file=docs/ops/sql-proposals/mazer-streak-receipt-login-20261229/readback-login-moment-20261229.sql sha256=b22ba1fad366f2313a1c316d36d3aa2539e70d2d6f4b18cc2b71f598f43bf2ad (LF-normalised)
+### ran_at=2026-12-29T23:18:30.51933+00:00 exit=0 rows=1
+### query:
+#   -- Read-only (wrapper-safe, one statement): which server-side moment can count as "logged on" for a build that never
+#   -- calls mazer_streak_login_v1. Timestamps and counts only; no ids, emails, tokens, IPs or user agents.
+#   -- Blocks: (1) auth tables an old build touches on sign-in / app open, their owner and whether the applier `postgres`
+#   -- may put a trigger on them; (2) user triggers already on those tables; (3) for the reported account, per UTC day
+#   -- since 2026-12-26: sessions created, sessions refreshed, refresh tokens issued, receipts, and last_sign_in_at;
+#   -- (4) how many auth users are Mazer players at all (auth is shared by every fawxzzy.com product).
+#   select json_build_object(
+#     'auth_tables', (
+#       select json_agg(json_build_object(
+#         'table', c.relname,
+#         'owner', pg_get_userbyid(c.relowner),
+#         'postgres_can_trigger', has_table_privilege('postgres', c.oid, 'TRIGGER'),
+#         'columns', (select json_agg(a.attname order by a.attnum) from pg_attribute a
+#                     where a.attrelid = c.oid and a.attnum > 0 and not a.attisdropped)
+#       ) order by c.relname)
+#       from pg_class c join pg_namespace n on n.oid = c.relnamespace
+#       where n.nspname = 'auth' and c.relname in ('users', 'sessions', 'refresh_tokens')
+#     ),
+#     'auth_user_triggers', (
+#       select json_agg(json_build_object('table', c.relname, 'trigger', t.tgname, 'fn', p.proname, 'fn_schema', pn.nspname,
+#                                         'enabled', t.tgenabled) order by c.relname, t.tgname)
+#       from pg_trigger t join pg_class c on c.oid = t.tgrelid join pg_namespace n on n.oid = c.relnamespace
+#       join pg_proc p on p.oid = t.tgfoid join pg_namespace pn on pn.oid = p.pronamespace
+#       where n.nspname = 'auth' and not t.tgisinternal
+#     ),
+#     'reported_account_days', (
+#       with u as (
+#         select pr.user_id from mazer.mazer_profiles pr where lower(pr.username) = 'unicornxxbb'
+#       ), d as (
+#         select gs::date as day from generate_series(date '2026-12-26', (now() at time zone 'utc')::date, interval '1 day') gs
+#       )
+#       select json_agg(json_build_object(
+#         'day', d.day,
+#         'sessions_created', (select count(*) from auth.sessions s, u where s.user_id = u.user_id
+#                                and (s.created_at at time zone 'utc')::date = d.day),
+#         'sessions_refreshed', (select count(*) from auth.sessions s, u where s.user_id = u.user_id
+#                                  and (s.refreshed_at at time zone 'utc')::date = d.day),
+#         'refresh_tokens_issued', (select count(*) from auth.refresh_tokens r, u where r.user_id::uuid = u.user_id
+#                                     and (r.created_at at time zone 'utc')::date = d.day),
+#         'first_token_utc', (select min(r.created_at) from auth.refresh_tokens r, u where r.user_id::uuid = u.user_id
+#                               and (r.created_at at time zone 'utc')::date = d.day),
+#         'last_token_utc', (select max(r.created_at) from auth.refresh_tokens r, u where r.user_id::uuid = u.user_id
+#                              and (r.created_at at time zone 'utc')::date = d.day),
+#         'receipts', (select count(*) from mazer.mazer_cycle_receipts cr, u where cr.user_id = u.user_id
+#                        and (cr.created_at at time zone 'utc')::date = d.day)
+#       ) order by d.day) from d
+#     ),
+#     'reported_account_last_sign_in_at', (
+#       select au.last_sign_in_at from auth.users au join mazer.mazer_profiles pr on pr.user_id = au.id
+#       where lower(pr.username) = 'unicornxxbb'
+#     ),
+#     'reported_account_streak', (
+#       select json_build_object('current', s.current_streak, 'best', s.best_streak, 'last_play_day', s.last_play_day,
+#                                'last_claim_day', s.last_claim_day)
+#       from mazer.mazer_streak_states s join mazer.mazer_profiles pr on pr.user_id = s.user_id
+#       where lower(pr.username) = 'unicornxxbb'
+#     ),
+#     'auth_users_total', (select count(*) from auth.users),
+#     'auth_users_with_mazer_profile', (select count(*) from auth.users au
+#                                       where exists (select 1 from mazer.mazer_profiles pr where pr.user_id = au.id)),
+#     'tokens_issued_last_7d_all', (select count(*) from auth.refresh_tokens r where r.created_at > now() - interval '7 days'),
+#     'tokens_issued_last_7d_mazer', (select count(*) from auth.refresh_tokens r
+#                                     where r.created_at > now() - interval '7 days'
+#                                       and exists (select 1 from mazer.mazer_profiles pr where pr.user_id = r.user_id::uuid)),
+#     'ran_at', now()
+#   ) as login_moment;
+### result:
+{
+ "auth_tables": [
+  {
+   "columns": [
+    "instance_id",
+    "id",
+    "token",
+    "user_id",
+    "revoked",
+    "created_at",
+    "updated_at",
+    "parent",
+    "session_id"
+   ],
+   "owner": "supabase_auth_admin",
+   "postgres_can_trigger": true,
+   "table": "refresh_tokens"
+  },
+  {
+   "columns": [
+    "id",
+    "user_id",
+    "created_at",
+    "updated_at",
+    "factor_id",
+    "aal",
+    "not_after",
+    "refreshed_at",
+    "user_agent",
+    "ip",
+    "tag",
+    "oauth_client_id",
+    "refresh_token_hmac_key",
+    "refresh_token_counter",
+    "scopes"
+   ],
+   "owner": "supabase_auth_admin",
+   "postgres_can_trigger": true,
+   "table": "sessions"
+  },
+  {
+   "columns": [
+    "instance_id",
+    "id",
+    "aud",
+    "role",
+    "email",
+    "encrypted_password",
+    "email_confirmed_at",
+    "invited_at",
+    "confirmation_token",
+    "confirmation_sent_at",
+    "recovery_token",
+    "recovery_sent_at",
+    "email_change_token_new",
+    "email_change",
+    "email_change_sent_at",
+    "last_sign_in_at",
+    "raw_app_meta_data",
+    "raw_user_meta_data",
+    "is_super_admin",
+    "created_at",
+    "updated_at",
+    "phone",
+    "phone_confirmed_at",
+    "phone_change",
+    "phone_change_token",
+    "phone_change_sent_at",
+    "confirmed_at",
+    "email_change_token_current",
+    "email_change_confirm_status",
+    "banned_until",
+    "reauthentication_token",
+    "reauthentication_sent_at",
+    "is_sso_user",
+    "deleted_at",
+    "is_anonymous"
+   ],
+   "owner": "supabase_auth_admin",
+   "postgres_can_trigger": true,
+   "table": "users"
+  }
+ ],
+ "auth_user_triggers": [
+  {
+   "enabled": "O",
+   "fn": "guard_username_claim",
+   "fn_schema": "account_private",
+   "table": "users",
+   "trigger": "account_guard_username_claim"
+  },
+  {
+   "enabled": "O",
+   "fn": "mazer_signup_name_guard",
+   "fn_schema": "mazer",
+   "table": "users",
+   "trigger": "mazer_check_signup_name_after_insert"
+  },
+  {
+   "enabled": "O",
+   "fn": "mazer_claim_signup_username",
+   "fn_schema": "mazer",
+   "table": "users",
+   "trigger": "mazer_claim_signup_username_after_insert"
+  },
+  {
+   "enabled": "O",
+   "fn": "mazer_register_new_user",
+   "fn_schema": "mazer",
+   "table": "users",
+   "trigger": "mazer_register_user_after_insert"
+  },
+  {
+   "enabled": "O",
+   "fn": "sync_username_signin_index",
+   "fn_schema": "account_private",
+   "table": "users",
+   "trigger": "sync_username_signin_index"
+  }
+ ],
+ "auth_users_total": 138,
+ "auth_users_with_mazer_profile": 138,
+ "ran_at": "2026-12-29T23:18:30.51933+00:00",
+ "reported_account_days": [
+  {
+   "day": "2026-12-26",
+   "first_token_utc": null,
+   "last_token_utc": null,
+   "receipts": 0,
+   "refresh_tokens_issued": 0,
+   "sessions_created": 0,
+   "sessions_refreshed": 0
+  },
+  {
+   "day": "2026-12-27",
+   "first_token_utc": null,
+   "last_token_utc": null,
+   "receipts": 0,
+   "refresh_tokens_issued": 0,
+   "sessions_created": 0,
+   "sessions_refreshed": 0
+  },
+  {
+   "day": "2026-12-28",
+   "first_token_utc": null,
+   "last_token_utc": null,
+   "receipts": 0,
+   "refresh_tokens_issued": 0,
+   "sessions_created": 0,
+   "sessions_refreshed": 0
+  },
+  {
+   "day": "2026-12-29",
+   "first_token_utc": "2026-12-29T04:30:09.549356+00:00",
+   "last_token_utc": "2026-12-29T22:07:12.963844+00:00",
+   "receipts": 19,
+   "refresh_tokens_issued": 3,
+   "sessions_created": 0,
+   "sessions_refreshed": 1
+  }
+ ],
+ "reported_account_last_sign_in_at": "2026-11-27T21:08:28.648068+00:00",
+ "reported_account_streak": {
+  "best": 1,
+  "current": 1,
+  "last_claim_day": "2026-12-29",
+  "last_play_day": "2026-12-29"
+ },
+ "tokens_issued_last_7d_all": 71,
+ "tokens_issued_last_7d_mazer": 71
+}
+
+### tested_file=docs/ops/sql-proposals/mazer-streak-receipt-login-20261229/readback-session-refresh-20261229.sql sha256=f398ba995bb69bd6d4ddb74261ba1764efd5dacc021abe05b435208e0ef0c229 (LF-normalised)
+### ran_at=2026-12-29T23:19:24.480149+00:00 exit=0 rows=1
+### query:
+#   -- Read-only (wrapper-safe, one statement): does a token refresh move auth.sessions.refreshed_at, can a Mazer session be
+#   -- told apart from another fawxzzy.com product's session, and what timeouts the auth server's role runs under.
+#   -- Counts and timestamps only; no ids, emails, tokens, IPs or user agents.
+#   select json_build_object(
+#     'reported_session', (
+#       select json_agg(json_build_object(
+#         'session_created_utc', pg_catalog.timezone('utc', s.created_at),
+#         'session_refreshed_utc', pg_catalog.timezone('utc', s.refreshed_at),
+#         'session_updated_utc', pg_catalog.timezone('utc', s.updated_at),
+#         'oauth_client_set', s.oauth_client_id is not null,
+#         'tag_set', s.tag is not null,
+#         'counter_set', s.refresh_token_counter is not null,
+#         'newest_token_utc', (select pg_catalog.timezone('utc', max(r.created_at)) from auth.refresh_tokens r
+#                              where r.session_id = s.id),
+#         'tokens_on_session', (select count(*) from auth.refresh_tokens r where r.session_id = s.id)
+#       ) order by s.created_at)
+#       from auth.sessions s join mazer.mazer_profiles pr on pr.user_id = s.user_id
+#       where lower(pr.username) = 'unicornxxbb'
+#     ),
+#     'sessions_7d', (
+#       select json_build_object(
+#         'sessions_touched', count(*),
+#         'oauth_client_set', count(*) filter (where s.oauth_client_id is not null),
+#         'tag_set', count(*) filter (where s.tag is not null),
+#         'counter_set', count(*) filter (where s.refresh_token_counter is not null),
+#         'refreshed_at_equals_newest_token_within_2s', count(*) filter (where abs(extract(epoch from (s.refreshed_at -
+#           (select max(r.created_at) from auth.refresh_tokens r where r.session_id = s.id)))) <= 2),
+#         'refreshed_at_null', count(*) filter (where s.refreshed_at is null),
+#         'anonymous_users', count(*) filter (where exists (select 1 from auth.users au where au.id = s.user_id and au.is_anonymous))
+#       )
+#       from auth.sessions s where s.updated_at > now() - interval '7 days'
+#     ),
+#     'auth_role_config', (select json_agg(json_build_object('role', r.rolname, 'config', r.rolconfig) order by r.rolname)
+#                          from pg_roles r where r.rolname in ('supabase_auth_admin', 'authenticated', 'postgres')),
+#     'ran_at', now()
+#   ) as session_refresh;
+### result:
+{
+ "auth_role_config": [
+  {
+   "config": [
+    "statement_timeout=8s"
+   ],
+   "role": "authenticated"
+  },
+  {
+   "config": [
+    "search_path=\"\\$user\", public, extensions"
+   ],
+   "role": "postgres"
+  },
+  {
+   "config": [
+    "search_path=auth",
+    "idle_in_transaction_session_timeout=60000",
+    "log_statement=none"
+   ],
+   "role": "supabase_auth_admin"
+  }
+ ],
+ "ran_at": "2026-12-29T23:19:24.480149+00:00",
+ "reported_session": [
+  {
+   "counter_set": false,
+   "newest_token_utc": "2026-11-27T21:08:26.705342",
+   "oauth_client_set": false,
+   "session_created_utc": "2026-11-27T21:08:26.697604",
+   "session_refreshed_utc": null,
+   "session_updated_utc": "2026-11-27T21:08:26.697604",
+   "tag_set": false,
+   "tokens_on_session": 1
+  },
+  {
+   "counter_set": false,
+   "newest_token_utc": "2026-12-29T22:07:12.963844",
+   "oauth_client_set": true,
+   "session_created_utc": "2026-11-27T21:08:28.648243",
+   "session_refreshed_utc": "2026-12-29T22:07:13.074992+00:00",
+   "session_updated_utc": "2026-12-29T22:07:13.075107",
+   "tag_set": false,
+   "tokens_on_session": 5
+  }
+ ],
+ "sessions_7d": {
+  "anonymous_users": 0,
+  "counter_set": 0,
+  "oauth_client_set": 29,
+  "refreshed_at_equals_newest_token_within_2s": 9,
+  "refreshed_at_null": 48,
+  "sessions_touched": 57,
+  "tag_set": 0
+ }
+}
+
+### tested_file=docs/ops/sql-proposals/mazer-streak-receipt-login-20261229/readback-oauth-clients-20261229.sql sha256=cbf0b3d5440f88867b4f4caf4b413e79155e390369902c588aed2657dc574240 (LF-normalised)
+### ran_at=2026-12-29T23:20:26.95221+00:00 exit=0 rows=1
+### query:
+#   -- Read-only (wrapper-safe, one statement): which OAuth client a session belongs to, so a Mazer sign-in or app open can
+#   -- be told apart from another fawxzzy.com product. Client names and counts only; no secrets, tokens, ids of people.
+#   select json_build_object(
+#     'clients', (select json_agg(json_build_object('client_id', c.id, 'name', c.client_name,
+#                                                   'created_utc', pg_catalog.timezone('utc', c.created_at)) order by c.created_at)
+#                 from auth.oauth_clients c),
+#     'sessions_30d_by_client', (
+#       select json_agg(x order by x->>'client') from (
+#         select json_build_object('client', coalesce(s.oauth_client_id::text, '(none)'), 'sessions', count(*),
+#                                  'users', count(distinct s.user_id),
+#                                  'users_with_receipt_30d', count(distinct s.user_id) filter (where exists (
+#                                    select 1 from mazer.mazer_cycle_receipts r where r.user_id = s.user_id
+#                                      and r.created_at > now() - interval '30 days'))) as x
+#         from auth.sessions s left join auth.oauth_clients c on c.id = s.oauth_client_id
+#         where coalesce(s.refreshed_at, s.created_at) > now() - interval '30 days'
+#         group by s.oauth_client_id
+#       ) q
+#     ),
+#     'ran_at', now()
+#   ) as oauth_clients;
+### result:
+{
+ "clients": [
+  {
+   "client_id": "da286bbf-2a57-43b1-a5ea-364f72cf461d",
+   "created_utc": "2026-09-13T17:27:09.03042",
+   "name": null
+  },
+  {
+   "client_id": "0b4c11cc-5445-40ec-a9ed-33d5a6c4e28e",
+   "created_utc": "2026-12-29T17:07:07.58062",
+   "name": "Fawxzzy Finance"
+  }
+ ],
+ "ran_at": "2026-12-29T23:20:26.95221+00:00",
+ "sessions_30d_by_client": [
+  {
+   "client": "(none)",
+   "sessions": 59,
+   "users": 8,
+   "users_with_receipt_30d": 5
+  },
+  {
+   "client": "da286bbf-2a57-43b1-a5ea-364f72cf461d",
+   "sessions": 58,
+   "users": 10,
+   "users_with_receipt_30d": 8
+  }
+ ]
+}
