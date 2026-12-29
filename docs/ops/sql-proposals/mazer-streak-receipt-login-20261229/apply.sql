@@ -1,36 +1,34 @@
--- mazer-streak-receipt-login-20261229: a finished level also records the login day. PROPOSED, NOT APPLIED.
--- Why: on 2026-12-29 a signed-in player finished 15 levels on a weeks-old cached build (the PWA precache served it; the
--- MAZER-PWA-006 deferred update never reloaded her visible session). That build predates the streak code, so it never
--- called mazer_streak_login_v1 (or its play_v1 fallback), the only writers, so the streak never went to 1. Her receipts
--- reached the server anyway: a build uploads level receipts through the security-definer completion RPCs when it was
--- built with VITE_MAZER_REMOTE_PROGRESSION on, so a receipt is a server-seen proof that a signed-in account played on
--- that UTC day. This covers any build that uploads level receipts, old ones included. A build with the flag off makes
--- no receipt and no streak call (in the current source the same flag gates both), so nothing here can help it. The build
--- she ran at 21:00 UTC on 2026-12-29 has the flag on: it wrote her streak row, claim and coins (readback-fresh-20261229.txt).
+-- mazer-streak-receipt-login-20261229 (folder name is historical): the login day is recorded when the player LOGS ON,
+-- on the server, for every client build. PROPOSED, NOT APPLIED. Finishing a level never moves the streak here.
+-- Why: on 2026-12-29 a signed-in player played on a weeks-old cached build (hazardScheduleVersion 3, older than
+-- 2026-12-10) that predates the streak code, so it never called mazer_streak_login_v1, the streak never went to 1 and
+-- the board left her out. That build calls no RPC at app open (it only reads its rows), but the auth server saw her
+-- log on: her last sign-in was 2026-11-27 (a long-lived session), and on 2026-12-29 her Mazer session refreshed its
+-- token at 04:30:09 UTC, before her first level, and auth.sessions.refreshed_at moved with every refresh
+-- (readback-login-moment-20261229.txt). So the server-side moment that counts is a Mazer session being created
+-- (sign-in) or refreshed (app open once the 1 h access token has expired, and about hourly while the app stays open).
 --
 -- What this file does (one transaction, all or nothing):
---   1. NEW   trigger function mazer.mazer_streak_receipt_login_v1() returns trigger
+--   1. NEW   trigger function mazer.mazer_streak_session_login_v1() returns trigger
 --            The SAME upsert as mazer_streak_login_v1 (first day 1, yesterday +1, gap 1, best kept, once per UTC day),
---            for new.user_id, on the server's UTC day. Anonymous accounts are skipped (the client gate never syncs them).
---            Errors inside are caught and raised as a WARNING, so a streak error does not fail the level completion.
---            Not caught (plpgsql OTHERS excludes them): query_canceled (authenticated statement_timeout 8s) and
---            assert_failure. lock_timeout 3s bounds the wait for the streak row well inside that timeout.
---   2. NEW   trigger mazer_streak_receipt_login_after_insert AFTER INSERT ON mazer.mazer_cycle_receipts FOR EACH ROW.
--- What it does NOT change: the mazer_streak_states shape, the login/state/play/claim/board functions, the receipt
--- columns or the receipt BEFORE INSERT trigger, coins, any existing row. The claim rule is unchanged: a finished level
--- now qualifies the same way a sign-in already does (12-27 Decision 6).
+--            for new.user_id, on the server's UTC day. Skipped: anonymous accounts (the board excludes them); sessions
+--            of another OAuth client (for example Fawxzzy Finance); a session with no OAuth client unless the account
+--            has a Mazer progression row (auth is shared by every fawxzzy.com product). Everything is inside one
+--            exception block that raises a WARNING: a streak error never fails a sign-in or a token refresh.
+--   2. NEW   trigger mazer_streak_session_login_after_insert  AFTER INSERT ON auth.sessions (sign-in).
+--   3. NEW   trigger mazer_streak_session_login_after_refresh AFTER UPDATE OF refreshed_at ON auth.sessions
+--            WHEN (new.refreshed_at is distinct from old.refreshed_at) (token refresh = app open / still open).
+-- What it does NOT change: mazer_cycle_receipts (no trigger, no read), the mazer_streak_states shape, the
+-- login/state/play/claim/board functions, coins, any existing row. A new build's own mazer_streak_login_v1 call and
+-- this trigger record the same day: whichever runs first writes it, the other is a same-day no-op.
 --
 -- Guard (MAZER-SQL-CHANGE-PROCESS): the LIVE body of mazer_streak_login_v1 must have md5(prosrc) =
 -- ea47cde1e9689ef709d69c998f3943f5 (read-only readback 2026-12-29, equal to the 2026-12-27 apply.sql body). The
--- trigger copies that rule, so a changed login rule stops this apply. The guard fails closed.
--- Lock-order guard: the no-deadlock argument (README "Lock order") also rests on the LIVE bodies of the two completion
--- RPCs, the play and claim calls and the coin sync. Each md5(prosrc) below is the full value from the read-only capture
--- of 2026-12-29 20:37 UTC (01-functions.json) and was confirmed by a second read-only readback at 21:09 UTC
--- (readback-fresh-20261229.txt). A missing or changed body refuses with ..._LOCK_FN / ..._LOCK_MD5 and writes nothing.
--- Order: preimage.sql (read-only) -> this file -> postimage-readback.sql (read-only) -> repair.sql (own box, and only when a fresh
--- preimage shows repair_candidates > 0: at 2026-12-29 21:10 UTC it showed 0, because the reported account signed in on
--- a build with the streak code at 21:00 UTC and got its 2026-12-29 day that way; readback-fresh-20261229.txt).
--- Rollback: rollback.sql (drops the trigger and the function; rows written stay, same shape as login rows).
+-- trigger copies that rule, so a changed login rule stops this apply. The streak writers that lock the streak row
+-- (play, claim) are pinned too, because the no-deadlock argument (README "Lock order") rests on them. Fails closed.
+-- Order: preimage.sql (read-only) -> this file -> postimage-readback.sql (read-only) -> repair.sql (own box, only when a
+-- fresh preimage shows repair_candidates > 0). Rollback: rollback.sql (drops both triggers and the function; rows
+-- written stay, same shape as login rows).
 
 begin;
 
@@ -44,33 +42,36 @@ declare
   v_live text;
 begin
   if to_regnamespace('mazer') is null then
-    raise exception 'MAZER_STREAK_RECEIPT_LOGIN_PREIMAGE_MISSING_SCHEMA';
+    raise exception 'MAZER_STREAK_SESSION_LOGIN_PREIMAGE_MISSING_SCHEMA';
   end if;
-  if to_regclass('mazer.mazer_streak_states') is null or to_regclass('mazer.mazer_cycle_receipts') is null
-     or to_regclass('auth.users') is null then
-    raise exception 'MAZER_STREAK_RECEIPT_LOGIN_PREIMAGE_MISSING_TABLE';
+  if to_regclass('mazer.mazer_streak_states') is null or to_regclass('mazer.mazer_progression_states') is null
+     or to_regclass('auth.users') is null or to_regclass('auth.sessions') is null then
+    raise exception 'MAZER_STREAK_SESSION_LOGIN_PREIMAGE_MISSING_TABLE';
   end if;
-  if exists (select 1 from pg_catalog.pg_proc p where p.pronamespace = 'mazer'::regnamespace and p.proname = 'mazer_streak_receipt_login_v1')
-     or exists (select 1 from pg_catalog.pg_trigger t where t.tgrelid = 'mazer.mazer_cycle_receipts'::regclass
-                and t.tgname = 'mazer_streak_receipt_login_after_insert') then
-    raise exception 'MAZER_STREAK_RECEIPT_LOGIN_ALREADY_APPLIED';
+  if (select count(*) from pg_catalog.pg_attribute a
+      where a.attrelid = 'auth.sessions'::regclass and not a.attisdropped
+        and a.attname in ('user_id', 'refreshed_at', 'oauth_client_id')) <> 3 then
+    raise exception 'MAZER_STREAK_SESSION_LOGIN_PREIMAGE_SESSION_COLUMNS';
+  end if;
+  if exists (select 1 from pg_catalog.pg_proc p where p.pronamespace = 'mazer'::regnamespace
+             and p.proname in ('mazer_streak_session_login_v1', 'mazer_streak_receipt_login_v1'))
+     or exists (select 1 from pg_catalog.pg_trigger t where t.tgrelid = 'auth.sessions'::regclass
+                and t.tgname like 'mazer_streak_session_login_%') then
+    raise exception 'MAZER_STREAK_SESSION_LOGIN_ALREADY_APPLIED';
   end if;
   select pg_catalog.md5(p.prosrc) into v_login_md5
   from pg_catalog.pg_proc p
   where p.oid = to_regprocedure('mazer.mazer_streak_login_v1(uuid)');
   if v_login_md5 is null then
-    raise exception 'MAZER_STREAK_RECEIPT_LOGIN_PREIMAGE_MISSING_LOGIN';
+    raise exception 'MAZER_STREAK_SESSION_LOGIN_PREIMAGE_MISSING_LOGIN';
   end if;
   if v_login_md5 <> 'ea47cde1e9689ef709d69c998f3943f5' then
-    raise exception 'MAZER_STREAK_RECEIPT_LOGIN_PREIMAGE_LOGIN_MD5 live=%', v_login_md5;
+    raise exception 'MAZER_STREAK_SESSION_LOGIN_PREIMAGE_LOGIN_MD5 live=%', v_login_md5;
   end if;
   for v_fn in
     select x.sig, x.want from (values
-      ('mazer.mazer_complete_level(bigint,uuid,text,bigint,integer,uuid,text,integer,text,timestamp with time zone,jsonb)', 'd129e05890030950a57f886cda01f836'),
-      ('mazer.mazer_complete_ai_level(uuid,text,bigint,integer,uuid,text,integer,text,timestamp with time zone,jsonb)', '4cdfa9905ad8230f4214c9a003557ff6'),
       ('mazer.mazer_streak_play_v1(uuid)', '038e4e7680d96194204d81535eefa06d'),
-      ('mazer.mazer_streak_claim_v1(uuid)', '03e81eec77c827f4a94d951bb759f551'),
-      ('mazer.mazer_coin_sync_v1(uuid,jsonb)', '0858cba14f09780c064bec27e27c7b5f')
+      ('mazer.mazer_streak_claim_v1(uuid)', '03e81eec77c827f4a94d951bb759f551')
     ) as x(sig, want)
   loop
     v_live := null;
@@ -78,21 +79,21 @@ begin
     from pg_catalog.pg_proc p
     where p.oid = to_regprocedure(v_fn.sig);
     if v_live is null then
-      raise exception 'MAZER_STREAK_RECEIPT_LOGIN_PREIMAGE_MISSING_LOCK_FN %', v_fn.sig;
+      raise exception 'MAZER_STREAK_SESSION_LOGIN_PREIMAGE_MISSING_LOCK_FN %', v_fn.sig;
     end if;
     if v_live <> v_fn.want then
-      raise exception 'MAZER_STREAK_RECEIPT_LOGIN_PREIMAGE_LOCK_MD5 % live=%', v_fn.sig, v_live;
+      raise exception 'MAZER_STREAK_SESSION_LOGIN_PREIMAGE_LOCK_MD5 % live=%', v_fn.sig, v_live;
     end if;
   end loop;
 end;
 $preflight$;
 
-create function mazer.mazer_streak_receipt_login_v1()
+create function mazer.mazer_streak_session_login_v1()
 returns trigger
 language plpgsql
 security definer
 set search_path = ''
-set lock_timeout = '3s'
+set lock_timeout = '1s'
 as $$
 declare
   v_today date := (pg_catalog.timezone('utc', pg_catalog.now()))::date;
@@ -100,10 +101,23 @@ begin
   if new.user_id is null then
     return null;
   end if;
+  -- Another product's OAuth client (for example Fawxzzy Finance): not a Mazer log-on.
+  if new.oauth_client_id is not null and new.oauth_client_id <> 'da286bbf-2a57-43b1-a5ea-364f72cf461d'::uuid then
+    return null;
+  end if;
 
-  -- Everything that reads or writes another table sits inside this block: nothing here can fail the receipt.
+  -- Everything that reads or writes another table sits inside this block: nothing here can fail the auth write.
   begin
     if exists (select 1 from auth.users u where u.id = new.user_id and u.is_anonymous) then
+      return null;
+    end if;
+    -- A session with no OAuth client may be any fawxzzy.com product; count it only for an account that plays Mazer.
+    if new.oauth_client_id is null
+       and not exists (select 1 from mazer.mazer_progression_states g where g.user_id = new.user_id) then
+      return null;
+    end if;
+    -- Fast exit, no row lock: the day is already recorded (the usual case for every refresh after the first).
+    if exists (select 1 from mazer.mazer_streak_states s where s.user_id = new.user_id and s.last_play_day >= v_today) then
       return null;
     end if;
 
@@ -117,33 +131,38 @@ begin
       updated_at = pg_catalog.now()
     where t.last_play_day < v_today;
   exception when others then
-    -- Never fail the level completion over the streak: the client login call still records the day on a current build.
-    raise warning 'mazer_streak_receipt_login_v1 skipped: % (%)', sqlerrm, sqlstate;
+    -- Never fail a sign-in or a token refresh over the streak: a current build's login call still records the day.
+    raise warning 'mazer_streak_session_login_v1 skipped: % (%)', sqlerrm, sqlstate;
   end;
 
   return null;
 end;
 $$;
 
-revoke all on function mazer.mazer_streak_receipt_login_v1() from public, anon, authenticated, service_role;
+revoke all on function mazer.mazer_streak_session_login_v1() from public, anon, authenticated, service_role;
 
-comment on function mazer.mazer_streak_receipt_login_v1() is
-  'Login streak safety net (2026-12-29): a cycle receipt (a finished level uploaded by any client build, old ones included) records that UTC day for the account with the same rule as mazer_streak_login_v1. Skips anonymous accounts; a streak error other than a statement cancel never fails the receipt.';
+comment on function mazer.mazer_streak_session_login_v1() is
+  'Login streak from the auth server (2026-12-29): a Mazer session created (sign-in) or refreshed (app open) records that UTC day with the same rule as mazer_streak_login_v1, for every client build. Never reads level receipts. Skips anonymous accounts and other OAuth clients; a streak error never fails the auth write.';
 
-create trigger mazer_streak_receipt_login_after_insert
-after insert on mazer.mazer_cycle_receipts
-for each row execute function mazer.mazer_streak_receipt_login_v1();
+create trigger mazer_streak_session_login_after_insert
+after insert on auth.sessions
+for each row execute function mazer.mazer_streak_session_login_v1();
+
+create trigger mazer_streak_session_login_after_refresh
+after update of refreshed_at on auth.sessions
+for each row when (new.refreshed_at is distinct from old.refreshed_at)
+execute function mazer.mazer_streak_session_login_v1();
 
 do $postcondition$
 begin
-  if not exists (select 1 from pg_catalog.pg_trigger t
-                 where t.tgrelid = 'mazer.mazer_cycle_receipts'::regclass
-                   and t.tgname = 'mazer_streak_receipt_login_after_insert' and t.tgenabled = 'O') then
-    raise exception 'MAZER_STREAK_RECEIPT_LOGIN_POSTCONDITION_TRIGGER';
+  if (select count(*) from pg_catalog.pg_trigger t
+      where t.tgrelid = 'auth.sessions'::regclass and t.tgenabled = 'O'
+        and t.tgname in ('mazer_streak_session_login_after_insert', 'mazer_streak_session_login_after_refresh')) <> 2 then
+    raise exception 'MAZER_STREAK_SESSION_LOGIN_POSTCONDITION_TRIGGER';
   end if;
-  if pg_catalog.has_function_privilege('authenticated', 'mazer.mazer_streak_receipt_login_v1()', 'execute')
-     or pg_catalog.has_function_privilege('anon', 'mazer.mazer_streak_receipt_login_v1()', 'execute') then
-    raise exception 'MAZER_STREAK_RECEIPT_LOGIN_POSTCONDITION_ACL';
+  if pg_catalog.has_function_privilege('authenticated', 'mazer.mazer_streak_session_login_v1()', 'execute')
+     or pg_catalog.has_function_privilege('anon', 'mazer.mazer_streak_session_login_v1()', 'execute') then
+    raise exception 'MAZER_STREAK_SESSION_LOGIN_POSTCONDITION_ACL';
   end if;
 end;
 $postcondition$;
