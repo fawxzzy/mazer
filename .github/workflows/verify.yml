@@ -312,7 +312,7 @@ jobs:
 
       # Writes .playbook/emulation-receipt.json (emulation-receipt.v1) on this exact commit; Playbook verify below
       # (rule requireEmulationHarness with requireReceipt) fails without it. Emulated browsers only, not a real phone.
-      - name: Run the emulation playthrough (default preset: one device per category)
+      - name: Run the emulation playthrough (default preset, one device per category)
         timeout-minutes: 10
         run: node scripts/test-harness/run.mjs --preset default --scenario menu-offline,daily-fresh,level-30
 
