@@ -140,20 +140,21 @@ describe('mode selector items with the lab', () => {
     expect(daily).toBeDefined();
     expect(daily!.playable).toBe(false);
     expect(applyDailyLabToModeSelectItems(items, { enabled: false })).toBe(items);
-    const on = applyDailyLabToModeSelectItems(items, { enabled: true });
+    // Without flag `dailyRedo` (the old Daily screen is gone, 2026-12-29) the card stays Coming soon.
+    expect(applyDailyLabToModeSelectItems(items, { enabled: true })).toBe(items);
+    const on = applyDailyLabToModeSelectItems(items, { enabled: true }, undefined, true);
     expect(on.find((item) => item.id === DAILY_LAB_MODE_ID)!.playable).toBe(true);
     expect(on.filter((item) => item.id !== DAILY_LAB_MODE_ID)).toEqual(items.filter((item) => item.id !== DAILY_LAB_MODE_ID));
   });
 
-  it('the Daily card shows size, the account streak and the countdown (D3: one tap plays)', () => {
+  it('the Daily card shows size, the account streak and the countdown (flag dailyRedo: countdown only)', () => {
     const items = buildLegacyModeSelectItems({ level: 3 });
     const nowMs = Date.UTC(2026, 11, 20, 18, 30, 0);
-    const card = (streak: number | null) => applyDailyLabToModeSelectItems(items, { enabled: true }, { nowMs, streak })
+    const card = (streak: number | null) => applyDailyLabToModeSelectItems(items, { enabled: true }, { nowMs, streak }, true)
       .find((item) => item.id === DAILY_LAB_MODE_ID)!;
-    expect(card(4).stats.map((s) => s.label)).toEqual(['Size', 'Streak', 'New maze in']);
-    expect(card(4).stats.find((s) => s.label === 'Streak')!.value).toBe('4 days');
-    expect(card(4).stats.find((s) => s.label === 'New maze in')!.value).toBe('5h 30m');
-    // No streak known: no Streak line at all (never a made-up number).
-    expect(card(null).stats.map((s) => s.label)).toEqual(['Size', 'New maze in']);
+    // Flag `dailyRedo`: the card keeps only the countdown (no size, no streak line, whatever the account streak is).
+    expect(card(4).stats.map((s) => s.label)).toEqual(['Ends']);
+    expect(card(4).stats.find((s) => s.label === 'Ends')!.value).toBe('05:30');
+    expect(card(null).stats.map((s) => s.label)).toEqual(['Ends']);
   });
 });
