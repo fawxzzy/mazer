@@ -513,3 +513,32 @@ export const compareBoardRects = (endless, daily, viewport) => {
   const notes = [`board edges (css px gap left/right/top/bottom): endless ${JSON.stringify(gaps(endless))}, daily ${JSON.stringify(gaps(daily))}`];
   return { notes, problems };
 };
+
+/** Mode select vs main menu (Zac 2026-12-29): boxes in css px {x, y, w, h} must line up within this many px. */
+export const FRONT_DOOR_TOLERANCE_CSS = 1;
+
+const within = (a, b, tol = FRONT_DOOR_TOLERANCE_CSS) => Math.abs(a - b) <= tol;
+const centreX = (b) => b.x + (b.w / 2);
+
+/**
+ * Lines a set of boxes up against a reference set. `kinds` per key: `box` = left, top, width and height all match;
+ * `word` = top, height and centre x match (a word box: ENDLESS and MAZER share the letter size and the line, not the
+ * width). A missing box on either side is a problem, never a pass.
+ */
+export const compareFrontDoorBoxes = (reference, candidate, kinds, labels = { candidate: 'mode select', reference: 'main menu' }) => {
+  const problems = [];
+  const notes = [];
+  for (const [key, kind] of Object.entries(kinds)) {
+    const r = reference?.[key];
+    const c = candidate?.[key];
+    if (!r || !c) { problems.push(`${key}: box missing (${labels.reference} ${r ? 'ok' : 'none'}, ${labels.candidate} ${c ? 'ok' : 'none'})`); continue; }
+    const checks = kind === 'word'
+      ? [['top', r.y, c.y], ['height', r.h, c.h], ['centre x', centreX(r), centreX(c)]]
+      : [['left', r.x, c.x], ['top', r.y, c.y], ['width', r.w, c.w], ['height', r.h, c.h]];
+    const off = checks.filter(([, a, b]) => !within(a, b));
+    const fmt = (b) => `${b.x.toFixed(1)},${b.y.toFixed(1)} ${b.w.toFixed(1)}x${b.h.toFixed(1)}`;
+    if (off.length > 0) problems.push(`${key} off by more than ${FRONT_DOOR_TOLERANCE_CSS} px (${off.map(([n, a, b]) => `${n} ${a.toFixed(1)} vs ${b.toFixed(1)}`).join(', ')}): ${labels.reference} ${fmt(r)}, ${labels.candidate} ${fmt(c)}`);
+    else notes.push(`${key} matches (${kind === 'word' ? 'top, height, centre x' : 'left, top, width, height'} within ${FRONT_DOOR_TOLERANCE_CSS} px): ${labels.reference} ${fmt(r)}, ${labels.candidate} ${fmt(c)}`);
+  }
+  return { notes, problems };
+};

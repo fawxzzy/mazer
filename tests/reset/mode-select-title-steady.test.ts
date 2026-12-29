@@ -61,7 +61,7 @@ describe('mode select: the title never moves between slides (flag dailyRedo)', (
     expect(layer).toMatch(/if \(redo\) \{[\s\S]{0,400}classList\.add\('mms-steady'\)/);
     const stats = buildDailyRedoCardStats({ nowMs: Date.UTC(2026, 11, 28, 15, 0, 0) } as never);
     expect(stats).toHaveLength(1);
-    expect(stats[0]!.label).toBe('New maze in');
+    expect(stats[0]).toEqual({ label: 'Ends', value: '09:00' });
   });
 });
 

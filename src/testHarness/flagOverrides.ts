@@ -33,6 +33,7 @@ export const FLAG_OVERRIDES: readonly FlagOverrideRow[] = [
   { mode: 'set', name: 'dailyStub', note: 'daily fake server starting day', param: 'dailyStub', source: 'src/legacy-runtime/dailyServerFlag.ts', values: ['fresh', 'ended', 'poor', 'cap', 'best', 'unranked', 'nameless', 'absent', 'guest', 'session', 'offline', 'resend'] },
   { mode: 'set', name: 'dailyOpen', note: 'open the Daily screen at boot', param: 'dailyOpen', source: 'src/legacy-runtime/legacyDailyLab.ts', values: 'any' },
   { mode: 'set', name: 'dailyRedo', note: 'Daily redo lane (Zac playtest 2026-12-28): on | off', param: 'dailyRedo', source: 'src/legacy-runtime/dailyRedo.ts', values: ['on', 'off'] },
+  { mode: 'set', name: 'dailyTime', note: 'Daily redo time-left wording preview: ends (ENDS 08:59) | time (TIME: 08:59) | bare (08:59)', param: 'dailyTime', source: 'src/legacy-runtime/frontDoorBoxes.ts', values: ['ends', 'time', 'bare'] },
   { mode: 'set', name: 'dailySize', note: 'Daily redo size preview on the stub server', param: 'dailySize', source: 'src/legacy-runtime/dailyRedo.ts', values: 'int' },
   { mode: 'append', name: 'lab', note: 'shared lab switch (daily, streak, boards, off, ...)', param: 'lab', source: 'src/legacy-runtime/legacyDailyLab.ts', values: 'any' },
   { mode: 'set', name: 'streakDay', note: 'sample streak day (0 = broken)', param: 'streakDay', source: 'src/legacy-runtime/legacyStreakLab.ts', values: 'int' },

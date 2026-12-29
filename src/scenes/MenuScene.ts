@@ -444,7 +444,7 @@ import {
   resolveMazerAccountActionStep
 } from '../legacy-runtime/legacyAccountActionHandoff';
 import { MENU_DROPDOWN_ACCENT, MENU_DROPDOWN_FOREGROUND } from '../render/menuDropdownArt';
-import { drawMenuToggle, resolveMenuToggleRingPhase } from '../render/menuToggleArt';
+import { drawMenuToggle, MENU_TOGGLE_PLATE_PX, resolveMenuToggleRingPhase } from '../render/menuToggleArt';
 import { resolveMenuToggleIdleAlpha } from '../render/menuToggleIdleDim';
 import { resolveLegacyMenuWordmarkCell } from '../legacy-runtime/legacyMenuWordmarkCell';
 import {
@@ -463,6 +463,7 @@ import {
   resolveMenuPlayLabelSweepMix
 } from '../render/menuPlayLabelAttention';
 import { drawMenuPlayLabelBorder, resolveMenuPlayLabelBorderBox } from '../render/menuPlayLabelBorder';
+import { isFrontDoorBoxesUsable, type FrontDoorBox, type FrontDoorBoxes } from '../legacy-runtime/frontDoorBoxes';
 import { primeLegacyUiButtonFrame } from '../legacy-runtime/legacyUiButtonFrame';
 import { resolveLegacyMinHitRect } from '../legacy-runtime/legacyHitTarget';
 import { LegacyTapGesture, bindLegacyTap, resolveLegacyTapGesture } from '../legacy-runtime/legacyTapGesture';
@@ -1530,6 +1531,8 @@ interface LegacyQaDiagnosticsApi {
   getPreviewBadge(): { text: string; x: number; y: number; w: number; h: number } | null;
   /** The level announcer as last drawn (word, alpha, on-screen bounds in game px), so the harness can assert the Daily build-in shows "DAILY LEVEL" where Endless shows its number. Diagnostics only. */
   getLevelAnnouncer(): LegacyLevelAnnouncerQaState;
+  /** Flag dailyRedo: the main menu's MAZER title, TAP TO PLAY border and dropdown menu button boxes in game px (with the game size), null until the menu has drawn them. The harness lines the mode select up against these. */
+  getFrontDoorBoxes(): { boxes: FrontDoorBoxes; gameW: number; gameH: number } | null;
   getTrailPerfDiagnostics(): LegacyTrailPerfDiagnostics | null;
   /** Player-facing Settings action; the internal overlay id remains options. */
   openSettingsOverlay(): LegacyQaOverlayResult;
@@ -2250,6 +2253,10 @@ export class MenuScene extends Phaser.Scene {
   private levelAnnouncerNumberGlyphPool: Phaser.GameObjects.Image[] = [];
   // QA readout only (getLevelAnnouncer): what drawLegacyLevelAnnouncer last put on screen.
   private levelAnnouncerQaWord: string | null = null;
+  // Flag dailyRedo (Zac 2026-12-29): the boxes the main menu last drew (TAP TO PLAY border, dropdown menu button), in game
+  // px, recorded where they are drawn so the mode select lines up with exactly what the player saw (frontDoorBoxes.ts).
+  private frontDoorDrawnPlay: (FrontDoorBox & { cell: number }) | null = null;
+  private frontDoorDrawnMenu: FrontDoorBox | null = null;
   private levelAnnouncerQaAlpha = 0;
   private levelAnnouncerQaBounds: { x: number; y: number; w: number; h: number } | null = null;
   // Wave 4D-B QA-only Teleport anchor-pose preview state -- see
@@ -3363,6 +3370,10 @@ export class MenuScene extends Phaser.Scene {
       holdBackdropColour: (held: boolean, atMs?: number): void => {
         this.backdropColourHeldAtMs = held ? (typeof atMs === 'number' && Number.isFinite(atMs) ? atMs : this.time.now) : null;
         this.backdropDirty = true;
+      },
+      getFrontDoorBoxes: () => {
+        const boxes = this.resolveFrontDoorBoxes();
+        return boxes ? { boxes, gameH: this.scale.height, gameW: this.scale.width } : null;
       },
       getPreviewBadge: () => {
         const text = this.footerText.text;
@@ -9474,6 +9485,19 @@ export class MenuScene extends Phaser.Scene {
     return resolveLegacyMenuTitleFontSize(this.layout.titleReserveHeight);
   }
 
+  /** Flag dailyRedo (Zac 2026-12-29): the main menu boxes the mode select lines up with; null when any is not drawn (signed out: no TAP TO PLAY). */
+  private resolveFrontDoorBoxes(): FrontDoorBoxes | null {
+    const title = resolveLegacyMenuPathTitleLayout(this.layout.titleX, this.layout.titleY, this.resolveLegacyMenuPathTitleFontSize());
+    const boxes = this.frontDoorDrawnPlay && this.frontDoorDrawnMenu
+      ? {
+        menu: { ...this.frontDoorDrawnMenu },
+        play: { ...this.frontDoorDrawnPlay },
+        title: { cell: title.cellSize, height: title.height, left: title.left, top: title.top, width: title.width }
+      }
+      : null;
+    return isFrontDoorBoxesUsable(boxes) ? boxes : null;
+  }
+
   private resolveLegacyMenuPathTitlePieceCount(): number {
     const titleLayout = resolveLegacyMenuPathTitleLayout(
       this.layout.titleX,
@@ -13975,7 +13999,10 @@ export class MenuScene extends Phaser.Scene {
     if (!this.modeSelectLayer.isOpen()) {
       this.modeSelectIndex = initialIndex;
     }
+    const frontDoorBoxes = this.resolveFrontDoorBoxes();
     this.modeSelectLayer.show({
+      // Flag dailyRedo: the main menu boxes the selector lines up with (ignored when the flag is off).
+      frontDoor: frontDoorBoxes && { boxes: frontDoorBoxes, gameH: this.scale.height, gameW: this.scale.width },
       initialIndex,
       items,
       onBack: (pressAgeMs) => {
@@ -15354,6 +15381,10 @@ export class MenuScene extends Phaser.Scene {
       // pulse, instead of scaling around the scene's (0,0) corner.
       panel.setPosition(x, y);
       glyphLayout = resolveLegacyGlyphWordLayout(text, 0, 0, glyphCellSize);
+      if (playBorder) {
+        const border = resolveMenuPlayLabelBorderBox(x + glyphLayout.left + (glyphLayout.width / 2), y + glyphLayout.top + (glyphLayout.height / 2), glyphLayout.width, glyphLayout.height);
+        this.frontDoorDrawnPlay = { cell: glyphCellSize, height: border.height, left: border.centerX - (border.width / 2), top: border.centerY - (border.height / 2), width: border.width };
+      }
       this.drawLegacyMenuFrontDoorGlyphButton(panel, glyphLayout, 0, false, null, playBorder);
       if (playLabelGlow) {
         const glowRect = resolveMenuPlayLabelGlowRect(x, y, glyphLayout.width);
@@ -15794,6 +15825,13 @@ export class MenuScene extends Phaser.Scene {
       sizeScale: this.layout.headerIconScale,
       width: this.layout.width
     });
+    // The visible button is the toggle's plate (MENU_TOGGLE_PLATE_PX square on the frame's centre), not the frame itself.
+    this.frontDoorDrawnMenu = {
+      height: MENU_TOGGLE_PLATE_PX,
+      left: frame.left + (frame.width / 2) - (MENU_TOGGLE_PLATE_PX / 2),
+      top: frame.top + (frame.height / 2) - (MENU_TOGGLE_PLATE_PX / 2),
+      width: MENU_TOGGLE_PLATE_PX
+    };
     // Visual glyph stays 32-40px; the touch target is grown to the 44px floor (legacyHitTarget.ts).
     const hit = resolveLegacyMinHitRect(frame, this.layout);
     // MAZER-PWA-009: an update that lands while the panel is open waits for the next closed rebuild (no row shifts).

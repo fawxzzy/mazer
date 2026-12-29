@@ -19,6 +19,7 @@ import { resolveDailyLabStateFromWindow } from './legacyDailyLab';
 import { applyDailyLabToModeSelectItems, bindDailyLabUnlock, DAILY_LAB_MODE_ID, openDailyLab, prepareDailyRedoServer } from './legacyDailyLabHost';
 import { keepDailyRedoSnapshot, resolveDailyRedoFlagFromWindow, resolveDailyRedoPlayAction } from './dailyRedo';
 import type { DailyTrySnapshot } from './dailyTrySession';
+import { frontDoorBoxesToCss, isFrontDoorBoxesUsable, type FrontDoorBoxes } from './frontDoorBoxes';
 
 type MountModule = { mountModeSelect: (options: ModeSelectMountOptions) => ModeSelectMountHandle };
 
@@ -34,7 +35,19 @@ export interface LegacyModeSelectLayerShowOptions {
   readonly onDailyPlay?: (pressAgeMs: number) => void;
   readonly onBack: (pressAgeMs: number) => void;
   readonly onSelect: (index: number) => void;
+  /** Flag `dailyRedo` (Zac 2026-12-29): the main menu boxes in game px (frontDoorBoxes.ts); null when the menu drew none. */
+  readonly frontDoor?: { readonly boxes: FrontDoorBoxes; readonly gameW: number; readonly gameH: number } | null;
 }
+
+/** Game px -> CSS px through the game canvas's on-page box; null without a canvas or usable boxes (the shipped layout). */
+const resolveFrontDoorCss = (frontDoor: LegacyModeSelectLayerShowOptions['frontDoor']): FrontDoorBoxes | null => {
+  if (!frontDoor || typeof document === 'undefined') return null;
+  const canvas = document.querySelector('canvas');
+  if (!canvas) return null;
+  const r = canvas.getBoundingClientRect();
+  const css = frontDoorBoxesToCss(frontDoor.boxes, { height: frontDoor.gameH, width: frontDoor.gameW }, { height: r.height, left: r.left, top: r.top, width: r.width });
+  return isFrontDoorBoxesUsable(css) ? css : null;
+};
 
 export interface LegacyModeSelectLayerDeps {
   /** The chunk could not load (offline after an update): the scene falls back to starting the default mode. */
@@ -158,6 +171,8 @@ export const createLegacyModeSelectLayer = (deps: LegacyModeSelectLayerDeps): Le
           resolvePlay: (item) => (redo && (item as LegacyModeSelectItem | undefined)?.id === DAILY_LAB_MODE_ID
             ? resolveDailyRedoPlayAction(redoSnapshot)
             : resolveLegacyModeSelectPlayAction(item as LegacyModeSelectItem | undefined)),
+          // Redo only: the selector lines up with the main menu (mode name on MAZER, Enter on TAP TO PLAY, Back X on the menu button).
+          frontDoor: redo ? resolveFrontDoorCss(opts.frontDoor) : null,
           theme: opts.theme,
           title: LEGACY_MODE_SELECT_TITLE
         });

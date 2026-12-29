@@ -19,7 +19,7 @@ import { createServer } from 'node:net';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { chromium, webkit } from 'playwright';
-import { ANNOUNCER_WINDOW_MS, BUILD_IN_PIXEL_BUDGET, DOM_SIGNATURE_FN, MATCH_PIXEL_BUDGET, compareAnnouncers, compareBoardRects, compareBuildIns, compareMazeFacts, diffDomSignatures, diffScreens, sideBySide, summariseAnnouncer, unionBox } from './dailyMatch.mjs';
+import { ANNOUNCER_WINDOW_MS, BUILD_IN_PIXEL_BUDGET, DOM_SIGNATURE_FN, MATCH_PIXEL_BUDGET, compareAnnouncers, compareBoardRects, compareBuildIns, compareFrontDoorBoxes, compareMazeFacts, diffDomSignatures, diffScreens, sideBySide, summariseAnnouncer, unionBox } from './dailyMatch.mjs';
 import { CLS_BUDGET, writeRunReceipt } from './run-receipt.mjs';
 import { DEFAULT_PRESET_IDS, PRESETS, PRESET_CATEGORIES, findPreset } from './presets.mjs';
 
@@ -106,7 +106,42 @@ const openModeSelect = async (page) => {
   }
   throw new Error('mode selector did not open after 4 start taps');
 };
-const titleBox = (page) => page.evaluate(() => { const r = document.querySelector('.mms-title')?.getBoundingClientRect(); return r ? { x: Math.round(r.x * 10) / 10, y: Math.round(r.y * 10) / 10, h: Math.round(r.height * 10) / 10 } : null; });
+// The kicker title (shipped picker), or on the front-door layout (flag dailyRedo) the centred mode name, measured by its
+// centre so ENDLESS and DAILY (different widths) compare as "same place".
+const titleBox = (page) => page.evaluate(() => {
+  const heading = document.querySelector('.mms-heading-name.is-active');
+  const r = (heading ?? document.querySelector('.mms-title'))?.getBoundingClientRect();
+  if (!r) return null;
+  const x = heading ? r.x + (r.width / 2) : r.x;
+  return { x: Math.round(x * 10) / 10, y: Math.round(r.y * 10) / 10, h: Math.round(r.height * 10) / 10 };
+});
+/** The main menu's MAZER title, TAP TO PLAY border and menu button (game px from __MAZER_QA__.getFrontDoorBoxes) in CSS px. */
+const menuFrontDoorBoxes = (page) => page.evaluate(() => {
+  const qa = window.__MAZER_QA__;
+  if (!qa) return { missing: 'no window.__MAZER_QA__ (runtimeDiagnostics=1?)' };
+  if (typeof qa.getFrontDoorBoxes !== 'function') return { missing: 'no __MAZER_QA__.getFrontDoorBoxes' };
+  const got = qa.getFrontDoorBoxes();
+  const canvas = document.querySelector('canvas');
+  if (!got || !canvas) return { missing: `getFrontDoorBoxes() gave ${got === null ? 'null (menu not laid out, or no TAP TO PLAY: play access?)' : 'boxes but no canvas'}` };
+  const c = canvas.getBoundingClientRect();
+  const sx = c.width / got.gameW;
+  const sy = c.height / got.gameH;
+  const css = (b) => ({ h: b.height * sy, w: b.width * sx, x: c.x + (b.left * sx), y: c.y + (b.top * sy) });
+  return { menu: css(got.boxes.menu), play: css(got.boxes.play), title: css(got.boxes.title) };
+});
+/** The same three on the mode select: the active heading word (its glyph canvas less the 8 px label pad), Enter, Back. */
+const modeSelectFrontDoorBoxes = (page) => page.evaluate(() => {
+  const box = (el, inset = 0) => { const r = el?.getBoundingClientRect(); return r ? { h: r.height - (2 * inset), w: r.width - (2 * inset), x: r.x + inset, y: r.y + inset } : null; };
+  const chip = document.querySelectorAll('.mms-chips .mms-chip');
+  return {
+    chip: chip.length === 1 ? { ...box(chip[0].querySelector('.mms-chip-fx') ?? chip[0]), fx: chip[0].classList.contains('mms-chip--fx'), text: (chip[0].textContent ?? '').trim() } : null,
+    chips: chip.length,
+    kicker: document.querySelector('.mms-kicker') !== null || document.body.innerText.toLowerCase().includes('choose a maze'),
+    menu: box(document.querySelector('.mms-back')),
+    play: box(document.querySelector('.mms-play')),
+    title: box(document.querySelector('.mms-heading-name.is-active canvas.mms-label-fx'), 8)
+  };
+});
 /** Board rect (game px, __MAZER_QA__.getBoardRect, needs runtimeDiagnostics=1) mapped to CSS px through the canvas box. */
 const boardState = (page) => page.evaluate(() => {
   const qa = window.__MAZER_QA__;
@@ -627,6 +662,53 @@ const DRIVE_STEPS = {
     if (!steady) return { shots, problems: chipProblems, skipNote: 'title-steady check runs only on the steady picker (flag dailyRedo=on)' };
     const moved = titles.filter((t) => t && titles[0] && (Math.abs(t.x - titles[0].x) > 1 || Math.abs(t.y - titles[0].y) > 1 || Math.abs(t.h - titles[0].h) > 1));
     return { shots, problems: [...chipProblems, ...(moved.length > 0 ? [`title moved between slides: ${JSON.stringify(titles)}`] : [])] };
+  },
+  // Zac 2026-12-29: the mode select lines up with the main menu (mode name on MAZER, Enter on TAP TO PLAY, Back X on the
+  // menu button), Endless and Daily alike; no "Choose a maze"; the Daily time left is the same lone rainbow chip as
+  // Endless's LEVEL N. Box diffs within 1 CSS px, side-by-sides saved for the eye.
+  'frontdoor-box-check': async ({ page, preset, shoot }) => {
+    const problems = [];
+    const notes = [];
+    // The mock sign-in resolves after "Mazer is ready" on slow presets (the menu shows LOGIN until then): wait for the
+    // TAP TO PLAY label, i.e. for the QA hook to report boxes, then let the redraw settle.
+    await page.waitForFunction(() => window.__MAZER_QA__?.getFrontDoorBoxes?.() != null, null, { timeout: 20000 }).catch(() => undefined);
+    await sleep(MS.settle);
+    const menu = await menuFrontDoorBoxes(page);
+    if (menu.missing) return { problems: [`main menu front-door boxes unavailable: ${menu.missing}`], shots: [] };
+    const menuFile = await shoot('frontdoor-menu');
+    await openModeSelect(page);
+    await sleep(MS.step);
+    const slides = {};
+    for (const id of ['endless', 'daily']) {
+      for (let i = 0; i < 12 && (await activeMode(page)) !== id; i += 1) { await page.keyboard.press('ArrowRight'); await sleep(350); }
+      if ((await activeMode(page)) !== id) { problems.push(`no ${id} slide in the mode rail`); continue; }
+      await sleep(MS.step);
+      slides[id] = { boxes: await modeSelectFrontDoorBoxes(page), file: await shoot(`frontdoor-${id}`) };
+    }
+    const kinds = { menu: 'box', play: 'box', title: 'word' };
+    for (const [id, slide] of Object.entries(slides)) {
+      const b = slide.boxes;
+      if (b.kicker) problems.push(`${id}: "Choose a maze" (the kicker) is still on screen`);
+      const vsMenu = compareFrontDoorBoxes(menu, b, kinds, { candidate: `${id} mode select`, reference: 'main menu' });
+      problems.push(...vsMenu.problems.map((p) => `${id} vs main menu: ${p}`));
+      notes.push(...vsMenu.notes.map((n) => `${id} vs main menu: ${n}`));
+      if (!b.chip?.fx) problems.push(`${id}: the stat is not one rainbow glyph chip (${b.chips} chip(s), ${JSON.stringify(b.chip?.text ?? null)})`);
+    }
+    if (slides.endless && slides.daily) {
+      const ed = compareFrontDoorBoxes(slides.endless.boxes, slides.daily.boxes, { ...kinds, chip: 'word' }, { candidate: 'daily', reference: 'endless' });
+      problems.push(...ed.problems.map((p) => `endless vs daily: ${p}`));
+      notes.push(...ed.notes.map((n) => `endless vs daily: ${n}`));
+      if (!/^(ENDS |TIME: )?\d{2}:\d{2}$/i.test(slides.daily.boxes.chip?.text ?? '')) problems.push(`daily time left is not H:MM: ${JSON.stringify(slides.daily.boxes.chip?.text ?? null)}`);
+      else notes.push(`daily time left reads ${JSON.stringify(slides.daily.boxes.chip.text)}; endless reads ${JSON.stringify(slides.endless.boxes.chip?.text ?? null)}`);
+    }
+    if (menuFile && slides.endless?.file && slides.daily?.file) {
+      const pairMenu = menuFile.replace(/__\d+-frontdoor-menu\.png$/, '__frontdoor-menu-vs-endless.png');
+      const pairModes = menuFile.replace(/__\d+-frontdoor-menu\.png$/, '__frontdoor-endless-vs-daily.png');
+      await sideBySide(menuFile, slides.endless.file, [], preset.dpr, pairMenu);
+      await sideBySide(slides.endless.file, slides.daily.file, [], preset.dpr, pairModes);
+      notes.push(`side by side: ${pairMenu}, ${pairModes}`);
+    }
+    return { notes, problems, shots: [] };
   },
   'open-daily': async ({ page }) => {
     await openModeSelect(page);

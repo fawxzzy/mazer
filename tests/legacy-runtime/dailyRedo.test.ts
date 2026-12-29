@@ -54,7 +54,9 @@ describe('daily redo flag (Zac playtest 2026-12-28)', () => {
 describe('daily redo mode-select card', () => {
   it('drops the size and the streak; keeps only the countdown', () => {
     const stats = buildDailyRedoCardStats({ nowMs: Date.UTC(2026, 11, 28, 14, 0), streak: 7 });
-    expect(stats.map((s) => s.label)).toEqual(['New maze in']);
+    // Zac 2026-12-29: time left as hours:minutes ("ENDS 10:00"), one chip.
+    expect(stats).toEqual([{ label: 'Ends', value: '10:00' }]);
+    expect(buildDailyRedoCardStats({ nowMs: Date.UTC(2026, 11, 28, 14, 0), streak: 7 }, 'bare')).toEqual([{ label: '', value: '10:00' }]);
     expect(JSON.stringify(stats)).not.toMatch(/x 15|Streak|days/);
   });
 });

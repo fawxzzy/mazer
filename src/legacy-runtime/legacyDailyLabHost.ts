@@ -20,6 +20,7 @@ import {
 import { beginMazerOAuthAuthorization } from './legacyAccountPortal';
 import { readAccountStreakDay } from './legacyAccountStreakDay';
 import { buildDailyCardStats, buildDailyRedoCardStats, type DailyCardFacts } from './legacyDailyCard';
+import { resolveDailyTimeWording } from './frontDoorBoxes';
 import { resolveDailyRedoEnterAction, resolveDailyRedoFlagFromWindow, resolveDailySizePreviewLadder } from './dailyRedo';
 import type { LegacyModeSelectItem } from './legacyModeSelectPlan';
 import { resolveLegacyOAuthFailureCopy } from './legacyPlayerMessage';
@@ -52,7 +53,7 @@ export const applyDailyLabToModeSelectItems = (
 ): readonly LegacyModeSelectItem[] => (
   lab.enabled
     ? items.map((item) => (item.id === DAILY_LAB_MODE_ID
-      ? { ...item, playable: true, stats: redo ? buildDailyRedoCardStats(facts) : buildDailyCardStats(facts), tagline: DAILY_LAB_TAGLINE }
+      ? { ...item, playable: true, stats: redo ? buildDailyRedoCardStats(facts, resolveDailyTimeWording(typeof window === 'undefined' ? '' : window.location.search)) : buildDailyCardStats(facts), tagline: DAILY_LAB_TAGLINE }
       : item))
     : items
 );
