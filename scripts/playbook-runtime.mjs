@@ -27,7 +27,8 @@ const COMPAT_ALIASES = new Set([
   'ignore',
   'verify',
   'plan',
-  'pilot'
+  'pilot',
+  'join'
 ]);
 const OFFICIAL_FALLBACK_ROOT = path.join('.playbook', 'runtime');
 export const DEFAULT_PLAYBOOK_VERSION = '0.90.0';
@@ -424,7 +425,7 @@ async function main() {
   }
 
   if (!command || !COMPAT_ALIASES.has(command)) {
-    console.log('Usage: node scripts/playbook-runtime.mjs <ai-context|ai-contract|context|index|query|explain|ask|ignore|verify|plan|pilot>');
+    console.log('Usage: node scripts/playbook-runtime.mjs <ai-context|ai-contract|context|index|query|explain|ask|ignore|verify|plan|pilot|join>');
     console.log('       node scripts/playbook-runtime.mjs <--install-package|--install-official-fallback>');
     process.exit(command ? 1 : 0);
   }
