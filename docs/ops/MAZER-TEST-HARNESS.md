@@ -21,3 +21,7 @@ Standing rule (Zac, 2026-12-28): every app must be fully emulatable by Claude on
 
 ## Adding a scenario or flag
 Add one entry to `scenarios.ts` (and a flag row to `flagOverrides.ts` if a new switch is needed); `tests/test-harness/scenarios.test.ts` checks ids, presets and flag names. Run `node scripts/test-harness/run.mjs --preset default --scenario <id>` for every screen you touch before the PR.
+
+## Playbook receipt (2026-12-28)
+
+`playbook.config.json` enables `requireEmulationHarness` with `requireReceipt`. After every run the runner writes `.playbook/emulation-receipt.json` (`emulation-receipt.v1`, gitignored; `scripts/test-harness/run-receipt.mjs`, helper vendored from Playbook). `npm run playbook:verify` fails with `receipt-missing` / `receipt-stale` / `receipt-device-category-missing` etc. until a default-preset run on the current commit exists. Not written with `--no-shots` or an `--out` outside the repo. CI runs the playthrough in the Playbook clean-environment job. Emulation only; nothing here was checked on a real phone.

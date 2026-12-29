@@ -10,6 +10,8 @@
  * (`__MAZER_TEST__.blocked`), horizontal overflow, key elements outside the viewport, and layout shift (CLS).
  * A step the runner cannot perform is a SKIP with its reason, never a pass. Never waits for networkidle. Headless.
  * Writes report.json + report.md + PNGs under --out (default tmp/test-harness/<stamp>). Exit 1 on any FAIL.
+ * Also writes the emulation-receipt.v1 receipt (.playbook/emulation-receipt.json, gitignored) that the Playbook rule
+ * requireEmulationHarness (requireReceipt) reads (run-receipt.mjs); skipped with --no-shots or an --out outside the repo.
  */
 import { spawn } from 'node:child_process';
 import { mkdirSync, writeFileSync } from 'node:fs';
@@ -17,10 +19,10 @@ import { createServer } from 'node:net';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { chromium, webkit } from 'playwright';
+import { CLS_BUDGET, writeRunReceipt } from './run-receipt.mjs';
 import { DEFAULT_PRESET_IDS, PRESETS, PRESET_CATEGORIES, findPreset } from './presets.mjs';
 
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '..', '..');
-const CLS_BUDGET = 0.25;
 /** Console noise that is not an app failure (Phaser probes WebGL and drops the probe context on purpose). */
 const CONSOLE_ALLOW = [/CONTEXT_LOST_WEBGL/i, /loseContext/i, /GPU stall due to ReadPixels/i, /GL Driver Message/i, /was preloaded using link preload but not used/i];
 const MS = { settle: 1200, step: 600 };
@@ -292,7 +294,9 @@ const main = async () => {
     writeFileSync(join(outDir, 'report.json'), JSON.stringify(report, null, 2));
     writeFileSync(join(outDir, 'report.md'), renderMd(report));
     console.log(`\nreport: ${join(outDir, 'report.md')}\n${counts.pass} pass, ${counts.skips} pass-with-skips, ${counts.fail} fail${missing.length ? `; categories not covered by this run: ${missing.join(', ')}` : ''}`);
-    process.exitCode = counts.fail > 0 ? 1 : 0;
+    const rc = writeRunReceipt({ root: ROOT, results, presets, outDir, shots: args.shots });
+    console.log(rc.receipt ? `receipt: ${rc.outPath} (exitStatus ${rc.receipt.exitStatus})` : `receipt NOT written: ${rc.skipped}`);
+    process.exitCode = counts.fail > 0 || (rc.receipt?.exitStatus ?? 0) !== 0 ? 1 : 0;
   } finally {
     server?.stop();
   }

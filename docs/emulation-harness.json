@@ -28,7 +28,8 @@
   "playthrough": {
     "script": "scripts/test-harness/run.mjs",
     "command": "node scripts/test-harness/run.mjs --preset default --scenario all",
-    "saves": "per-step screenshots plus report.json and report.md under tmp/test-harness/<run>/",
-    "checks": ["layout shift (CLS budget 0.25)", "console errors and page errors", "failed requests", "attempted live network (fails the run)", "horizontal overflow and key elements outside the viewport"]
+    "saves": ["screenshots", "report.json", "report.md", "emulation-receipt"],
+    "checks": ["layout-shift", "console-errors", "page-errors", "failed-requests", "live-network-attempts", "horizontal-overflow", "elements-outside-viewport"],
+    "notes": "Screenshots, report.json and report.md land under tmp/test-harness/<run>/. CLS budget 0.25. The receipt (emulation-receipt.v1) is written to .playbook/emulation-receipt.json by scripts/test-harness/run-receipt.mjs; it is gitignored."
   }
 }
