@@ -1,0 +1,40 @@
+### tested_file=docs/ops/sql-proposals/mazer-streak-receipt-login-20261229/repair.sql sha256=c2a9a4610236e6255aa8e3e147192f7761f4ed512d402c1f1a02ebf911287b4b (LF-normalised)
+### tested_file=docs/ops/sql-proposals/mazer-streak-receipt-login-20261229/rollback-repair.sql sha256=7f0446478ceebaa9c1aa75959b6000f06829e68e55a908548e68dcf44f84fe23 (LF-normalised)
+### tested_file=docs/ops/sql-proposals/mazer-streak-receipt-login-20261229/apply.sql sha256=393d9a25ab59c37678254550e9950312e5136c56b9cfbc63556c22d5f79823ed (LF-normalised)
+### tested_file=docs/ops/sql-proposals/mazer-boards-20261219/scratch-test/pg17/seed.sql sha256=032dc92e25dd170413780833dee5ef9b5e5ed23fa8adf4ea0144d3acdf4188ae (LF-normalised)
+### tested_file=docs/ops/sql-proposals/mazer-streak-receipt-login-20261229/scratch-test/pg17/seed-receipts.sql sha256=490f066b9f60b040900caeb342133d330431b94a5cb484cf5e2d8051979d7455 (LF-normalised)
+### tested_file=docs/ops/sql-proposals/mazer-streak-receipt-login-20261229/preimage.sql sha256=5d65f3f4ff59b05641c2f6f8dcdc5d047863d85fc31fd82a4565a2700466170c (LF-normalised)
+### tested_file=docs/ops/sql-proposals/mazer-streak-receipt-login-20261229/postimage-readback.sql sha256=ae17268c118e4b09e32d9d46ff2f687d81031b1ee5779e0923ec421a9a603c4a (LF-normalised)
+### tested_file=docs/ops/sql-proposals/mazer-boards-20261219/scratch-test/pg17/stub-super.sql sha256=a9b300a780592184b4bf5932bf3930c2bbd7dbec2b50993093afb051a077e04b (LF-normalised)
+### tested_file=docs/ops/sql-proposals/mazer-streak-receipt-login-20261229/scratch-test/pg17/standin-auth-super.sql sha256=ef197f4e42043047dec9fa4cc4088c116cb849a9331ff71b24989736905c16a4 (LF-normalised)
+### tested_file=docs/ops/sql-proposals/mazer-boards-20261219/scratch-test/pg17/app-stub.sql sha256=1b337c9cce38cdb92f0dfa068aff05fc790356e5e169d60239e8093b5e18d5c7 (LF-normalised)
+### tested_file=docs/ops/sql-proposals/mazer-coin-seen-sync-20261211/apply.sql sha256=c44a6c537cc179cea0d3b3c607645829074102b92f2989cd3e19ac2385253542 (LF-normalised)
+### tested_file=docs/ops/sql-proposals/mazer-streak-claim-20261219/apply.sql sha256=b315e9a5815aad59c386ecdf7097889b93aafc91f3c2bb3293aa2d02f5459cae (LF-normalised)
+### tested_file=docs/ops/sql-proposals/mazer-streak-payout-20261219/apply.sql sha256=6a36645d55c14eec47b461f12cf83ef74cd07d052d4229e1bf4b52d40e3acbf8 (LF-normalised)
+### tested_file=docs/ops/sql-proposals/mazer-daily-maze-20261220-v3/apply.sql sha256=cfd96f9bdfb19cee9fd668ec84fcbf3afc87a2248a563669b7980013ed3b0cd1 (LF-normalised)
+### tested_file=docs/ops/sql-proposals/mazer-boards-20261219/apply.sql sha256=09e997ce1695ec3842f4588648afd67cb3c4a859c470f9c804c91af0c18ee811 (LF-normalised)
+### tested_file=docs/ops/sql-proposals/mazer-streak-login-20261227/apply.sql sha256=972465fd599fe922491715840f49ca43b1d4db52823356682c59153b1d8a403c (LF-normalised)
+### tested_file=docs/ops/sql-proposals/mazer-streak-receipt-login-20261229/scratch-test/pg17/standin-receipts.sql sha256=68801f465fb5df57ef9f281db2b67df9e737dc6f2a3a3ff32343afb5bf7a7673 (LF-normalised)
+### tested_file=docs/ops/sql-proposals/mazer-streak-receipt-login-20261229/scratch-test/pg17/run-pg17.mjs sha256=d415a408929126a1650071d025e44a038138fb0669759a907b7787c50473aa08 (LF-normalised)
+## UTC today 2026-12-29; seed = boards seed + scratch-test/pg17/seed-receipts.sql + apply.sql (missed receipt days)
+## scratch-pg.mjs pair --apply repair.sql --rollback rollback-repair.sql --seed <seed + receipts + apply> --reapply --schemas mazer
+PASS  apply file runs clean as the runner role (postgres)
+PASS  apply changed the catalog (not a no-op)
+PASS  second apply either aborts by its own guard or changes nothing - refused by its guard
+PASS  rollback file runs clean as the runner role (postgres)
+PASS  catalog after rollback equals the catalog before apply
+PASS  pair exits 0 (apply clean, second run refused, rollback clean, catalog equal)
+rows before repair: a1=1/1/2026-12-18/2026-12-18/3 a8=50/50/2026-12-18/-/0 b2=7/7/2026-12-18/2026-12-18/3
+postimage-readback.sql before repair: t|O|t|dd68e4f442e0060a3c6cbb23394b229c|f|ea47cde1e9689ef709d69c998f3943f5|0|2
+PASS  repair_candidates = 2 (c3 no row, a8 stale; d4 anonymous and e5 before 12-27 excluded) - t|O|t|dd68e4f442e0060a3c6cbb23394b229c|f|ea47cde1e9689ef709d69c998f3943f5|0|2
+PASS  repair.sql runs as postgres, reports rows=2 - psql:docs/ops/sql-proposals/mazer-streak-receipt-login-20261229/repair.sql:91: NOTICE:  MAZER_STREAK_RECEIPT_REPAIR rows=2
+PASS  c3: no row, receipts yesterday + today -> 2/2/today - 2/2/2026-12-29
+PASS  a8: 50/50 last 2026-12-18, receipt today -> 1/50/today - 1/50/2026-12-29
+PASS  d4 (anonymous) and e5 (receipt before 12-27): still no row
+postimage-readback.sql after repair: t|O|t|dd68e4f442e0060a3c6cbb23394b229c|f|ea47cde1e9689ef709d69c998f3943f5|1|0
+PASS  after repair: audit present, 0 candidates - t|O|t|dd68e4f442e0060a3c6cbb23394b229c|f|ea47cde1e9689ef709d69c998f3943f5|1|0
+PASS  second repair refused
+PASS  rollback-repair.sql runs, deleted=1 restored=1 kept=0 - psql:docs/ops/sql-proposals/mazer-streak-receipt-login-20261229/rollback-repair.sql:46: NOTICE:  MAZER_STREAK_RECEIPT_REPAIR_ROLLBACK deleted=1 restored=1 kept=0
+rows after rollback-repair: a1=1/1/2026-12-18/2026-12-18/3 a8=50/50/2026-12-18/-/0 b2=7/7/2026-12-18/2026-12-18/3
+PASS  every streak row equal to before the repair
+SECTION repair-pair: PASS
