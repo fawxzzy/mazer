@@ -376,6 +376,8 @@ export const compareAnnouncers = (endless, daily) => {
 /** Intro-clock fade comparison: shared frames needed, max bracket for interpolation, reduced-motion ready ceiling. */
 export const INTRO_MIN_COMPARED = 3;
 export const INTRO_BRACKET_MAX_MS = 100;
+/** Mirror of LEVEL_ANNOUNCER_FADE_IN_MS (src/render/levelAnnouncerFade.ts); dailyMatch.test.ts pins the two together. */
+export const ANNOUNCER_FADE_IN_MS = 900;
 export const REDUCED_MOTION_READY_MAX_MS = 300;
 
 /**
@@ -401,12 +403,15 @@ export const introCurveGap = (endless, daily) => {
     if (b.e - a.e > INTRO_BRACKET_MAX_MS) return null;
     return a.alpha + ((b.alpha - a.alpha) * ((e - a.e) / (b.e - a.e)));
   };
-  // The fade-in is the Endless rule on both sides: from 0, or already up when the word faded in before the build. It
-  // only shapes the first LEVEL_ANNOUNCER_FADE_IN_MS, so it stays in the comparison and is reported as a note.
+  // The fade-in is the Endless rule on both sides: from 0, or already up when the word faded in before the build (a
+  // deconstruct before the intro; whether one ran is a timing matter on a slow preset, so it flips run to run and side to
+  // side). It only shapes the first ANNOUNCER_FADE_IN_MS: when the two sides' inputs differ those frames say nothing about
+  // the Daily, so they are left out of the mean (reported as a note); the hold and the fade-out are still compared.
   const fadeInDiffers = typeof endless?.introArmed === 'boolean' && typeof daily?.introArmed === 'boolean' && endless.introArmed !== daily.introArmed;
   let total = 0;
   let compared = 0;
   for (const p of ce) {
+    if (fadeInDiffers && p.e < ANNOUNCER_FADE_IN_MS) continue;
     const d = alphaAt(p.e <= expE / 2 ? p.e : expD - (expE - p.e));
     if (d === null) continue;
     total += Math.abs(p.alpha - d);

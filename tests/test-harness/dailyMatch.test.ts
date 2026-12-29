@@ -4,7 +4,7 @@ import { join } from 'node:path';
 import sharp from 'sharp';
 import { describe, expect, test } from 'vitest';
 // @ts-expect-error plain .mjs harness module without type declarations
-import { DAILY_ANNOUNCER_MAX_WIDTH_SHARE, DAILY_ANNOUNCER_WORD, MATCH_CHANNEL_TOLERANCE, compareAnnouncers, compareBoardRects, compareBuildIns, compareMazeFacts, diffDomSignatures, diffRgba, diffScreens, summariseAnnouncer } from '../../scripts/test-harness/dailyMatch.mjs';
+import { ANNOUNCER_FADE_IN_MS, DAILY_ANNOUNCER_MAX_WIDTH_SHARE, DAILY_ANNOUNCER_WORD, MATCH_CHANNEL_TOLERANCE, compareAnnouncers, compareBoardRects, compareBuildIns, compareMazeFacts, diffDomSignatures, diffRgba, diffScreens, summariseAnnouncer } from '../../scripts/test-harness/dailyMatch.mjs';
 import { DAILY_GAME_LEVEL_LABEL, DAILY_GAME_LEVEL_LABEL_MAX_WIDTH_SHARE } from '../../src/legacy-runtime/dailyGameRun';
 import { TEST_SCENARIOS } from '../../src/testHarness/scenarios';
 
@@ -222,6 +222,24 @@ describe('announcer fade on the intro clock (QA introElapsedMs)', () => {
     expect(v.problems).toEqual([]);
     expect(v.notes.join()).toMatch(/fade-in input differs \(word already up at the build start: endless true, daily false\)/);
     expect(v.notes.join()).toMatch(/intro curve heads: endless 17:1 .*; daily 17:0\.06/);
+  });
+
+  test('differing fade-in inputs leave the 900 ms fade-in head out of the mean (desktop-720 flipped endless/daily armed run to run), but a cut-short Daily still fails', () => {
+    // The real fade-in lasts 900 ms: one side already up at the build start, the other rising from 0.
+    const rise = (e: number) => Math.max(0, Math.min(1, e / 900));
+    const shape = (word: string, ready: number, es: number[], armed: boolean) => es.map((e, i) => {
+      const alpha = Number(Math.max(0, Math.min(armed ? 1 : rise(e), (ready - 600 - e) / 300)).toFixed(3));
+      return { alpha, armed, bounds: alpha > 0 ? { h: 30, w: 100, x: 40, y: 100 } : null, expectedReadyMs: ready, gameH: 600, gameW: 300, intro: e, mode: 'play', phase: 'building', scene: 9000 + e, t: 100 + e + (i * 3), visible: alpha > 0.02, word: alpha > 0.02 ? word : null };
+    });
+    const up = shape('1', 2500, every(17, 2400, 17), true);
+    const fromZero = shape('DAILY LEVEL', 3700, every(17, 3600, 17), false);
+    const v = compareAnnouncers(summariseAnnouncer('endless', up), summariseAnnouncer('daily', fromZero));
+    expect(v.problems).toEqual([]);
+    expect(v.notes.join()).toMatch(/fade-in input differs/);
+    const cut = fromZero.map((f) => (f.intro > 1500 ? { ...f, alpha: 0, bounds: null, visible: false, word: null } : f));
+    expect(compareAnnouncers(summariseAnnouncer('endless', up), summariseAnnouncer('daily', cut)).problems.join()).toMatch(/fade differs on the intro clock/);
+    // The harness mirror of the fade-in length must stay the source value.
+    expect(readFileSync('src/render/levelAnnouncerFade.ts', 'utf8')).toMatch(new RegExp(`LEVEL_ANNOUNCER_FADE_IN_MS = ${ANNOUNCER_FADE_IN_MS};`));
   });
 
   test('a reduced-motion crossfade sampled in one frame is noted, a full-motion one with no shared frames fails', () => {
