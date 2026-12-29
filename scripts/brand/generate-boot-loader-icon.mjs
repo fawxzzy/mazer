@@ -1,4 +1,5 @@
-// Generates the small loader icon from the ONE Mazer app image (src/brand/source-art/mazer-app-icon-master.png)
+// Generates the small loader icon from the ONE Mazer app image (src/brand/source-art/mazer-app-icon-master.png, the 1024 master that
+// scripts/brand/generate-mazer-icons.mjs renders from Zac's logo; run that one first)
 // and inlines it twice, so the loader never waits on the network (no image pop-in):
 //   1. src/brand/bootLoaderIconData.ts   the data URI the Phaser loader overlay draws (generated file).
 //   2. index.html                        the same data URI inside the static boot splash, between the
@@ -19,9 +20,11 @@ const INDEX_RELATIVE = 'index.html';
 
 export const LOADER_ICON_PIXELS = 256;
 const MASTER_SIZE = 1024;
-const MASTER_ART_MARGIN = 41;
-const ICON_CORNER_RATIO = 0.2;
-const WEBP_QUALITY = 80;
+// The logo has a thin near-black border (about 21-24 px of the 1024 master) before the maze texture starts; cropping 20 px
+// keeps a hair of it so the rounded corners cut dark border and maze, never the glyph (re-derived 2026-12-29 by eye).
+export const MASTER_ART_MARGIN = 20;
+export const ICON_CORNER_RATIO = 0.2;
+export const WEBP_QUALITY = 80;
 export const INDEX_MARKER_BEGIN = '<!-- mazer-boot-loader-icon:begin -->';
 export const INDEX_MARKER_END = '<!-- mazer-boot-loader-icon:end -->';
 

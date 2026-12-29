@@ -51,9 +51,17 @@ describe('Mazer icon-quality target', () => {
       repositoryPath: 'src/brand/source-art/mazer-app-icon-master.png',
       width: 1024,
       height: 1024,
-      bytes: 934_398,
+      bytes: 1_464_030,
       sha256: MAZER_ICON_SOURCE_SHA256
     });
+    expect(summary.sourceLogo).toEqual({
+      repositoryPath: 'src/brand/source-art/mazer-logo-original-1254.png',
+      width: 1254,
+      height: 1254,
+      bytes: 2_373_039,
+      sha256: '1d2d0d2e5a2366856920cc2ea1098a30c65d2db87a1298a3bd2ff13f0a7ece79'
+    });
+    expect(sha256(summary.sourceLogo.repositoryPath)).toBe(summary.sourceLogo.sha256);
     expect(summary.generator).toMatchObject({
       repositoryPath: 'scripts/brand/generate-mazer-icons.mjs',
       command: 'npm run brand:icons',
@@ -64,7 +72,7 @@ describe('Mazer icon-quality target', () => {
     expect(summary.supersededEvidence.every((asset) => asset.authoritative === false)).toBe(true);
     expect(summary.visualRules).toEqual(expect.arrayContaining([
       'site-app-image-is-the-only-master',
-      'preserve-frame-maze-and-wordmark',
+      'logo-is-the-source-unretouched',
       'maskable-safe-zone-padding',
       'no-competing-authoritative-artwork'
     ]));
@@ -100,7 +108,7 @@ describe('Mazer icon-quality target', () => {
 
     const source = readFileSync(resolve(process.cwd(), MAZER_ICON_QUALITY_TARGET.sourceMaster.repositoryPath));
     const canonical = readFileSync(resolve(process.cwd(), MAZER_ICON_QUALITY_TARGET.canonicalAsset.repositoryPath));
-    expect(source.byteLength).toBe(934_398);
+    expect(source.byteLength).toBe(1_464_030);
     expect(canonical.equals(source)).toBe(true);
     expect(readIcoSizes('public/favicon.ico')).toEqual([16, 32, 48]);
     expect(readFileSync(resolve(process.cwd(), 'public/favicon.ico')).equals(
@@ -109,7 +117,8 @@ describe('Mazer icon-quality target', () => {
     expect(sha256('public/icons/icon-192-maskable.png')).not.toBe(sha256('public/icons/icon-192.png'));
     expect(sha256('public/icons/icon-512-maskable.png')).not.toBe(sha256('public/icons/icon-512.png'));
     expect(MAZER_ICON_QUALITY_TARGET.maskablePolicy).toEqual({
-      background: '#000000',
+      background: '#000001',
+      brightArtMinChannel: 80,
       guaranteedSafeCircleDiameterRatio: 0.8,
       completeVisibleArtFitsSafeCircle: true
     });
