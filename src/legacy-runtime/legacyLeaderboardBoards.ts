@@ -139,7 +139,7 @@ export const LEGACY_LEADERBOARD_COINS_NOTE = 'Counts every coin you have ever ea
  * only (Zac 2026-12-29); the board ranks each player's best-ever login streak (mazer_leaderboard_streak_v1 reads
  * mazer_streak_states.best_streak, docs/ops/sql-proposals/mazer-streak-login-20261227, applied 2026-12-27).
  */
-export const LEGACY_LEADERBOARD_STREAK_HELP_ANSWER = 'Ranks your longest run of days signed in back to back. Finishing a maze does not add a day, and a missed day starts a new run at 1.';
+export const LEGACY_LEADERBOARD_STREAK_HELP_ANSWER = 'Your longest run of days signed in back to back. Finishing a maze does not count.';
 
 export interface LegacyLeaderboardBoardDef {
   readonly id: LegacyLeaderboardBoardId;
