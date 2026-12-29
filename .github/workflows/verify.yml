@@ -330,3 +330,4 @@ jobs:
         run: |
           unset PLAYBOOK_BIN
           npm run playbook:verify
+          node scripts/playbook-runtime.mjs join --check
