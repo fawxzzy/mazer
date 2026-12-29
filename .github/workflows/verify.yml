@@ -326,6 +326,12 @@ jobs:
         timeout-minutes: 8
         run: npm run test:parity
 
+      # Core-reuse check (vendored from fawxzzy/playbook 7640f636, opted in via playbook.config.json coreReuse): a new mode or
+      # variant must reuse the one maze generator / play board with config only. Needs full history (fetch-depth 0 above) so the
+      # base resolves; an unresolvable base exits 2 and fails this step, it never skips. Exit 3 = findings.
+      - name: Core-reuse check (a variant reuses the core, never a second copy)
+        run: node scripts/core-reuse-check.mjs
+
       - name: Run Playbook verify
         run: |
           unset PLAYBOOK_BIN
