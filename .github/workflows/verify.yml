@@ -316,7 +316,7 @@ jobs:
       # (rule requireEmulationHarness with requireReceipt) fails without it. Emulated browsers only, not a real phone.
       - name: Run the emulation playthrough (default preset, one device per category)
         timeout-minutes: 10
-        run: node scripts/test-harness/run.mjs --preset default --scenario menu-offline,daily-fresh,level-30
+        run: node scripts/test-harness/run.mjs --preset default --scenario menu-offline,daily-redo-finish,level-30
 
       # Mode parity (docs/ops/MAZER-TEST-HARNESS.md "Mode parity"): every manifest parityModes pair is driven side by side on a
       # phone emulation and compared; writes .playbook/parity-receipt.json (parity-receipt.v1) and parity-<variant>-vs-<baseline>.png.
