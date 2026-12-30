@@ -81,7 +81,7 @@ describe('capability probe', () => {
     expect(rpc).toHaveBeenCalledWith('mazer_leaderboard_streak_v1', { p_limit: LEGACY_LEADERBOARD_PROBE_LIMIT });
     expect(rpc).toHaveBeenCalledWith('mazer_leaderboard_coins_v1', { p_limit: 1 });
     expect(rpc).toHaveBeenCalledWith('mazer_daily_leaderboard_v1', { p_day: expect.stringMatching(/^\d{4}-\d{2}-\d{2}$/) });
-    expect(getLegacyLeaderboardAvailableBoards()).toEqual(['level', 'streak', 'coins', 'daily']);
+    expect(getLegacyLeaderboardAvailableBoards()).toEqual(['level', 'daily', 'coins', 'streak']);
     await expect(probeLegacyLeaderboardBoards(signedIn)).resolves.toBe(false);
     expect(rpc).toHaveBeenCalledTimes(3);
   });
@@ -128,7 +128,7 @@ describe('capability probe', () => {
     expect(getLegacyLeaderboardBoardCapability('coins')).toBe('unknown');
     clientAnswering({ mazer_daily_leaderboard_v1: OK, mazer_leaderboard_coins_v1: OK, mazer_leaderboard_streak_v1: OK });
     await expect(probeLegacyLeaderboardBoards(signedIn)).resolves.toBe(true);
-    expect(getLegacyLeaderboardAvailableBoards()).toEqual(['level', 'streak', 'coins', 'daily']);
+    expect(getLegacyLeaderboardAvailableBoards()).toEqual(['level', 'daily', 'coins', 'streak']);
   });
 
   test('signed-out players are not probed', async () => {
@@ -150,13 +150,13 @@ describe('capability probe', () => {
     await probeLegacyLeaderboardBoards(signedIn);
     markLegacyLeaderboardBoardAbsent('coins');
     markLegacyLeaderboardBoardAbsent('level');
-    expect(getLegacyLeaderboardAvailableBoards()).toEqual(['level', 'streak', 'daily']);
+    expect(getLegacyLeaderboardAvailableBoards()).toEqual(['level', 'daily', 'streak']);
   });
 
   test('the diagnostics fixture is provider-inert: tabs by default, none with boardsFixture=off', async () => {
     const fixture = { status: 'authenticated' as const, userId: LEGACY_RUNTIME_DIAGNOSTICS_AUTH_FIXTURE_USER_ID };
     await expect(probeLegacyLeaderboardBoards(fixture)).resolves.toBe(true);
-    expect(getLegacyLeaderboardAvailableBoards()).toEqual(['level', 'streak', 'coins', 'daily']);
+    expect(getLegacyLeaderboardAvailableBoards()).toEqual(['level', 'daily', 'coins', 'streak']);
     expect(getLegacyAuthClient).not.toHaveBeenCalled();
     resetLegacyLeaderboardBoardCapabilities();
     vi.stubGlobal('window', { location: { search: '?runtimeDiagnostics=1&boardsFixture=off' } });

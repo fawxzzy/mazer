@@ -2034,7 +2034,7 @@ export class MenuScene extends Phaser.Scene {
   private leaderboardEntries: readonly LegacyLeaderboardEntry[] = [];
   private leaderboardSelfRank: LegacyLeaderboardSelfRank | null = null;
   private leaderboardSequence = 0;
-  // Boards (build default on, ?lab=off kills it): Level | Streak | Coins tabs, each only once its server function answered
+  // Boards (build default on, ?lab=off kills it): Level | Daily | Coins | Streak tabs, each only once its server function answered
   // the capability probe (legacyLeaderboardBoardsLive.ts); every open starts on the first tab (Zac 2026-12-19).
   private readonly leaderboardBoardsLab = resolveBoardsLabStateFromWindow().enabled;
   private leaderboardBoard: LegacyLeaderboardBoardId = LEGACY_LEADERBOARD_FIRST_BOARD;
@@ -8620,9 +8620,7 @@ export class MenuScene extends Phaser.Scene {
         this.noteHazardMomentsLevelCleared();
         const starsResult = this.levelStars?.complete(this.prefersLegacyReducedMotion()) ?? null;
         this.shareResult?.complete({ timeMs: this.resolveLegacyPlayElapsedMs(), stars: starsResult });
-        // Login streak: a finish only re-sends an owed sign-in (or the old play call while the login SQL is missing);
-        // signed-in accounts only, preview never reaches the server.
-        this.streakBadge?.notePlayCompleted({ snapshot: this.authSnapshot, preview: this.levelPreviewStorage !== null });
+        // No streak call on a finish: the streak counts logins only (Zac 2026-12-29).
       }
       this.recordMazeCycleCompletion('play');
       this.armLegacyPlayerTransferEnergy(this.time.now);

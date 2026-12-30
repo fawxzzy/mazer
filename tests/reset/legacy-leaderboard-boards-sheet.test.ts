@@ -1,5 +1,5 @@
 /**
- * Boards (build default on since 2026-12-20, tabs only when the server answers; Zac 2026-12-19): Level | Streak | Coins | Daily as underline tabs on the leaderboard
+ * Boards (build default on since 2026-12-20, tabs only when the server answers; Zac 2026-12-19; order Zac 2026-12-29): Level | Daily | Coins | Streak as underline tabs on the leaderboard
  * sheet. Covers the view (flag off = the live sheet unchanged), the plan geometry at 320 and 390 wide, the painter, and
  * the scene's "always open on the first tab" rule.
  */
@@ -11,10 +11,7 @@ import {
   LEGACY_LEADERBOARD_BOARDS,
   LEGACY_LEADERBOARD_COINS_NOTE,
   LEGACY_LEADERBOARD_FIRST_BOARD,
-  LEGACY_LEADERBOARD_STREAK_NOTE,
-  LEGACY_LEADERBOARD_STREAK_NOTE_DAILY,
   type LegacyLeaderboardBoardId } from '../../src/legacy-runtime/legacyLeaderboardBoards';
-import { resetLegacyStreakLoginLiveForTests, setLegacyStreakLoginLive } from '../../src/legacy-runtime/legacyStreakLoginLive';
 import { buildLegacyLeaderboardOverlayPlan, type LegacyLeaderboardPlanRect } from '../../src/legacy-runtime/legacyLeaderboardOverlayPlan';
 import { buildLegacyLeaderboardViewModel, type LegacyLeaderboardViewState } from '../../src/legacy-runtime/legacyLeaderboardView';
 import { LEGACY_UI_MIN_TOUCH_TARGET } from '../../src/legacy-runtime/legacyUiStandards';
@@ -36,13 +33,8 @@ const state = (patch: Partial<LegacyLeaderboardViewState> = {}): LegacyLeaderboa
   ...patch
 });
 
-// The Streak copy is pinned here as it reads once the login SQL is live; the gate itself is pinned in
-// legacyLeaderboardBoardsWording.test.ts (and the plan test below covers both wordings).
-beforeEach(() => setLegacyStreakLoginLive(true));
-afterEach(() => resetLegacyStreakLoginLiveForTests());
-
 const headerControlFor =(width: number): LegacyLeaderboardPlanRect => ({ height: 40, left: width - 56, top: 12, width: 40 });
-const BOARD_IDS: LegacyLeaderboardBoardId[] = ['level', 'streak', 'coins', 'daily'];
+const BOARD_IDS: LegacyLeaderboardBoardId[] = ['level', 'daily', 'coins', 'streak'];
 const WIDTHS: Array<[number, number]> = [[320, 568], [390, 844]];
 const planFor = (board: LegacyLeaderboardBoardId | null, width: number, height: number, patch: Partial<LegacyLeaderboardViewState> = {}) => (
   buildLegacyLeaderboardOverlayPlan(buildLegacyLeaderboardViewModel(state(patch), { board }), width, height, {}, { headerControl: headerControlFor(width) })
@@ -62,7 +54,7 @@ describe('boards lab view', () => {
     const view = buildLegacyLeaderboardViewModel(state(), { board: LEGACY_LEADERBOARD_FIRST_BOARD });
     const live = buildLegacyLeaderboardViewModel(state());
     expect(view.boardTabs?.tabs.map((tab) => [tab.id, tab.label, tab.selected])).toEqual([
-      ['level', 'Level', true], ['streak', 'Streak', false], ['coins', 'Coins', false], ['daily', 'Daily', false]
+      ['level', 'Level', true], ['daily', 'Daily', false], ['coins', 'Coins', false], ['streak', 'Streak', false]
     ]);
     expect(view.columns).toEqual(live.columns);
     expect(view.rows).toEqual(live.rows);
@@ -71,7 +63,7 @@ describe('boards lab view', () => {
   test('Streak and Coins: own column, caption and spoken unit (singular at 1)', () => {
     const streak = buildLegacyLeaderboardViewModel(state(), { board: 'streak' });
     expect(streak.columns?.level).toBe('DAYS');
-    expect(streak.modeHeader?.caption).toBe('Best login streak');
+    expect(streak.modeHeader?.caption).toBe('Longest Login Streak');
     expect(streak.modeHeader?.eyebrow).toBe('STREAK');
     expect(streak.rows[0]?.accessibilityLabel).toBe('Position 1, player1, 90 days');
     expect(streak.selfRow?.accessibilityLabel).toBe('You are at position 57, 1 day.');
@@ -159,9 +151,9 @@ describe('boards lab painter', () => {
     const tabs = texts.filter((t) => t.name.startsWith(LEADERBOARD_BOARD_TAB_NAME_PREFIX));
     expect(tabs.map((t) => [t.name, t.text, t.color, t.bold])).toEqual([
       ['leaderboard-board-tab-level', 'Level', colors.caption, false],
-      ['leaderboard-board-tab-streak', 'Streak', colors.eyebrow, true],
+      ['leaderboard-board-tab-daily', 'Daily', colors.caption, false],
       ['leaderboard-board-tab-coins', 'Coins', colors.caption, false],
-      ['leaderboard-board-tab-daily', 'Daily', colors.caption, false]
+      ['leaderboard-board-tab-streak', 'Streak', colors.eyebrow, true]
     ]);
     expect(out.eyebrow.name).toBe('leaderboard-board-tab-streak');
     expect(texts.some((t) => t.name === 'leaderboard-mode-eyebrow')).toBe(false);
@@ -194,10 +186,10 @@ describe('MenuScene boards wiring (source pins)', () => {
 });
 
 describe('boards note (what the number counts)', () => {
-  test('Streak and Coins carry their one sentence in every phase; Level and the old sheet carry none', () => {
+  test('Coins carries its one sentence in every phase; Streak (caption only, Zac 2026-12-29), Level and the old sheet carry none', () => {
     const phases: Array<Partial<LegacyLeaderboardViewState>> = [{}, { status: 'loading' }, { entries: [], status: 'empty' }, { status: 'error' }];
     for (const patch of phases) {
-      expect(buildLegacyLeaderboardViewModel(state(patch), { board: 'streak' }).boardNote).toBe(LEGACY_LEADERBOARD_STREAK_NOTE);
+      expect(buildLegacyLeaderboardViewModel(state(patch), { board: 'streak' }).boardNote).toBeNull();
       expect(buildLegacyLeaderboardViewModel(state(patch), { board: 'coins' }).boardNote).toBe(LEGACY_LEADERBOARD_COINS_NOTE);
       expect(buildLegacyLeaderboardViewModel(state(patch), { board: 'level' }).boardNote).toBeNull();
       expect(buildLegacyLeaderboardViewModel(state(patch), { board: null }).boardNote).toBeNull();
@@ -206,17 +198,19 @@ describe('boards note (what the number counts)', () => {
   });
 
   test('the plan reserves the note inside the mode header, so the card is taller by the note and nothing overlaps', () => {
-    // Both Streak wordings: login (SQL live) and the longer Daily one shown before the login SQL answers.
-    for (const [width, height, live] of WIDTHS.flatMap(([w, h]) => [[w, h, true], [w, h, false]] as const)) {
-      setLegacyStreakLoginLive(live);
-      const streakNote = live ? LEGACY_LEADERBOARD_STREAK_NOTE : LEGACY_LEADERBOARD_STREAK_NOTE_DAILY;
+    for (const [width, height] of WIDTHS) {
       const level = planFor('level', width, height).modeHeader!;
       expect(level.note).toBeNull();
-      for (const board of ['streak', 'coins'] as const) {
+      // The Streak header is the caption alone: no note, so it is as tall as the Level header.
+      const streak = planFor('streak', width, height).modeHeader!;
+      expect(streak.note).toBeNull();
+      expect(streak.rect.height).toBe(level.rect.height);
+      expect(streak.caption.text).toBe('Longest Login Streak');
+      for (const board of ['coins'] as const) {
         const plan = planFor(board, width, height);
         const header = plan.modeHeader!;
         const note = header.note!;
-        expect(note.text).toBe(board === 'streak' ? streakNote : LEGACY_LEADERBOARD_COINS_NOTE);
+        expect(note.text).toBe(LEGACY_LEADERBOARD_COINS_NOTE);
         expect(note.lines).toBeGreaterThanOrEqual(1);
         expect(note.height).toBeGreaterThanOrEqual(note.lines * note.lineHeight);
         expect(note.left).toBeGreaterThanOrEqual(header.rect.left);

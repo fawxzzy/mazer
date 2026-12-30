@@ -1,8 +1,12 @@
+import { readdirSync, readFileSync, statSync } from 'node:fs';
+import { join } from 'node:path';
 import { describe, expect, test } from 'vitest';
 import {
   BOARDS_BUILD_DEFAULT,
   BOARDS_LAB_STORAGE_KEY,
+  LEGACY_LEADERBOARD_BOARD_ORDER,
   LEGACY_LEADERBOARD_BOARDS,
+  LEGACY_LEADERBOARD_CAPTIONS,
   LEGACY_LEADERBOARD_FIRST_BOARD,
   buildLegacyLeaderboardBoardTabs,
   parseLegacyLeaderboardBoardAnswer,
@@ -13,7 +17,13 @@ import {
   resolveLegacyLeaderboardBoard,
   type BoardsLabStorage
 } from '../../src/legacy-runtime/legacyLeaderboardBoards';
-import { resetLegacyStreakLoginLiveForTests, setLegacyStreakLoginLive } from '../../src/legacy-runtime/legacyStreakLoginLive';
+import { LEGACY_LEADERBOARD_MODE_CAPTIONS } from '../../src/legacy-runtime/legacyLeaderboardView';
+
+const sourceFiles = (dir: string): string[] =>
+  readdirSync(dir).flatMap((name) => {
+    const path = join(dir, name);
+    return statSync(path).isDirectory() ? sourceFiles(path) : /\.(ts|mjs|js)$/.test(name) ? [path] : [];
+  });
 
 const memory = (initial: Record<string, string> = {}): BoardsLabStorage & { values: Map<string, string> } => {
   const values = new Map(Object.entries(initial));
@@ -68,28 +78,36 @@ describe('boards switch (build default ON, ?lab=off turns it off)', () => {
 });
 
 describe('boards', () => {
-  test('Level | Streak | Coins | Daily, the sheet opens on Level, wording as picked', () => {
-    expect(LEGACY_LEADERBOARD_BOARDS.map((b) => b.label)).toEqual(['Level', 'Streak', 'Coins', 'Daily']);
+  test('Zac 2026-12-29: Level | Daily | Coins | Streak, the sheet opens on Level, captions as spelled', () => {
+    expect(LEGACY_LEADERBOARD_BOARDS.map((b) => b.label)).toEqual(['Level', 'Daily', 'Coins', 'Streak']);
     expect(LEGACY_LEADERBOARD_FIRST_BOARD).toBe('level');
     expect(LEGACY_LEADERBOARD_BOARDS[0]!.id).toBe(LEGACY_LEADERBOARD_FIRST_BOARD);
-    // Streak caption: Daily wording until mazer_streak_login_v1 answers, login wording after (release-order gate).
     expect(LEGACY_LEADERBOARD_BOARDS.map((b) => b.caption)).toEqual([
-      'Highest level reached', 'Best daily maze streak', 'Coins earned, all time', "Today's fastest times"
+      'Highest level rankings', 'Daily level rankings', 'Total coins earned', 'Longest Login Streak'
     ]);
-    setLegacyStreakLoginLive(true);
-    try {
-      expect(LEGACY_LEADERBOARD_BOARDS.map((b) => b.caption)).toEqual([
-        'Highest level reached', 'Best login streak', 'Coins earned, all time', "Today's fastest times"
-      ]);
-    } finally {
-      resetLegacyStreakLoginLiveForTests();
+    expect(LEGACY_LEADERBOARD_BOARDS.map((b) => b.column)).toEqual(['LEVEL', 'TIME', 'COINS', 'DAYS']);
+    expect(LEGACY_LEADERBOARD_BOARDS.map((b) => b.rpc)).toEqual([null, 'mazer_daily_leaderboard_v1', 'mazer_leaderboard_coins_v1', 'mazer_leaderboard_streak_v1']);
+  });
+
+  test('one copy source: order and captions come from LEGACY_LEADERBOARD_BOARD_ORDER / _CAPTIONS, nowhere else', () => {
+    expect(LEGACY_LEADERBOARD_BOARDS.map((b) => b.id)).toEqual([...LEGACY_LEADERBOARD_BOARD_ORDER]);
+    expect(new Set(LEGACY_LEADERBOARD_BOARD_ORDER).size).toBe(LEGACY_LEADERBOARD_BOARD_ORDER.length);
+    for (const board of LEGACY_LEADERBOARD_BOARDS) expect(board.caption, board.id).toBe(LEGACY_LEADERBOARD_CAPTIONS[board.id]);
+    // The Endless mode header and the Level board say the same words.
+    expect(LEGACY_LEADERBOARD_MODE_CAPTIONS.endless).toBe(LEGACY_LEADERBOARD_CAPTIONS.level);
+    // No source file spells a retired caption (legacyGameModes' scoreMeaning "Highest level reached on the generated
+    // ladder." is a longer, never-rendered sentence, so the pattern needs the closing quote).
+    const retired = [/'Highest level reached'/, /Best login streak/, /Best daily maze streak/, /Coins earned, all time/, /Today's fastest times|Today\\'s fastest times/];
+    const offenders: string[] = [];
+    for (const file of sourceFiles(join(process.cwd(), 'src'))) {
+      const text = readFileSync(file, 'utf8');
+      for (const pattern of retired) if (pattern.test(text)) offenders.push(`${file}: ${pattern}`);
     }
-    expect(LEGACY_LEADERBOARD_BOARDS.map((b) => b.column)).toEqual(['LEVEL', 'DAYS', 'COINS', 'TIME']);
-    expect(LEGACY_LEADERBOARD_BOARDS.map((b) => b.rpc)).toEqual([null, 'mazer_leaderboard_streak_v1', 'mazer_leaderboard_coins_v1', 'mazer_daily_leaderboard_v1']);
+    expect(offenders).toEqual([]);
   });
 
   test('spoken units', () => {
-    const [level, streak, coins, daily] = LEGACY_LEADERBOARD_BOARDS;
+    const [level, daily, coins, streak] = LEGACY_LEADERBOARD_BOARDS;
     expect(level!.speak('12')).toBe('level 12');
     expect(streak!.speak('1')).toBe('1 day');
     expect(streak!.speak('7')).toBe('7 days');
@@ -107,7 +125,7 @@ describe('boards', () => {
     const model = buildLegacyLeaderboardBoardTabs('streak');
     expect(model.selectedId).toBe('streak');
     expect(model.tabs.filter((t) => t.selected).map((t) => t.id)).toEqual(['streak']);
-    expect(model.tabs.map((t) => t.accessibilityLabel)).toEqual(['Level board', 'Streak board, selected', 'Coins board', 'Daily board']);
+    expect(model.tabs.map((t) => t.accessibilityLabel)).toEqual(['Level board', 'Daily board', 'Coins board', 'Streak board, selected']);
     expect(buildLegacyLeaderboardBoardTabs(null).selectedId).toBe('level');
     expect(buildLegacyLeaderboardBoardTabs('daily').selectedId).toBe('daily');
   });

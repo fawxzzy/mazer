@@ -5,7 +5,7 @@
  *
  *                 ● 12 online
  *        ------------ ENDLESS ------------
- *              Highest level reached
+ *              Highest level rankings
  *
  * Rules:
  *  - Global, not per mode: the same count on every mode tab (presence counts players in the game, not on a board).

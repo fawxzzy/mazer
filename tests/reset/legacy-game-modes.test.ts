@@ -96,13 +96,14 @@ describe('leaderboard mode tab shell', () => {
   test('Zac 2026-12-08: the sheet draws the selected tab as a header block (eyebrow + meaning line), not a chip strip', () => {
     const view = buildLegacyLeaderboardViewModel(viewState());
     expect(view.modeHeader).toEqual({
-      accessibilityLabel: 'Endless leaderboard: highest level reached',
-      caption: 'Highest level reached',
+      accessibilityLabel: 'Endless leaderboard: highest level rankings',
+      caption: 'Highest level rankings',
       eyebrow: 'ENDLESS'
     });
     // The header follows the selected tab of the (unchanged) tab model.
     expect(resolveLegacyLeaderboardModeHeader(view.modeTabs)!.eyebrow).toBe(view.modeTabs!.tabs.find((tab) => tab.selected)!.label.toUpperCase());
-    expect(LEGACY_LEADERBOARD_MODE_CAPTIONS.endless).toBe('Highest level reached');
+    // Zac 2026-12-29: the Level caption is "Highest level rankings" (one copy source, LEGACY_LEADERBOARD_CAPTIONS).
+    expect(LEGACY_LEADERBOARD_MODE_CAPTIONS.endless).toBe('Highest level rankings');
     expect(resolveLegacyLeaderboardModeHeader(null)).toBeNull();
     // No chip strip in the plan any more.
     const plan = buildLegacyLeaderboardOverlayPlan(view, 390, 844);

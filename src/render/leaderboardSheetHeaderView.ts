@@ -4,7 +4,7 @@
  *   Leaderboard                         [X]   (title row; the X is drawn by the scene)
  *   LEVEL                                      (left underline tab: mint label, mint indicator, 1 px hairline)
  *   -----------------------------------
- *   Highest level reached          ● 12 online (meaning line on its own row; counter on the right)
+ *   Highest level rankings         ● 12 online (meaning line on its own row; counter on the right)
  *
  * Geometry comes from the plan (legacyLeaderboardOverlayPlan.ts) and the counter's pure layout
  * (legacyLeaderboardOnlineCounter.ts); this module only creates and repaints the objects.

@@ -1,0 +1,9 @@
+{
+  "id": "2026-12-29-c",
+  "releasedOn": "2026-12-29",
+  "headline": "Streak fix after a missed day",
+  "lines": [
+    "Miss a whole day and your streak now starts over at day 1, even if Mazer stayed open.",
+    "Left on the Menu past midnight, it counts the new day by itself. Your best streak is kept."
+  ]
+}

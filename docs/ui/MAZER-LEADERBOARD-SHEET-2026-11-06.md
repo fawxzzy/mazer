@@ -17,7 +17,7 @@ Leaderboard                      title (shared createOverlayTitle)
 [ Back to menu ]                 primary exit row, pinned (same row as Settings)
           ● 12 online            header block (corrected 2026-12-09), all centred: the one online counter row on top
  ------- ENDLESS -------        mode eyebrow centred between two hairlines
-     Highest level reached       meaning line, muted, plain text (not tappable)
+     Highest level rankings       meaning line, muted, plain text (not tappable)
  #      PLAYER           LEVEL   column header, pinned
  1      nova              259    top 3: themed accent bar + tint + bold (gold / cyan / mint), not medals
  2      qa-player [YOU]   255    own row in the list: mint tint + keyline + YOU tag
@@ -30,7 +30,7 @@ Leaderboard                      title (shared createOverlayTitle)
 - Header block (layout C "Menu X", Zac 2026-12-19; replaces the centred block of 2026-12-09): the title row carries the exit as an X
   (the header Menu button's Beacon drawn open, hit area at least 44x44, same spot as the Menu button). Under the title: one
   left-aligned underline tab (the selected mode, mint label with a mint indicator over a 1 px hairline), then the meaning line
-  (`Highest level reached`, muted 12 px) on its OWN row, with the ONE `● N online` counter on the right of that row (global,
+  (`Highest level rankings`, muted 12 px) on its OWN row, with the ONE `● N online` counter on the right of that row (global,
   never 0, repainted in place; hidden on signed-out, gate, loading, empty and failure bodies; see `MAZER-ONLINE-COUNTER-2026-11-13.md`).
   The sheet always opens on the Level (Endless) tab (registry default; no tab memory). Names of 15+ letters end in `…` so the
   level stays visible at 320 (`legacyLeaderboardNameFit.ts`). Geometry: `legacyLeaderboardOverlayPlan.ts`,
@@ -96,7 +96,11 @@ load from one RPC each (`fetchLegacyLeaderboardBoard`, top 50 plus the caller's 
 proposal only: `docs/ops/sql-proposals/mazer-boards-20261219/`. Files: `legacyLeaderboardBoards.ts` (flag, defs,
 parser), the `board` view option, `modeHeader.boardTabs` in the plan, `paintLeaderboardModeHeader`. Tests:
 `legacy-leaderboard-boards-sheet`, `legacy-leaderboard-boards-fetch`, `legacy-leaderboard-boards-live`, `legacyLeaderboardBoards`,
-`legacyLeaderboardBoardsWording`, `mazer-boards-sql`. Streak and Coins show a one-sentence note under the meaning line
+`legacyLeaderboardBoardsWording`, `mazer-boards-sql`. Updated 2026-12-29 (Zac): tab order is Level (Endless), Daily, Coins, Streak
+(`LEGACY_LEADERBOARD_BOARD_ORDER`; a board whose probe fails is skipped without reordering the others); captions (the meaning line) are
+Level `Highest level rankings`, Daily `Daily level rankings`, Coins `Total coins earned`, Streak `Longest Login Streak`, all from
+`LEGACY_LEADERBOARD_CAPTIONS`; the Streak board counts login days only (a maze finish never moves it) and shows ONLY its caption, no note
+(the legacyStreakLoginLive gate is gone). Coins and Daily show a one-sentence note under the meaning line
 (plan `modeHeader.note`) and a Help row each with the same sentence. Tied rows share a rank (row key `rank:index`). Dev
 fixture: `&boardsFixture=off` plays the unapplied server. Probe off = the live sheet unchanged, so no Guide copy changed.
 
