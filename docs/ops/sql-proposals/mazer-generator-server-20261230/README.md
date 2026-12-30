@@ -69,10 +69,10 @@ The device shape is not stored (no column for it); the fingerprint plus the move
 
 | file | sha256 |
 |---|---|
-| `bundle/index.ts` (what gets deployed as `mazer-daily-submit/index.ts`, `verify_jwt` on) | `beb5d884d8721f22dfcd3f41f95d7cdbb77138d12ecf3847d14334620b3a72cd` |
+| `bundle/index.ts` (what gets deployed as `mazer-daily-submit/index.ts`, `verify_jwt` on) | `bfbf5e70c3cd15434bea72c608ae2495555b83b5eaa024760682a011f3ddd85a` |
 | `rollback/index.ts` (the LIVE v1 bundle, reproduced) | `22580b099ec3c21ac8eb8c9faf69bd235aacf725810b6a026a11a163c21f7005` |
 
-Re-derive: `node scripts/daily/bundle-daily-submit.mjs --check beb5d884d8721f22dfcd3f41f95d7cdbb77138d12ecf3847d14334620b3a72cd`
+Re-derive: `node scripts/daily/bundle-daily-submit.mjs --check bfbf5e70c3cd15434bea72c608ae2495555b83b5eaa024760682a011f3ddd85a`
 (a test, `tests/legacy-runtime/dailySubmitBundle.test.ts`, rebuilds the bundle and runs it). The full per-file list is `SHA256SUMS.txt`
 (`node scratch-test/make-sums.mjs --check`). Salt-early (separate, proposal only, NOT part of this box):
 `../mazer-daily-salt-early-20261229/README.md` (sha256 `b2fe8f911c2bf603529fe2f0836c9a14a536c74c7667bb6d1f1586b78a2580fe`, no `apply.sql` yet); it needs state-function SQL, a
