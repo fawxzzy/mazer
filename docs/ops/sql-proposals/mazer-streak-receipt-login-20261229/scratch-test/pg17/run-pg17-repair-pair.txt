@@ -1,0 +1,44 @@
+### tested_file=docs/ops/sql-proposals/mazer-streak-receipt-login-20261229/repair.sql sha256=d1aaa5af1c6acf197b6d102bdae301b38e4471d170008daab834154657d3b48e (LF-normalised)
+### tested_file=docs/ops/sql-proposals/mazer-streak-receipt-login-20261229/rollback-repair.sql sha256=1aae25a6f23e2b6306ff08878df949a0b2971440fe3e13caf635dd1e1c67ec12 (LF-normalised)
+### tested_file=docs/ops/sql-proposals/mazer-streak-receipt-login-20261229/apply.sql sha256=84287a2e7174f0f2846254f6f453b414fb6f8bf55a97e7193beabbf2d8fdac04 (LF-normalised)
+### tested_file=docs/ops/sql-proposals/mazer-boards-20261219/scratch-test/pg17/seed.sql sha256=032dc92e25dd170413780833dee5ef9b5e5ed23fa8adf4ea0144d3acdf4188ae (LF-normalised)
+### tested_file=docs/ops/sql-proposals/mazer-streak-receipt-login-20261229/scratch-test/pg17/seed-repair.sql sha256=cc59b2b4e393e30374234d715850e7e0b9b5de8132f2fc37c0bacb70a3b8e7ce (LF-normalised)
+### tested_file=docs/ops/sql-proposals/mazer-streak-receipt-login-20261229/preimage.sql sha256=8132ffe76050a26a8ea0a72d179afb6627c8ddeb97e809986cf2b5e86d1c7dc6 (LF-normalised)
+### tested_file=docs/ops/sql-proposals/mazer-streak-receipt-login-20261229/postimage-readback.sql sha256=e25b0fabcae31f22f42ee409624e6717a3bd818f086b9d0213531c8a5687e601 (LF-normalised)
+### tested_file=docs/ops/sql-proposals/mazer-boards-20261219/scratch-test/pg17/stub-super.sql sha256=a9b300a780592184b4bf5932bf3930c2bbd7dbec2b50993093afb051a077e04b (LF-normalised)
+### tested_file=docs/ops/sql-proposals/mazer-streak-receipt-login-20261229/scratch-test/pg17/standin-auth-super.sql sha256=443045e8b2e54856459d9dd859927782a1c8731eeda80feadb7f67c01820e4d6 (LF-normalised)
+### tested_file=docs/ops/sql-proposals/mazer-boards-20261219/scratch-test/pg17/app-stub.sql sha256=1b337c9cce38cdb92f0dfa068aff05fc790356e5e169d60239e8093b5e18d5c7 (LF-normalised)
+### tested_file=docs/ops/sql-proposals/mazer-coin-seen-sync-20261211/apply.sql sha256=c44a6c537cc179cea0d3b3c607645829074102b92f2989cd3e19ac2385253542 (LF-normalised)
+### tested_file=docs/ops/sql-proposals/mazer-streak-claim-20261219/apply.sql sha256=b315e9a5815aad59c386ecdf7097889b93aafc91f3c2bb3293aa2d02f5459cae (LF-normalised)
+### tested_file=docs/ops/sql-proposals/mazer-streak-payout-20261219/apply.sql sha256=6a36645d55c14eec47b461f12cf83ef74cd07d052d4229e1bf4b52d40e3acbf8 (LF-normalised)
+### tested_file=docs/ops/sql-proposals/mazer-daily-maze-20261220-v3/apply.sql sha256=cfd96f9bdfb19cee9fd668ec84fcbf3afc87a2248a563669b7980013ed3b0cd1 (LF-normalised)
+### tested_file=docs/ops/sql-proposals/mazer-boards-20261219/apply.sql sha256=09e997ce1695ec3842f4588648afd67cb3c4a859c470f9c804c91af0c18ee811 (LF-normalised)
+### tested_file=docs/ops/sql-proposals/mazer-streak-login-20261227/apply.sql sha256=972465fd599fe922491715840f49ca43b1d4db52823356682c59153b1d8a403c (LF-normalised)
+### tested_file=docs/ops/sql-proposals/mazer-streak-receipt-login-20261229/scratch-test/pg17/standin-receipts.sql sha256=a57e784aad87e698b8de5abb17d994f9453d1c116f3acf47346fd5ec2dce778b (LF-normalised)
+### tested_file=docs/ops/sql-proposals/mazer-streak-receipt-login-20261229/scratch-test/pg17/run-pg17.mjs sha256=a54b19ccf6bc5055e675503f2a7a268157673c3c455ed8c75b00c23acf677255 (LF-normalised)
+PASS  repair.sql pins v_expected = 3 exactly once
+## scratch-pg.mjs pair --apply repair.sql --rollback rollback-repair.sql --seed <boards seed + repair seed + apply.sql> --reapply --schemas mazer
+PASS  apply file runs clean as the runner role (postgres)
+PASS  apply changed the catalog (not a no-op)
+PASS  second apply either aborts by its own guard or changes nothing - refused by its guard
+PASS  rollback file runs clean as the runner role (postgres)
+PASS  catalog after rollback equals the catalog before apply
+PASS  pair exits 0 (apply clean, second run refused, rollback clean, catalog equal)
+postimage-readback.sql before repair: t|2|t|e2890c9e87e5bfdd1ad3e3db33c1aae4|search_path="";lock_timeout=1s|f|ea47cde1e9689ef709d69c998f3943f5|t|0|3|1|1
+PASS  repair_candidates = 3 (r1 r2 r3; anonymous, Finance, no-client-no-progression, pre-12-27 and an existing row are not) - t|2|t|e2890c9e87e5bfdd1ad3e3db33c1aae4|search_path="";lock_timeout=1s|f|ea47cde1e9689ef709d69c998f3943f5|t|0|3|1|1
+PASS  preimage.sql repair_candidates = 3 too (the count the box pins) - ea47cde1e9689ef709d69c998f3943f5|f|t|f|2|t|supabase_auth_admin|t|3|3|8|2026-12-30 00:11:02.270305|2
+PASS  verbatim repair.sql runs as postgres and reports rows=3 - psql:docs/ops/sql-proposals/mazer-streak-receipt-login-20261229/repair.sql:107: NOTICE:  MAZER_STREAK_RECEIPT_REPAIR rows=3
+PASS  r1: sessions/tokens 12-27, 12-28, 12-30 -> runs 2 and 1 -> current 1, best 2, last 12-30 - 1/2/2026-12-30
+PASS  r2: no-client session + progression row, 12-28 -> 1/1/2026-12-28 - 1/1/2026-12-28
+PASS  r3: Mazer client 12-29 -> 1/1/2026-12-29 - 1/1/2026-12-29
+PASS  skipped: anonymous, Finance, no progression, pre-12-27 -> no rows
+PASS  create-only: the existing a8 row is untouched - 50/50/2026-12-18
+postimage-readback.sql after repair: t|2|t|e2890c9e87e5bfdd1ad3e3db33c1aae4|search_path="";lock_timeout=1s|f|ea47cde1e9689ef709d69c998f3943f5|t|1|0|0|1
+PASS  after repair: audit present, 0 candidates - t|2|t|e2890c9e87e5bfdd1ad3e3db33c1aae4|search_path="";lock_timeout=1s|f|ea47cde1e9689ef709d69c998f3943f5|t|1|0|0|1
+PASS  second repair refused (ALREADY_RUN)
+PASS  rollback-repair.sql runs, deleted=3 kept=0 - psql:docs/ops/sql-proposals/mazer-streak-receipt-login-20261229/rollback-repair.sql:33: NOTICE:  MAZER_STREAK_RECEIPT_REPAIR_ROLLBACK deleted=3 kept=0
+PASS  every streak row equal to before the repair
+PASS  undo keeps a claimed row and a row that moved on: deleted=1 kept=2 - psql:docs/ops/sql-proposals/mazer-streak-receipt-login-20261229/rollback-repair.sql:33: NOTICE:  MAZER_STREAK_RECEIPT_REPAIR_ROLLBACK deleted=1 kept=2
+PASS  a 4th candidate appears: repair.sql refuses ROW_COUNT expected=3 got=4, no audit table, no row written - psql:docs/ops/sql-proposals/mazer-streak-receipt-login-20261229/repair.sql:89: ERROR:  MAZER_STREAK_RECEIPT_REPAIR_ROW_COUNT expected=3 got=4
+PASS  repair.sql before apply.sql refuses NEEDS_APPLY
+SECTION repair-pair: PASS

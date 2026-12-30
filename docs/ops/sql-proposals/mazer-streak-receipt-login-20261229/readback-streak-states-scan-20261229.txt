@@ -1,0 +1,43 @@
+# Read-only live scan via sb-query.ps1 (SELECT-only wrapper), run by the coordinator 2026-12-29 (ran_at = start time, UTC).
+# Names and md5(prosrc) only; no ids, emails or tokens. Block layout as in readback-fresh-20261229.txt: tested_file + sha256
+# (LF-normalised), ran_at, the query text, the rows.
+
+### tested_file=docs/ops/sql-proposals/mazer-streak-receipt-login-20261229/readback-streak-states-scan-20261229.sql sha256=9e8791f1e0e955de9e68707dd6712cc7fd1fe6615c0dcd81f9490d1f54c1c292 (LF-normalised)
+### ran_at=2026-12-29T21:55:14Z exit=0 rows=9
+### query:
+#   -- Read-only scan for mazer-streak-receipt-login-20261229 (wrapper-safe: one statement, no danger words).
+#   -- Answers README "no other live mazer function touches mazer_streak_states": lists every non-system function body,
+#   -- view or materialized view that mentions the table name, plus every user trigger on the table itself.
+#   -- Expect (source-derived): the login, play and claim functions, the new receipt trigger function only after apply,
+#   -- plus the read-only readers (state build, boards); no function outside that list.
+#   select 'function' as kind,
+#          n.nspname || '.' || p.proname || '(' || pg_catalog.pg_get_function_identity_arguments(p.oid) || ')' as object,
+#          pg_catalog.md5(p.prosrc) as body_md5
+#   from pg_catalog.pg_proc p
+#   join pg_catalog.pg_namespace n on n.oid = p.pronamespace
+#   where p.prosrc ilike '%mazer_streak_states%'
+#     and n.nspname not in ('pg_catalog', 'information_schema')
+#   union all
+#   select 'view', n.nspname || '.' || c.relname, pg_catalog.md5(pg_catalog.pg_get_viewdef(c.oid))
+#   from pg_catalog.pg_class c
+#   join pg_catalog.pg_namespace n on n.oid = c.relnamespace
+#   where c.relkind in ('v', 'm')
+#     and n.nspname not in ('pg_catalog', 'information_schema')
+#     and pg_catalog.pg_get_viewdef(c.oid) ilike '%mazer_streak_states%'
+#   union all
+#   select 'trigger', c.relname || '.' || t.tgname, ''
+#   from pg_catalog.pg_trigger t
+#   join pg_catalog.pg_class c on c.oid = t.tgrelid
+#   where not t.tgisinternal
+#     and t.tgrelid = 'mazer.mazer_streak_states'::regclass
+#   order by 1, 2;
+kind|object|body_md5
+function|mazer.mazer_coin_spendable_v1(p_user_id uuid)|2d57e8603d1ff7a9d4d66441b55ca40a
+function|mazer.mazer_coin_state_v1(p_expected_user_id uuid)|9057c7abd86dd980f8db257229df6ccc
+function|mazer.mazer_coin_sync_v1(p_expected_user_id uuid, p_events jsonb)|0858cba14f09780c064bec27e27c7b5f
+function|mazer.mazer_leaderboard_coins_v1(p_limit integer)|07d7f9a972ef4fb8b270ab2f8aa3f969
+function|mazer.mazer_leaderboard_streak_v1(p_limit integer)|bf9213b0460b29ebeadf4635dae05c15
+function|mazer.mazer_streak_claim_v1(p_expected_user_id uuid)|03e81eec77c827f4a94d951bb759f551
+function|mazer.mazer_streak_login_v1(p_expected_user_id uuid)|ea47cde1e9689ef709d69c998f3943f5
+function|mazer.mazer_streak_play_v1(p_expected_user_id uuid)|038e4e7680d96194204d81535eefa06d
+function|mazer.mazer_streak_state_build_v1(p_user_id uuid, p_today date)|7c106af9f8016cc3ea77639f92ca1d76

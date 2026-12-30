@@ -1,0 +1,27 @@
+### tested_file=docs/ops/sql-proposals/mazer-streak-receipt-login-20261229/apply.sql sha256=84287a2e7174f0f2846254f6f453b414fb6f8bf55a97e7193beabbf2d8fdac04 (LF-normalised)
+### tested_file=docs/ops/sql-proposals/mazer-boards-20261219/scratch-test/pg17/seed.sql sha256=032dc92e25dd170413780833dee5ef9b5e5ed23fa8adf4ea0144d3acdf4188ae (LF-normalised)
+### tested_file=docs/ops/sql-proposals/mazer-streak-receipt-login-20261229/scratch-test/pg17/seed-login.sql sha256=6693dfca304ceb18ad0fd6f8dfd97aeb31d6d436d8120a042fd00c47a00c48bf (LF-normalised)
+### tested_file=docs/ops/sql-proposals/mazer-boards-20261219/scratch-test/pg17/stub-super.sql sha256=a9b300a780592184b4bf5932bf3930c2bbd7dbec2b50993093afb051a077e04b (LF-normalised)
+### tested_file=docs/ops/sql-proposals/mazer-streak-receipt-login-20261229/scratch-test/pg17/standin-auth-super.sql sha256=443045e8b2e54856459d9dd859927782a1c8731eeda80feadb7f67c01820e4d6 (LF-normalised)
+### tested_file=docs/ops/sql-proposals/mazer-boards-20261219/scratch-test/pg17/app-stub.sql sha256=1b337c9cce38cdb92f0dfa068aff05fc790356e5e169d60239e8093b5e18d5c7 (LF-normalised)
+### tested_file=docs/ops/sql-proposals/mazer-coin-seen-sync-20261211/apply.sql sha256=c44a6c537cc179cea0d3b3c607645829074102b92f2989cd3e19ac2385253542 (LF-normalised)
+### tested_file=docs/ops/sql-proposals/mazer-streak-claim-20261219/apply.sql sha256=b315e9a5815aad59c386ecdf7097889b93aafc91f3c2bb3293aa2d02f5459cae (LF-normalised)
+### tested_file=docs/ops/sql-proposals/mazer-streak-payout-20261219/apply.sql sha256=6a36645d55c14eec47b461f12cf83ef74cd07d052d4229e1bf4b52d40e3acbf8 (LF-normalised)
+### tested_file=docs/ops/sql-proposals/mazer-daily-maze-20261220-v3/apply.sql sha256=cfd96f9bdfb19cee9fd668ec84fcbf3afc87a2248a563669b7980013ed3b0cd1 (LF-normalised)
+### tested_file=docs/ops/sql-proposals/mazer-boards-20261219/apply.sql sha256=09e997ce1695ec3842f4588648afd67cb3c4a859c470f9c804c91af0c18ee811 (LF-normalised)
+### tested_file=docs/ops/sql-proposals/mazer-streak-login-20261227/apply.sql sha256=972465fd599fe922491715840f49ca43b1d4db52823356682c59153b1d8a403c (LF-normalised)
+### tested_file=docs/ops/sql-proposals/mazer-streak-receipt-login-20261229/scratch-test/pg17/standin-receipts.sql sha256=a57e784aad87e698b8de5abb17d994f9453d1c116f3acf47346fd5ec2dce778b (LF-normalised)
+### tested_file=docs/ops/sql-proposals/mazer-streak-receipt-login-20261229/scratch-test/pg17/run-pg17.mjs sha256=a54b19ccf6bc5055e675503f2a7a268157673c3c455ed8c75b00c23acf677255 (LF-normalised)
+PASS  (1) the streak upsert raises 23514: the sign-in (session insert) COMMITS, no row, WARNING logged - WARNING:  mazer_streak_session_login_v1 skipped: new row for relation "mazer_streak_states" violates check constraint "scratch_boom" (23514)
+PASS  (1) a token refresh in the same state: the refresh (session update) COMMITS, WARNING logged - WARNING:  mazer_streak_session_login_v1 skipped: new row for relation "mazer_streak_states" violates check constraint "scratch_boom" (23514)
+PASS  (2) streak table missing (42P01): sign-in commits, WARNING logged - WARNING:  mazer_streak_session_login_v1 skipped: relation "mazer.mazer_streak_states" does not exist (42P01)
+PASS  (3) progression table missing (42P01): a no-client sign-in commits, WARNING logged - WARNING:  mazer_streak_session_login_v1 skipped: relation "mazer.mazer_progression_states" does not exist (42P01)
+(4) sign-in while the streak table is locked: 1114 ms, status 0, psql:<stdin>:1: WARNING:  mazer_streak_session_login_v1 skipped: canceling statement due to lock timeout (55P03)
+PASS  (4) streak table exclusively locked by another session: the sign-in commits after about the 1 s lock timeout (< 2.5 s), WARNING 55P03, no row - 1114 ms
+PASS  (4) once the lock is gone the next sign-in/refresh records the day (self-healing) -> 1/1/today - 1/1/2026-12-30
+PASS  (5) login_v1 transaction holding the row (short hold 0.6 s) and a sign-in: both succeed, no deadlock, 1/1/today, sign-in 382 ms - 382 ms 
+PASS  (5) login_v1 transaction holding the row (long hold 2.5 s) and a sign-in: both succeed, no deadlock, 1/1/today, sign-in 1108 ms - 1108 ms psql:<stdin>:1: WARNING:  mazer_streak_session_login_v1 skipped: canceling statement due to lock timeout (55P03)
+PASS  (6) sign-in transaction open (hook already wrote the day) while a new build calls login_v1: both succeed, no deadlock, 1/1/today - 1295 ms 
+PASS  (7) the function carries an empty search_path and lock_timeout=1s - search_path="";lock_timeout=1s
+(7) NOT covered by the catch-all on purpose: a query cancel from outside (QUERY_CANCELED is not caught by WHEN OTHERS in PL/pgSQL). supabase_auth_admin has no statement_timeout (readback), so only a manual cancel can do it.
+SECTION failure: PASS
