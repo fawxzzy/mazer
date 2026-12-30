@@ -77,20 +77,24 @@ export interface MazerDeviceShape {
  * What the server will accept as a device shape (the server cannot see the screen, so it bounds the numbers instead). A shape
  * outside these bounds is a client fault, never a rejection. The aspect clamp is the scene's own (0.45..2.2); the scale may only
  * sit at or below the level's own scale and not below this share of it; growth is the generator's own cap; the keep-out is at
- * most the generator's six rectangles of a few cells each (60 cells in all).
+ * most the generator's six rectangles, each up to 18 cells a side, 256 cells in all (see keepOutAreaMax).
  */
 export const MAZER_SHAPE_BOUNDS = Object.freeze({
   aspectMax: 2.2,
   aspectMin: 0.45,
   growthMax: LEGACY_GRID_GROWTH_MAX,
-  keepOutCellsMax: 12,
+  keepOutCellsMax: 18,
   /**
    * The most cells all keep-out rectangles together may cover. The generator retries its search until the start, star and keys sit
-   * outside them, so a big keep-out (24 x 24 allowed before) made the slowest builds measured (about 3.9 s under Node on a loaded
-   * machine). The real HUD is two or three rectangles of 1 to 2 rows and a few columns (tests/reset/legacy-hud-keepout.test.ts),
-   * well under 30 cells; 60 leaves twice that.
+   * outside them, so a very big keep-out (24 x 24 allowed first) made the slowest builds measured. The HUD keep-out grows as the
+   * screen shrinks (the Menu icon and key counter are a fixed size in pixels, the tiles get smaller). Measured with the scene's own
+   * resolvers over 200..1600 x 320..2400 screens (tests/legacy-runtime/mazerScreenBounds.test.ts, scratch-test/keepout-sweep.mjs):
+   * every real phone, tablet and desktop (320 x 480 up) covers at most 80 cells (9 columns x 4 rows a rectangle), and the smallest
+   * odd screens (a 200 px wide window, a 47 px notch) at most 231 cells (15 x 8 a rectangle). An earlier cap of 60 refused a
+   * 320 x 568 phone on Fri, Sat and Sun (68, 68 and 72 cells). 256 leaves 11% over the largest measured and the regression test
+   * keeps it above the sweep. The server cost of a big keep-out is measured in scratch-test/cpu-scan.mjs (README, Timing).
    */
-  keepOutAreaMax: 60,
+  keepOutAreaMax: 256,
   keepOutOriginMax: 200,
   keepOutRectsMax: LEGACY_HUD_KEEP_OUT_MAX_RECTS,
   scaleMinShare: 0.9,
