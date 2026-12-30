@@ -88,7 +88,7 @@ const defaultTransport = async (flag: DailyServerFlag): Promise<DailyServerTrans
     const { createDailyStubServer } = await import('./dailyStubServer');
     // Size (dailyRedo.ts): the fake server builds the redo's proposed ladder, or `dailySize=N` on every weekday (DEV + stub only).
     const ladder = resolveDailySizePreviewLadder({ dev: true, redo: resolveDailyRedoFlagFromWindow(), search: typeof window !== 'undefined' ? window.location.search : '' });
-    return createDailyStubServer({ preset: flag.preset, sizeLadder: ladder });
+    return createDailyStubServer({ preset: flag.preset, sizeLadder: ladder, verify: true });
   }
   const { createDailyServerSupabaseTransport } = await import('./dailyServerClient');
   return createDailyServerSupabaseTransport();

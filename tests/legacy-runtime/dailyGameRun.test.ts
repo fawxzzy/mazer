@@ -1,7 +1,8 @@
 import { readFileSync, readdirSync, statSync } from 'node:fs';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
-import { dailySeedForDate, dailySizeForDate } from '../../src/legacy-runtime/dailyCalendar';
+import { dailySeedForDate } from '../../src/legacy-runtime/dailyCalendar';
+import { dailyModeSizeForDate } from '../../src/legacy-runtime/mazerGeneratorModes';
 import {
   createDailyGameRun,
   createDailyGameTrack,
@@ -44,7 +45,7 @@ describe('Daily try = an Endless level with Daily values (dailyGameRun.ts)', () 
     for (const day of DAYS) {
       const run = createDailyGameRun(day, 'a1', 1);
       expect(run.seed).toBe(dailySeedForDate(day, 'a1'));
-      expect(run.size).toBe(dailySizeForDate(day));
+      expect(run.size).toBe(dailyModeSizeForDate(day));
       expect(run.level).toBe(resolveDailyGameLevel(run.size));
       expect(run.track.level).toBe(String(run.level));
       expect(run).not.toHaveProperty('maze');

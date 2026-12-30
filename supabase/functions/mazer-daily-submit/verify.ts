@@ -13,6 +13,10 @@ import {
   replayDailyMoves,
   type DailyReplayFailure,
 } from './dailyMazeCore.ts';
+// The Mazer Generator contract (Zac 2026-12-29: one generator, a mode is a config): the Daily mode config and the pure replay
+// the game itself builds with. Imported by relative path like dailyMazeCore.ts; the deployed file is the bundle.
+import { DAILY_MODE_CONFIG } from '../../../src/legacy-runtime/mazerGeneratorModes.ts';
+import { verifyMazerSubmission } from '../../../src/legacy-runtime/mazerGeneratorReplay.ts';
 
 // Failures that point at the CLIENT, not at the route: it sent no moves, or it built a different maze than the server
 // (core version drift, a client bug). They are answered 422 WITHOUT recording, so the day's one scored try is not burned
@@ -41,6 +45,34 @@ export type DailyVerdict =
 export const emptyMovesFault = (moves: string): Extract<DailyVerdict, { kind: 'client-fault' }> | null => (
   moves.length === 0 ? { kind: 'client-fault', fingerprint: null, reason: 'empty' } : null
 );
+
+// A finish under the `mazer-generator-v1` contract: the day's maze is re-derived with the Mazer Generator and the Daily mode
+// config from (day, salt, tryNo) alone (no client viewport input: the Daily board is pinned), the 32-hex fingerprint is compared,
+// the moves are replayed with the game's own step. Same verdicts and reasons as the v1 path. The fingerprint that goes to the
+// database is the first 16 hex of the 32 (the column and `mazer_daily_record_v1` hold 16 hex; no SQL change).
+export interface MazerGeneratorVerifyInput {
+  day: string;
+  salt: string;
+  tryNo: number;
+  moves: string;
+  // The 32-hex fingerprint of the maze the client built and played.
+  clientFingerprint: string;
+}
+
+export const DB_FINGERPRINT_LENGTH = 16;
+
+export const verifyMazerGeneratorSubmission = (input: MazerGeneratorVerifyInput): DailyVerdict => {
+  const verdict = verifyMazerSubmission({
+    clientFingerprint: input.clientFingerprint,
+    config: DAILY_MODE_CONFIG,
+    key: { day: input.day, salt: input.salt, tryNo: input.tryNo },
+    moves: input.moves,
+  });
+  const stored = verdict.fingerprint === null ? null : verdict.fingerprint.slice(0, DB_FINGERPRINT_LENGTH);
+  if (verdict.kind === 'verified') return { kind: 'verified', fingerprint: stored as string, moves: verdict.moves, switchLit: verdict.switchLit };
+  if (verdict.kind === 'rejected') return { kind: 'rejected', fingerprint: stored as string, reason: verdict.reason };
+  return { kind: 'client-fault', fingerprint: stored, reason: verdict.reason };
+};
 
 export const verifyDailySubmission = (input: DailyVerifyInput): DailyVerdict => {
   const empty = emptyMovesFault(input.moves);

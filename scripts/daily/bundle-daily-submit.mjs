@@ -1,8 +1,10 @@
 #!/usr/bin/env node
 // Bundles the Edge Function `mazer-daily-submit` (MAZER-CHAL-001) into ONE self-contained file and prints its sha256.
 //
-// Why: the function imports the FROZEN v1 server copy of the generator (supabase/functions/mazer-daily-submit/dailyMazeCore.ts) by relative
-// path so there is a single copy of the v1 maze rules (the client no longer has one: it uses the Mazer Generator). Those imports leave supabase/functions/mazer-daily-submit/, and the Supabase CLI
+// Why: the function imports the FROZEN v1 server copy of the generator (supabase/functions/mazer-daily-submit/dailyMazeCore.ts) for old-body
+// requests AND the client's Mazer Generator modules (src/legacy-runtime/mazerGeneratorReplay.ts, mazerGeneratorModes.ts and what they
+// import) for contract mazer-generator-v1 requests, by relative path, so there is one copy of each rule. Those imports leave
+// supabase/functions/mazer-daily-submit/, and the Supabase CLI
 // bundler is not guaranteed to follow them, so what gets deployed is this bundle, and the owner approves its sha256.
 //
 //   node scripts/daily/bundle-daily-submit.mjs                 print the sha256 only

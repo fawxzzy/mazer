@@ -18,7 +18,7 @@ is answered from the stored outcome with no rebuild.
 
 One copy of the v1 rules: `verify.ts` and `submit.ts` import the FROZEN `dailyMazeCore.ts` in this folder (the client now
 builds mazes with the Mazer Generator, `src/legacy-runtime/mazerGeneratorModes.ts`; see
-`docs/ops/sql-proposals/mazer-generator-submit-20261229`); nothing here duplicates the maze. A test (`tests/legacy-runtime/dailyMazeServerParity.test.ts`) fails if a generator copy appears
+`docs/ops/sql-proposals/mazer-generator-server-20261230`); nothing here duplicates the maze. A test (`tests/legacy-runtime/dailyMazeServerParity.test.ts`) fails if a generator copy appears
 under `supabase/` or if this folder gains an unexpected file.
 
 ## Deploy (owner-approved, NOT done in the PR that added this)

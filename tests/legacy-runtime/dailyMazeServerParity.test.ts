@@ -149,7 +149,7 @@ describe('daily maze: the server holds ONE frozen core, the client holds no maze
   it('imports: the entry wires supabase-js, the flow and the verdict import only the frozen core in their own folder', () => {
     expect(importsOf(entry)).toEqual(['./submit.ts', 'jsr:@supabase/supabase-js@2']);
     expect(importsOf(submit)).toEqual(['./dailyMazeCore.ts', './verify.ts']);
-    expect(importsOf(verify)).toEqual(['./dailyMazeCore.ts']);
+    expect(importsOf(verify)).toEqual(['../../../src/legacy-runtime/mazerGeneratorModes.ts', '../../../src/legacy-runtime/mazerGeneratorReplay.ts', './dailyMazeCore.ts']);
     // submit.ts and verify.ts stay runnable under vitest and node --experimental-strip-types: no Deno global.
     expect(submit).not.toMatch(/Deno\./);
     expect(verify).not.toMatch(/Deno\./);

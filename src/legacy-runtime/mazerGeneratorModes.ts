@@ -26,7 +26,7 @@
  *
  * Pure: no Phaser, no DOM, no network, no clock.
  */
-import { dailySeedForDate, dailySizeForDate } from './dailyCalendar';
+import { dailySeedForDate, dailyWeekday } from './dailyCalendar';
 import { LEGACY_BOARD_SIZE_RULE3_CAP_LEVEL, resolveLegacyBoardScaleForRule } from './legacyBoardScale';
 import { createLegacyLevelPreviewProgressionState } from './legacyLevelPreview';
 import { resolveHazardPreviewSeedRecord } from './legacyShardHint';
@@ -94,6 +94,16 @@ export const DAILY_GAME_LEVEL_LABEL_MAX_WIDTH_SHARE = 0.86;
  *  30.9459, the level Zac picked as the Daily's start size). */
 export const MAZER_LEVEL_SCALE_TOLERANCE = 0.1;
 
+/**
+ * The Daily's board size by weekday (Mon..Sun, UTC): it starts at the size Endless reaches at level 100 (31, Zac's pick
+ * 2026-12-28) and grows through the week, two weekdays per step, to 37 (41 x 41 builds in up to 280 ms on a desktop, 37 in 131 ms:
+ * too slow for a phone and the Edge Function's CPU budget). A Daily config value, not a calendar rule: the frozen v1 ladder
+ * (dailyCalendar.ts DAILY_SIZE_BY_WEEKDAY, 15..25) stays only because the v1 server replay still pins it. The DEV preview
+ * (`dailySize=N`, fake server) rewrites this array in place (dailyRedo.ts applyDailySizePreviewLadder); nothing else does.
+ */
+export const DAILY_MODE_SIZE_BY_WEEKDAY: readonly number[] = [31, 31, 33, 33, 35, 35, 37];
+export const dailyModeSizeForDate = (day: string): number => DAILY_MODE_SIZE_BY_WEEKDAY[dailyWeekday(day)] as number;
+
 /** Endless: fixes nothing. The seed, level, track and key stage are the player's own run's. */
 export const ENDLESS_MODE_CONFIG: MazerModeConfig = {
   coins: 'by-level',
@@ -107,14 +117,14 @@ export const ENDLESS_MODE_CONFIG: MazerModeConfig = {
 
 /**
  * Daily: the day's seed (every player gets it), the weekday's size, the schedule's key stage and the label "DAILY LEVEL".
- * The size ladder is the calendar's (dailyCalendar.ts), the seed hashes the day and the server's try salt.
+ * The size ladder is DAILY_MODE_SIZE_BY_WEEKDAY (above), the seed hashes the day and the server's try salt.
  */
 export const DAILY_MODE_CONFIG: MazerModeConfig = {
   coins: 'none',
   exposure: 'schedule',
   fixed: {
     seed: (key) => dailySeedForDate(key.day, key.salt),
-    size: (key) => dailySizeForDate(key.day)
+    size: (key) => dailyModeSizeForDate(key.day)
   },
   id: 'daily',
   levelLabel: DAILY_GAME_LEVEL_LABEL,

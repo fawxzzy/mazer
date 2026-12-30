@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { dailySizeForDate } from '../../src/legacy-runtime/dailyCalendar';
+import { dailyModeSizeForDate } from '../../src/legacy-runtime/mazerGeneratorModes';
 import { buildDailyCardStats, formatDailyCountdown } from '../../src/legacy-runtime/legacyDailyCard';
 
 // Picks D3-A (2026-12-20): the selector's Daily card carries size, streak and countdown, so one tap plays.
@@ -16,7 +16,7 @@ describe('daily card stats', () => {
   const nowMs = Date.UTC(2026, 11, 20, 12, 0, 0);
 
   it("shows today's board size, the streak and the countdown, in that order", () => {
-    const size = dailySizeForDate('2026-12-20');
+    const size = dailyModeSizeForDate('2026-12-20');
     expect(buildDailyCardStats({ nowMs, streak: 7 })).toEqual([
       { label: 'Size', value: `${size} x ${size}` },
       { label: 'Streak', value: '7 days' },

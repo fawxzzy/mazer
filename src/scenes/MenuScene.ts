@@ -737,6 +737,7 @@ import {
 } from '../legacy-runtime/legacyModeSelectPlan';
 import { createLegacyModeSelectLayer } from '../legacy-runtime/legacyModeSelectLayer';
 import { DAILY_GAME_LEVEL_LABEL_MAX_WIDTH_SHARE, DAILY_GAME_MAZE_HOLD_MAX_MS, LegacyDailyGameHost } from '../legacy-runtime/legacyDailyGameHost';
+import { MAZER_PINNED_ASPECT_RATIO, resolveMazerPinnedProfile, resolveMazerPinnedScale } from '../legacy-runtime/mazerGeneratorReplay';
 import { resolveDailyResultsBoardShift, type DailyUpcomingInfo } from '../legacy-runtime/dailyRedo';
 import { DAILY_LAB_MODE_ID } from '../legacy-runtime/legacyDailyLabHost';
 import {
@@ -6706,6 +6707,11 @@ export class MenuScene extends Phaser.Scene {
   // own internal viewport cap search, which needs an aspect ratio to seed
   // ITS candidate search before it has resolved a real scale itself).
   private resolveLegacyBoardAspectRatioForMode(mode: RuntimeMode, knownCellScale?: number): number {
+    // Daily (Option B, Zac "go with your picks on everything" 2026-12-29): the Daily board is the same square on every screen
+    // and on the server, which re-derives it from (day, salt, try) alone, so no viewport input reaches the generator.
+    if (mode === 'play' && this.dailyGame.generation() !== null) {
+      return MAZER_PINNED_ASPECT_RATIO;
+    }
     const viewportGeometry = readMazerViewportGeometry();
     const width = viewportGeometry.fullBleed.width;
     const height = viewportGeometry.fullBleed.height;
@@ -16841,6 +16847,11 @@ export class MenuScene extends Phaser.Scene {
   }
 
   private resolveLegacyProgressionScaleForMode(mode: RuntimeMode): number {
+    // Daily: the level's own board scale, no tile-size cap from this screen (see resolveLegacyBoardAspectRatioForMode).
+    const daily = mode === 'play' ? this.dailyGame.generation() : null;
+    if (daily !== null) {
+      return resolveMazerPinnedScale(daily.track);
+    }
     return resolveLegacyProgressionGenerationScale(
       this.settings.scale,
       this.resolveLegacyGenerationTrackForMode(mode),
@@ -16856,6 +16867,11 @@ export class MenuScene extends Phaser.Scene {
   }
 
   private resolveLegacyMazeGenerationProfileForMode(mode: RuntimeMode) {
+    // Daily: the level's own profile with no full-height growth and no HUD keep-out (same pinned build the server replays).
+    const daily = mode === 'play' ? this.dailyGame.generation() : null;
+    if (daily !== null) {
+      return resolveMazerPinnedProfile(daily.track);
+    }
     // See resolveLegacyProgressionScaleForMode's own comment.
     const track = this.resolveLegacyGenerationTrackForMode(mode);
     // Device-relative: how close this level's board already sits to what

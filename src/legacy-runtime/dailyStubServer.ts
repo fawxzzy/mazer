@@ -6,8 +6,9 @@
  * rank on ties, coins once per day). Loaded only behind `?dailyServer=stub` in a dev build (dailyServerFlag.ts), so it is
  * never in a production bundle's start path.
  */
-import { DAILY_SIZE_BY_WEEKDAY, dailyDateKeyForInstant } from './dailyCalendar';
-import { MAZER_SUBMIT_CONTRACT } from './mazerGeneratorModes';
+import { dailyDateKeyForInstant } from './dailyCalendar';
+import { DAILY_MODE_CONFIG, DAILY_MODE_SIZE_BY_WEEKDAY, MAZER_SUBMIT_CONTRACT } from './mazerGeneratorModes';
+import { verifyMazerSubmission } from './mazerGeneratorReplay';
 import { applyDailySizePreviewLadder } from './dailyRedo';
 import { DAILY_MAX_PAID_RETRIES, DAILY_MAX_TRIES_PER_DAY, DAILY_RETRY_COST_COINS, DAILY_SERVER_MAZE_VERSION } from './dailyRetryContract';
 import { dailyFinishCoins, dailyStreakCoins } from './dailyCoinRules';
@@ -41,6 +42,13 @@ export interface DailyStubOptions {
   readonly sizeLadder?: readonly number[] | null;
   /** The function is missing (SQL rolled back): every call answers PGRST202 / 404. */
   readonly absent?: boolean;
+  /**
+   * Check a `mazer-generator-v1` finish the way the deployed Edge Function does (mazerGeneratorReplay.ts verifyMazerSubmission:
+   * re-derive the maze from the day, the stub salt and the try number, compare the fingerprint, replay the moves): a different
+   * maze answers 422 `fingerprint` (try kept), a wrong route is recorded as rejected. Off = only the shape is checked (unit tests that
+   * send made-up moves). The DEV fake server turns it on, so a DEV playthrough proves a real finish end to end.
+   */
+  readonly verify?: boolean;
 }
 
 export interface DailyStubServer extends DailyServerTransport {
@@ -63,7 +71,7 @@ const OTHERS: readonly (readonly [string, number, number])[] = [
 export const createDailyStubServer = (options: DailyStubOptions = {}): DailyStubServer => {
   const now = options.now ?? (() => Date.now());
   const preset = options.preset ?? 'fresh';
-  if (options.sizeLadder) applyDailySizePreviewLadder(DAILY_SIZE_BY_WEEKDAY, options.sizeLadder);
+  if (options.sizeLadder) applyDailySizePreviewLadder(DAILY_MODE_SIZE_BY_WEEKDAY, options.sizeLadder);
   const day = dailyDateKeyForInstant(now());
   const tries: StubTry[] = [];
   let spendable = preset === 'poor' ? 3 : 40;
@@ -232,6 +240,28 @@ export const createDailyStubServer = (options: DailyStubOptions = {}): DailyStub
     // only checks their shape; the real server re-derives the maze (docs/ops/sql-proposals/mazer-generator-submit-20261229/).
     if (body.contract === MAZER_SUBMIT_CONTRACT && (!/^[0-9a-f]{32}$/.test(body.fingerprint) || !(body.width! > 0) || !(body.height! > 0))) {
       return { data: { ok: false, reason: 'fingerprint', tryKept: true }, status: 422 };
+    }
+    if (options.verify === true && body.contract === MAZER_SUBMIT_CONTRACT) {
+      const verdict = verifyMazerSubmission({
+        clientFingerprint: body.fingerprint,
+        config: DAILY_MODE_CONFIG,
+        key: { day, salt: DAILY_STUB_SALT, tryNo: t.tryNo },
+        moves: body.moves
+      });
+      if (verdict.kind === 'client-fault') return { data: { ok: false, reason: verdict.reason, tryKept: true }, status: 422 };
+      if (verdict.kind === 'rejected') {
+        t.status = 'rejected';
+        t.serverMs = Math.max(1, Math.round(body.clientMs));
+        const kept = best();
+        return {
+          data: {
+            bestMoves: kept?.moves ?? null, bestServerMs: kept?.serverMs ?? null, bestTryNo: kept?.tryNo ?? null,
+            coinsFinish: 0, coinsStreak: 0, dayStatus: kept === null ? 'rejected' : 'finished', improved: false, moves: null, ok: true,
+            rankEligible, rejectReason: verdict.reason, serverMs: t.serverMs, status: 'rejected', streak: 0, switchLit: null, tryNo: t.tryNo
+          },
+          status: 200
+        };
+      }
     }
     const before = best();
     t.status = 'finished';

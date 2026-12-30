@@ -2,7 +2,8 @@
 // showed (today's size, the streak, the countdown to the next maze) so ONE tap on the card starts today's maze. Pure: the
 // clock and the streak come in. The streak is the menu badge's own account streak (legacyAccountStreakDay.ts); with none
 // known the chip is left out (never 0, never a made-up number).
-import { dailyDateKeyForInstant, dailySizeForDate } from './dailyCalendar';
+import { dailyDateKeyForInstant } from './dailyCalendar';
+import { dailyModeSizeForDate } from './mazerGeneratorModes';
 import { resolveDailyTimeChip } from './frontDoorBoxes';
 
 export interface DailyCardFacts {
@@ -27,7 +28,7 @@ export const formatDailyCountdown = (nowMs: number): string => {
 
 /** The card's chips: Size, Streak (only when known), New maze in. */
 export const buildDailyCardStats = (facts: DailyCardFacts): readonly DailyCardStat[] => {
-  const size = dailySizeForDate(dailyDateKeyForInstant(facts.nowMs));
+  const size = dailyModeSizeForDate(dailyDateKeyForInstant(facts.nowMs));
   const stats: DailyCardStat[] = [{ label: 'Size', value: `${size} x ${size}` }];
   if (facts.streak !== null && facts.streak >= 1) {
     stats.push({ label: 'Streak', value: `${facts.streak} ${facts.streak === 1 ? 'day' : 'days'}` });

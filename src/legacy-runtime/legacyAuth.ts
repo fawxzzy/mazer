@@ -14,6 +14,7 @@ import {
   recoverMazerOAuthSessionQuarantine,
   runMazerExclusiveAuthMutation
 } from './legacyAccountPortal';
+import { LEGACY_RUNTIME_DIAGNOSTICS_AUTH_FIXTURE_USER_ID } from './legacyAuthFixtureId';
 import { resolveLegacySupabaseSchemaForUrl } from './legacySupabaseSchemaBinding';
 import { LEGACY_AUTH_FAILURE_CODES, type LegacyAuthFailureCode } from './legacyAuthFailureCodes';
 import { createMazerAuthFetch } from './legacyOAuthRefresh';
@@ -36,7 +37,7 @@ export const LEGACY_AUTH_GUEST_SCOPE = 'guest';
 export const LEGACY_PASSWORD_RECOVERY_PATH = '/update-password';
 export const LEGACY_AUTH_CREDENTIAL_TIMEOUT_MS = 10_000;
 export const LEGACY_AUTH_JS_LOCK_MAX_WAIT_MS = LEGACY_AUTH_CREDENTIAL_TIMEOUT_MS;
-export const LEGACY_RUNTIME_DIAGNOSTICS_AUTH_FIXTURE_USER_ID = 'runtime-diagnostics-auth-fixture';
+export { LEGACY_RUNTIME_DIAGNOSTICS_AUTH_FIXTURE_USER_ID };
 
 export type LegacyAuthStatus = 'guest' | 'authenticated' | 'unavailable';
 export type LegacyRememberedIdentitySessionState = 'ready' | 'reauth-required';
