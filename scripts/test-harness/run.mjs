@@ -173,10 +173,13 @@ const stepArrow = async (page, letter) => {
     }, before, { timeout: 1500 }).then(() => true, () => false);
     if (moved) return true;
     // The DEV stub server verifies the finish with the real replay verifier IN THE PAGE (up to ~1 s of blocked main thread on
-    // a tall phone board, Option A 2026-12-29), so the page cannot answer the poll above and the wait times out although the
-    // step landed. Read the board again (it answers once the thread is free) before pressing the key a second time.
-    const now = (await boardState(page))?.player ?? null;
-    if (now && before && (now.x !== before.x || now.y !== before.y)) return true;
+    // a tall phone board, Option A 2026-12-29; longer on a loaded WebKit run), so the page cannot answer the poll above and the
+    // wait times out although the step landed (on the last step a second key press does nothing: the player is on the goal).
+    // Wait once more, long, for the same change before pressing the key again.
+    const late = await page.waitForFunction((b) => {
+      try { const p = window.__MAZER_QA__?.getBoardRect?.().player; return Boolean(p && b && (p.x !== b.x || p.y !== b.y)); } catch { return false; }
+    }, before, { timeout: 8000 }).then(() => true, () => false);
+    if (late) return true;
   }
   return false;
 };
