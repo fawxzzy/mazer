@@ -1,11 +1,10 @@
 import { describe, expect, it } from 'vitest';
-import { buildDailyMaze, solveDailyMaze } from '../../src/legacy-runtime/dailyMazeCore';
 import type { DailyTrySnapshot } from '../../src/legacy-runtime/dailyTrySession';
 import { buildDailyResultShareCard, buildDailyResultShareText, withAccountLoginStreak } from '../../src/ui/daily/dailyResultShare';
 
 // The server screen's share card: the best finish with the player's own rank; the route grid only when the played route IS the best.
-const maze = buildDailyMaze('2026-12-20', '');
-const moves = solveDailyMaze(maze) as string;
+const moves = 'RRDDLURDRRDDLURDRRDDLURD';
+const played = (tryNo: number, grid: readonly string[] | null = ['🟦🟩🟩', '⬛⬛🏁']) => ({ grid, hasSwitch: false, moves, size: '21x33', tryNo });
 const lastOutcome = (patch: Record<string, unknown> = {}) => ({
   bestMoves: moves.length, bestServerMs: 52_300, bestTryNo: 1, coinsFinish: 10, coinsStreak: 0, dayStatus: 'finished', improved: true,
   moves: moves.length, rankEligible: true, rejectReason: null, serverMs: 52_300, status: 'finished', streak: 3, tryNo: 1, ...patch
@@ -19,7 +18,7 @@ const snap = (patch: Partial<DailyTrySnapshot> = {}): DailyTrySnapshot => ({
 
 describe('daily result share', () => {
   it('the played route is the best: the text carries the grid and the rank', () => {
-    const text = buildDailyResultShareText(snap(), { maze, moves, tryNo: 1 })!;
+    const text = buildDailyResultShareText(snap(), played(1))!;
     expect(text).toContain('Mazer Daily 2026-12-20');
     expect(text).toContain('#7');
     expect(text).toContain('3-day streak');
@@ -27,7 +26,7 @@ describe('daily result share', () => {
   });
   it('a try that did not beat the best never shows its route as the best (no grid)', () => {
     const s = snap({ last: lastOutcome({ bestTryNo: 1, improved: false, tryNo: 2 }) as never });
-    const text = buildDailyResultShareText(s, { maze, moves, tryNo: 2 })!;
+    const text = buildDailyResultShareText(s, played(2))!;
     expect(text.split('\n')).toHaveLength(3);
     expect(text).not.toMatch(/[🟩⬛]/u);
   });
@@ -38,7 +37,7 @@ describe('daily result share', () => {
     expect(text).not.toMatch(/[🟩⬛🟨]/u);
   });
   it('the card is the shared Place ring card: gold in the top 100, field = finishers, streak row from the server streak', () => {
-    const card = buildDailyResultShareCard(snap(), { maze, moves, tryNo: 1 })!;
+    const card = buildDailyResultShareCard(snap(), played(1))!;
     expect(card).toMatchObject({ gold: true, ringBig: '#7', title: 'Daily maze' });
     expect(card.ringSmall).toBe('of 1,310');
     expect(card.dots).toEqual({ label: '3-day streak', lit: 3, total: 7 });

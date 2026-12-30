@@ -11,7 +11,7 @@
  *
  * Pure: no imports but the core's version, no clock, no DOM.
  */
-import { DAILY_MAZE_VERSION } from './dailyMazeCore';
+import { DAILY_MAZE_VERSION } from './dailyCalendar';
 
 /** Coins one paid retry costs (`c_retry_cost_coins`). Flat: the same for every retry of the day. */
 export const DAILY_RETRY_COST_COINS = 5;
@@ -21,6 +21,14 @@ export const DAILY_MAX_PAID_RETRIES = 3;
 export const DAILY_MAX_TRIES_PER_DAY = 1 + DAILY_MAX_PAID_RETRIES;
 /** The maze version the server checks (`p_maze_version`); the client core builds this version. */
 export const DAILY_SERVER_MAZE_VERSION = DAILY_MAZE_VERSION;
+
+/**
+ * The release switch for the game's own Daily path on the LIVE server. False while the deployed Edge Function still replays
+ * finishes against its frozen v1 maze: a finish of the Mazer Generator's maze would be recorded as rejected and keep the paid
+ * retry. Flip to true (with the `dailyRedo` build default) only after docs/ops/sql-proposals/mazer-generator-submit-20261229/
+ * is applied (Zac's go-ahead). The fake server (DEV) always takes the game path.
+ */
+export const DAILY_SERVER_ACCEPTS_MAZER_GENERATOR = false;
 
 export const DAILY_START_RPC = 'mazer_daily_start_v1';
 export const DAILY_RETRY_RPC = 'mazer_daily_retry_v1';

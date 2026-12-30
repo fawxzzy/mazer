@@ -43,6 +43,10 @@ const WORD_CACHE_LIMIT = 48;
 /** Glyph cell (CSS px) of a mode name and of BACK; the title picks 2..4 px to fit the layer. */
 const NAME_CELL = 3;
 const BACK_CELL = 2;
+/** The front-door Back X: a square 5 x 5 glyph (legacyMenuTitle.ts), as wide as it is tall (the 5 x 7 letter X read too tall). */
+const BACK_X_WORD = '×';
+/** The X spans this share of the button frame, the width of the menu button's three lines (0.56 of its frame). */
+const BACK_X_SPAN_SHARE = 0.56;
 const TITLE_MAX_WIDTH = 340;
 const LABEL_PAD = 16;
 const BACK_BORDER_WIDTH = 1.5;
@@ -59,7 +63,8 @@ interface ChipFx {
 interface LabelFx {
   readonly canvas: HTMLCanvasElement;
   readonly host: HTMLElement;
-  readonly kind: 'title' | 'name' | 'back';
+  /** `heading` (flag dailyRedo): the centred mode's name on the main menu's MAZER title, at the title's own cell. */
+  readonly kind: 'title' | 'name' | 'back' | 'heading';
   readonly locked: boolean;
   readonly word: string;
   paint: GlyphWordPaint | null;
@@ -88,6 +93,14 @@ export const startModeSelectFx = (layer: HTMLElement, starfield: ModeSelectStarf
   const view = doc.defaultView ?? window;
   const play = layer.querySelector<HTMLButtonElement>('.mms-play');
   const chipsHost = layer.querySelector<HTMLElement>('.mms-chips');
+  // Flag dailyRedo: the layer lines up with the main menu (modeSelectMount.ts); the cells are the menu's own, in CSS px.
+  const frontDoor = layer.classList.contains('mms-frontdoor');
+  const fdCell = (value: string | undefined): number | null => {
+    const n = Number(value);
+    return Number.isFinite(n) && n > 0 ? n : null;
+  };
+  const titleCell = frontDoor ? fdCell(layer.dataset.fdTitleCell) : null;
+  const playCell = frontDoor ? fdCell(layer.dataset.fdPlayCell) : null;
   let stopped = false;
 
   let playCanvas: HTMLCanvasElement | null = null;
@@ -137,8 +150,8 @@ export const startModeSelectFx = (layer: HTMLElement, starfield: ModeSelectStarf
   const labels: LabelFx[] = [];
   const addLabel = (host: HTMLElement | null, kind: LabelFx['kind']): void => {
     if (!host) return;
-    // Back says BACK in glyphs (the button's own text, "Back to menu", stays its accessible name).
-    const word = kind === 'back' ? 'BACK' : (host.textContent ?? '').trim().toUpperCase();
+    // Back says BACK in glyphs, or an X on the front-door layout (the button's own text, "Back to menu", stays its accessible name).
+    const word = kind === 'back' ? (frontDoor ? BACK_X_WORD : 'BACK') : (host.textContent ?? '').trim().toUpperCase();
     if (!word || !isLegacyGlyphWordRenderable(word)) return;
     const canvas = doc.createElement('canvas');
     canvas.className = 'mms-label-fx';
@@ -150,7 +163,9 @@ export const startModeSelectFx = (layer: HTMLElement, starfield: ModeSelectStarf
     labels.push({ canvas, host, key: '', kind, locked: item?.classList.contains('is-locked') === true, paint: null, word });
   };
   addLabel(layer.querySelector<HTMLElement>('.mms-kicker'), 'title');
-  for (const name of layer.querySelectorAll<HTMLElement>('.mms-name')) addLabel(name, 'name');
+  // A card name kept for screen readers only (heading layout) gets no canvas; the heading names carry the visible word.
+  for (const name of layer.querySelectorAll<HTMLElement>('.mms-name')) if (!name.classList.contains('mms-name-sr')) addLabel(name, 'name');
+  for (const name of layer.querySelectorAll<HTMLElement>('.mms-heading-name')) addLabel(name, 'heading');
   addLabel(layer.querySelector<HTMLElement>('.mms-back'), 'back');
 
   const wordCache = new Map<string, GlyphWordPaint>();
@@ -239,8 +254,16 @@ export const startModeSelectFx = (layer: HTMLElement, starfield: ModeSelectStarf
     ctx.stroke();
 
     // The label: the same chip-glyph word as TAP TO PLAY.
-    const cell = Math.max(3, Math.min(6, Math.floor((boxH - 20) / 7)));
-    const word = cachedWord(locked ? 'SOON' : 'ENTER', cx, cy, cell, dpr);
+    // Front door: Enter's word at TAP TO PLAY's own cell (the box is TAP TO PLAY's border box).
+    const baseCell = playCell ?? Math.max(3, Math.min(6, Math.floor((boxH - 20) / 7)));
+    // A mode can name its own word (data-fx-word, the Daily redo's "PAY 5 TO TRY AGAIN"); a long word steps the cell
+    // down (never below the chips' 2 px) so it fits inside the border. Without one: ENTER, or SOON when locked.
+    const own = (play.dataset as DOMStringMap | undefined)?.fxWord;
+    const text = own && isLegacyGlyphWordRenderable(own) ? own : (locked ? 'SOON' : 'ENTER');
+    const cell = text === own
+      ? Math.max(2, Math.min(baseCell, Math.floor((boxW - 28) / Math.max(1, resolveLegacyGlyphWordLayout(text, 0, 0, 1).columns))))
+      : baseCell;
+    const word = cachedWord(text, cx, cy, cell, dpr);
     paintGlyphWord(ctx, word, now, locked ? 0.7 : 1, attention.sweepCenter, locked ? mixLegacyIridescentColor(boardMaterial.void, boardMaterial.white, 0.5) : null);
 
     if (!locked && !reduced) {
@@ -277,8 +300,17 @@ export const startModeSelectFx = (layer: HTMLElement, starfield: ModeSelectStarf
   const drawLabels = (now: number, dpr: number): void => {
     for (const fx of labels) {
       if (!fx.host.isConnected) continue;
+      // Only the centred mode's heading name is shown (the others are display: none): nothing to draw for them.
+      if (fx.kind === 'heading' && !fx.host.classList.contains('is-active')) continue;
+      const backX = fx.kind === 'back' && frontDoor;
       let cell: number;
-      if (fx.kind === 'title') {
+      if (fx.kind === 'heading') {
+        cell = titleCell ?? NAME_CELL;
+      } else if (backX) {
+        // The X is 5 cells wide and 5 tall and spans the width of the menu button's own three lines, centred in its frame.
+        const r = fx.host.getBoundingClientRect();
+        cell = Math.max(2, Math.round((Math.min(r.width, r.height) * BACK_X_SPAN_SHARE) / 5));
+      } else if (fx.kind === 'title') {
         const avail = Math.max(120, Math.min((layer.clientWidth || view.innerWidth) - 48, TITLE_MAX_WIDTH));
         const unit = resolveLegacyGlyphWordLayout(fx.word, 0, 0, 1).width;
         cell = Math.max(2, Math.min(4, Math.floor(avail / Math.max(1, unit))));
@@ -311,7 +343,8 @@ export const startModeSelectFx = (layer: HTMLElement, starfield: ModeSelectStarf
         ctx.lineWidth = BACK_BORDER_WIDTH;
         ctx.strokeStyle = gradient;
         const half = BACK_BORDER_WIDTH / 2;
-        const r = (cssH - BACK_BORDER_WIDTH) / 2;
+        // A pill around BACK; a rounded square (the menu button's shape) around the front-door X.
+        const r = backX ? Math.min(12, cssH * 0.3) : (cssH - BACK_BORDER_WIDTH) / 2;
         roundedRect(ctx, half, half, cssW - BACK_BORDER_WIDTH, cssH - BACK_BORDER_WIDTH, { bl: r, br: r, tl: r, tr: r });
         ctx.stroke();
       }

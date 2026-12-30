@@ -1,4 +1,3 @@
-import type { DailyMaze } from '../../legacy-runtime/dailyMazeCore';
 import type { DailyTrySnapshot } from '../../legacy-runtime/dailyTrySession';
 import type { ShareCardModel } from '../shareCard/shareCardModel';
 import { buildDailyShareCard } from './dailyShareCard';
@@ -13,13 +12,17 @@ import { dailyShareText, formatDailyTime } from './dailyShare';
  * route); after a reload nothing is known about the route, so the text is the head and the stats, never a made-up grid.
  */
 export interface DailyPlayedTry {
-  readonly maze: DailyMaze;
+  /** The played maze's size label (`WxH`, the Mazer Generator's maze is not always square). */
+  readonly size: string;
+  readonly hasSwitch: boolean;
+  /** The spoiler-free route grid rows, or null (no grid is ever invented). */
+  readonly grid: readonly string[] | null;
   readonly moves: string;
   readonly tryNo: number;
 }
 
-const headLine = (day: string, size: number | null, hasSwitch: boolean): string => (
-  `Mazer Daily ${day}${size !== null ? ` · ${size}x${size}` : ''}${hasSwitch ? ' · Switch' : ''}`
+const headLine = (day: string, size: string | null, hasSwitch: boolean): string => (
+  `Mazer Daily ${day}${size !== null ? ` · ${size}` : ''}${hasSwitch ? ' · Switch' : ''}`
 );
 
 /**
@@ -40,11 +43,11 @@ export const buildDailyResultShareText = (s: DailyTrySnapshot, played: DailyPlay
   const place = self?.rank ?? null;
   const playedIsBest = played !== null && s.last !== null && s.last.bestTryNo === played.tryNo && s.last.tryNo === played.tryNo;
   if (playedIsBest && played !== null) {
-    return dailyShareText({ maze: played.maze, moves: played.moves, place, streak: s.streak, timeMs: best.serverMs });
+    return dailyShareText({ dateKey: s.day, grid: played.grid, hasSwitch: played.hasSwitch, moves: played.moves, place, size: played.size, streak: s.streak, timeMs: best.serverMs });
   }
   const stats = `${formatDailyTime(best.serverMs)}${best.moves !== null ? ` · ${best.moves} moves` : ''}${place ? ` · #${place}` : ''}`;
   const streak = s.streak > 1 ? `\n${s.streak}-day streak` : '';
-  return `${headLine(s.day, played?.maze.size ?? null, (played?.maze.switches.length ?? 0) > 0)}\n${stats}${streak}`;
+  return `${headLine(s.day, played?.size ?? null, played?.hasSwitch ?? false)}\n${stats}${streak}`;
 };
 
 /** The ONE shared share card for the server screen, or null while there is nothing to share (no finish, or no rank). */

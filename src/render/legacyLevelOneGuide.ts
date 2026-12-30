@@ -56,6 +56,8 @@ export const resolveLegacyLevelOneGuideAngle = (from: LegacyLevelOneGuideCell, t
 interface GuideScene extends TextCardBoardScene {
   readonly overlay?: string;
   readonly progressionState?: { tracks?: { player?: { level?: unknown } } };
+  /** MenuScene: the level of the maze in play (a Daily try = the Daily's level). */
+  readonly resolveLegacyPlayedLevel?: () => unknown;
   readonly maze?: (NonNullable<TextCardBoardScene['maze']> & { readonly solutionPath?: readonly LegacyLevelOneGuideCell[] }) | null;
   prefersLegacyReducedMotion?: () => boolean;
 }
@@ -198,7 +200,8 @@ export const installLegacyLevelOneGuide = (win: Window, game: LegacyLevelOneGuid
 
   const tick = (): void => {
     const s = scene();
-    const level = Number(s?.progressionState?.tracks?.player?.level);
+    // The level of the maze in play (a Daily try plays the Daily's level, so a level-1 player gets no level-1 guide on it).
+    const level = Number(s?.resolveLegacyPlayedLevel?.() ?? s?.progressionState?.tracks?.player?.level);
     const facts: LegacyControlHintFacts = {
       mode: s?.mode ?? '',
       overlay: s?.overlay ?? '',

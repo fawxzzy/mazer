@@ -35,6 +35,7 @@ describe('hazard source boundary (DRAFT, dormant)', () => {
       .filter((entry) => entry.endsWith('.ts'))
       .filter((entry) => /mazer-core\/hazards/.test(read(new URL(entry, legacy))));
     // legacyCoinPlan.ts (coin lab, 2026-12-11) imports only the seeded mix32 hash from hazards/placement, not the graph.
-    expect(mentions).toEqual(['legacyCoinPlan.ts', 'legacyGatedKeyPlan.ts', 'legacyGatedKeyRun.ts', 'legacyHazardGraphAdapter.ts', 'legacyHazardOnboarding.ts', 'legacyShardHint.ts', 'legacyShardRun.ts']);
+    // mazerGeneratorModes.ts (2026-12-29) imports only resolveHazardExposureStage so the Daily mode config reads Endless's exposure stage; it builds no hazard graph.
+    expect(mentions).toEqual(['legacyCoinPlan.ts', 'legacyGatedKeyPlan.ts', 'legacyGatedKeyRun.ts', 'legacyHazardGraphAdapter.ts', 'legacyHazardOnboarding.ts', 'legacyShardHint.ts', 'legacyShardRun.ts', 'mazerGeneratorModes.ts']);
   });
 });

@@ -603,6 +603,12 @@
   display: none;
 }
 
+/* A dialog over a board the player should still see (the Daily results menu): light scrim, dialog at the bottom. */
+.mazer-dialog-layer--peek {
+  align-items: end;
+  background: rgba(3, 7, 11, 0.4);
+}
+
 .mazer-confirm-dialog {
   background: var(--mazer-token-color-bg-elevated, #10242b);
   border: var(--mazer-token-stroke-hairline, 1px) solid var(--mazer-token-color-line-normal, #5d9f98);

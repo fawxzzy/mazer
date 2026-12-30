@@ -218,6 +218,19 @@ describe('seen = the account record, never a device key', () => {
     expect(page.layer()).toBeUndefined();
   });
 
+  it('a level-1 player in a Daily try (the scene plays level 100) gets no guide and no text hint (se10, 2026-12-28)', () => {
+    setRecord();
+    const page = makePage('?level1=bend');
+    // MenuScene#resolveLegacyPlayedLevel: the Daily's level while a try runs, the player's own level otherwise.
+    Object.assign(page.scene, { resolveLegacyPlayedLevel: () => '100' });
+    page.settle();
+    expect(page.layer()).toBeUndefined();
+    expect(page.hint()).toBeUndefined();
+    Object.assign(page.scene, { resolveLegacyPlayedLevel: () => '1' });
+    page.settle();
+    expect(page.layer()).toBeDefined();
+  });
+
   it('a player off the route gets no light pointing the wrong way', () => {
     setRecord();
     const page = makePage('?level1=bend');

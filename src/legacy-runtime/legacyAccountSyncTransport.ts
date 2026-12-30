@@ -22,18 +22,19 @@ export const LEGACY_MAIL_STATE_SYNC_RPC = 'mazer_mail_state_sync_v1';
 /** Star ratings sync (pick 4 B, 2026-12-18): docs/ops/sql-proposals/mazer-level-stars-20261218, applied 2026-12-19. */
 export const LEGACY_LEVEL_STARS_SYNC_RPC = 'mazer_level_stars_sync_v1';
 /**
- * Play streak + daily claim (2026-12-19): docs/ops/sql-proposals/mazer-streak-claim-20261219, applied (live since the streak
- * badge went default on). All three take only `p_expected_user_id` and answer the same state object (legacyStreakSync.ts). The claim
+ * Streak read + daily claim (2026-12-19): docs/ops/sql-proposals/mazer-streak-claim-20261219, applied (live since the streak
+ * badge went default on). Both take only `p_expected_user_id` and answer the same state object (legacyStreakSync.ts). The claim
  * records coins on the streak row; Pay out on tap (Zac 2026-12-19, replaces that README's decision 3) makes the coin
  * functions' `balance` include them once the payout SQL is applied (legacyStreakCoinPayout.ts pulls it after a claim).
+ * The same proposal's mazer_streak_play_v1 ("a level was finished today") is deliberately NOT in the name union below:
+ * the streak counts logins only, nothing to do with finishing a maze (Zac 2026-12-29), so the client can never send it.
  */
 export const LEGACY_STREAK_STATE_RPC = 'mazer_streak_state_v1';
-export const LEGACY_STREAK_PLAY_RPC = 'mazer_streak_play_v1';
 export const LEGACY_STREAK_CLAIM_RPC = 'mazer_streak_claim_v1';
 /**
  * Login streak (Zac 2026-12-27: the streak counts days signed in, nothing else): records "signed in today" on the same
- * streak row and answers the same state object. PROPOSED, docs/ops/sql-proposals/mazer-streak-login-20261227; until it is
- * applied the call answers "function missing" and the sync falls back to the state read (legacyStreakSync.ts).
+ * streak row and answers the same state object. docs/ops/sql-proposals/mazer-streak-login-20261227, applied 2026-12-27;
+ * a "function missing" answer (a rollback) stops the streak sync, no badge (legacyStreakSync.ts).
  */
 export const LEGACY_STREAK_LOGIN_RPC = 'mazer_streak_login_v1';
 /**
@@ -53,7 +54,6 @@ export type LegacyAccountSyncRpcName =
   | typeof LEGACY_MAIL_STATE_SYNC_RPC
   | typeof LEGACY_LEVEL_STARS_SYNC_RPC
   | typeof LEGACY_STREAK_STATE_RPC
-  | typeof LEGACY_STREAK_PLAY_RPC
   | typeof LEGACY_STREAK_CLAIM_RPC
   | typeof LEGACY_STREAK_LOGIN_RPC
   | typeof LEGACY_AGE_STATE_RPC

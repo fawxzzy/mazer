@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { dailySizeForDate } from '../../src/legacy-runtime/dailyMazeCore';
+import { dailySizeForDate } from '../../src/legacy-runtime/dailyCalendar';
 import { buildDailyCardStats, formatDailyCountdown } from '../../src/legacy-runtime/legacyDailyCard';
 
 // Picks D3-A (2026-12-20): the selector's Daily card carries size, streak and countdown, so one tap plays.

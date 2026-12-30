@@ -20,7 +20,7 @@
 // Client faults (verify.ts CLIENT_FAULTS: an empty list, a fingerprint mismatch) are answered 422 WITHOUT recording: the
 // current try is not burned by a client bug. A retry after a lost response is safe: the context hands back the stored outcome and nothing is written.
 // Logs carry no token, account address or move list; only the outcome code.
-import { DAILY_MAZE_VERSION, isValidDailyDateKey, isValidDailySalt } from '../../../src/legacy-runtime/dailyMazeCore.ts';
+import { DAILY_MAZE_VERSION, isValidDailyDateKey, isValidDailySalt } from './dailyMazeCore.ts';
 import { emptyMovesFault, verifyDailySubmission } from './verify.ts';
 
 export const MAX_BODY_BYTES = 16_384;

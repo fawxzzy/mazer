@@ -9,7 +9,7 @@
  *   card (hangs under the header row, shrinks to its content, never taller than the space under the header)
  *     title
  *     tab strip           one underline tab per mode (>= 44 px tall), hairline under the strip
- *     meaning row         "Highest level reached" left, "● 12 online" right (layout C "Menu X", Zac 2026-12-19;
+ *     meaning row         "Highest level rankings" left, "● 12 online" right (layout C "Menu X", Zac 2026-12-19;
  *                         replaces the Back to menu row and the centred ENDLESS-between-rules block)
  *     column header       # | PLAYER | LEVEL, pinned
  *     list viewport       the top N rows, the only part that scrolls
@@ -163,7 +163,7 @@ export interface LegacyLeaderboardOverlayPlan {
     rule: { centerY: number; left: number; right: number };
     rect: LegacyLeaderboardPlanRect;
     /**
-     * Boards lab only (view.boardTabs): Level | Streak | Coins as three equal underline tabs across the strip, one line,
+     * Boards only (view.boardTabs): Level | Daily | Coins | Streak as equal underline tabs across the strip, one line,
      * each rect a full-height (>= 44 px) hit target. `tabItem` is then the selected one. Null on the live sheet.
      */
     boardTabs: ReadonlyArray<{

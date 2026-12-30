@@ -276,3 +276,63 @@
     width: min(calc(100% - 48px), 260px);
   }
 }
+
+/* Flag dailyRedo (Zac 2026-12-28, item 6): the chip row is one fixed row, so a mode with more chips cannot grow the centred
+   stack and move the "Choose a maze" title. Root cause measured: the streak chip wrapped the Daily chips to 2 rows (28 -> 64 px),
+   lifting the title 18 px on that slide. Overflow stays visible: the Level chip paints its glyphs on a canvas larger than
+   the chip (134 x 54 over 70 x 28), and overflow hidden cut them to "_EVEL :" (harness phone-320, 2026-12-28). */
+.mms-steady .mms-chips { flex-wrap: nowrap; height: 28px; min-height: 28px; overflow: visible; }
+
+/* Flag dailyRedo (Zac 2026-12-29): the selector lines up with the main menu (modeSelectMount.ts, `.mms-frontdoor`). The scene
+   measures what the menu drew and hands the boxes in as custom properties (frontDoorBoxes.ts), so nothing here is a second
+   layout: no "Choose a maze"; the centred mode's name sits on the MAZER title (same line, same letter cell, same centre);
+   Enter is the TAP TO PLAY border box; Back is a rainbow X on the dropdown menu button's frame. */
+.mms-heading {
+  left: var(--mms-fd-title-center-x);
+  pointer-events: none;
+  position: fixed;
+  top: calc(var(--mms-fd-title-top) - 8px); /* the label canvas is the word plus 8 px a side (modeSelectFx.ts LABEL_PAD) */
+  transform: translateX(-50%);
+  z-index: 2;
+}
+.mms-heading-name {
+  display: none;
+  font: 700 1.25rem/1 "Oxanium", var(--mazer-token-font-ui);
+  height: calc(var(--mms-fd-title-height) + 16px);
+  letter-spacing: .08em;
+  line-height: calc(var(--mms-fd-title-height) + 16px);
+  text-transform: uppercase;
+  white-space: nowrap;
+}
+.mms-heading-name.is-active { display: block; }
+.mazer-mode-select .mms-heading-name.mms-fxlabel { position: relative; min-width: 120px; text-align: center; }
+/* The card's own name stays for screen readers only; the heading carries the visible word. */
+.mms-name.mms-name-sr {
+  clip-path: inset(50%);
+  height: 1px;
+  overflow: hidden;
+  position: absolute;
+  white-space: nowrap;
+  width: 1px;
+}
+.mazer-mode-select.mms-frontdoor .mms-play {
+  bottom: auto;
+  height: var(--mms-fd-play-height);
+  left: var(--mms-fd-play-left);
+  margin: 0;
+  min-height: var(--mms-fd-play-height);
+  right: auto;
+  top: var(--mms-fd-play-top);
+  width: var(--mms-fd-play-width);
+}
+.mazer-mode-select.mms-frontdoor .mms-back,
+.mazer-mode-select.mms-frontdoor .mms-back.mms-fxlabel {
+  border-radius: 12px; /* the menu toggle plate's radius (MENU_TOGGLE_PLATE_RADIUS_PX) */
+  height: var(--mms-fd-menu-height);
+  left: var(--mms-fd-menu-left);
+  min-height: var(--mms-fd-menu-height);
+  padding: 0;
+  right: auto;
+  top: var(--mms-fd-menu-top);
+  width: var(--mms-fd-menu-width);
+}
