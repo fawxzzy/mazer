@@ -1,4 +1,6 @@
-# Mazer app image: one source (MAZER-VIS-039, 2026-11-13)
+# Mazer app image: one source (MAZER-VIS-039, 2026-11-13; logo swap 2026-12-29)
+
+> 2026-12-29: the source flipped. Zac's new logo (`src/brand/source-art/mazer-logo-original-1254.png`, 1254 x 1254, SHA-256 `1d2d0d2e5a2366856920cc2ea1098a30c65d2db87a1298a3bd2ff13f0a7ece79`) is now the source of truth and the generator resizes it into the 1024 master. FawxzzyWeb `public/apps/mazer/icon.png` is a COPY of the master that the Web repo must take (files in the PR evidence folder, see `docs/ops/MAZER-LOGO-SWAP-2026-12-29.md`). The older text below describes the 2026-11-13 state; the table values that changed are marked (v2). Icon URLs now carry `?v=mazer-site-icon-v2`.
 
 Owner request: the image Mazer used for itself differed from the image the FawxzzyWeb site shows for Mazer. Both now come from one file, and every Mazer surface (install icons, favicons, link previews, iOS launch screens, the loader, the install gate) is derived from it.
 
@@ -8,14 +10,14 @@ Owner request: the image Mazer used for itself differed from the image the Fawxz
 | --- | --- |
 | Site repository | `fawxzzy/FawxzzyWeb` (local checkout `C:\ATLAS\repos\FawxzzyWeb`, commit `6f77084` when copied) |
 | Site file | `public/apps/mazer/icon.png` (catalog key `icon` for slug `mazer` in `src/data/apps.ts`, the file the apps page and the Mazer detail page render) |
-| Mazer copy | `src/brand/source-art/mazer-app-icon-master.png`, byte for byte |
-| Identity | PNG, 1024 x 1024, 934,398 bytes, SHA-256 `91764e546b8c1488b3d48baeda927ae18600b088178e190244fb9d8ce35e2440` |
-| Look | Pixel-art "M" drawn as a maze, green / red / cyan markers, the MAZER wordmark, a teal rounded frame, black surround (the file is fully opaque) |
+| Mazer master (v2) | `src/brand/source-art/mazer-app-icon-master.png`, made by `scripts/brand/generate-mazer-icons.mjs` (Lanczos3 resize of the 1254 logo, no retouching) |
+| Identity (v2) | PNG, 1024 x 1024, 1,464,030 bytes, SHA-256 `a63351ddd82d63c74203ecdc1bed97cabc1763e8f8a901dbd3c26fa82ee26e9b` (was `91764e546b8c1488b3d48baeda927ae18600b088178e190244fb9d8ce35e2440`, 934,398 bytes, retired) |
+| Look (pre-2026-12-29, retired) | Pixel-art "M" drawn as a maze, green / red / cyan markers, the MAZER wordmark, a teal rounded frame, black surround (the file is fully opaque) |
 | Replaced | the neon-diamond master `ede90e59...14d78` (1,173,366 bytes) and the 1200x630 maze-screenshot share preview `a7e34fa6...e9f7` |
 
 The site has no separate Mazer link-preview image (its Open Graph image is the generic Fawxzzy one), so the Mazer link preview is the same app image composed onto a 1200x630 card.
 
-To re-sync after the site image changes: copy the new file over the master, update `MASTER_SHA256` / `MASTER_BYTES` in `scripts/brand/generate-mazer-icons.mjs`, `MAZER_ICON_SOURCE_SHA256` and the derived hashes in `src/brand/mazerIconQualityTarget.ts` (and `SITE_SOURCE_SHA256` in `tests/brand/mazer-app-image-single-source.test.ts`), then run the four generators below and bump `MAZER_ICON_CACHE_VERSION`. The test `mazer-app-image-single-source.test.ts` compares against the site checkout when one exists and fails on drift.
+To re-sync after the logo changes (v2: replace `mazer-logo-original-1254.png`, update `LOGO_SHA256`/`MASTER_SHA256` in the generator, run the generators, update the pins in `src/brand/mazerIconQualityTarget.ts` and `tests/brand/mazer-app-image-single-source.test.ts`, bump `MAZER_ICON_CACHE_VERSION`). The 2026-11-13 procedure was: copy the new file over the master, update `MASTER_SHA256` / `MASTER_BYTES` in `scripts/brand/generate-mazer-icons.mjs`, `MAZER_ICON_SOURCE_SHA256` and the derived hashes in `src/brand/mazerIconQualityTarget.ts` (and `SITE_SOURCE_SHA256` in `tests/brand/mazer-app-image-single-source.test.ts`), then run the four generators below and bump `MAZER_ICON_CACHE_VERSION`. The test `mazer-app-image-single-source.test.ts` compares against the site checkout when one exists and fails on drift (v2: it accepts only the pre-logo Web copy with a warning during the Web-copy pending window; the Web repo is not checked out in CI).
 
 ## Derivatives (all committed, all reproduced by `--check`)
 
@@ -38,7 +40,7 @@ Manifest icons (192, 512, maskable 192 and 512, 1024) and the shortcut icon; `in
 
 ## Cache and size
 
-- Icon URLs carry `?v=mazer-site-icon-v1` (was `mazer-final-icon-v2`); the service worker ignores the `v` parameter (`ignoreURLParametersMatching`) and precache entries are revisioned by file content (Workbox md5), so the new bytes get new revisions and the old icons are dropped on the next service-worker update. `scripts/brand/verify-mazer-icon-delivery.mjs` checks this against a deployed origin.
+- Icon URLs carry `?v=mazer-site-icon-v2` (v1 until 2026-12-29, before that `mazer-final-icon-v2`); the service worker ignores the `v` parameter (`ignoreURLParametersMatching`) and precache entries are revisioned by file content (Workbox md5), so the new bytes get new revisions and the old icons are dropped on the next service-worker update. `scripts/brand/verify-mazer-icon-delivery.mjs` checks this against a deployed origin.
 - `includeAssets` precache weight: 2,257,957 B before, 1,740,528 B after (-517,429 B); `tests/architecture/boot-payload-budget.test.ts` stays green. The boot preload set (`public/assets`) is unchanged. `index.html` grew by about 14 KB (the inline icon plus the new loader CSS).
 - `public/share/` and `public/splash/` are not precached (unchanged).
 
