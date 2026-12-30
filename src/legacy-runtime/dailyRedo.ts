@@ -1,5 +1,5 @@
 /**
- * Daily redo (Zac's playtest 2026-12-28), flag `dailyRedo`, build default OFF. Only acts while both Daily flags are on
+ * Daily redo (Zac's playtest 2026-12-28), flag `dailyRedo`, build default ON (Daily live, 2026-12-30; `?dailyRedo=off` turns it off for a load). Only acts while both Daily flags are on
  * (`lab=daily`, `dailyServer`): with it on, the mode-select Daily card shows only the countdown, its Enter button reads
  * "Pay N to try again" once today's free run is used, one tap starts the try (no second Enter screen), the try plays on a
  * full-screen board in the Endless look, and the finish freezes the board with one results popup.
@@ -18,7 +18,7 @@ import { DAILY_RETRY_COST_COINS } from './dailyRetryContract';
 import { DAILY_MODE_SIZE_BY_WEEKDAY } from './mazerGeneratorModes';
 import type { DailyTrySnapshot } from './dailyTrySession';
 
-export const DAILY_REDO_BUILD_DEFAULT = false;
+export const DAILY_REDO_BUILD_DEFAULT = true;
 export const DAILY_REDO_QUERY_PARAM = 'dailyRedo';
 export const DAILY_REDO_STORAGE_KEY = 'mazer.lab.dailyRedo.v1';
 export const DAILY_SIZE_PREVIEW_PARAM = 'dailySize';

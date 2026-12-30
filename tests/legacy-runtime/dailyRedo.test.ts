@@ -38,10 +38,11 @@ const snap = (over: Partial<DailyTrySnapshot> = {}): DailyTrySnapshot => ({
 });
 
 describe('daily redo flag (Zac playtest 2026-12-28)', () => {
-  it('ships off and changes nothing without the query or the stored switch', () => {
-    expect(DAILY_REDO_BUILD_DEFAULT).toBe(false);
-    expect(resolveDailyRedoFlag({ search: '' })).toBe(false);
-    expect(resolveDailyRedoFlag({ search: '?lab=daily' })).toBe(false);
+  it('ships on (Zac 2026-12-30: Daily live) and ?dailyRedo=off still turns it off for a load', () => {
+    expect(DAILY_REDO_BUILD_DEFAULT).toBe(true);
+    expect(resolveDailyRedoFlag({ search: '' })).toBe(true);
+    expect(resolveDailyRedoFlag({ search: '?lab=daily' })).toBe(true);
+    expect(resolveDailyRedoFlag({ search: '?dailyRedo=off' })).toBe(false);
   });
   it('?dailyRedo=on turns it on and remembers it; ?dailyRedo=off clears it', () => {
     const storage = memory();

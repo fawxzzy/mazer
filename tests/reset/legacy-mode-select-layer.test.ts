@@ -1,4 +1,4 @@
-import { describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { buildLegacyModeSelectItems } from '../../src/legacy-runtime/legacyModeSelectPlan';
 import { createLegacyModeSelectLayer, type LegacyModeSelectLayerShowOptions } from '../../src/legacy-runtime/legacyModeSelectLayer';
 import type { ModeSelectMountHandle, ModeSelectMountOptions } from '../../src/ui/modeSelect/modeSelectMount';
@@ -35,6 +35,10 @@ const showOptions = (overrides: Partial<LegacyModeSelectLayerShowOptions> = {}):
 });
 
 describe('mode-select layer controller (MAZER-MODE-002 look D)', () => {
+  // Daily redo ships on (2026-12-30). These tests cover the generic controller, so they load with `?dailyRedo=off`; the next test covers the shipped default.
+  beforeEach(() => { vi.stubGlobal('window', { location: { search: '?dailyRedo=off' }, localStorage: undefined }); });
+  afterEach(() => { vi.unstubAllGlobals(); });
+
   it('mounts one layer with the plan copy, and repeated show() while up never adds a second', async () => {
     const { load, mounts } = fakeMount();
     const layer = createLegacyModeSelectLayer({ loadMount: load, onUnavailable: vi.fn() });
@@ -54,6 +58,18 @@ describe('mode-select layer controller (MAZER-MODE-002 look D)', () => {
     expect(options.resolvePlay(options.items[0])).toEqual({ disabled: false, label: 'Enter Endless' });
     // Daily is playable only under flag `dailyRedo` (the old Daily screen is gone, 2026-12-29): flag off, the card says Coming soon.
     expect(options.resolvePlay(options.items[1])).toEqual({ disabled: true, label: 'Coming soon' });
+  });
+
+  it('with the shipped defaults Daily is playable (no Coming soon)', async () => {
+    vi.stubGlobal('window', { location: { search: '' }, localStorage: undefined });
+    const { load, mounts } = fakeMount();
+    const layer = createLegacyModeSelectLayer({ loadMount: load, onUnavailable: vi.fn() });
+    layer.show(showOptions());
+    await flush();
+    const daily = mounts[0]!.options.items[1]!;
+    expect(daily.id).toBe('daily');
+    expect(mounts[0]!.options.resolvePlay(daily).label).not.toBe('Coming soon');
+    expect(mounts[0]!.options.resolvePlay(daily).disabled).toBe(false);
   });
 
   it('routes play / back / select to the latest show() callbacks', async () => {

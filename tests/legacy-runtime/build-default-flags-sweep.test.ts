@@ -8,15 +8,13 @@ import { describe, expect, it } from 'vitest';
  * expected value; a flag that ships OFF must carry the reason it is still off. Adding a flag, or flipping one, means editing
  * this table in the same PR, so the decision is written down and reviewed instead of drifting.
  */
-const OFF_REASONS: Record<string, string> = {
-  // The Daily go-live (2026-12-25, owner word) flipped DAILY_LAB_BUILD_DEFAULT and DAILY_SERVER_BUILD_DEFAULT together.
-  DAILY_REDO_BUILD_DEFAULT: 'Daily redo from the 2026-12-28 playtest ships dark until Zac picks the size and checks it on a phone (?dailyRedo=on previews it).'
-};
+const OFF_REASONS: Record<string, string> = {};
 const EXPECTED_ON = [
   'ACCOUNT_DELETE_ENTRY_BUILD_DEFAULT',
   'BOARDS_BUILD_DEFAULT',
   'COLOUR_BLIND_BUILD_DEFAULT',
   'DAILY_LAB_BUILD_DEFAULT',
+  'DAILY_REDO_BUILD_DEFAULT',
   'DAILY_SERVER_BUILD_DEFAULT',
   'FIRST_TIME_CARDS_BUILD_DEFAULT',
   'HELP_SCREEN_BUILD_DEFAULT',
