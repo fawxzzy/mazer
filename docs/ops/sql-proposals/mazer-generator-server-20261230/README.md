@@ -145,6 +145,5 @@ the box step must run a fresh read-only `functions download` and compare its sha
   limit is about 2 s and Deno may be slower or faster. If it exceeds the limit the request fails and the client keeps the try (it fails
   safe); the fix would be to cache nothing and cut generator time, or to move the check to a worker. Zac / the reviewer should weigh this before approving.
 - Real phone: nothing was checked on a real phone.
-- Whether the 0.9x scale floor and 800-cell floor refuse a real device: the emulation harness (stub server with `verify: true`, i.e. the real verifier) accepted the scene's
-  real Daily finish on iPhone SE, iPhone 15, Android small and iPad portrait (28 scenario runs, 0 fail); devices smaller than those, desktop, WebKit and standalone were not run.
+- Whether the 0.9x scale floor and 800-cell floor refuse a real device: the full emulation harness (`--preset default --scenario all`, 7 presets: iPhone SE, iPhone 15, iPhone 15 WebKit, iPhone 15 standalone, Android small, iPad portrait, desktop 720; stub server with `verify: true`, i.e. the real verifier) ran 182 pass, 14 pass-with-skips, 0 fail on this branch's head, and no `daily-*` scenario hit a 422 fingerprint refusal. Real phones were not tried; a screen smaller than these presets is the only case left (it is refused and keeps its try).
 - Live preimage (above).
