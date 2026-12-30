@@ -2,12 +2,12 @@
  * The Mazer Generator's server side, as ONE pure module the client and the Edge Function both import (Zac 2026-12-29: one
  * Mazer Generator, a mode is a config). It holds exactly three things and no maze logic of its own:
  *
- *   1. `resolveMazerPinnedGeneration(inputs)`: the generator inputs a mode that submits to the server PINS, so the same
- *      (day, salt) builds the same maze on every device and on the server. The viewport (aspect ratio, tile-size cap,
- *      full-height growth, HUD keep-out) decides the shape of an Endless board; a Daily board is the SAME for everyone, so
- *      those inputs are constants here: a square board at the level's own scale (Option B of
- *      docs/ops/sql-proposals/mazer-generator-submit-20261229/README.md; Zac: "go with your picks on everything", 2026-12-29).
- *   2. `buildMazerPlayableMaze(config, key)`: the maze the player walks, built by the ordinary calls the scene makes
+ *   1. `parseMazerDeviceShape` / `resolveMazerGeneration(inputs, shape)`: the generator inputs of a mode that submits to the
+ *      server. The day fixes the seed, level, key stage and size ladder; the SCREEN fixes only the board's shape (aspect ratio,
+ *      tile-size cap, full-height growth, HUD keep-out), which the client sends and the server bounds and rebuilds with
+ *      (Option A of docs/ops/sql-proposals/mazer-generator-server-20261230/README.md; Zac 2026-12-29: "Option A, not B. Don't
+ *      force one shape; each device uses its own shape, consistent per device").
+ *   2. `buildMazerPlayableMaze(config, key, shape)`: the maze the player walks, built by the ordinary calls the scene makes
  *      (createLegacyGenerationRequest -> consumeLegacyGenerationRequestState -> applyLegacyGatedKeys -> key layer).
  *   3. `replayMazerMoves(play, moves)` / `verifyMazerSubmission(...)`: the move list walked with the game's own step
  *      (`advanceLegacyPlayStep`, the Switch pass-over, the key order and the locked end star), with the same verdict
@@ -19,10 +19,17 @@
 import { createLegacyGenerationRequest, consumeLegacyGenerationRequestState } from './legacyGenerationLifecycle';
 import { applyLegacyGatedKeys } from './legacyGatedKeyRun';
 import { syncLegacyBleedGatePassOver } from './legacyBleedGateState';
-import type { LegacyMazeGenerationProfile, LegacyMazeSnapshot, LegacyPoint } from './legacyMaze';
+import { resolveLegacyBoardDimensions } from './legacyBoardScale';
+import { LEGACY_GRID_GROWTH_MAX, normalizeGridDimension, type LegacyMazeGenerationProfile, type LegacyMazeSnapshot, type LegacyPoint } from './legacyMaze';
+import { LEGACY_HUD_KEEP_OUT_MAX_RECTS, type LegacyHudCellRect } from './legacyHudKeepOut';
 import { advanceLegacyPlayStep } from './legacyPlayStep';
 import { parseLegacyTrackLevel } from './legacyTrackLevel';
-import { resolveLegacyMazeGenerationProfileForProgression, resolveLegacyProgressionScaleDetail, type LegacyProgressionTrack } from './legacyProgression';
+import {
+  resolveLegacyBoardSizeRuleForSurface,
+  resolveLegacyMazeGenerationProfileForProgression,
+  resolveLegacyProgressionScaleDetail,
+  type LegacyProgressionTrack
+} from './legacyProgression';
 import { LegacyShardRun } from './legacyShardRun';
 import { GEOMETRY_BUDGET_SATURATION_LEVEL } from './legacyGeometryBudget';
 import {
@@ -33,10 +40,8 @@ import {
   type MazerModeKey
 } from './mazerGeneratorModes';
 
-/** The (retired) Board Zoom setting every device holds at 50; it only seeds viewport probes, which a pinned build has none of. */
-export const MAZER_PINNED_BASE_SCALE = 50;
-/** A pinned board is square: the same grid on a tall phone, a wide tablet and the server. */
-export const MAZER_PINNED_ASPECT_RATIO = 1;
+/** The (retired) Board Zoom setting every device holds at 50; it only seeds the level's own board scale, which has no viewport. */
+export const MAZER_BASE_SCALE = 50;
 /** A replay may not be longer than this many moves per board tile (the v1 limit, dailyMazeCore.ts DAILY_MAX_MOVES_PER_TILE). */
 export const MAZER_MAX_MOVES_PER_TILE = 8;
 /**
@@ -46,8 +51,93 @@ export const MAZER_MAX_MOVES_PER_TILE = 8;
  */
 export const MAZER_MAX_MOVES_ABSOLUTE = 5000;
 
-/** The generator inputs a pinned mode builds with, from the mode's inputs alone (no viewport, no player setting). */
-export interface MazerPinnedGeneration {
+/**
+ * The device shape of a board (Zac 2026-12-29, Option A: "Don't force one shape; each device uses its own shape, consistent per
+ * device"). The viewport decides the SHAPE of a Daily board (tall phone, wide tablet, short screen), never its maze content: the
+ * seed, the level, the key stage and the size ladder still come from the day. The client reads its screen, reduces it to these
+ * five numbers (the scene's own generator inputs for that screen), builds with them and sends them with the finish; the server
+ * rebuilds with the SAME numbers, so one device builds the same maze on every try and the server can re-derive it.
+ *
+ *   - `aspectRatio`: the board's width over height (the generator's aspect input).
+ *   - `scale`: the board scale the generator builds at (the level's own scale, lowered only on a screen too narrow to hold the
+ *     tile floor).
+ *   - `fraction`: how close that scale sits to the device's own ceiling (0..1; the generator's feeder count reads it).
+ *   - `gridGrowth`: extra rows/columns that fill the screen height (null = none).
+ *   - `hudKeepOut`: the cells the Menu icon and key counter cover, kept free of the start, end star and keys (null = none).
+ */
+export interface MazerDeviceShape {
+  readonly aspectRatio: number;
+  readonly scale: number;
+  readonly fraction: number;
+  readonly gridGrowth: { readonly rows: number; readonly cols: number } | null;
+  readonly hudKeepOut: readonly LegacyHudCellRect[] | null;
+}
+
+/**
+ * What the server will accept as a device shape (the server cannot see the screen, so it bounds the numbers instead). A shape
+ * outside these bounds is a client fault, never a rejection. The aspect clamp is the scene's own (0.45..2.2); the scale may only
+ * sit at or below the level's own scale and not below this share of it; growth is the generator's own cap; the keep-out is at
+ * most the generator's six rectangles of a few cells each.
+ */
+export const MAZER_SHAPE_BOUNDS = Object.freeze({
+  aspectMax: 2.2,
+  aspectMin: 0.45,
+  growthMax: LEGACY_GRID_GROWTH_MAX,
+  keepOutCellsMax: 24,
+  keepOutOriginMax: 200,
+  keepOutRectsMax: LEGACY_HUD_KEEP_OUT_MAX_RECTS,
+  scaleMinShare: 0.5,
+  /**
+   * The most cells a verified board may have (width x height after growth). A real screen builds 800 to 1500 cells (a 21 x 51 tall
+   * phone, a 47 x 29 desktop); the numbers alone allow 105 x 81 = 8500, which costs the server about 1.8 s of build time (measured
+   * under Node, scratch-test/timing.mjs). The cap keeps the worst case a forger can ask for near twice the biggest real board.
+   */
+  cellsMax: 3000
+});
+
+/** The level's own board scale: what the Daily builds at on a screen with room to spare (no viewport, no tile-size cap). */
+export const resolveMazerLevelScale = (track: LegacyProgressionTrack): number => (
+  resolveLegacyProgressionScaleDetail(MAZER_BASE_SCALE, track, { surface: 'play' }).scale
+);
+
+const isNum = (value: unknown): value is number => typeof value === 'number' && Number.isFinite(value);
+const inRange = (value: unknown, min: number, max: number): value is number => isNum(value) && value >= min && value <= max;
+
+/**
+ * Reads an untrusted shape (a request body) and returns the clean copy, or null when anything is missing or out of bounds.
+ * `levelScale` is `resolveMazerLevelScale` of the day's track. Never throws.
+ */
+export const parseMazerDeviceShape = (raw: unknown, levelScale: number): MazerDeviceShape | null => {
+  if (raw === null || typeof raw !== 'object' || Array.isArray(raw)) return null;
+  const shape = raw as Record<string, unknown>;
+  const bounds = MAZER_SHAPE_BOUNDS;
+  if (!inRange(shape.aspectRatio, bounds.aspectMin, bounds.aspectMax)) return null;
+  if (!inRange(shape.scale, levelScale * bounds.scaleMinShare, levelScale + 1e-6)) return null;
+  if (!inRange(shape.fraction, 0, 1)) return null;
+  let gridGrowth: MazerDeviceShape['gridGrowth'] = null;
+  if (shape.gridGrowth !== null && shape.gridGrowth !== undefined) {
+    const growth = shape.gridGrowth as Record<string, unknown>;
+    if (typeof growth !== 'object' || Array.isArray(growth)) return null;
+    if (!inRange(growth.rows, 0, bounds.growthMax) || !inRange(growth.cols, 0, bounds.growthMax)) return null;
+    gridGrowth = { cols: growth.cols, rows: growth.rows };
+  }
+  let hudKeepOut: LegacyHudCellRect[] | null = null;
+  if (shape.hudKeepOut !== null && shape.hudKeepOut !== undefined) {
+    if (!Array.isArray(shape.hudKeepOut) || shape.hudKeepOut.length > bounds.keepOutRectsMax) return null;
+    hudKeepOut = [];
+    for (const rect of shape.hudKeepOut as unknown[]) {
+      if (rect === null || typeof rect !== 'object') return null;
+      const r = rect as Record<string, unknown>;
+      if (!inRange(r.left, 0, bounds.keepOutOriginMax) || !inRange(r.top, 0, bounds.keepOutOriginMax)) return null;
+      if (!inRange(r.cols, 1, bounds.keepOutCellsMax) || !inRange(r.rows, 1, bounds.keepOutCellsMax)) return null;
+      hudKeepOut.push({ cols: r.cols, left: r.left, rows: r.rows, top: r.top });
+    }
+  }
+  return { aspectRatio: shape.aspectRatio, fraction: shape.fraction, gridGrowth, hudKeepOut, scale: shape.scale };
+};
+
+/** The generator inputs a mode builds with: the day's own inputs plus this device's shape. */
+export interface MazerGenerationInputs {
   readonly aspectRatio: number;
   readonly profile: LegacyMazeGenerationProfile;
   readonly scale: number;
@@ -57,23 +147,34 @@ export interface MazerPinnedGeneration {
   readonly exposureStage: number;
 }
 
-/** The pinned scale of `track` (its level's own board scale, no device cap or floor). */
-export const resolveMazerPinnedScale = (track: LegacyProgressionTrack): number => (
-  resolveLegacyProgressionScaleDetail(MAZER_PINNED_BASE_SCALE, track, { surface: 'play' }).scale
-);
-
-/** The pinned generation profile of `track`: the level's own profile at the pinned scale, with no viewport growth or HUD keep-out. */
-export const resolveMazerPinnedProfile = (track: LegacyProgressionTrack): LegacyMazeGenerationProfile => {
-  const { fraction, sizeRule } = resolveLegacyProgressionScaleDetail(MAZER_PINNED_BASE_SCALE, track, { surface: 'play' });
-  return resolveLegacyMazeGenerationProfileForProgression(track, { fraction, sizeRule });
+/**
+ * The generation profile of `track` on a screen of this shape: the level's own profile (feeder count from the `fraction`), then
+ * the full-height growth and the HUD keep-out. The scene builds its Daily profile the same way (MenuScene
+ * resolveLegacyMazeGenerationProfileForMode), and the server calls THIS function, so both build from the same inputs.
+ */
+export const resolveMazerShapedProfile = (track: LegacyProgressionTrack, shape: MazerDeviceShape): LegacyMazeGenerationProfile => {
+  const sizeRule = resolveLegacyBoardSizeRuleForSurface('play');
+  const base = resolveLegacyMazeGenerationProfileForProgression(track, { fraction: shape.fraction, sizeRule });
+  const grown = shape.gridGrowth !== null && (shape.gridGrowth.rows > 0 || shape.gridGrowth.cols > 0)
+    ? { ...base, gridGrowth: { cols: shape.gridGrowth.cols, rows: shape.gridGrowth.rows } }
+    : base;
+  return shape.hudKeepOut === null ? grown : { ...grown, hudKeepOut: shape.hudKeepOut };
 };
 
-export const resolveMazerPinnedGeneration = (inputs: MazerModeInputs): MazerPinnedGeneration => ({
-  aspectRatio: MAZER_PINNED_ASPECT_RATIO,
+/** The cells of the board these generator inputs build: the base grid of the scale and aspect plus the growth, as the generator does. */
+export const mazerBoardCells = (generation: MazerGenerationInputs): number => {
+  const base = resolveLegacyBoardDimensions(generation.scale, generation.aspectRatio);
+  const axis = generation.profile.minGridAxis;
+  const growth = generation.profile.gridGrowth;
+  return normalizeGridDimension(base.width + (growth?.cols ?? 0), axis) * normalizeGridDimension(base.height + (growth?.rows ?? 0), axis);
+};
+
+export const resolveMazerGeneration = (inputs: MazerModeInputs, shape: MazerDeviceShape): MazerGenerationInputs => ({
+  aspectRatio: shape.aspectRatio,
   exposureStage: inputs.exposureStage,
   level: parseLegacyTrackLevel(inputs.track.level),
-  profile: resolveMazerPinnedProfile(inputs.track),
-  scale: resolveMazerPinnedScale(inputs.track),
+  profile: resolveMazerShapedProfile(inputs.track, shape),
+  scale: shape.scale,
   seed: inputs.seed,
   targetComplexity: inputs.track.targetComplexity
 });
@@ -87,13 +188,13 @@ export interface MazerPlayable {
 }
 
 /**
- * Builds the maze of `config` for `key` the way the scene does: the generation request, the generator, the gated-key cut
- * and the key placement. Same input -> same maze, byte for byte (the golden test pins the generator itself).
+ * Builds the maze of `config` for `key` on a screen of `shape` the way the scene does: the generation request, the generator,
+ * the gated-key cut and the key placement. Same input -> same maze, byte for byte (the golden test pins the generator itself).
  */
-export const buildMazerPlayableMaze = (config: MazerModeConfig, key: MazerModeKey): MazerPlayable | null => {
+export const buildMazerPlayableMaze = (config: MazerModeConfig, key: MazerModeKey, shape: MazerDeviceShape): MazerPlayable | null => {
   const inputs = resolveMazerModeInputs(config, key);
   if (inputs === null) return null;
-  const pinned = resolveMazerPinnedGeneration(inputs);
+  const pinned = resolveMazerGeneration(inputs, shape);
   const request = createLegacyGenerationRequest({
     aspectRatio: pinned.aspectRatio,
     currentSeed: pinned.seed,
@@ -182,6 +283,8 @@ export const replayMazerMoves = (play: MazerPlayable, moves: string): MazerRepla
 export interface MazerVerifyInput {
   readonly config: MazerModeConfig;
   readonly key: MazerModeKey;
+  /** The device shape the client sent (untrusted: parsed and bounded here). */
+  readonly shape: unknown;
   readonly moves: string;
   /** The fingerprint of the maze the client played (32 hex). */
   readonly clientFingerprint: string;
@@ -193,13 +296,21 @@ export type MazerVerdict =
   | { readonly kind: 'client-fault'; readonly fingerprint: string | null; readonly reason: 'empty' | 'fingerprint' };
 
 /**
- * Re-derives the maze from (config, key), compares the client's fingerprint, replays the moves. Same verdicts and reasons as
+ * Re-derives the maze from (config, key, device shape), compares the client's fingerprint, replays the moves. Same verdicts and reasons as
  * the v1 `verifyDailySubmission`: an empty list or a different maze is a client fault (the try is kept), anything else wrong with
  * the route is a rejection.
  */
 export const verifyMazerSubmission = (input: MazerVerifyInput): MazerVerdict => {
   if (input.moves.length === 0) return { fingerprint: null, kind: 'client-fault', reason: 'empty' };
-  const play = buildMazerPlayableMaze(input.config, input.key);
+  const modeInputs = resolveMazerModeInputs(input.config, input.key);
+  if (modeInputs === null) return { fingerprint: null, kind: 'client-fault', reason: 'fingerprint' };
+  // A shape that is missing or outside the bounds is answered like a different maze: the client built something the server
+  // would not accept, the try is kept.
+  const shape = parseMazerDeviceShape(input.shape, resolveMazerLevelScale(modeInputs.track));
+  if (shape === null) return { fingerprint: null, kind: 'client-fault', reason: 'fingerprint' };
+  // A board bigger than any real screen builds is refused before the build (the CPU a forged shape could ask for).
+  if (mazerBoardCells(resolveMazerGeneration(modeInputs, shape)) > MAZER_SHAPE_BOUNDS.cellsMax) return { fingerprint: null, kind: 'client-fault', reason: 'fingerprint' };
+  const play = buildMazerPlayableMaze(input.config, input.key, shape);
   if (play === null) return { fingerprint: null, kind: 'client-fault', reason: 'fingerprint' };
   if (input.clientFingerprint !== play.fingerprint) return { fingerprint: play.fingerprint, kind: 'client-fault', reason: 'fingerprint' };
   const replay = replayMazerMoves(play, input.moves);

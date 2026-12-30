@@ -16,6 +16,7 @@
  *  - Never throws, never rejects. Listeners are called after every change.
  */
 import { MAZER_SUBMIT_CONTRACT, mazerMazeFingerprint, type MazerPlayedMaze } from './mazerGeneratorModes';
+import type { MazerDeviceShape } from './mazerGeneratorReplay';
 import {
   DAILY_LEADERBOARD_RPC,
   DAILY_RETRY_RPC,
@@ -104,7 +105,7 @@ export interface DailyTrySession {
   refresh(): Promise<void>;
   /** A finish of the running try. */
   /** Sends a finish. `played` is the maze the player actually played (the Mazer Generator's), whose fingerprint rides along. */
-  submit(moves: string, clientMs: number, played: MazerPlayedMaze): Promise<void>;
+  submit(moves: string, clientMs: number, played: MazerPlayedMaze, shape: MazerDeviceShape): Promise<void>;
   /** Time left on the running try by the server's clock (ms, floored at 0), or null when none runs. */
   remainingMs(): number | null;
   /** The request id a network-failed retry tap will re-send (tests and the lab bar). */
@@ -323,7 +324,7 @@ export const createDailyTrySession = (options: DailyTrySessionOptions): DailyTry
       }
     }),
     snapshot: () => snap,
-    submit: (moves, clientMs, played) => guard(async () => {
+    submit: (moves, clientMs, played, shape) => guard(async () => {
       const attempt = snap.attempt;
       if (attempt === null) return;
       // The fingerprint is of the maze the Mazer Generator built and the player played, never of a second generator's maze.
@@ -334,6 +335,7 @@ export const createDailyTrySession = (options: DailyTrySessionOptions): DailyTry
         fingerprint: mazerMazeFingerprint(played),
         height: played.height,
         moves,
+        shape,
         tryNo: attempt.tryNo,
         width: played.width
       });

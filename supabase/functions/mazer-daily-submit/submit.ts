@@ -26,10 +26,10 @@ import { emptyMovesFault, verifyDailySubmission, verifyMazerGeneratorSubmission 
 export const MAX_BODY_BYTES = 16_384;
 const FINGERPRINT = /^[0-9a-f]{16}$/;
 // The Mazer Generator contract (src/legacy-runtime/mazerGeneratorModes.ts MAZER_SUBMIT_CONTRACT): the body names it and carries a
-// 32-hex fingerprint plus the played board's width and height. A body with no `contract` is the v1 body (16-hex fingerprint).
+// 32-hex fingerprint, the played board's width and height and the device `shape` (Option A: the board shape of that screen). A body with no `contract` is the v1 body (16-hex fingerprint).
 export const MAZER_GENERATOR_CONTRACT = 'mazer-generator-v1';
 const MAZER_FINGERPRINT = /^[0-9a-f]{32}$/;
-const MAX_BOARD_AXIS = 101;
+const MAX_BOARD_AXIS = 250;
 // 1 free try + 3 paid retries (c_max_paid_retries in apply.sql; pinned by tests/fixtures/daily-maze-retry-contract.v1.json).
 export const MAX_TRY_NO = 4;
 
@@ -60,6 +60,8 @@ interface SubmitBody {
   fingerprint: string;
   // Which maze rules the finish is replayed under: the frozen v1 core, or the Mazer Generator (body `contract`).
   contract: 'v1' | typeof MAZER_GENERATOR_CONTRACT;
+  // The board shape the client built a Mazer Generator maze with (any JSON; the replay module bounds it). null for v1 bodies.
+  shape: unknown;
   // The try the client played (1 = free, 2..4 = paid retries); null = the current try (older clients).
   tryNo: number | null;
 }
@@ -84,7 +86,7 @@ export const parseSubmitBody = (raw: unknown): SubmitBody | null => {
     // Only the one named contract; any other value is a malformed body, never silently read as v1.
     if (body.contract !== MAZER_GENERATOR_CONTRACT) return null;
     contract = MAZER_GENERATOR_CONTRACT;
-    // The played board's size rides along for the record; the server never builds from it (it re-derives the size).
+    // The played board's size rides along for the record; the server builds from the day and the shape, never from this size.
     for (const axis of [body.width, body.height]) {
       if (axis !== undefined && (!Number.isInteger(axis) || (axis as number) < 1 || (axis as number) > MAX_BOARD_AXIS)) return null;
     }
@@ -98,7 +100,7 @@ export const parseSubmitBody = (raw: unknown): SubmitBody | null => {
     if (!Number.isInteger(body.tryNo) || (body.tryNo as number) < 1 || (body.tryNo as number) > MAX_TRY_NO) return null;
     tryNo = body.tryNo as number;
   }
-  return { day: body.day, moves: body.moves, clientMs, fingerprint: body.fingerprint, contract, tryNo };
+  return { day: body.day, moves: body.moves, clientMs, fingerprint: body.fingerprint, contract, shape: contract === 'v1' ? null : (body.shape ?? null), tryNo };
 };
 
 // Reads at most `max` BYTES of the body. A declared Content-Length over the cap is refused before reading; a body with
@@ -172,7 +174,7 @@ export const handleDailySubmit = async (req: Request, deps: DailySubmitDeps): Pr
   }
 
   const outcome = parsed.contract === MAZER_GENERATOR_CONTRACT
-    ? verifyMazerGeneratorSubmission({ day: parsed.day, salt: ctx.salt, tryNo: ctx.tryNo as number, moves: parsed.moves, clientFingerprint: parsed.fingerprint })
+    ? verifyMazerGeneratorSubmission({ day: parsed.day, salt: ctx.salt, tryNo: ctx.tryNo as number, moves: parsed.moves, clientFingerprint: parsed.fingerprint, shape: parsed.shape })
     : verifyDailySubmission({ day: parsed.day, salt: ctx.salt, moves: parsed.moves, clientFingerprint: parsed.fingerprint });
   if (outcome.kind === 'client-fault') {
     log({ verdict: 'client-fault', rejectReason: outcome.reason });

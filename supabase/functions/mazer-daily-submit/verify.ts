@@ -47,8 +47,8 @@ export const emptyMovesFault = (moves: string): Extract<DailyVerdict, { kind: 'c
 );
 
 // A finish under the `mazer-generator-v1` contract: the day's maze is re-derived with the Mazer Generator and the Daily mode
-// config from (day, salt, tryNo) alone (no client viewport input: the Daily board is pinned), the 32-hex fingerprint is compared,
-// the moves are replayed with the game's own step. Same verdicts and reasons as the v1 path. The fingerprint that goes to the
+// config from (day, salt, tryNo) and the DEVICE SHAPE the client sent (Option A: each device keeps its own board shape; the server
+// bounds the five shape numbers and rebuilds with them), the 32-hex fingerprint is compared, the moves are replayed with the game's own step. Same verdicts and reasons as the v1 path. The fingerprint that goes to the
 // database is the first 16 hex of the 32 (the column and `mazer_daily_record_v1` hold 16 hex; no SQL change).
 export interface MazerGeneratorVerifyInput {
   day: string;
@@ -57,6 +57,8 @@ export interface MazerGeneratorVerifyInput {
   moves: string;
   // The 32-hex fingerprint of the maze the client built and played.
   clientFingerprint: string;
+  // The board shape the client built with (untrusted JSON; parsed and bounded by the replay module).
+  shape: unknown;
 }
 
 export const DB_FINGERPRINT_LENGTH = 16;
@@ -67,6 +69,7 @@ export const verifyMazerGeneratorSubmission = (input: MazerGeneratorVerifyInput)
     config: DAILY_MODE_CONFIG,
     key: { day: input.day, salt: input.salt, tryNo: input.tryNo },
     moves: input.moves,
+    shape: input.shape,
   });
   const stored = verdict.fingerprint === null ? null : verdict.fingerprint.slice(0, DB_FINGERPRINT_LENGTH);
   if (verdict.kind === 'verified') return { kind: 'verified', fingerprint: stored as string, moves: verdict.moves, switchLit: verdict.switchLit };

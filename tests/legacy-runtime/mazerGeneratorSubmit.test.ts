@@ -8,7 +8,7 @@ import {
   type DailySubmitDeps
 } from '../../supabase/functions/mazer-daily-submit/submit';
 import { DAILY_MAZE_VERSION } from '../../supabase/functions/mazer-daily-submit/dailyMazeCore';
-import { clientFinishFor, weekDays } from './mazerFinishHelper';
+import { DEVICE_SHAPE_NAMES, clientFinishFor, deviceShapeFor, weekDays } from './mazerFinishHelper';
 
 // The `mazer-generator-v1` body through the Edge Function's REAL request flow (submit.ts), the database faked: a real client
 // finish (the maze the game builds, walked start -> keys -> end star) is recorded verified, a tampered one is refused the way the
@@ -123,5 +123,40 @@ describe('mazer-generator-v1 submit: the body', () => {
     const { contract: _contract, height: _h, width: _w, ...old } = good;
     expect(parseSubmitBody({ ...old, fingerprint: 'a'.repeat(16) })).toMatchObject({ contract: 'v1' });
     expect(parseSubmitBody(old)).toBeNull();
+  });
+});
+
+describe('mazer-generator-v1 submit: the device shape (Option A: each device keeps its own board shape)', () => {
+  const day = '2027-01-07';
+  const key = { day, salt: SALT, tryNo: 1 };
+
+  it.each(DEVICE_SHAPE_NAMES)('a finish on a %s screen is recorded verified', async (name) => {
+    const finish = clientFinishFor(key, deviceShapeFor(key, name));
+    const calls: Call[] = [];
+    const res = await handleDailySubmit(post(finish.body), fakeDeps(started(1), calls));
+    expect(res.status).toBe(200);
+    const record = calls.find((c) => c.name !== 'mazer_daily_replay_context_v1');
+    expect(record?.args.p_verdict).toBe('verified');
+  });
+
+  it('no shape, a malformed shape or an out-of-bounds shape is a client fault: 422, the try is kept, nothing recorded', async () => {
+    const finish = clientFinishFor(key);
+    const good = finish.body.shape;
+    const { shape: _dropped, ...noShape } = finish.body;
+    for (const body of [noShape, { ...finish.body, shape: 'wide' }, { ...finish.body, shape: { ...good, scale: 1 } }, { ...finish.body, shape: { ...good, aspectRatio: 50 } }]) {
+      const calls: Call[] = [];
+      const res = await handleDailySubmit(post(body), fakeDeps(started(1), calls));
+      expect(res.status).toBe(422);
+      expect(await res.json()).toEqual({ ok: false, reason: 'fingerprint', tryKept: true });
+      expect(calls.map((c) => c.name)).toEqual(['mazer_daily_replay_context_v1']);
+    }
+  });
+
+  it('a shape that does not match the maze the client played (the easy desktop shape on the tall phone maze) is the same client fault', async () => {
+    const finish = clientFinishFor(key);
+    const calls: Call[] = [];
+    const res = await handleDailySubmit(post({ ...finish.body, shape: deviceShapeFor(key, 'desktop') }), fakeDeps(started(1), calls));
+    expect(res.status).toBe(422);
+    expect(calls.map((c) => c.name)).toEqual(['mazer_daily_replay_context_v1']);
   });
 });

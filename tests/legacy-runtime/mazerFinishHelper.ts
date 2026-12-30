@@ -2,8 +2,8 @@
 // Mazer Generator through the Daily mode config (mazerGeneratorReplay.buildMazerPlayableMaze), the route walks start -> each key
 // in order -> the end star over plain floor, and the body is exactly what the client sends (dailyTrySession.ts): the contract
 // name, the 32-hex fingerprint, the played board's width and height, the move letters.
-import { buildMazerPlayableMaze, type MazerPlayable } from '../../src/legacy-runtime/mazerGeneratorReplay';
-import { DAILY_MODE_CONFIG, MAZER_SUBMIT_CONTRACT, type MazerModeKey } from '../../src/legacy-runtime/mazerGeneratorModes';
+import { buildMazerPlayableMaze, resolveMazerLevelScale, type MazerDeviceShape, type MazerPlayable } from '../../src/legacy-runtime/mazerGeneratorReplay';
+import { DAILY_MODE_CONFIG, MAZER_SUBMIT_CONTRACT, resolveMazerModeInputs, type MazerModeKey } from '../../src/legacy-runtime/mazerGeneratorModes';
 import type { LegacyPoint } from '../../src/legacy-runtime/legacyMaze';
 import { advanceLegacyPlayStep } from '../../src/legacy-runtime/legacyPlayStep';
 import { isLegacyBleedGateTriggered, syncLegacyBleedGatePassOver } from '../../src/legacy-runtime/legacyBleedGateState';
@@ -78,6 +78,26 @@ export const routeLegs = (maze: MazerPlayable['maze'], from: LegacyPoint, to: Le
   return null;
 };
 
+/** Hand-written board shapes of four screens (Option A): what a client of that screen sends. Scale follows the day's level scale. */
+export const DEVICE_SHAPE_NAMES = ['tall-phone', 'small-phone', 'tablet', 'desktop'] as const;
+export type DeviceShapeName = (typeof DEVICE_SHAPE_NAMES)[number];
+
+export const deviceShapeFor = (key: MazerModeKey, name: DeviceShapeName): MazerDeviceShape => {
+  const inputs = resolveMazerModeInputs(DAILY_MODE_CONFIG, key);
+  if (inputs === null) throw new Error('the Daily mode fixes its inputs');
+  const levelScale = resolveMazerLevelScale(inputs.track);
+  switch (name) {
+    case 'tall-phone':
+      return { aspectRatio: 0.48, fraction: 0.55, gridGrowth: { cols: 0, rows: 6 }, hudKeepOut: [{ cols: 5, left: 0, rows: 2, top: 0 }, { cols: 6, left: 14, rows: 2, top: 0 }], scale: levelScale };
+    case 'small-phone':
+      return { aspectRatio: 0.52, fraction: 0.7, gridGrowth: null, hudKeepOut: [{ cols: 4, left: 0, rows: 2, top: 0 }], scale: levelScale * 0.8 };
+    case 'tablet':
+      return { aspectRatio: 0.75, fraction: 0.4, gridGrowth: { cols: 2, rows: 2 }, hudKeepOut: null, scale: levelScale };
+    default:
+      return { aspectRatio: 1.6, fraction: 0.3, gridGrowth: null, hudKeepOut: null, scale: levelScale };
+  }
+};
+
 export interface ClientFinish {
   readonly play: MazerPlayable;
   readonly moves: string;
@@ -89,16 +109,17 @@ export interface ClientFinish {
     readonly fingerprint: string;
     readonly height: number;
     readonly moves: string;
+    readonly shape: MazerDeviceShape;
     readonly tryNo: number;
     readonly width: number;
   };
 }
 
 /** The finish a player who walks start -> keys in order -> end star sends for `key`. */
-export const clientFinishFor = (key: MazerModeKey): ClientFinish => {
+export const clientFinishFor = (key: MazerModeKey, shape: MazerDeviceShape = deviceShapeFor(key, 'tall-phone')): ClientFinish => {
   // Walk on a scratch build (a walk lights its Switches); hand back a fresh one, as the server builds.
-  const scratch = buildMazerPlayableMaze(DAILY_MODE_CONFIG, key);
-  const play = buildMazerPlayableMaze(DAILY_MODE_CONFIG, key);
+  const scratch = buildMazerPlayableMaze(DAILY_MODE_CONFIG, key, shape);
+  const play = buildMazerPlayableMaze(DAILY_MODE_CONFIG, key, shape);
   if (scratch === null || play === null) throw new Error('the Daily mode builds a maze for every key');
   const { maze, shards } = scratch;
   let at: LegacyPoint = maze.start;
@@ -115,7 +136,7 @@ export const clientFinishFor = (key: MazerModeKey): ClientFinish => {
     at = stop;
   }
   return {
-    body: { clientMs: 60_000, contract: MAZER_SUBMIT_CONTRACT, day: key.day, fingerprint: play.fingerprint, height: maze.height, moves, tryNo: key.tryNo, width: maze.width },
+    body: { clientMs: 60_000, contract: MAZER_SUBMIT_CONTRACT, day: key.day, fingerprint: play.fingerprint, height: maze.height, moves, shape, tryNo: key.tryNo, width: maze.width },
     moves,
     play
   };

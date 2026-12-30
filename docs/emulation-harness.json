@@ -69,7 +69,7 @@
         },
         {
           "check": "tile-size",
-          "reason": "same sizing rule at a different board scale: Endless picks the grid's aspect from the level's scale, so the width fill follows the grid (Daily 21x43 vs Endless 15x29 on a 386 px board); Daily is the pinned square board (Option B, one maze for every phone so the server can re-derive it), while Endless sizes its board from the screen; daily-same-engine checks the pinned 31x31 square at level 100"
+          "reason": "same sizing rule at a different board scale: Endless picks the grid's aspect from the level's scale, so the width fill follows the grid (Daily 21x43 vs Endless 15x29 on a 386 px board); at equal scale the board rect and tiles are identical, proven by daily-same-engine (strict pixel diff, level 100)"
         }
       ],
       "generator": {

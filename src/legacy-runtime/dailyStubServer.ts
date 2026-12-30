@@ -237,7 +237,7 @@ export const createDailyStubServer = (options: DailyStubOptions = {}): DailyStub
     if (body.tryNo !== undefined && body.tryNo !== t.tryNo) return { data: { ok: false, reason: 'stale-try' }, status: 409 };
     if (body.moves.length === 0) return { data: { ok: false, reason: 'empty', tryKept: true }, status: 422 };
     // The Mazer Generator contract: the finish carries the fingerprint and size of the maze that was played. The fake server
-    // only checks their shape; the real server re-derives the maze (docs/ops/sql-proposals/mazer-generator-submit-20261229/).
+    // only checks their shape; the real server re-derives the maze from the day and the device shape (docs/ops/sql-proposals/mazer-generator-server-20261230/).
     if (body.contract === MAZER_SUBMIT_CONTRACT && (!/^[0-9a-f]{32}$/.test(body.fingerprint) || !(body.width! > 0) || !(body.height! > 0))) {
       return { data: { ok: false, reason: 'fingerprint', tryKept: true }, status: 422 };
     }
@@ -246,7 +246,8 @@ export const createDailyStubServer = (options: DailyStubOptions = {}): DailyStub
         clientFingerprint: body.fingerprint,
         config: DAILY_MODE_CONFIG,
         key: { day, salt: DAILY_STUB_SALT, tryNo: t.tryNo },
-        moves: body.moves
+        moves: body.moves,
+        shape: body.shape
       });
       if (verdict.kind === 'client-fault') return { data: { ok: false, reason: verdict.reason, tryKept: true }, status: 422 };
       if (verdict.kind === 'rejected') {

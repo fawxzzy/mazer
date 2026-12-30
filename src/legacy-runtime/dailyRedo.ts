@@ -32,8 +32,9 @@ export const DAILY_REDO_SHARE_LABEL = 'Share';
 
 /**
  * Endless at level 100 (legacyBoardScale.ts resolveLegacyBoardScaleForLevelRule3, size rule 3): scale 30.9459, i.e. about
- * 958 cells spread over the screen's aspect (21 x 45 on a 390 x 844 phone, 23 x 41 on a 375 x 667 one). The Daily is one
- * square maze for every screen, so the same scale on a square is 31 x 31 (odd, the core's lattice), 961 cells.
+ * 958 cells spread over the screen's aspect (21 x 45 on a 390 x 844 phone, 23 x 41 on a 375 x 667 one). The Daily keeps each
+ * device's own board shape (Zac 2026-12-29, Option A), consistent per device; the ladder below is the board SCALE in
+ * square-equivalent terms: the same scale on a square is 31 x 31 (odd, the core's lattice), 961 cells.
  */
 export const DAILY_REDO_START_SIZE = 31;
 /**

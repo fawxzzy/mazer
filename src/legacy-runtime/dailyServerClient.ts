@@ -34,6 +34,8 @@ export interface DailySubmitBody {
   /** The played maze's width and height (the server rebuilds the maze at this size and compares). */
   readonly width?: number;
   readonly height?: number;
+  /** The board shape this screen built the maze with (Option A): the server bounds it and rebuilds with it. */
+  readonly shape?: unknown;
 }
 
 export interface DailyServerTransport {
