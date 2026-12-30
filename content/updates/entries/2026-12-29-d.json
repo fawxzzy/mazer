@@ -1,0 +1,9 @@
+{
+  "id": "2026-12-29-d",
+  "releasedOn": "2026-12-29",
+  "headline": "Streak counts logins only",
+  "lines": [
+    "Your streak is days signed in back to back. Finishing a maze no longer moves it.",
+    "Leaderboard tabs now go Level, Daily, Coins, Streak, with clearer captions."
+  ]
+}

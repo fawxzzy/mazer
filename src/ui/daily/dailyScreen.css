@@ -33,32 +33,15 @@
 .mazer-daily--hero .mazer-daily__result-time { font-size: 40px; }
 .mazer-daily--hero .mazer-daily__share-grid { font-size: 28px; }
 
-/* The done image (lab, dailyDoneImage.ts): B "Place ring", Zac's pick 2026-12-18, in the game's colours. */
-.mazer-daily-done { display: grid; gap: 10px; justify-items: center; margin: 0; }
-.mazer-daily-done__cap { display: grid; gap: 2px; justify-items: center; text-align: center; text-wrap: balance; }
-.mazer-daily-done__ring { width: 148px; }
-.mazer-daily-done__track { stroke: var(--mazer-token-color-line-subtle); }
-.mazer-daily-done__arc { stroke: var(--mazer-token-color-semantic-energy); }
-.mazer-daily-done__arc.is-gold { stroke: var(--mazer-token-color-semantic-reward); }
-.mazer-daily-done__ring-big { fill: var(--mazer-token-color-text-primary); font-family: var(--mazer-token-font-ui, "Space Grotesk", sans-serif); font-weight: 700; }
-.mazer-daily-done__ring-small { fill: var(--mazer-token-color-text-muted); font-family: var(--mazer-token-font-ui, "Space Grotesk", sans-serif); }
-.mazer-daily-done__streak { align-items: center; display: grid; gap: 6px; justify-items: center; }
-.mazer-daily-done__dots { display: flex; gap: 6px; }
-.mazer-daily-done__dots i { background: var(--mazer-token-color-bg-shell); border: 1px solid var(--mazer-token-color-line-subtle); border-radius: 3px; display: block; height: 14px; width: 14px; }
-.mazer-daily-done__dots i.is-lit { background: var(--mazer-token-color-semantic-reward); border-color: var(--mazer-token-color-semantic-reward); box-shadow: 0 0 8px color-mix(in srgb, var(--mazer-token-color-semantic-reward) 55%, transparent); }
-.mazer-daily-done__dots i.is-today { outline: 2px solid var(--mazer-token-color-text-primary); outline-offset: 1px; }
-.mazer-daily-done__streak-label { color: var(--mazer-token-color-text-muted); font-size: 13px; }
 
-/* The in-game lab layer (dailyLabMount.ts): fixed over the menu / mode selector, scrolls on short screens. */
+/* The in-game lab layer (dailyUnavailableMount.ts): fixed over the menu / mode selector, scrolls on short screens. */
 .mazer-daily-lab { background: var(--mazer-token-color-bg-shell); inset: 0; overflow-y: auto; overscroll-behavior: contain; position: fixed; z-index: 46; }
 .mazer-daily-lab .mazer-daily { background: none; min-height: 0; padding-bottom: 12px; }
 .mazer-daily-lab__bar { border-top: 1px dashed var(--mazer-token-color-line-subtle); display: grid; gap: 8px; margin: 0 auto; max-width: 420px; padding: 10px 16px max(16px, env(safe-area-inset-bottom, 0px)); }
-.mazer-daily-lab__tag { color: var(--mazer-token-color-text-muted); font-size: 12px; margin: 0; }
 .mazer-daily-lab__row { display: flex; flex-wrap: wrap; gap: 6px; }
 .mazer-daily-lab__row button { flex: 1 1 64px; min-height: 44px; }
-.mazer-daily-lab__row button[aria-pressed="true"] { border-color: var(--mazer-token-color-brand-mint); color: var(--mazer-token-color-brand-mint); }
 
-/* Server mode (flag dailyServer, dailyTryScreen.ts): Enter, the running try, Try Again -5 with the shared claim coin. */
+/* Server mode (flag dailyServer): the try button, Try Again -5 with the shared claim coin. */
 .mazer-daily__try { align-items: center; display: inline-flex; gap: 10px; justify-content: center; min-height: 48px; }
 .mazer-daily__cost { align-items: center; display: inline-flex; font-variant-numeric: tabular-nums; gap: 4px; }
 .mazer-daily .mzs-coin { flex: none; height: 18px; width: 18px; }
@@ -70,18 +53,3 @@
 /* A 44 px row (the card keeps its look: the negative margin takes back the extra height). */
 .mazer-daily__help-title { cursor: pointer; font-weight: 600; margin: -6px 0; min-height: var(--mazer-token-touch-target-min, 44px); padding: 12px 0; }
 .mazer-daily__help-list { color: var(--mazer-token-color-text-muted); display: grid; font-size: 14px; gap: 6px; margin: 8px 0 0; padding-left: 18px; }
-/* The play scene (dailyPlayView.ts): the board on a canvas, the keys line, four move buttons, the finish status. */
-.mazer-daily-play { display: grid; gap: 10px; justify-items: center; }
-.mazer-daily-play__hud { color: var(--mazer-token-color-text-muted); font-size: 14px; margin: 0; }
-.mazer-daily-play__stage { border-radius: 12px; line-height: 0; max-width: 100%; touch-action: none; user-select: none; -webkit-user-select: none; }
-.mazer-daily-play__stage:focus-visible { outline: 2px solid var(--mazer-token-color-brand-mint); outline-offset: 2px; }
-.mazer-daily-play__canvas { display: block; max-width: 100%; }
-.mazer-daily-play__status { display: grid; gap: 8px; justify-items: center; text-align: center; }
-.mazer-daily-play__status:empty { display: none; }
-.mazer-daily-play__pad { display: grid; gap: 8px; grid-template-areas: ". up ." "left . right" ". down ."; grid-template-columns: repeat(3, 64px); justify-content: center; }
-.mazer-daily-play__pad[hidden] { display: none; }
-.mazer-daily-play__pad-btn { font-size: 20px; min-height: 56px; touch-action: manipulation; -webkit-user-select: none; user-select: none; }
-.mazer-daily-play__pad-btn.is-u { grid-area: up; }
-.mazer-daily-play__pad-btn.is-l { grid-area: left; }
-.mazer-daily-play__pad-btn.is-r { grid-area: right; }
-.mazer-daily-play__pad-btn.is-d { grid-area: down; }

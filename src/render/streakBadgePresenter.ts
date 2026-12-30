@@ -7,8 +7,8 @@
  *  - `live` (the build default): the signed-in account's REAL server state (legacyStreakSync.ts). No answer yet, a guest,
  *    Level Preview or a stopped sync (the functions are missing, an account mismatch) = no badge. The streak counts days
  *    signed in (Zac 2026-12-27): the first sight of the account each day records it, a signed-in account always shows
- *    at least day 1 (the grey day-0 badge of pick R20 A is retired). A finished level adds nothing (notePlayCompleted
- *    only matters while the login SQL is missing). The claim tap calls the
+ *    at least day 1 (the grey day-0 badge of pick R20 A is retired). A finished level adds nothing and sends nothing
+ *    (Zac 2026-12-29: the streak counts logins only; there is no finish hook here any more). The claim tap calls the
  *    server and shows its answer. Pay out on tap (Zac 2026-12-19): a `claimed` / `already_claimed` answer pulls the
  *    account coin balance right away (legacyStreakCoinPayout.ts). The server adds the claimed coins to that balance once
  *    the payout SQL is applied; the client never adds them itself (no double count).
@@ -149,15 +149,12 @@ export class StreakBadgePresenter {
     });
   }
 
-  /** A level was finished (once per finish). Live only: records today's play for the signed-in account. */
-  notePlayCompleted(account: StreakBadgeAccountInput): void {
-    if (this.destroyed || !this.live) return;
-    void this.useAccount(account)?.recordPlay();
-  }
-
   frame(input: StreakBadgeFrameInput): void {
     if (this.destroyed) return;
     if (this.live && input.account) this.useAccount(input.account);
+    // A new UTC day while the app stays open (left on the menu over midnight): the owed login goes out once, before any
+    // automatic claim below, so a claim never runs on yesterday's answer.
+    if (this.live) this.sync?.noteClientDay();
     this.onMenu = input.visible;
     // Left the menu: the "+N" flash is over for good. It never waits for the player to come back.
     if (!input.visible) this.earned = null;
@@ -260,8 +257,11 @@ export class StreakBadgePresenter {
     // Only "no server answer yet" (or a stopped sync) hides the badge: never a made-up streak. A LOGIN streak (Zac
     // 2026-12-27): this account is signed in today, so today is a login day and the streak is at least 1. A server 0 (the
     // login SQL not applied yet, or a held answer from before midnight) still shows day 1, never the grey day-0 badge.
+    // Missed-day reset (Zac 2026-12-29): a held answer from an earlier client day with a full day missed reads 0 (so day
+    // 1), never yesterday's number, until the owed login answers.
     if (!sync || !state) return null;
-    return { claimCoins: state.claimCoins, claimReady: this.tapCoinShown(), day: signedInStreakDay(state.currentStreak), neverStarted: false };
+    const current = sync.currentStreakNow() ?? state.currentStreak;
+    return { claimCoins: state.claimCoins, claimReady: this.tapCoinShown(), day: signedInStreakDay(current), neverStarted: false };
   }
 
   private props(header: StreakBadgeHeaderInput, view: StreakBadgeView): StreakBadgeProps {

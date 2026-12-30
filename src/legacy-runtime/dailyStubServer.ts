@@ -6,7 +6,9 @@
  * rank on ties, coins once per day). Loaded only behind `?dailyServer=stub` in a dev build (dailyServerFlag.ts), so it is
  * never in a production bundle's start path.
  */
-import { dailyDateKeyForInstant } from './dailyMazeCore';
+import { DAILY_SIZE_BY_WEEKDAY, dailyDateKeyForInstant } from './dailyCalendar';
+import { MAZER_SUBMIT_CONTRACT } from './mazerGeneratorModes';
+import { applyDailySizePreviewLadder } from './dailyRedo';
 import { DAILY_MAX_PAID_RETRIES, DAILY_MAX_TRIES_PER_DAY, DAILY_RETRY_COST_COINS, DAILY_SERVER_MAZE_VERSION } from './dailyRetryContract';
 import { dailyFinishCoins, dailyStreakCoins } from './dailyCoinRules';
 import type { DailyRpcResult, DailyServerTransport, DailySubmitBody, DailySubmitResult } from './dailyServerClient';
@@ -32,6 +34,11 @@ export interface DailyStubOptions {
   readonly now?: () => number;
   /** Signed out: userId() answers null. */
   readonly guest?: boolean;
+  /**
+   * A preview weekday ladder (dailyRedo.ts resolveDailySizePreviewLadder) written over the core's ladder, so the client
+   * builds that size. DEV fake server only: this module is never in a production bundle.
+   */
+  readonly sizeLadder?: readonly number[] | null;
   /** The function is missing (SQL rolled back): every call answers PGRST202 / 404. */
   readonly absent?: boolean;
 }
@@ -56,6 +63,7 @@ const OTHERS: readonly (readonly [string, number, number])[] = [
 export const createDailyStubServer = (options: DailyStubOptions = {}): DailyStubServer => {
   const now = options.now ?? (() => Date.now());
   const preset = options.preset ?? 'fresh';
+  if (options.sizeLadder) applyDailySizePreviewLadder(DAILY_SIZE_BY_WEEKDAY, options.sizeLadder);
   const day = dailyDateKeyForInstant(now());
   const tries: StubTry[] = [];
   let spendable = preset === 'poor' ? 3 : 40;
@@ -113,6 +121,17 @@ export const createDailyStubServer = (options: DailyStubOptions = {}): DailyStub
     tries.push(t);
     return t;
   };
+  /**
+   * The salt of the try the player would get next, announced with the state (the salt-early proposal): the running try's own
+   * salt, the free first try when none exists, or the next paid retry while one can be bought. Nothing starts, nothing is spent.
+   */
+  const nextTry = (): { tryNo: number; salt: string } | null => {
+    const t = current();
+    if (t === null) return { salt: DAILY_STUB_SALT, tryNo: 1 };
+    if (t.status === 'started') return { salt: DAILY_STUB_SALT, tryNo: t.tryNo };
+    if (tries.length >= DAILY_MAX_TRIES_PER_DAY || spendable < DAILY_RETRY_COST_COINS) return null;
+    return { salt: DAILY_STUB_SALT, tryNo: tries.length + 1 };
+  };
   const rankOf = (ms: number): number => 1 + OTHERS.filter(([, other]) => other < ms).length;
 
   const rpcError = (code: string | undefined, text: string): NonNullable<DailyRpcResult['error']> => ({ code, message: text });
@@ -164,6 +183,7 @@ export const createDailyStubServer = (options: DailyStubOptions = {}): DailyStub
         data: {
           coinsSpent: spent,
           coinsTotal: spendable + spent,
+          nextTry: nextTry(),
           retriesLeft: retriesLeft(),
           retryCost: DAILY_RETRY_COST_COINS,
           serverNow: iso(now()),
@@ -208,6 +228,11 @@ export const createDailyStubServer = (options: DailyStubOptions = {}): DailyStub
     if (!t || t.status !== 'started') return { data: { ok: false, reason: 'no-attempt' }, status: 409 };
     if (body.tryNo !== undefined && body.tryNo !== t.tryNo) return { data: { ok: false, reason: 'stale-try' }, status: 409 };
     if (body.moves.length === 0) return { data: { ok: false, reason: 'empty', tryKept: true }, status: 422 };
+    // The Mazer Generator contract: the finish carries the fingerprint and size of the maze that was played. The fake server
+    // only checks their shape; the real server re-derives the maze (docs/ops/sql-proposals/mazer-generator-submit-20261229/).
+    if (body.contract === MAZER_SUBMIT_CONTRACT && (!/^[0-9a-f]{32}$/.test(body.fingerprint) || !(body.width! > 0) || !(body.height! > 0))) {
+      return { data: { ok: false, reason: 'fingerprint', tryKept: true }, status: 422 };
+    }
     const before = best();
     t.status = 'finished';
     t.serverMs = Math.max(1, Math.round(body.clientMs));

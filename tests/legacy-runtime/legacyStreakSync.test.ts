@@ -1,12 +1,14 @@
+import { readdirSync, readFileSync, statSync } from 'node:fs';
+import { join } from 'node:path';
 import { afterEach, describe, expect, test } from 'vitest';
 import {
   resolveLegacyStreakAccountSync,
   setLegacyAccountSyncTransportFactoryForTests
 } from '../../src/legacy-runtime/legacyAccountSync';
+import * as transportModule from '../../src/legacy-runtime/legacyAccountSyncTransport';
 import {
   LEGACY_STREAK_CLAIM_RPC,
   LEGACY_STREAK_LOGIN_RPC,
-  LEGACY_STREAK_PLAY_RPC,
   LEGACY_STREAK_STATE_RPC,
   type LegacyAccountSyncRpcResult,
   type LegacyAccountSyncTransport
@@ -17,12 +19,18 @@ import {
   mergeStreakServerState,
   parseStreakServerState,
   resetLegacyStreakAccountSyncsForTests,
+  streakCurrentOnClientDay,
   streakLoginOwed,
   streakUtcDay,
   type StreakServerState,
   type StreakSyncScheduler
 } from '../../src/legacy-runtime/legacyStreakSync';
-import { isLegacyStreakLoginLive, setLegacyStreakLoginLive } from '../../src/legacy-runtime/legacyStreakLoginLive';
+
+const sourceFiles = (dir: string): string[] =>
+  readdirSync(dir).flatMap((name) => {
+    const path = join(dir, name);
+    return statSync(path).isDirectory() ? sourceFiles(path) : /\.(ts|mjs|js)$/.test(name) ? [path] : [];
+  });
 
 const USER = '11111111-2222-4333-8444-555555555555';
 
@@ -84,11 +92,6 @@ const fakeTransport = (replies: Reply[] = []) => {
   return t;
 };
 const LOGIN_MISSING_REPLY: LegacyAccountSyncRpcResult = { data: null, error: { code: 'PGRST202', message: 'missing' } };
-/** The login SQL not applied yet: the login call answers "missing" and never reaches the wrapped transport. */
-const preLogin = <T extends LegacyAccountSyncTransport>(t: T): T => ({
-  ...t,
-  rpc: async (name, args) => (name === LEGACY_STREAK_LOGIN_RPC ? LOGIN_MISSING_REPLY : t.rpc(name, args))
-}) as T;
 const flush = async (): Promise<void> => { for (let i = 0; i < 12; i += 1) await Promise.resolve(); };
 
 afterEach(() => {
@@ -137,21 +140,26 @@ describe('mergeStreakServerState: never lowers within a day', () => {
   });
 });
 
-describe('streak sync while the login SQL is not applied (the old state read + play path)', () => {
-  // The login function answers "missing" and is left out of `calls`: these pin the fallback, unchanged since 2026-12-19.
-  const transport = (replies: Reply[] = []) => preLogin(fakeTransport(replies));
-  test('state read: bound to the account, nothing held until the server answers', async () => {
-    const t = transport();
-    const sync = createLegacyStreakAccountSync({ scheduler: scheduler(), transport: t, userId: USER });
+describe('streak sync basics (login-driven: the login answer carries the whole state)', () => {
+  test('state read: only once today is recorded, bound to the account, nothing held until the server answers', async () => {
+    const s = scheduler();
+    const t = fakeTransport([{ data: loggedIn(), error: null }, { data: loggedIn(), error: null }]);
+    const sync = createLegacyStreakAccountSync({ scheduler: s, transport: t, userId: USER });
     expect(sync.state).toBeNull();
     await sync.refresh();
-    expect(t.calls).toEqual([{ args: { p_expected_user_id: USER }, name: LEGACY_STREAK_STATE_RPC }]);
-    expect(sync.state).toEqual(answer());
+    s.advance(STREAK_SYNC_REFRESH_MIN_MS);
+    await sync.refresh();
+    expect(t.calls).toEqual([
+      { args: { p_expected_user_id: USER }, name: LEGACY_STREAK_LOGIN_RPC },
+      { args: { p_expected_user_id: USER }, name: LEGACY_STREAK_STATE_RPC }
+    ]);
+    expect(sync.state).toEqual(loggedIn());
   });
 
-  test('refresh is throttled after a good answer', async () => {
+  test('refresh is throttled after a good answer once today is recorded', async () => {
     const s = scheduler();
-    const t = transport();
+    const t = fakeTransport();
+    t.setFallback({ data: loggedIn(), error: null });
     const sync = createLegacyStreakAccountSync({ scheduler: s, transport: t, userId: USER });
     await sync.refresh();
     await sync.refresh();
@@ -161,65 +169,9 @@ describe('streak sync while the login SQL is not applied (the old state read + p
     expect(t.calls).toHaveLength(2);
   });
 
-  test('play: one call per finish, finishes during a call collapse into one more, the answer is the new state', async () => {
-    const played = { data: answer({ currentStreak: 5, bestStreak: 5, playedToday: true, claimable: true, lastPlayDay: '2026-12-19' }), error: null };
-    const calls: string[] = [];
-    let release: (() => void) | null = null;
-    const t: LegacyAccountSyncTransport = preLogin({
-      rpc: (name) => {
-        calls.push(name);
-        return new Promise((resolve) => { release = () => resolve(played); });
-      }
-    });
-    const sync = createLegacyStreakAccountSync({ scheduler: scheduler(), transport: t, userId: USER });
-    // Two finishes before anything is sent: one call.
-    void sync.recordPlay();
-    void sync.recordPlay();
-    await flush();
-    expect(calls).toEqual([LEGACY_STREAK_PLAY_RPC]);
-    // Two more while that call is out: exactly one more after it.
-    void sync.recordPlay();
-    void sync.recordPlay();
-    release!();
-    await flush();
-    expect(calls).toEqual([LEGACY_STREAK_PLAY_RPC, LEGACY_STREAK_PLAY_RPC]);
-    release!();
-    await flush();
-    expect(calls).toHaveLength(2);
-    expect(sync.state).toMatchObject({ claimable: true, currentStreak: 5, playedToday: true });
-    const next = sync.recordPlay();
-    await flush();
-    release!();
-    await next;
-    expect(calls).toHaveLength(3);
-  });
-
-  test('play then state read run in order: an older read never lands after a newer play', async () => {
-    const t = transport([
-      { data: answer({ currentStreak: 5, bestStreak: 5, playedToday: true, lastPlayDay: '2026-12-19', claimable: true }), error: null },
-      { data: answer({ currentStreak: 5, bestStreak: 5, playedToday: true, lastPlayDay: '2026-12-19', claimable: true }), error: null }
-    ]);
-    const sync = createLegacyStreakAccountSync({ scheduler: scheduler(), transport: t, userId: USER });
-    void sync.recordPlay();
-    await sync.refresh();
-    await flush();
-    expect(t.calls.map((c) => c.name)).toEqual([LEGACY_STREAK_PLAY_RPC]);
-    expect(sync.state?.playedToday).toBe(true);
-  });
-
-  test('a second recordPlay after the answer sends again (the server is idempotent per day)', async () => {
-    const t = transport();
-    t.setFallback({ data: answer({ currentStreak: 5, bestStreak: 5, playedToday: true, claimable: true, lastPlayDay: '2026-12-19' }), error: null });
-    const sync = createLegacyStreakAccountSync({ scheduler: scheduler(), transport: t, userId: USER });
-    await sync.recordPlay();
-    expect(t.calls.map((c) => c.name)).toEqual([LEGACY_STREAK_PLAY_RPC]);
-    await sync.recordPlay();
-    expect(t.calls).toHaveLength(2);
-  });
-
   test('claim: one call, the server answer decides; a second tap never sends a second claim', async () => {
-    const ready = answer({ claimable: true, currentStreak: 5, bestStreak: 5, playedToday: true, lastPlayDay: '2026-12-19' });
-    const t = transport([
+    const ready = loggedIn({ currentStreak: 5, bestStreak: 5 });
+    const t = fakeTransport([
       { data: ready, error: null },
       { data: { ...ready, claimable: false, lastClaimDay: '2026-12-19', claimedCoinsTotal: 12, status: 'claimed' }, error: null }
     ]);
@@ -231,22 +183,22 @@ describe('streak sync while the login SQL is not applied (the old state read + p
     expect(await tap1).toBe('claimed');
     expect(await tap2).toBe('skipped');
     expect(await sync.claim()).toBe('skipped');
-    expect(t.calls.map((c) => c.name)).toEqual([LEGACY_STREAK_STATE_RPC, LEGACY_STREAK_CLAIM_RPC]);
+    expect(t.calls.map((c) => c.name)).toEqual([LEGACY_STREAK_LOGIN_RPC, LEGACY_STREAK_CLAIM_RPC]);
     expect(sync.state).toMatchObject({ claimable: false, claimedCoinsTotal: 12 });
   });
 
-  test('claim is never sent while nothing is claimable (no state, not played, already claimed)', async () => {
-    const t = transport();
+  test('claim is never sent while nothing is claimable (no state, not logged today, already claimed)', async () => {
+    const t = fakeTransport([{ data: answer(), error: null }]);
     const sync = createLegacyStreakAccountSync({ scheduler: scheduler(), transport: t, userId: USER });
     expect(await sync.claim()).toBe('skipped');
     await sync.refresh();
     expect(await sync.claim()).toBe('skipped');
-    expect(t.calls.map((c) => c.name)).toEqual([LEGACY_STREAK_STATE_RPC]);
+    expect(t.calls.map((c) => c.name)).toEqual([LEGACY_STREAK_LOGIN_RPC]);
   });
 
   test('server already_claimed / not_played answers are shown as they are', async () => {
-    const ready = answer({ claimable: true, currentStreak: 2, bestStreak: 4, playedToday: true, lastPlayDay: '2026-12-19' });
-    const t = transport([
+    const ready = loggedIn({ currentStreak: 2, bestStreak: 4 });
+    const t = fakeTransport([
       { data: ready, error: null },
       { data: { ...ready, claimable: false, lastClaimDay: '2026-12-19', status: 'already_claimed' }, error: null }
     ]);
@@ -261,52 +213,52 @@ describe('streak sync while the login SQL is not applied (the old state read + p
     ['42883', 'unavailable'],
     ['28000', 'account'],
     ['22023', 'payload']
-  ])('%s stops the sync for the session and drops the state (no badge)', async (code, reason) => {
+  ])('%s on a later read stops the sync for the session and drops the state (no badge)', async (code, reason) => {
     const s = scheduler();
-    const t = transport([{ data: answer(), error: null }, { data: null, error: { code, message: 'x' } }]);
+    const t = fakeTransport([{ data: loggedIn(), error: null }, { data: null, error: { code, message: 'x' } }]);
     const sync = createLegacyStreakAccountSync({ scheduler: s, transport: t, userId: USER });
     await sync.refresh();
     expect(sync.state).not.toBeNull();
-    await sync.recordPlay();
+    s.advance(STREAK_SYNC_REFRESH_MIN_MS);
+    await sync.refresh();
     expect(sync.stoppedBy).toBe(reason);
     expect(sync.state).toBeNull();
     s.advance(STREAK_SYNC_REFRESH_MIN_MS * 10);
     await sync.refresh();
-    await sync.recordPlay();
     expect(await sync.claim()).toBe('skipped');
     expect(t.calls).toHaveLength(2);
     expect(s.pending()).toBe(0);
   });
 
-  test('a network error backs off, keeps what is held, and re-sends an owed play', async () => {
+  test('a network error on a read backs off, keeps what is held, and reads again', async () => {
     const s = scheduler();
-    const played = answer({ currentStreak: 5, bestStreak: 5, playedToday: true, lastPlayDay: '2026-12-19' });
-    const t = transport([
-      { data: answer(), error: null },
+    const five = loggedIn({ currentStreak: 5, bestStreak: 5 });
+    const t = fakeTransport([
+      { data: loggedIn(), error: null },
       { data: null, error: { message: 'request-failed' } },
       { data: null, error: { code: '503', message: 'down' } },
-      { data: played, error: null }
+      { data: five, error: null }
     ]);
     const sync = createLegacyStreakAccountSync({ random: () => 0.5, scheduler: s, transport: t, userId: USER });
     await sync.refresh();
-    await sync.recordPlay();
+    s.advance(STREAK_SYNC_REFRESH_MIN_MS);
+    await sync.refresh();
     expect(sync.stoppedBy).toBeNull();
-    expect(sync.state).toEqual(answer());
+    expect(sync.state).toEqual(loggedIn());
     expect(s.pending()).toBe(1);
     s.advance(2_000);
     await flush();
-    expect(t.calls.map((c) => c.name)).toEqual([LEGACY_STREAK_STATE_RPC, LEGACY_STREAK_PLAY_RPC, LEGACY_STREAK_PLAY_RPC]);
+    expect(t.calls.map((c) => c.name)).toEqual([LEGACY_STREAK_LOGIN_RPC, LEGACY_STREAK_STATE_RPC, LEGACY_STREAK_STATE_RPC]);
     s.advance(4_000);
     await flush();
-    expect(t.calls.map((c) => c.name).at(-1)).toBe(LEGACY_STREAK_PLAY_RPC);
-    expect(sync.state).toMatchObject({ currentStreak: 5, playedToday: true });
+    expect(t.calls.map((c) => c.name).at(-1)).toBe(LEGACY_STREAK_STATE_RPC);
+    expect(sync.state).toMatchObject({ currentStreak: 5 });
     expect(s.pending()).toBe(0);
   });
 
   test('a failed claim is not retried on its own and the coin comes back', async () => {
     const s = scheduler();
-    const ready = answer({ claimable: true, currentStreak: 5, bestStreak: 5, playedToday: true, lastPlayDay: '2026-12-19' });
-    const t = transport([{ data: ready, error: null }, { data: null, error: { message: 'request-failed' } }]);
+    const t = fakeTransport([{ data: loggedIn({ currentStreak: 5, bestStreak: 5 }), error: null }, { data: null, error: { message: 'request-failed' } }]);
     const sync = createLegacyStreakAccountSync({ scheduler: s, transport: t, userId: USER });
     await sync.refresh();
     expect(await sync.claim()).toBe('failed');
@@ -317,7 +269,7 @@ describe('streak sync while the login SQL is not applied (the old state read + p
 
   test('an unreadable answer is never shown and backs off', async () => {
     const s = scheduler();
-    const t = transport([{ data: { currentStreak: 30 }, error: null }]);
+    const t = fakeTransport([{ data: { currentStreak: 30 }, error: null }]);
     const sync = createLegacyStreakAccountSync({ scheduler: s, transport: t, userId: USER });
     await sync.refresh();
     expect(sync.state).toBeNull();
@@ -355,6 +307,112 @@ describe('login streak: pure day rules', () => {
   });
 });
 
+// Missed-day reset (Zac 2026-12-29: "Check whether the streak counter resets to 0 when a player hasn't logged in for 24
+// hours (missed a day). If it doesn't, add that."). The server read already answers 0 after a missed day; these pin the
+// same rule for an answer the client still holds from an earlier day (an app left open on the menu over midnight).
+describe('missed-day reset: a held answer reads 0 once a full day is missed', () => {
+  // Signed in on 2026-12-19 with a 5-day run; the answer arrived on the client's 2026-12-19.
+  const held = loggedIn({ bestStreak: 7, currentStreak: 5, lastPlayDay: '2026-12-19', today: '2026-12-19' });
+
+  test('today (same client day): unchanged', () => {
+    expect(streakCurrentOnClientDay(held, '2026-12-19', '2026-12-19')).toBe(5);
+  });
+
+  test('logged in yesterday: kept (the streak is still alive, today\'s login makes it 6)', () => {
+    expect(streakCurrentOnClientDay(held, '2026-12-19', '2026-12-20')).toBe(5);
+  });
+
+  test('last logged in 2 days ago: 0, and stays 0 for every later day', () => {
+    expect(streakCurrentOnClientDay(held, '2026-12-19', '2026-12-21')).toBe(0);
+    expect(streakCurrentOnClientDay(held, '2026-12-19', '2027-01-05')).toBe(0);
+  });
+
+  test('UTC midnight boundary: 23:59:59.999 is still the old day, 00:00:00.000 is the next', () => {
+    const lastMs = Date.UTC(2026, 11, 20, 23, 59, 59, 999);
+    const nextMs = Date.UTC(2026, 11, 21, 0, 0, 0, 0);
+    expect(streakCurrentOnClientDay(held, '2026-12-19', streakUtcDay(lastMs))).toBe(5);
+    expect(streakCurrentOnClientDay(held, '2026-12-19', streakUtcDay(nextMs))).toBe(0);
+  });
+
+  test('a read answered before today\'s login (last day = yesterday): kept today, 0 the next day', () => {
+    const beforeLogin = answer({ currentStreak: 4, lastPlayDay: '2026-12-18', playedToday: false, today: '2026-12-19' });
+    expect(streakCurrentOnClientDay(beforeLogin, '2026-12-19', '2026-12-19')).toBe(4);
+    expect(streakCurrentOnClientDay(beforeLogin, '2026-12-19', '2026-12-20')).toBe(0);
+  });
+
+  test('client day against client day: a device clock a day off the server changes nothing', () => {
+    // The server said 2026-12-19, the device thought it was 2026-12-18 when the answer came: one client day later is
+    // the server's yesterday-logged case (kept), two is the missed day (0).
+    expect(streakCurrentOnClientDay(held, '2026-12-18', '2026-12-19')).toBe(5);
+    expect(streakCurrentOnClientDay(held, '2026-12-18', '2026-12-20')).toBe(0);
+  });
+
+  test('nothing recorded and a clock that ran backwards are never made up', () => {
+    expect(streakCurrentOnClientDay(answer({ currentStreak: 0, lastPlayDay: null, bestStreak: 0 }), '2026-12-19', '2026-12-25')).toBe(0);
+    expect(streakCurrentOnClientDay(held, '2026-12-19', '2026-12-17')).toBe(5);
+  });
+
+  test('a session left open over two midnights: reads 0 at once, sends the owed login once, then shows the server (1)', async () => {
+    const s = scheduler();
+    const restarted = loggedIn({ bestStreak: 7, currentStreak: 1, lastPlayDay: '2026-12-21', today: '2026-12-21' });
+    const t = fakeTransport([{ data: held, error: null }, { data: restarted, error: null }]);
+    const sync = createLegacyStreakAccountSync({ scheduler: s, transport: t, userId: USER });
+    sync.noteClientDay();
+    await sync.refresh();
+    expect(sync.currentStreakNow()).toBe(5);
+    sync.noteClientDay();
+    await flush();
+    expect(t.calls).toHaveLength(1);
+
+    s.advance(DAY_MS);
+    expect(sync.currentStreakNow()).toBe(5);
+    s.advance(DAY_MS);
+    // Two client days later with nothing sent yet: yesterday's 5 is dead, never shown.
+    expect(sync.currentStreakNow()).toBe(0);
+    sync.noteClientDay();
+    sync.noteClientDay();
+    await flush();
+    expect(t.calls.map((c) => c.name)).toEqual([LEGACY_STREAK_LOGIN_RPC, LEGACY_STREAK_LOGIN_RPC]);
+    // The next login restarts at 1 (the server's upsert), best kept.
+    expect(sync.currentStreakNow()).toBe(1);
+    expect(sync.state).toMatchObject({ bestStreak: 7, currentStreak: 1, playedToday: true });
+    sync.noteClientDay();
+    await flush();
+    expect(t.calls).toHaveLength(2);
+  });
+
+  test('login function missing (a rollback): the sync stops, no badge, and never falls back to a state read', async () => {
+    const s = scheduler();
+    const t = fakeTransport([{ data: held, error: null }, LOGIN_MISSING_REPLY]);
+    const sync = createLegacyStreakAccountSync({ scheduler: s, transport: t, userId: USER });
+    sync.noteClientDay();
+    await sync.refresh();
+    s.advance(2 * DAY_MS);
+    sync.noteClientDay();
+    await flush();
+    expect(t.calls.map((c) => c.name)).toEqual([LEGACY_STREAK_LOGIN_RPC, LEGACY_STREAK_LOGIN_RPC]);
+    expect(sync.stoppedBy).toBe('unavailable');
+    expect(sync.currentStreakNow()).toBeNull();
+  });
+
+  test('nothing held or a stopped sync: noteClientDay sends nothing', async () => {
+    const s = scheduler();
+    const t = fakeTransport([{ data: null, error: { code: '28000', message: 'mismatch' } }]);
+    const sync = createLegacyStreakAccountSync({ scheduler: s, transport: t, userId: USER });
+    sync.noteClientDay();
+    s.advance(DAY_MS);
+    sync.noteClientDay();
+    expect(t.calls).toHaveLength(0);
+    await sync.refresh();
+    expect(sync.stoppedBy).not.toBeNull();
+    s.advance(DAY_MS);
+    sync.noteClientDay();
+    await flush();
+    expect(t.calls).toHaveLength(1);
+    expect(sync.currentStreakNow()).toBeNull();
+  });
+});
+
 describe('login streak sync', () => {
   test('day 1: the first refresh sends the login call (bound to the account), never the state read', async () => {
     const t = fakeTransport([{ data: loggedIn(), error: null }]);
@@ -362,22 +420,6 @@ describe('login streak sync', () => {
     await sync.refresh();
     expect(t.calls).toEqual([{ args: { p_expected_user_id: USER }, name: LEGACY_STREAK_LOGIN_RPC }]);
     expect(sync.state).toMatchObject({ currentStreak: 1, bestStreak: 1, playedToday: true });
-    expect(sync.loginAvailable).toBe(true);
-  });
-
-  test('release-order gate: login wording turns on only on a good login answer, and off again on "missing"', async () => {
-    expect(isLegacyStreakLoginLive()).toBe(false);
-    const t = fakeTransport([{ data: loggedIn(), error: null }]);
-    const sync = createLegacyStreakAccountSync({ scheduler: scheduler(), transport: t, userId: USER });
-    await sync.refresh();
-    expect(isLegacyStreakLoginLive()).toBe(true);
-    resetLegacyStreakAccountSyncsForTests();
-    expect(isLegacyStreakLoginLive()).toBe(false);
-    setLegacyStreakLoginLive(true);
-    const missing = fakeTransport([LOGIN_MISSING_REPLY, { data: answer(), error: null }]);
-    const rolledBack = createLegacyStreakAccountSync({ scheduler: scheduler(), transport: missing, userId: USER });
-    await rolledBack.refresh();
-    expect(isLegacyStreakLoginLive()).toBe(false);
   });
 
   test('consecutive day: the server answer (yesterday + 1) is what is held', async () => {
@@ -394,57 +436,35 @@ describe('login streak sync', () => {
     expect(sync.state).toMatchObject({ currentStreak: 1, bestStreak: 9 });
   });
 
-  test('not tied to finishes or claims: a finished level after today\'s login sends nothing', async () => {
-    const t = fakeTransport([{ data: loggedIn(), error: null }]);
+  // Zac 2026-12-29: "The streak should only be based on logins. Nothing to do with finishing a maze."
+  test('a maze finish never moves the streak: the sync has no play entry point and the client cannot send the play call', () => {
+    const t = fakeTransport();
     const sync = createLegacyStreakAccountSync({ scheduler: scheduler(), transport: t, userId: USER });
-    await sync.refresh();
-    await sync.recordPlay();
-    await sync.recordPlay();
-    expect(t.calls.map((c) => c.name)).toEqual([LEGACY_STREAK_LOGIN_RPC]);
+    expect('recordPlay' in sync).toBe(false);
+    expect(Object.values(transportModule)).not.toContain('mazer_streak_play_v1');
+    // Source sweep: no file under src/ calls the play function or a finish hook on the streak (comments may name it).
+    const offenders: string[] = [];
+    for (const file of sourceFiles(join(process.cwd(), 'src'))) {
+      const code = readFileSync(file, 'utf8').split(/\r?\n/).filter((line) => !/^\s*(\*|\/\/|\/\*)/.test(line)).join('\n');
+      for (const pattern of [/mazer_streak_play_v1/, /\brecordPlay\b/, /\bnotePlayCompleted\b/, /legacyStreakLoginLive/]) {
+        if (pattern.test(code)) offenders.push(`${file}: ${pattern}`);
+      }
+    }
+    expect(offenders).toEqual([]);
   });
 
-  test('a finish before any answer sends the login call (the day still counts once), never the play call', async () => {
-    const t = fakeTransport([{ data: loggedIn(), error: null }]);
-    const sync = createLegacyStreakAccountSync({ scheduler: scheduler(), transport: t, userId: USER });
-    await sync.recordPlay();
-    await flush();
-    expect(t.calls.map((c) => c.name)).toEqual([LEGACY_STREAK_LOGIN_RPC]);
-  });
-
-  test('the same day is throttled like before; after the UTC midnight the next refresh logs in again at once', async () => {
+  test.each([['PGRST202'], ['42883']])('login function missing (%s): stopped as unavailable, no badge, no state read, no play call', async (code) => {
     const s = scheduler();
-    const t = fakeTransport([{ data: loggedIn(), error: null }, { data: loggedIn({ today: '2026-12-20', currentStreak: 2, bestStreak: 2, lastPlayDay: '2026-12-20' }), error: null }]);
+    const t = fakeTransport([{ data: null, error: { code, message: 'missing' } }]);
+    t.setFallback({ data: answer(), error: null });
     const sync = createLegacyStreakAccountSync({ scheduler: s, transport: t, userId: USER });
     await sync.refresh();
+    expect(sync.stoppedBy).toBe('unavailable');
+    expect(sync.state).toBeNull();
+    s.advance(STREAK_SYNC_REFRESH_MIN_MS * 10);
     await sync.refresh();
-    expect(t.calls).toHaveLength(1);
-    // The scheduler starts at 1970-01-01T00:16:40Z; this lands exactly on the next UTC midnight. A new day is never throttled.
-    s.advance(DAY_MS - 1_000_000);
-    await sync.refresh();
-    expect(t.calls.map((c) => c.name)).toEqual([LEGACY_STREAK_LOGIN_RPC, LEGACY_STREAK_LOGIN_RPC]);
-    expect(sync.state).toMatchObject({ currentStreak: 2, today: '2026-12-20' });
-  });
-
-  test('login SQL missing (PGRST202): no stop, the state read answers, and a finish is still recorded the old way', async () => {
-    const t = fakeTransport([LOGIN_MISSING_REPLY, { data: answer(), error: null }]);
-    t.setFallback({ data: loggedIn(), error: null });
-    const sync = createLegacyStreakAccountSync({ scheduler: scheduler(), transport: t, userId: USER });
-    await sync.refresh();
-    expect(sync.stoppedBy).toBeNull();
-    expect(sync.loginAvailable).toBe(false);
-    expect(sync.state).toEqual(answer());
-    await sync.recordPlay();
-    expect(t.calls.map((c) => c.name)).toEqual([LEGACY_STREAK_LOGIN_RPC, LEGACY_STREAK_STATE_RPC, LEGACY_STREAK_PLAY_RPC]);
-  });
-
-  test('login SQL missing found by a finish: the finish goes out as a play call (no lost play)', async () => {
-    const t = fakeTransport([{ data: null, error: { code: '42883', message: 'x' } }]);
-    t.setFallback({ data: loggedIn(), error: null });
-    const sync = createLegacyStreakAccountSync({ scheduler: scheduler(), transport: t, userId: USER });
-    await sync.recordPlay();
     await flush();
-    expect(t.calls.map((c) => c.name)).toEqual([LEGACY_STREAK_LOGIN_RPC, LEGACY_STREAK_PLAY_RPC]);
-    expect(sync.state?.playedToday).toBe(true);
+    expect(t.calls.map((c) => c.name)).toEqual([LEGACY_STREAK_LOGIN_RPC]);
   });
 
   test('a login answered for another account (28000) stops the sync (no badge)', async () => {

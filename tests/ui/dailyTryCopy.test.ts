@@ -6,16 +6,16 @@ import { DAILY_RANK_FINAL_UTC, DAILY_RANK_GATE_ON, DAILY_RANK_MIN_ACCOUNT_DAYS }
 import { DAILY_CAP_LINE, DAILY_TRY_COPY, DAILY_UNAVAILABLE_COPY, dailyCoinsEarnedLine, dailyHoldPlaceLine, dailyNoticeLine, dailyRankLine, dailyTimeLeftLine, dailyUnavailableKind, dailyUnrankedLine } from '../../src/ui/daily/dailyTryCopy';
 
 // Login streak (2026-12-27, review of #951 item 6): "streak" means the login streak only. The Daily's own coins_streak
-// payout is summed into one "+N coins" line (dailyTryScreen.ts) and is never labelled "streak" anywhere a player sees.
+// payout is summed into one "+N coins" line (dailyRedoResults.ts) and is never labelled "streak" anywhere a player sees.
 describe('Daily coins label never calls the Daily coins_streak payout "streak"', () => {
   it('the earned line is a plain coin count', () => {
     for (const n of [1, 2, 12]) expect(dailyCoinsEarnedLine(n)).not.toMatch(/streak/i);
     expect(dailyCoinsEarnedLine(12)).toMatch(/^\+12 /);
   });
   it('the screen sums finish + streak coins into that one line, and no Daily copy names coinsStreak', () => {
-    const screen = readFileSync(resolve(__dirname, '../../src/ui/daily/dailyTryScreen.ts'), 'utf8');
+    const screen = readFileSync(resolve(__dirname, '../../src/ui/daily/dailyRedoResults.ts'), 'utf8');
     expect(screen).toContain('dailyCoinsEarnedLine(earned)');
-    expect(screen).toMatch(/const earned = last \? last\.coinsFinish \+ last\.coinsStreak : 0;/);
+    expect(screen).toMatch(/const earned = last \? \(last\.coinsFinish \?\? 0\) \+ \(last\.coinsStreak \?\? 0\) : 0;/);
     const copy = readFileSync(resolve(__dirname, '../../src/ui/daily/dailyTryCopy.ts'), 'utf8');
     expect(copy).not.toMatch(/coinsStreak|streak coins|streak bonus/i);
   });

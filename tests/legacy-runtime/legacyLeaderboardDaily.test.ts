@@ -115,7 +115,7 @@ describe('daily tab on the sheet', () => {
     expect(view.rows[0]!.accessibilityLabel).toBe('Position 1, ana, finished in 0:21.437');
     expect(view.rows[1]!.accessibilityLabel).toBe('Position 2, me, finished in 0:22.100, you');
     expect(view.selfRow?.levelText).toBe('0:22.100');
-    expect(view.boardTabs?.tabs.map((t) => t.id)).toEqual(['level', 'streak', 'coins', 'daily']);
+    expect(view.boardTabs?.tabs.map((t) => t.id)).toEqual(['level', 'daily', 'coins', 'streak']);
   });
 
   it('empty day: its own line; the tabs stay so the player can switch', () => {

@@ -10,7 +10,7 @@
 // whole milliseconds, never rounded to tenths; `review_flag` is server-only (not in the answer).
 //
 // Pure: no Phaser, no DOM, no network.
-import { dailyDateKeyForInstant } from './dailyMazeCore';
+import { dailyDateKeyForInstant } from './dailyCalendar';
 import type { LegacyLeaderboardEntry, LegacyLeaderboardSelfRank } from './legacyLeaderboard';
 import type { LegacyLeaderboardBoardAnswer } from './legacyLeaderboardBoards';
 

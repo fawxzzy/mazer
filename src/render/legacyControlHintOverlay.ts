@@ -117,6 +117,8 @@ interface SceneView {
   mode?: string;
   overlay?: string;
   progressionState?: { tracks?: { player?: { level?: unknown } } };
+  /** MenuScene: the level of the maze in play (a Daily try = the Daily's level). */
+  resolveLegacyPlayedLevel?: () => unknown;
   prefersLegacyReducedMotion?: () => boolean;
 }
 
@@ -127,7 +129,8 @@ export interface LegacyControlHintHost {
 }
 
 const readFacts = (scene: SceneView | null, acknowledged: boolean): LegacyControlHintFacts => {
-  const level = Number(scene?.progressionState?.tracks?.player?.level);
+  // The level of the maze in play (a Daily try plays the Daily's level), falling back to the player's own level.
+  const level = Number(scene?.resolveLegacyPlayedLevel?.() ?? scene?.progressionState?.tracks?.player?.level);
   return {
     mode: scene?.mode ?? '',
     overlay: scene?.overlay ?? '',

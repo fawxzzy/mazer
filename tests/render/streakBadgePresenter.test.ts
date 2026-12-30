@@ -7,8 +7,6 @@ import {
   LEGACY_COIN_STATE_RPC,
   LEGACY_STREAK_CLAIM_RPC,
   LEGACY_STREAK_LOGIN_RPC,
-  LEGACY_STREAK_PLAY_RPC,
-  LEGACY_STREAK_STATE_RPC,
   type LegacyAccountSyncRpcResult,
   type LegacyAccountSyncTransport
 } from '../../src/legacy-runtime/legacyAccountSyncTransport';
@@ -250,7 +248,7 @@ describe('StreakBadgePresenter (live, server state only)', () => {
     expect(f.mounted[0]).toMatchObject({ claimReady: false, day: 6 });
   });
 
-  test('missing function (SQL not applied): no badge, no chunk, no retry', async () => {
+  test('missing login function (a rollback): no badge, no chunk, no retry, no fallback read', async () => {
     const f = fakeBadge();
     const { names, sync } = liveSync([]);
     const presenter = new StreakBadgePresenter(LIVE, { loadBadge: f.loadBadge, resolveSync: () => sync });
@@ -260,11 +258,8 @@ describe('StreakBadgePresenter (live, server state only)', () => {
     }
     expect(sync.stoppedBy).toBe('unavailable');
     expect(f.loadBadge).not.toHaveBeenCalled();
-    // The login function is missing too: the state read is the fallback, and it is missing as well.
-    expect(names).toEqual([LEGACY_STREAK_LOGIN_RPC, LEGACY_STREAK_STATE_RPC]);
-    presenter.notePlayCompleted(signedIn);
-    await flush();
-    expect(names).toHaveLength(2);
+    // Logins only (Zac 2026-12-29): the login call is the one call; a missing one is never covered by a state read.
+    expect(names).toEqual([LEGACY_STREAK_LOGIN_RPC]);
   });
 
   test('guest: the real gate gives no sync, so no call and no badge', async () => {
@@ -274,7 +269,6 @@ describe('StreakBadgePresenter (live, server state only)', () => {
     try {
       const presenter = new StreakBadgePresenter(LIVE, { loadBadge: f.loadBadge });
       presenter.frame({ account: guest, header: HEADER, visible: true });
-      presenter.notePlayCompleted(guest);
       await flush();
       expect(built).toBe(0);
       expect(f.loadBadge).not.toHaveBeenCalled();
@@ -285,9 +279,9 @@ describe('StreakBadgePresenter (live, server state only)', () => {
     }
   });
 
-  test('login streak, never 0 (owner bug 2026-12-27): a server 0 / 0 (login SQL not applied yet) still shows day 1, not the grey 0', async () => {
+  test('login streak, never 0 (owner bug 2026-12-27): a server 0 / 0 answer still shows day 1, not the grey 0', async () => {
     const f = fakeBadge();
-    const { sync } = liveSync([MISSING, { data: state({ bestStreak: 0, claimable: false, currentStreak: 0, lastPlayDay: null, playedToday: false }), error: null }]);
+    const { sync } = liveSync([{ data: state({ bestStreak: 0, claimable: false, currentStreak: 0, lastPlayDay: null, playedToday: false }), error: null }]);
     const presenter = new StreakBadgePresenter(LIVE, { loadBadge: f.loadBadge, resolveSync: () => sync });
     presenter.frame({ account: signedIn, header: HEADER, visible: true });
     await flush();
@@ -333,9 +327,9 @@ describe('StreakBadgePresenter (live, server state only)', () => {
     expect(errored.loadBadge).not.toHaveBeenCalled();
   });
 
-  test('a broken streak from the old state read (best above 0, current 0) shows day 1: today restarts the run', async () => {
+  test('a broken streak after missed days (best above 0, current 0) shows day 1: today restarts the run', async () => {
     const f = fakeBadge();
-    const { sync } = liveSync([MISSING, { data: state({ bestStreak: 5, claimable: false, currentStreak: 0, lastPlayDay: '2026-12-10', playedToday: false }), error: null }]);
+    const { sync } = liveSync([{ data: state({ bestStreak: 5, claimable: false, currentStreak: 0, lastPlayDay: '2026-12-10', playedToday: false }), error: null }]);
     const presenter = new StreakBadgePresenter(LIVE, { loadBadge: f.loadBadge, resolveSync: () => sync });
     presenter.frame({ account: signedIn, header: HEADER, visible: true });
     await flush();
@@ -344,19 +338,22 @@ describe('StreakBadgePresenter (live, server state only)', () => {
     expect(f.mounted[0]).toMatchObject({ day: 1, neverStarted: false });
   });
 
-  test('a finished level only sends an owed login, never a play; once logged in today it sends nothing; sample never calls', async () => {
+  test('a maze finish never moves the streak (Zac 2026-12-29): the presenter has no finish hook; once logged in today frames send nothing; sample never calls', async () => {
     const { names, sync } = liveSync([{ data: state(), error: null }, { data: state(), error: null }]);
     const presenter = new StreakBadgePresenter(LIVE, { loadBadge: fakeBadge().loadBadge, resolveSync: () => sync });
-    presenter.notePlayCompleted(signedIn);
+    expect('notePlayCompleted' in presenter).toBe(false);
+    presenter.frame({ account: signedIn, header: HEADER, visible: true });
     await flush();
-    // The first sight of the account sends the login; the finish adds nothing of its own.
+    // The first sight of the account sends the login; nothing else ever adds a day.
     expect(names).toEqual([LEGACY_STREAK_LOGIN_RPC]);
-    presenter.notePlayCompleted(signedIn);
+    presenter.frame({ account: signedIn, header: HEADER, visible: true });
     await flush();
     expect(names).toEqual([LEGACY_STREAK_LOGIN_RPC]);
+    // MenuScene's goal arrival (the maze finish) no longer touches the streak badge at all.
+    const menu = readFileSync(resolve(process.cwd(), 'src/scenes/MenuScene.ts'), 'utf8');
+    expect(menu).not.toMatch(/streakBadge\w*\??\.notePlay/);
     const resolveSync = vi.fn(() => sync);
     const sample = new StreakBadgePresenter({ claimReady: true, day: 7, mode: 'sample' }, { loadBadge: fakeBadge().loadBadge, resolveSync });
-    sample.notePlayCompleted(signedIn);
     sample.frame({ account: signedIn, header: HEADER, visible: true });
     sample.claim();
     expect(resolveSync).not.toHaveBeenCalled();
@@ -383,7 +380,7 @@ describe('StreakBadgePresenter (live, server state only)', () => {
     expect(new StreakBadgePresenter({ claimReady: true, day: 7, mode: 'sample' }, { loadBadge: f.loadBadge }).describe().hiddenReason).toBeNull();
   });
 
-  test('whole pipeline, real sync, login SQL applied: a fresh account signs in and sees day 1 with the claim; a finish sends nothing', async () => {
+  test('whole pipeline, real sync: a fresh account signs in and sees day 1 with the claim, from one login call', async () => {
     const f = fakeBadge();
     const calls: Array<{ name: string; args: unknown }> = [];
     const day1 = state({ bestStreak: 1, claimable: true, currentStreak: 1, lastPlayDay: '2026-12-27', playedToday: true, today: '2026-12-27' });
@@ -401,39 +398,67 @@ describe('StreakBadgePresenter (live, server state only)', () => {
     await flush();
     expect(calls).toEqual([{ args: { p_expected_user_id: USER }, name: LEGACY_STREAK_LOGIN_RPC }]);
     expect(f.mounted[0]).toMatchObject({ claimReady: true, day: 1, neverStarted: false });
-    presenter.notePlayCompleted(signedIn);
+    presenter.frame({ account: signedIn, header: HEADER, visible: true });
     await flush();
     expect(calls).toHaveLength(1);
   });
 
-  test('whole pipeline, real sync, login SQL missing: a fresh account (0 / 0) shows day 1; a finish falls back to the play call', async () => {
+  test('whole pipeline, real sync, login function missing: no badge, and neither a state read nor a play call', async () => {
     const f = fakeBadge();
     const calls: Array<{ name: string; args: unknown }> = [];
     const zero = state({ bestStreak: 0, claimable: false, currentStreak: 0, lastPlayDay: null, playedToday: false });
-    const played = state({ bestStreak: 1, claimable: true, currentStreak: 1, lastPlayDay: '2026-12-20', playedToday: true, today: '2026-12-20' });
     const transport: LegacyAccountSyncTransport = {
       rpc: async (name, args) => {
         calls.push({ name, args });
-        if (name === LEGACY_STREAK_LOGIN_RPC) return MISSING;
-        return { data: name === LEGACY_STREAK_PLAY_RPC ? played : zero, error: null };
+        return name === LEGACY_STREAK_LOGIN_RPC ? MISSING : { data: zero, error: null };
       }
     };
     const sync = createLegacyStreakAccountSync({ scheduler, transport, userId: USER });
+    const presenter = new StreakBadgePresenter(LIVE, { loadBadge: f.loadBadge, resolveSync: () => sync });
+    for (let i = 0; i < 3; i += 1) {
+      presenter.frame({ account: signedIn, header: HEADER, visible: true });
+      await flush();
+    }
+    expect(calls.map((c) => c.name)).toEqual([LEGACY_STREAK_LOGIN_RPC]);
+    expect(f.loadBadge).not.toHaveBeenCalled();
+    expect(presenter.describe()).toMatchObject({ hiddenReason: 'stopped:unavailable', shown: false });
+  });
+
+  test('missed-day reset (Zac 2026-12-29): the menu left open over two midnights shows day 1, never the stale 6, and sends the owed login once', async () => {
+    const f = fakeBadge();
+    const DAY = 86_400_000;
+    let nowMs = Date.UTC(2026, 11, 19, 12, 0, 0);
+    const clock = { clearTimeout: () => undefined, now: () => nowMs, setTimeout: () => 1 };
+    const names: string[] = [];
+    const restarted = state({ bestStreak: 6, claimable: true, currentStreak: 1, lastPlayDay: '2026-12-21', today: '2026-12-21' });
+    const replies: LegacyAccountSyncRpcResult[] = [{ data: state(), error: null }, { data: restarted, error: null }];
+    const transport: LegacyAccountSyncTransport = { rpc: async (name) => { names.push(name); return replies.shift() ?? MISSING; } };
+    const sync = createLegacyStreakAccountSync({ scheduler: clock, transport, userId: USER });
     const presenter = new StreakBadgePresenter(LIVE, { loadBadge: f.loadBadge, resolveSync: () => sync });
     presenter.frame({ account: signedIn, header: HEADER, visible: true });
     await flush();
     presenter.frame({ account: signedIn, header: HEADER, visible: true });
     await flush();
-    // The login function is missing: the state read answers 0 / 0 and the badge still shows day 1 (signed in today).
-    expect(calls.map((c) => c.name)).toEqual([LEGACY_STREAK_LOGIN_RPC, LEGACY_STREAK_STATE_RPC]);
-    expect(f.mounted[0]).toMatchObject({ claimReady: false, day: 1, neverStarted: false });
+    expect(f.mounted[0]).toMatchObject({ day: 6 });
+    expect(readAccountStreakDay()).toBe(6);
 
-    presenter.notePlayCompleted(signedIn);
+    // Same day, many frames: nothing more is sent.
+    presenter.frame({ account: signedIn, header: HEADER, visible: true });
+    await flush();
+    expect(names).toEqual([LEGACY_STREAK_LOGIN_RPC]);
+
+    // Two UTC midnights pass with the menu up (the app never left it).
+    nowMs += 2 * DAY;
+    presenter.frame({ account: signedIn, header: HEADER, visible: true });
+    // Before the owed login answers the dead 6 is already gone: day 1 (signed in today), on the badge and the Daily chip.
+    expect(f.updates.at(-1)).toMatchObject({ day: 1 });
+    expect(readAccountStreakDay()).toBe(1);
     await flush();
     presenter.frame({ account: signedIn, header: HEADER, visible: true });
-    expect(calls.map((c) => c.name)).toEqual([LEGACY_STREAK_LOGIN_RPC, LEGACY_STREAK_STATE_RPC, LEGACY_STREAK_PLAY_RPC]);
-    expect(calls[2]!.args).toEqual({ p_expected_user_id: USER });
-    expect(f.updates.at(-1)).toMatchObject({ claimReady: true, day: 1, neverStarted: false });
+    await flush();
+    expect(names).toEqual([LEGACY_STREAK_LOGIN_RPC, LEGACY_STREAK_LOGIN_RPC]);
+    expect(f.updates.at(-1)).toMatchObject({ day: 1 });
+    presenter.destroy();
   });
 
   test('signing out drops the badge', async () => {
@@ -472,6 +497,8 @@ describe('the daily "+ coin" never stays (owner bug 2026-12-27: it sat next to t
         return sync.answer;
       }),
       claiming: false,
+      currentStreakNow: () => sync.state?.currentStreak ?? null,
+      noteClientDay: vi.fn(() => undefined),
       recordPlay: vi.fn(async () => undefined),
       refresh: vi.fn(async () => undefined),
       state: initial as StreakServerState | null,

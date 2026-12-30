@@ -1,5 +1,5 @@
-// Leaderboard boards: Level | Streak | Coins tabs on the leaderboard sheet (build default ON since 2026-12-20; the tabs
-// still show ONLY when the server functions exist, see legacyLeaderboardBoardsLive.ts).
+// Leaderboard boards: Level | Daily | Coins | Streak tabs on the leaderboard sheet (order Zac 2026-12-29; build default
+// ON since 2026-12-20; the tabs still show ONLY when the server functions exist, see legacyLeaderboardBoardsLive.ts).
 //
 // Zac's picks 2026-12-18/19: the boards are TABS on the one leaderboard sheet (pick B, layout C underline tabs), the
 // sheet ALWAYS opens on the first tab (Level), the streak board ranks the BEST-EVER streak, the coins board ranks
@@ -23,7 +23,6 @@ import {
   compareLegacyProgressionOrdinals,
   resolveLegacyProgressionOrdinal
 } from './legacyProgression';
-import { isLegacyStreakLoginLive } from './legacyStreakLoginLive';
 
 /** Build switch: true = the Streak and Coins tabs appear once their server function exists. */
 export const BOARDS_BUILD_DEFAULT = true;
@@ -110,26 +109,37 @@ export const resolveBoardsLabStateFromWindow = (): BoardsLabState => {
 export type LegacyLeaderboardBoardId = 'level' | 'streak' | 'coins' | 'daily';
 
 /**
- * The one sentence each lab board says about what it counts. The SAME text is the note under the tab, the Help row's
- * answer and the proposal README line (tests/legacy-runtime/legacyLeaderboardBoardsWording.test.ts greps all three),
- * so the tab can never promise something the Help row or the SQL does not.
+ * The meaning line under the tabs, one per board (Zac 2026-12-29, verbatim): the ONE place this copy lives. The board
+ * table below, the old single-board sheet header (legacyLeaderboardView.ts LEGACY_LEADERBOARD_MODE_CAPTIONS) and every
+ * test read it from here (tests/legacy-runtime/legacyLeaderboardBoards.test.ts pins the four strings and that no other
+ * source file spells an old caption).
+ */
+export const LEGACY_LEADERBOARD_CAPTIONS: Readonly<Record<LegacyLeaderboardBoardId, string>> = Object.freeze({
+  coins: 'Total coins earned',
+  daily: 'Daily level rankings',
+  level: 'Highest level rankings',
+  streak: 'Longest Login Streak'
+});
+
+/**
+ * The tab order painted left to right (Zac 2026-12-29: "Level (Endless), Daily, Coins, Streak"). LEGACY_LEADERBOARD_BOARDS
+ * follows it, and so does everything built from that table (the tab strip, the capability probe's available list).
+ */
+export const LEGACY_LEADERBOARD_BOARD_ORDER: readonly LegacyLeaderboardBoardId[] = Object.freeze(['level', 'daily', 'coins', 'streak']);
+
+/**
+ * The Coins board's note: the SAME text is the note under the tab, the Help row's answer and the proposal README line
+ * (tests/legacy-runtime/legacyLeaderboardBoardsWording.test.ts greps all three), so the tab can never promise something
+ * the Help row or the SQL does not. The Streak board has NO note (Zac 2026-12-29: "Streak gets only that line, no note
+ * under it"); its Help row has its own answer below.
  */
 export const LEGACY_LEADERBOARD_COINS_NOTE = 'Counts every coin you have ever earned. Spending coins never lowers it.';
-export const LEGACY_LEADERBOARD_STREAK_NOTE = 'Your longest run of days signed in back to back, shown in days.';
 /**
- * The Streak wording while the login-streak SQL is NOT live (legacyStreakLoginLive.ts): the board still ranks Daily
- * finishes (docs/ops/sql-proposals/mazer-boards-20261219), so the tab says that. Swaps to the login wording on the
- * first good answer of mazer_streak_login_v1, so a deploy before the SQL never overstates.
+ * The Help row "Streak board" answer (not a tab note: the Streak tab shows only its caption). The streak counts logins
+ * only (Zac 2026-12-29); the board ranks each player's best-ever login streak (mazer_leaderboard_streak_v1 reads
+ * mazer_streak_states.best_streak, docs/ops/sql-proposals/mazer-streak-login-20261227, applied 2026-12-27).
  */
-export const LEGACY_LEADERBOARD_STREAK_NOTE_DAILY = 'Your longest run of daily mazes finished on back-to-back days, shown in days.';
-type StreakCopy = Readonly<{ caption: string; emptyBody: string; note: string }>;
-const STREAK_COPY: Readonly<{ daily: StreakCopy; login: StreakCopy }> = Object.freeze({
-  daily: Object.freeze({ caption: 'Best daily maze streak', emptyBody: 'Finish a daily maze to start a streak.', note: LEGACY_LEADERBOARD_STREAK_NOTE_DAILY }),
-  login: Object.freeze({ caption: 'Best login streak', emptyBody: 'Sign in on back-to-back days to build a streak.', note: LEGACY_LEADERBOARD_STREAK_NOTE })
-});
-const streakCopy = (): StreakCopy => (isLegacyStreakLoginLive() ? STREAK_COPY.login : STREAK_COPY.daily);
-/** The Streak note (tab + Help answer) as it reads right now. */
-export const legacyLeaderboardStreakNote = (): string => streakCopy().note;
+export const LEGACY_LEADERBOARD_STREAK_HELP_ANSWER = 'Your longest run of days signed in back to back. Finishing a maze does not count.';
 
 export interface LegacyLeaderboardBoardDef {
   readonly id: LegacyLeaderboardBoardId;
@@ -153,12 +163,18 @@ export interface LegacyLeaderboardBoardDef {
   readonly topN: number | null;
 }
 
-export const LEGACY_LEADERBOARD_BOARDS: readonly LegacyLeaderboardBoardDef[] = Object.freeze([
-  { caption: 'Highest level reached', column: 'LEVEL', emptyBody: null, formatValue: null, id: 'level', label: 'Level', note: null, rpc: null, speak: (v: string) => `level ${v}`, topN: null },
-  { get caption() { return streakCopy().caption; }, column: 'DAYS', get emptyBody() { return streakCopy().emptyBody; }, formatValue: null, id: 'streak', label: 'Streak', get note() { return streakCopy().note; }, rpc: 'mazer_leaderboard_streak_v1', speak: (v: string) => `${v} ${v === '1' ? 'day' : 'days'}`, topN: null },
-  { caption: 'Coins earned, all time', column: 'COINS', emptyBody: 'Collect a coin in a maze to get on the board.', formatValue: null, id: 'coins', label: 'Coins', note: LEGACY_LEADERBOARD_COINS_NOTE, rpc: 'mazer_leaderboard_coins_v1', speak: (v: string) => `${v} ${v === '1' ? 'coin' : 'coins'}`, topN: null },
-  { caption: "Today's fastest times", column: 'TIME', emptyBody: "Be the first to finish today's maze.", formatValue: formatDailyBoardTime, id: 'daily', label: 'Daily', note: null, rpc: DAILY_BOARD_RPC, speak: (v: string) => `finished in ${v}`, topN: LEGACY_LEADERBOARD_DAILY_TOP_N }
-]);
+const BOARD_DEFS: Readonly<Record<LegacyLeaderboardBoardId, LegacyLeaderboardBoardDef>> = Object.freeze({
+  coins: { caption: LEGACY_LEADERBOARD_CAPTIONS.coins, column: 'COINS', emptyBody: 'Collect a coin in a maze to get on the board.', formatValue: null, id: 'coins', label: 'Coins', note: LEGACY_LEADERBOARD_COINS_NOTE, rpc: 'mazer_leaderboard_coins_v1', speak: (v: string) => `${v} ${v === '1' ? 'coin' : 'coins'}`, topN: null },
+  daily: { caption: LEGACY_LEADERBOARD_CAPTIONS.daily, column: 'TIME', emptyBody: "Be the first to finish today's maze.", formatValue: formatDailyBoardTime, id: 'daily', label: 'Daily', note: null, rpc: DAILY_BOARD_RPC, speak: (v: string) => `finished in ${v}`, topN: LEGACY_LEADERBOARD_DAILY_TOP_N },
+  level: { caption: LEGACY_LEADERBOARD_CAPTIONS.level, column: 'LEVEL', emptyBody: null, formatValue: null, id: 'level', label: 'Level', note: null, rpc: null, speak: (v: string) => `level ${v}`, topN: null },
+  // The login streak, unconditionally (Zac 2026-12-29): the board ranks the best-ever login streak; no note under it.
+  streak: { caption: LEGACY_LEADERBOARD_CAPTIONS.streak, column: 'DAYS', emptyBody: 'Sign in on back-to-back days to build a streak.', formatValue: null, id: 'streak', label: 'Streak', note: null, rpc: 'mazer_leaderboard_streak_v1', speak: (v: string) => `${v} ${v === '1' ? 'day' : 'days'}`, topN: null }
+});
+
+/** The boards in tab order (LEGACY_LEADERBOARD_BOARD_ORDER). */
+export const LEGACY_LEADERBOARD_BOARDS: readonly LegacyLeaderboardBoardDef[] = Object.freeze(
+  LEGACY_LEADERBOARD_BOARD_ORDER.map((id) => Object.freeze(BOARD_DEFS[id]))
+);
 
 /** The sheet ALWAYS opens on this tab (no tab memory, Zac 2026-12-19). */
 export const LEGACY_LEADERBOARD_FIRST_BOARD: LegacyLeaderboardBoardId = 'level';
@@ -181,7 +197,7 @@ export interface LegacyLeaderboardBoardTabsModel {
 
 /**
  * `available` = the boards whose server function answered the capability probe (the Level board is always there).
- * Omitted = all three (the pure model's own default, used by tests and the lab fixture).
+ * Omitted = all four, in LEGACY_LEADERBOARD_BOARD_ORDER (the pure model's own default, used by tests and the lab fixture).
  */
 export const buildLegacyLeaderboardBoardTabs = (
   selected: unknown,

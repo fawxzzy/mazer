@@ -248,8 +248,8 @@ describe('leaderboard plan: tab strip, meaning row and online counter (layout C)
       expect(view.showsOnlineCount, label).toBe(label.startsWith('ready'));
     }
     expect(buildLegacyLeaderboardViewModel(baseState()).modeHeader).toEqual({
-      accessibilityLabel: 'Endless leaderboard: highest level reached',
-      caption: 'Highest level reached',
+      accessibilityLabel: 'Endless leaderboard: highest level rankings',
+      caption: 'Highest level rankings',
       eyebrow: 'ENDLESS'
     });
   });
@@ -261,7 +261,7 @@ describe('leaderboard plan: tab strip, meaning row and online counter (layout C)
     expect(z.tabsToMeta).toBeGreaterThanOrEqual(12);
     const header = planFor({}).modeHeader!;
     expect(header.eyebrow).toMatchObject({ fontSize: 15, text: 'ENDLESS' });
-    expect(header.caption).toMatchObject({ fontSize: 13, text: 'Highest level reached' });
+    expect(header.caption).toMatchObject({ fontSize: 13, text: 'Highest level rankings' });
     expect(header.tab.height).toBeGreaterThanOrEqual(LEGACY_UI_MIN_TOUCH_TARGET);
     expect(header.tabItem.height).toBeGreaterThanOrEqual(LEGACY_UI_MIN_TOUCH_TARGET);
     expect(header.tabItem.width).toBeGreaterThanOrEqual(LEGACY_UI_MIN_TOUCH_TARGET);

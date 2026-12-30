@@ -9,7 +9,7 @@ import {
   solveDailyMaze,
   type DailyMaze,
   type DailyPoint,
-} from '../../src/legacy-runtime/dailyMazeCore';
+} from '../../supabase/functions/mazer-daily-submit/dailyMazeCore';
 import {
   CLIENT_FAULTS,
   emptyMovesFault,

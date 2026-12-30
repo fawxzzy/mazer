@@ -45,7 +45,7 @@ mode title, in the sheet's header block (under `Back to menu`):
 ```
                 ● 12 online
        ------------ ENDLESS ------------
-             Highest level reached
+             Highest level rankings
 ```
 
 - Dot (8 px, the same `drawPresenceDot`, pulsing; steady under Reduce Motion), bold 12 px number, muted 12 px `online`,

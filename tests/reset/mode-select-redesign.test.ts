@@ -651,6 +651,28 @@ describe('mode-select chip-glyph labels (title B, names B, Back D)', () => {
     }
   });
 
+  it('front door (flag dailyRedo, Zac 2026-12-29): the heading name draws at the MAZER cell, card names stay text only, Back is an X', () => {
+    const { back, doc, items, layer, view } = buildLabelLayer();
+    layer.classList.add('mms-frontdoor');
+    (layer as unknown as { dataset: Record<string, string> }).dataset = { fdPlayCell: '5', fdTitleCell: '4' };
+    for (const entry of items) entry.name.classList.add('mms-name-sr');
+    const heading = doc.createElement('span');
+    heading.className = 'mms-heading-name is-active';
+    heading.text = 'Endless';
+    layer.append(heading);
+    back.rectValue = rect(330, 14, 40, 40);
+    startModeSelectFx(layer as unknown as HTMLElement, null);
+    view.runFrame(100);
+    expect(items.map((entry) => entry.name.querySelector('.mms-label-fx'))).toEqual([null, null]);
+    const headingCanvas = heading.querySelector('.mms-label-fx')!;
+    // ENDLESS at cell 4: 7 letters x 5 columns + 6 gaps = 41 columns -> 164 x 28 px, plus the 16 px label pad.
+    expect(headingCanvas.styleMap.width).toBe('180px');
+    expect(headingCanvas.styleMap.height).toBe('44px');
+    const backCanvas = back.querySelector('.mms-label-fx')!;
+    expect(backCanvas.styleMap.width).toBe('38px');
+    expect(backCanvas.context!.count('stroke')).toBe(1);
+  });
+
   it('a playable name is the rainbow; a locked name stays flat and dim', () => {
     const { items, layer, view } = buildLabelLayer();
     startModeSelectFx(layer as unknown as HTMLElement, null);
@@ -721,7 +743,7 @@ describe('mode-select redesign wiring', () => {
   it('the rail draws a Chip-tile emblem per mode, a padlock on locked modes, and keeps "Coming soon" in the accessible name', () => {
     expect(rail).toContain("import { createModeSelectEmblem, createModeSelectLock } from './modeSelectEmblem';");
     expect(rail).toContain('if (!mode.playable) emblem.append(createModeSelectLock(doc));');
-    expect(rail).toContain("item.append(emblem, make(doc, 'span', 'mms-name', mode.label));");
+    expect(rail).toContain("item.append(emblem, make(doc, 'span', headed ? 'mms-name mms-name-sr' : 'mms-name', mode.label));");
     expect(rail).toContain("if (!mode.playable) item.append(make(doc, 'span', 'mms-sub', options.comingSoonLabel));");
     expect(rail).not.toContain('createModeSelectArt');
     expect(rail).not.toContain('TILE_KIND');

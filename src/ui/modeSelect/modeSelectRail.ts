@@ -44,7 +44,8 @@ export interface ModeSelectRailOptions {
   readonly title: string;
   readonly backLabel: string;
   readonly comingSoonLabel: string;
-  readonly resolvePlay: (item: ModeSelectRailItem | undefined) => { readonly label: string; readonly disabled: boolean };
+  /** `glyph`: the word the button's canvas draws instead of ENTER / SOON (the Daily redo's "PAY 5 TO TRY AGAIN"). */
+  readonly resolvePlay: (item: ModeSelectRailItem | undefined) => { readonly label: string; readonly disabled: boolean; readonly glyph?: string };
   /** Parallax and the perspective turn off, scrolling jumps instead of gliding. */
   readonly reducedMotion: boolean;
   /**
@@ -58,6 +59,12 @@ export interface ModeSelectRailOptions {
   readonly onSelect?: (index: number) => void;
   /** After every measure: the rail's scroll position in css px. */
   readonly onScroll?: (scrollLeft: number) => void;
+  /**
+   * Flag dailyRedo (Zac 2026-12-29): no "Choose a maze" kicker; the centred mode's name is the heading instead, one word per
+   * mode in `.mms-heading` (the layer places it on the main menu's MAZER title). The card's own name stays for screen
+   * readers only, and `title` becomes the rail's accessible name.
+   */
+  readonly heading?: boolean;
   readonly doc?: Document;
   readonly now?: () => number;
 }
@@ -80,6 +87,8 @@ export interface ModeSelectRailHandle {
   setReducedMotion: (reducedMotion: boolean) => void;
   /** Re-reads sizes and re-centres the current entry (layout changed). */
   remeasure: () => void;
+  /** Re-asks resolvePlay for the centred entry (its label can change while the selector is up, e.g. the Daily paid retry). */
+  refreshPlay: () => void;
   destroy: () => void;
 }
 
@@ -110,12 +119,23 @@ export const createModeSelectRail = (options: ModeSelectRailOptions): ModeSelect
   const { signal } = controller;
 
   const root = make(doc, 'div', 'mms-stack');
+  const headed = options.heading === true;
   const kicker = make(doc, 'p', 'mms-kicker mazer-sheet-title', options.title);
   kicker.id = 'mms-title';
+  // Heading mode: one name per mode, the active one shown (aria-hidden: the option names carry the words for screen readers).
+  const heading = headed ? make(doc, 'div', 'mms-heading') : null;
+  heading?.setAttribute('aria-hidden', 'true');
+  const headingNames = headed ? modes.map((mode) => {
+    const name = make(doc, 'span', 'mms-heading-name', mode.label);
+    name.dataset.headingMode = mode.id;
+    heading!.append(name);
+    return name;
+  }) : [];
   const rail = make(doc, 'div', 'mms-rail');
   rail.tabIndex = 0;
   rail.setAttribute('role', 'listbox');
-  rail.setAttribute('aria-labelledby', 'mms-title');
+  if (headed) rail.setAttribute('aria-label', options.title);
+  else rail.setAttribute('aria-labelledby', 'mms-title');
   rail.setAttribute('aria-orientation', 'horizontal');
   const track = make(doc, 'div', 'mms-track');
   const tagline = make(doc, 'p', 'mms-tagline');
@@ -140,7 +160,7 @@ export const createModeSelectRail = (options: ModeSelectRailOptions): ModeSelect
     const emblem = createModeSelectEmblem(doc, mode.id);
     // A locked mode wears a padlock on its tile; "Coming soon" stays in the option's accessible name (visually hidden).
     if (!mode.playable) emblem.append(createModeSelectLock(doc));
-    item.append(emblem, make(doc, 'span', 'mms-name', mode.label));
+    item.append(emblem, make(doc, 'span', headed ? 'mms-name mms-name-sr' : 'mms-name', mode.label));
     if (!mode.playable) item.append(make(doc, 'span', 'mms-sub', options.comingSoonLabel));
     // The scroll-snap target is the slot, never the card: a card is turned and pushed back by transforms that follow the
     // scroll position (--d / --ad below), and a snap target that moves with the scroll position is a feedback loop (the rail
@@ -154,12 +174,20 @@ export const createModeSelectRail = (options: ModeSelectRailOptions): ModeSelect
   track.append(...slots);
   rail.append(track);
   actions.append(play, back);
-  root.append(kicker, rail, tagline, chips, actions);
+  root.append(heading ?? kicker, rail, tagline, chips, actions);
 
   let current = -1;
   let destroyed = false;
 
   const cards = items.map((entry) => entry.item);
+
+  const paintPlay = (mode: ModeSelectRailItem): void => {
+    const action = options.resolvePlay(mode);
+    if (play.textContent !== action.label) play.textContent = action.label;
+    play.disabled = action.disabled;
+    if (action.glyph) play.dataset.fxWord = action.glyph;
+    else if (play.dataset.fxWord !== undefined) delete play.dataset.fxWord;
+  };
 
   const apply = (index: number): void => {
     if (index === current || modes.length === 0) return;
@@ -169,11 +197,11 @@ export const createModeSelectRail = (options: ModeSelectRailOptions): ModeSelect
       item.setAttribute('aria-selected', String(i === index));
       item.classList.toggle('is-active', i === index);
     });
+    headingNames.forEach((name, i) => name.classList.toggle('is-active', i === index));
     tagline.textContent = mode.tagline;
-    chips.replaceChildren(...mode.stats.map((stat) => make(doc, 'span', 'mms-chip', `${stat.label} ${stat.value}`)));
-    const action = options.resolvePlay(mode);
-    play.textContent = action.label;
-    play.disabled = action.disabled;
+    // Trimmed: a chip with an empty label (the Daily time-left "bare" wording) is just its value.
+    chips.replaceChildren(...mode.stats.map((stat) => make(doc, 'span', 'mms-chip', `${stat.label} ${stat.value}`.trim())));
+    paintPlay(mode);
     rail.setAttribute('aria-activedescendant', cards[index]!.id);
     options.onSelect?.(index);
   };
@@ -358,6 +386,9 @@ export const createModeSelectRail = (options: ModeSelectRailOptions): ModeSelect
     index: () => current,
     play,
     rail,
+    refreshPlay: () => {
+      if (!destroyed && current >= 0 && modes[current]) paintPlay(modes[current]!);
+    },
     remeasure,
     root,
     setReducedMotion: (value) => {

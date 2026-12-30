@@ -2,7 +2,8 @@
 // showed (today's size, the streak, the countdown to the next maze) so ONE tap on the card starts today's maze. Pure: the
 // clock and the streak come in. The streak is the menu badge's own account streak (legacyAccountStreakDay.ts); with none
 // known the chip is left out (never 0, never a made-up number).
-import { dailyDateKeyForInstant, dailySizeForDate } from './dailyMazeCore';
+import { dailyDateKeyForInstant, dailySizeForDate } from './dailyCalendar';
+import { resolveDailyTimeChip } from './frontDoorBoxes';
 
 export interface DailyCardFacts {
   readonly nowMs: number;
@@ -34,3 +35,9 @@ export const buildDailyCardStats = (facts: DailyCardFacts): readonly DailyCardSt
   stats.push({ label: 'New maze in', value: formatDailyCountdown(facts.nowMs) });
   return stats;
 };
+
+/**
+ * Daily redo (flag `dailyRedo`, Zac 2026-12-28): no Size and no Streak chip, only the time left (one row, like Endless).
+ * Zac 2026-12-29: as hours:minutes in the Level chip's glyph look, "ENDS 08:59" (his pick; one wording, frontDoorBoxes.ts).
+ */
+export const buildDailyRedoCardStats = (facts: DailyCardFacts): readonly DailyCardStat[] => [resolveDailyTimeChip(facts.nowMs)];

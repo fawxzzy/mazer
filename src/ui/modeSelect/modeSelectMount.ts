@@ -7,6 +7,7 @@ import { applyFeedbackTheme, feedbackDarkTokenMap } from '../feedback/feedbackTh
 import { createModeSelectBackdrop } from './modeSelectBackdrop';
 import { startModeSelectFx } from './modeSelectFx';
 import { createModeSelectRail, type ModeSelectRailHandle, type ModeSelectRailOptions } from './modeSelectRail';
+import { resolveFrontDoorCssVars, type FrontDoorBoxes } from '../../legacy-runtime/frontDoorBoxes';
 
 /**
  * Puts the game-mode selector (modeSelectRail.ts) on the page over the menu canvas. This is the only module
@@ -24,9 +25,16 @@ import { createModeSelectRail, type ModeSelectRailHandle, type ModeSelectRailOpt
  */
 
 export const MODE_SELECT_LAYER_CLASS = 'mazer-mode-select';
+/** Flag dailyRedo (Zac 2026-12-29): the layer class that places the heading, Enter and the Back X on the main menu's boxes. */
+export const MODE_SELECT_FRONT_DOOR_CLASS = 'mms-frontdoor';
 
-export interface ModeSelectMountOptions extends Omit<ModeSelectRailOptions, 'doc'> {
+export interface ModeSelectMountOptions extends Omit<ModeSelectRailOptions, 'doc' | 'heading'> {
   readonly theme: 'default' | 'dark';
+  /**
+   * Flag dailyRedo: the main menu's MAZER title, TAP TO PLAY and dropdown menu button boxes in CSS px. Given: no "Choose a
+   * maze" kicker, the centred mode's name sits on the title, Enter on TAP TO PLAY, and Back is an X on the menu button.
+   */
+  readonly frontDoor?: FrontDoorBoxes | null;
   readonly host?: HTMLElement;
   readonly doc?: Document;
 }
@@ -75,9 +83,17 @@ export const mountModeSelect = (options: ModeSelectMountOptions): ModeSelectMoun
     for (const [name, value] of Object.entries(resolveModeSelectPaletteVars(theme))) layer.style.setProperty(name, value);
   };
   paintLook(options.theme, options.reducedMotion);
+  const frontDoor = options.frontDoor ?? null;
+  if (frontDoor) {
+    layer.classList.add(MODE_SELECT_FRONT_DOOR_CLASS);
+    for (const [name, value] of Object.entries(resolveFrontDoorCssVars(frontDoor))) layer.style.setProperty(name, value);
+    // The glyph cells the fx loop draws the heading and the Enter word at (the MAZER title's and TAP TO PLAY's own cells).
+    layer.dataset.fdTitleCell = String(frontDoor.title.cell);
+    layer.dataset.fdPlayCell = String(frontDoor.play.cell);
+  }
 
   let closed = false;
-  const rail = createModeSelectRail({ ...options, doc });
+  const rail = createModeSelectRail({ ...options, doc, heading: frontDoor !== null });
   layer.append(backdrop.element, rail.root);
 
   const stop = (event: Event): void => event.stopPropagation();

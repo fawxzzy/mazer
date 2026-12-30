@@ -94,7 +94,7 @@ describe('Wave 2A primitive styling and isolation', () => {
         || path.startsWith(join(ROOT, 'src/ui/mail'))
         // src/ui/ageGate is the age check sheet (minimum age 13): loaded only by a dynamic import from legacyAgeGateController.ts.
         || path.startsWith(join(ROOT, 'src/ui/ageGate'))
-        // src/ui/daily is the daily maze options preview (MAZER-CHAL-001 PR 3): imported only by daily-preview.html, not by any shipping entry.
+        // src/ui/daily is the Daily results menu and share card (MAZER-CHAL-001), loaded by dynamic import only.
         || path.startsWith(join(ROOT, 'src/ui/daily'))
       ) return [];
       return [readFileSync(path, 'utf8')];

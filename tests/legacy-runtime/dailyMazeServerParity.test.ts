@@ -1,13 +1,13 @@
 import { readdirSync, readFileSync, statSync } from 'node:fs';
-import { join } from 'node:path';
+import { join, sep } from 'node:path';
 import { describe, expect, it } from 'vitest';
 
-import * as client from '../../src/legacy-runtime/dailyMazeCore';
+import * as client from '../../supabase/functions/mazer-daily-submit/dailyMazeCore';
 
-// MAZER-CHAL-001 daily server lane (2026-12-20). The Edge Function `mazer-daily-submit` imports the client's own maze
-// core, so the rules can no longer drift by copy. What CAN still drift, and is pinned here against the SQL proposal r4:
-// the shared limits and the version, the RPC contract, the account source, the import graph (no second copy of the
-// rules), and the Q1 account gate.
+// MAZER-CHAL-001 daily server lane (2026-12-20). The Edge Function `mazer-daily-submit` imports the FROZEN v1 maze core that
+// sits in its own folder (the client no longer holds a maze generator: Zac 2026-12-29, one Mazer Generator; the client's
+// calendar helpers are pinned against this core in dailyCalendarServerParity.test.ts). Pinned here against the SQL proposal r4:
+// the shared limits and the version, the RPC contract, the account source, the import graph, and the Q1 account gate.
 const PROPOSAL = 'docs/ops/sql-proposals/mazer-daily-maze-20261220-v3';
 const FN_DIR = 'supabase/functions/mazer-daily-submit';
 const read = (path: string): string => readFileSync(path, 'utf8').replace(/\r\n/g, '\n');
@@ -55,7 +55,7 @@ describe('daily maze: SQL proposal r4 and Edge Function contract', () => {
     expect(apply).toContain(`reject_reason ~ '^[a-z-]{1,40}$'`);
     for (const reason of reasons) expect(reason).toMatch(pattern);
     // The failure union in the core: a new code must be added to the list above (and fit the pattern).
-    const union = /export type DailyReplayFailure =([^;]+);/.exec(read('src/legacy-runtime/dailyMazeCore.ts'))?.[1] ?? '';
+    const union = /export type DailyReplayFailure =([^;]+);/.exec(read('supabase/functions/mazer-daily-submit/dailyMazeCore.ts'))?.[1] ?? '';
     const codes = [...union.matchAll(/'([^']+)'/g)].map((m) => m[1]);
     expect(codes.length).toBeGreaterThan(0);
     for (const code of codes) expect(reasons).toContain(code);
@@ -145,27 +145,27 @@ describe('daily maze: paid retry contract (fixture daily-maze-retry-contract.v1.
   });
 });
 
-describe('daily maze: ONE copy of the rules (no fork)', () => {
-  it('imports: the entry wires supabase-js, the flow and the verdict import only the client core', () => {
+describe('daily maze: the server holds ONE frozen core, the client holds no maze generator', () => {
+  it('imports: the entry wires supabase-js, the flow and the verdict import only the frozen core in their own folder', () => {
     expect(importsOf(entry)).toEqual(['./submit.ts', 'jsr:@supabase/supabase-js@2']);
-    expect(importsOf(submit)).toEqual(['../../../src/legacy-runtime/dailyMazeCore.ts', './verify.ts']);
-    expect(importsOf(verify)).toEqual(['../../../src/legacy-runtime/dailyMazeCore.ts']);
+    expect(importsOf(submit)).toEqual(['./dailyMazeCore.ts', './verify.ts']);
+    expect(importsOf(verify)).toEqual(['./dailyMazeCore.ts']);
     // submit.ts and verify.ts stay runnable under vitest and node --experimental-strip-types: no Deno global.
-    expect(submit).not.toMatch(/\bDeno\./);
-    expect(verify).not.toMatch(/\bDeno\./);
+    expect(submit).not.toMatch(/Deno\./);
+    expect(verify).not.toMatch(/Deno\./);
   });
 
-  it('no second copy of the maze generator exists under supabase/ or the new proposal folder', () => {
-    const files = [...walk('supabase'), ...walk(PROPOSAL)];
-    expect(files.filter((f) => /dailyMazeCore/i.test(f))).toEqual([]);
+  it('no second maze generator anywhere: only the frozen server core defines one; src/ and the new proposal folder define none', () => {
     const generatorMarkers = /export const (buildDailyMaze|replayDailyMoves|solveDailyMaze)\b/;
-    for (const file of files.filter((f) => /\.(ts|mjs|js)$/.test(f))) {
-      expect(generatorMarkers.test(read(file)), `${file} redefines the generator`).toBe(false);
-    }
+    const owners = [...walk('supabase'), ...walk('src'), ...walk(PROPOSAL)]
+      .filter((f) => /\.(ts|mjs|js)$/.test(f) && generatorMarkers.test(read(f)))
+      .map((f) => f.split(sep).join('/'));
+    expect(owners).toEqual(['supabase/functions/mazer-daily-submit/dailyMazeCore.ts']);
+    expect(walk('src').filter((f) => /dailyMazeCore/i.test(f))).toEqual([]);
   });
 
-  it('the function folder holds exactly the entry, the flow, the verdict and the README', () => {
-    expect(readdirSync(FN_DIR).sort()).toEqual(['README.md', 'index.ts', 'submit.ts', 'verify.ts']);
+  it('the function folder holds exactly the entry, the flow, the verdict, the frozen core and the README', () => {
+    expect(readdirSync(FN_DIR).sort()).toEqual(['README.md', 'dailyMazeCore.ts', 'index.ts', 'submit.ts', 'verify.ts']);
   });
 });
 

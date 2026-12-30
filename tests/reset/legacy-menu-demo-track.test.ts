@@ -91,6 +91,8 @@ interface MenuDemoSceneHarness {
 const bindScene = (scene: MenuDemoSceneHarness): void => {
   for (const name of [
     'recordMazeCycleCompletion',
+    // Daily redo v2: every play-or-menu generation input reads its track through this (the Daily try swaps the track).
+    'resolveLegacyGenerationTrackForMode',
     'resolveLegacyProgressionScaleForMode',
     'resolveLegacyMazeGenerationProfileForMode',
     // MAZER-UI-101: the play profile asks the scene for the full-height grid growth, which reads this.
@@ -110,6 +112,8 @@ const createScene = (progressionState = createEmptyLegacyProgressionState()): Me
   const scene = {
     authAccountHydrationSequence: 0,
     authSnapshot: createLegacyGuestAuthSnapshot(),
+    // No Daily try: generation reads the player's own track.
+    dailyGame: { generation: () => null, isActive: () => false },
     maze: undefined as unknown as LegacyMazeSnapshot,
     mazeCycleTelemetryHistory: { receipts: [], version: 1 },
     mazeSeed: 1,
