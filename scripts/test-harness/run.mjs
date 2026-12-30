@@ -545,6 +545,9 @@ const matchCheck = async ({ page, store, preset }) => {
  * keys, Switches, wraps, player) must match with no mask except the Endless coins' own tiles (a Daily try has no level
  * coins: the server pays it); the whole screen is also diffed with no mask at all and reported (the Endless side carries
  * the coin counter and the dev-only "PREVIEW L100" tag; the chrome match is daily-game-match's job).
+ * Option A (Zac 2026-12-29/30): Daily uses each device's OWN board shape, the same on every try on that device, so on one
+ * device the Daily size-31 board and the Endless level-100 board come from the same sizing rule and must match exactly;
+ * nothing here may force a 31x31 square. (The shape the server verifies against is the one the client sent, within bounds.)
  */
 /** The ladder-size-31 Daily level (the Endless level-100 board); the same-engine scenario pins dailySize=31. */
 const SAME_ENGINE_DAILY_LEVEL = 100;
