@@ -5,7 +5,7 @@ import { fileURLToPath } from 'node:url';
 
 const REPO_ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '..', '..');
 
-export const MAZER_ICON_CACHE_VERSION = 'mazer-site-icon-v2';
+export const MAZER_ICON_CACHE_VERSION = 'mazer-site-icon-v3';
 export const MAZER_ICON_DELIVERY_PATHS = Object.freeze([
   'favicon.ico',
   'icons/mazer-app-icon.ico',
@@ -17,7 +17,7 @@ export const MAZER_ICON_DELIVERY_PATHS = Object.freeze([
   'icons/icon-512-maskable.png'
 ]);
 
-// MAZER-PERF-011: the 1024 px 'any' manifest icon (1.46 MB since the 2026-12-29 logo) is served and byte-checked but NOT precached; it is fetched
+// MAZER-PERF-011: the 1024 px 'any' manifest icon (1.15 MB since the 2026-12-30 fox icon) is served and byte-checked but NOT precached; it is fetched
 // on demand at install time. Every other icon stays in the offline precache.
 export const MAZER_ICON_NOT_PRECACHED_PATHS = Object.freeze(['icons/mazer-app-icon.png']);
 

@@ -1,24 +1,24 @@
 export const MAZER_ICON_QUALITY_TARGET_VERSION = 'mazer-icon-quality-target-v4' as const;
-export const MAZER_ICON_CACHE_VERSION = 'mazer-site-icon-v2' as const;
-export const MAZER_ICON_SOURCE_SHA256 = 'a63351ddd82d63c74203ecdc1bed97cabc1763e8f8a901dbd3c26fa82ee26e9b' as const;
+export const MAZER_ICON_CACHE_VERSION = 'mazer-site-icon-v3' as const;
+export const MAZER_ICON_SOURCE_SHA256 = '291b26222de6287ad98e9d12fa6a364e9562dcffbbe6cf134a628d9bff462bf8' as const;
 
 export const MAZER_ICON_QUALITY_TARGET = Object.freeze({
   version: MAZER_ICON_QUALITY_TARGET_VERSION,
   cacheVersion: MAZER_ICON_CACHE_VERSION,
   materialVersion: 'mazer-precision-arcade-material-v2',
-  // Zac's logo (2026-12-29), committed unretouched; the 1024 master is a pinned lanczos3 resize of it.
+  // Zac's fox-and-M icon (2026-12-30; replaced the 2026-12-29 logo), committed unretouched; the 1024 master is a pinned lanczos3 resize of it.
   sourceLogo: Object.freeze({
     repositoryPath: 'src/brand/source-art/mazer-logo-original-1254.png',
     width: 1254,
     height: 1254,
-    bytes: 2_373_039,
-    sha256: '1d2d0d2e5a2366856920cc2ea1098a30c65d2db87a1298a3bd2ff13f0a7ece79'
+    bytes: 1_873_682,
+    sha256: 'c7c1d89dc304bc38f6ef8766b51c480d8d8349cf529f83d17bf1493f86608d59'
   }),
   sourceMaster: Object.freeze({
     repositoryPath: 'src/brand/source-art/mazer-app-icon-master.png',
     width: 1024,
     height: 1024,
-    bytes: 1_464_030,
+    bytes: 1_151_702,
     sha256: MAZER_ICON_SOURCE_SHA256
   }),
   generator: Object.freeze({
@@ -32,7 +32,7 @@ export const MAZER_ICON_QUALITY_TARGET = Object.freeze({
     publicUrl: `/icons/mazer-app-icon.png?v=${MAZER_ICON_CACHE_VERSION}`,
     width: 1024,
     height: 1024,
-    bytes: 1_464_030,
+    bytes: 1_151_702,
     sha256: MAZER_ICON_SOURCE_SHA256,
     derivation: 'byte-identical-copy'
   }),
@@ -42,7 +42,7 @@ export const MAZER_ICON_QUALITY_TARGET = Object.freeze({
       repositoryPath: 'public/favicon.ico',
       publicUrl: `/favicon.ico?v=${MAZER_ICON_CACHE_VERSION}`,
       sizes: '16x16 32x32 48x48',
-      sha256: '6c101aa5b6999dfb91a64b34bae391f03707090ec82b0f6dae5ff47883f3e539',
+      sha256: '48c6eb7145f6f7b741b32b7e85093950c6686291981e2574ec65d9113c1c0acf',
       derivation: 'glyph-cropped-rounded-lanczos3-png-ico'
     }),
     Object.freeze({
@@ -50,7 +50,7 @@ export const MAZER_ICON_QUALITY_TARGET = Object.freeze({
       repositoryPath: 'public/icons/mazer-app-icon.ico',
       publicUrl: `/icons/mazer-app-icon.ico?v=${MAZER_ICON_CACHE_VERSION}`,
       sizes: '16x16 32x32 48x48',
-      sha256: '6c101aa5b6999dfb91a64b34bae391f03707090ec82b0f6dae5ff47883f3e539',
+      sha256: '48c6eb7145f6f7b741b32b7e85093950c6686291981e2574ec65d9113c1c0acf',
       derivation: 'glyph-cropped-rounded-lanczos3-png-ico'
     }),
     Object.freeze({
@@ -58,7 +58,7 @@ export const MAZER_ICON_QUALITY_TARGET = Object.freeze({
       repositoryPath: 'public/icons/apple-touch-icon.png',
       publicUrl: `/icons/apple-touch-icon.png?v=${MAZER_ICON_CACHE_VERSION}`,
       sizes: '180x180',
-      sha256: '99f2b463d352c7584337952e1e1485919ae1d78404c3eefe3a914811a6fa25c9',
+      sha256: 'c718774e7da4942bbf3c6a09038b7fd3babe798f2b199b32c73e4fb72e4715c7',
       derivation: 'lanczos3-resize'
     }),
     Object.freeze({
@@ -66,7 +66,7 @@ export const MAZER_ICON_QUALITY_TARGET = Object.freeze({
       repositoryPath: 'public/icons/icon-192.png',
       publicUrl: `/icons/icon-192.png?v=${MAZER_ICON_CACHE_VERSION}`,
       sizes: '192x192',
-      sha256: '45de9e073578c147cef476f56b5f4024df78f8a94d7c006f0b62155b839a77b9',
+      sha256: 'e59d7b6cc68fd3912859c65b336d41f05497e9c1b3567ae80c42ba376a8c4b5a',
       derivation: 'lanczos3-resize'
     }),
     Object.freeze({
@@ -74,7 +74,7 @@ export const MAZER_ICON_QUALITY_TARGET = Object.freeze({
       repositoryPath: 'public/icons/icon-512.png',
       publicUrl: `/icons/icon-512.png?v=${MAZER_ICON_CACHE_VERSION}`,
       sizes: '512x512',
-      sha256: '0546514302f902adce45cf1736fbba2cdbe570b4def5eae8b560a5e7cdbcbdac',
+      sha256: '79485ef02c6b5fc1c6d9a4d0e198b7836f85e57457d9c76e6d7727cec6f08c5c',
       derivation: 'lanczos3-resize'
     }),
     Object.freeze({
@@ -82,7 +82,7 @@ export const MAZER_ICON_QUALITY_TARGET = Object.freeze({
       repositoryPath: 'public/icons/icon-192-maskable.png',
       publicUrl: `/icons/icon-192-maskable.png?v=${MAZER_ICON_CACHE_VERSION}`,
       sizes: '192x192',
-      sha256: 'eae38fe43b39e20cdac10d613b34d2eb7d8bd8496901f45967efbc8cfea3d4a3',
+      sha256: 'f3e0c0886ffd489754bce635360a7ec0047855b0eaaeec44862009e01e19fb52',
       derivation: 'lanczos3-resize-bright-art-in-safe-circle-edge-colour-padding'
     }),
     Object.freeze({
@@ -90,12 +90,12 @@ export const MAZER_ICON_QUALITY_TARGET = Object.freeze({
       repositoryPath: 'public/icons/icon-512-maskable.png',
       publicUrl: `/icons/icon-512-maskable.png?v=${MAZER_ICON_CACHE_VERSION}`,
       sizes: '512x512',
-      sha256: '37cc18531d5f52a9efb8d0dad36130f34d4a1843812e71803f8ad1bad58e5bef',
+      sha256: '11914cab4b59abc20e02e31baae631cc239b0587b3f9b6e6c3808546933fdcf1',
       derivation: 'lanczos3-resize-bright-art-in-safe-circle-edge-colour-padding'
     })
   ]),
   maskablePolicy: Object.freeze({
-    background: '#000001',
+    background: '#000000',
     brightArtMinChannel: 80,
     guaranteedSafeCircleDiameterRatio: 0.8,
     completeVisibleArtFitsSafeCircle: true
@@ -112,7 +112,7 @@ export const MAZER_ICON_QUALITY_TARGET = Object.freeze({
     'workbox-precache'
   ]),
   supersededEvidence: Object.freeze([
-    // The pre-logo site icon (FawxzzyWeb public/apps/mazer/icon.png before 2026-12-29); retired, see tests/brand.
+    // The pre-logo site icon (FawxzzyWeb public/apps/mazer/icon.png, still live there); retired, see tests/brand.
     Object.freeze({
       path: 'src/brand/source-art/mazer-app-icon-master.png@pre-2026-12-29',
       sha256: '91764e546b8c1488b3d48baeda927ae18600b088178e190244fb9d8ce35e2440',

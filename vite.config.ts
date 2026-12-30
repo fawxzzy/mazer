@@ -59,7 +59,7 @@ export default defineConfig({
       registerType: 'autoUpdate',
       injectRegister: false,
       manifestFilename: 'manifest.webmanifest',
-      // MAZER-PERF-011: icons/mazer-app-icon.png (934 KB, the manifest 'any' icon) is not listed here and is in
+      // MAZER-PERF-011: icons/mazer-app-icon.png (about 1.1 MB, the manifest 'any' icon) is not listed here and is in
       // workbox.globIgnores below (the glob would otherwise precache everything in dist). Served from public/, fetched on demand.
       includeAssets: [
         'favicon.ico',
