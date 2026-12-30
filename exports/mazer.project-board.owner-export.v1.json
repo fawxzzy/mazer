@@ -1,20 +1,20 @@
 {
   "contract_version": "atlas.project-board.owner-export.v1",
-  "export_id": "pbe_mazer_owner_registry_cb4c3e058e6e",
+  "export_id": "pbe_mazer_owner_registry_71dfb62f5884",
   "project_id": "mazer",
   "board_id": "discordos:project-feedback:mazer",
   "owner": "mazer",
   "adapter_id": "mazer-owner-registry-v1",
-  "source_revision": "sha256:cb4c3e058e6eed81b6cc589cb2e87baf83f67961d620c39ce357b5b3fbe22133",
-  "generated_at": "2026-12-25T03:37:40.000Z",
+  "source_revision": "sha256:71dfb62f58846de09564b1d7e8f39a9783d53532d52fd59e778214efc146e0c1",
+  "generated_at": "2026-12-30T21:45:00.000Z",
   "sources": [
     {
       "source_id": "mazer-owner-work-registry",
       "kind": "manual-registry",
       "repository": "mazer",
       "path": "repos/mazer/config/mazer-owner-work-registry.json",
-      "revision": "sha256:737a1371cf28ee9567b8d620153dee63e3986e92143c3fab4f05ce88c594f3ce",
-      "observed_at": "2026-12-25T03:37:40.000Z"
+      "revision": "sha256:1f54a7d04a89e3e10be64415c7c1e515e1436ead9abf50bbe72bf60b2b887869",
+      "observed_at": "2026-12-30T21:45:00.000Z"
     },
     {
       "source_id": "mazer-current-truth",
@@ -22,7 +22,7 @@
       "repository": "mazer",
       "path": "repos/mazer/docs/current-truth.md",
       "revision": "sha256:383ed3334d56c89f739bdf62e9dc0b189a3605a6a0e901c40b6d0c74fe6f6ac5",
-      "observed_at": "2026-12-25T03:37:40.000Z"
+      "observed_at": "2026-12-30T21:45:00.000Z"
     },
     {
       "source_id": "mazer-roadmap",
@@ -30,7 +30,7 @@
       "repository": "mazer",
       "path": "repos/mazer/docs/roadmap.md",
       "revision": "sha256:f4e71d182b1d248952c728397cb2a8cfddd0e566d18979bb4c0bee72302dce6d",
-      "observed_at": "2026-12-25T03:37:40.000Z"
+      "observed_at": "2026-12-30T21:45:00.000Z"
     },
     {
       "source_id": "mazer-mobile-plan",
@@ -38,7 +38,7 @@
       "repository": "mazer",
       "path": "repos/mazer/docs/mobile-plan.md",
       "revision": "sha256:9d7c3cf366a2ee073deefdc8b9c4feb165e77c738eb4bb696ce6553620922b33",
-      "observed_at": "2026-12-25T03:37:40.000Z"
+      "observed_at": "2026-12-30T21:45:00.000Z"
     },
     {
       "source_id": "mazer-owner-export-adapter",
@@ -46,7 +46,7 @@
       "repository": "mazer",
       "path": "repos/mazer/scripts/export-project-board-owner.mjs",
       "revision": "sha256:429987f569c280a38c5fb0b638d09d505dfdeca440feadcfb27fe921f8c9324e",
-      "observed_at": "2026-12-25T03:37:40.000Z"
+      "observed_at": "2026-12-30T21:45:00.000Z"
     }
   ],
   "cards": [
@@ -2682,17 +2682,17 @@
         "project_id": "mazer",
         "board_id": "discordos:project-feedback:mazer",
         "title": "Account delete entry default off with contact guard",
-        "description": "Account delete entry, default off, with a contact guard; waits on SQL and an owner decision.",
+        "description": "Account delete entry, default off, with a contact guard; waits on SQL and an owner decision. Board update 2026-12-27: Settings Delete account row (#856) is on by default since #914 (12-24) and live on d3fb5fd3; support address delivery confirmed by the owner 12-27. Headless check: row, confirm card and the account page reached, nothing deleted. PR #914 merged (1f5a16be). Deployed: production build d3fb5fd3. Checked only in headless Chromium, not on a real phone.",
         "card_type": "feature",
-        "lifecycle": "review",
+        "lifecycle": "completed",
         "priority": "medium",
         "owner": "mazer",
         "dependencies": [],
         "board_version": 1,
-        "updated_at": "2026-12-18T11:06:07.000Z",
+        "updated_at": "2026-12-27T14:40:57.000Z",
         "source_ref": "repos/mazer/config/mazer-owner-work-registry.json#MAZER-ACCT-048",
         "extensions": {
-          "owner_status": "review",
+          "owner_status": "completed",
           "public_safe": true
         }
       },
@@ -2700,11 +2700,11 @@
         "source_id": "mazer-owner-work-registry",
         "source_ref": "repos/mazer/config/mazer-owner-work-registry.json#MAZER-ACCT-048",
         "source_status": "current",
-        "source_updated_at": "2026-12-18T11:06:07.000Z"
+        "source_updated_at": "2026-12-27T14:40:57.000Z"
       },
       "content": {
-        "summary": "Account delete entry, default off, with a contact guard; waits on SQL and an owner decision.",
-        "objective": "Account delete entry, default off, with a contact guard; waits on SQL and an owner decision.",
+        "summary": "Account delete entry, default off, with a contact guard; waits on SQL and an owner decision. Board update 2026-12-27: Settings Delete account row (#856) is on by default since #914 (12-24) and live on d3fb5fd3; support address delivery confirmed by the owner 12-27. Headless check: row, confirm card and the account page reached, nothing deleted. PR #914 merged (1f5a16be). Deployed: production build d3fb5fd3. Checked only in headless Chromium, not on a real phone.",
+        "objective": "Account delete entry, default off, with a contact guard; waits on SQL and an owner decision. Board update 2026-12-27: Settings Delete account row (#856) is on by default since #914 (12-24) and live on d3fb5fd3; support address delivery confirmed by the owner 12-27. Headless check: row, confirm card and the account page reached, nothing deleted. PR #914 merged (1f5a16be). Deployed: production build d3fb5fd3. Checked only in headless Chromium, not on a real phone.",
         "acceptance_criteria": [
           "The delete entry is off by default.",
           "A contact guard protects the entry.",
@@ -2760,6 +2760,57 @@
           "Delete account row visible in Settings by default",
           "Build default flag is true",
           "Row behaviour unchanged from the flagged version"
+        ],
+        "discoveries": [],
+        "next_actions": [],
+        "blockers": [],
+        "evidence": [
+          "repos/mazer/config/mazer-owner-work-registry.json"
+        ]
+      },
+      "relationships": {
+        "parent_card_id": null,
+        "duplicate_of": null,
+        "superseded_by": null
+      }
+    },
+    {
+      "idempotency_key": "pbk_mazer_mazer-acct-050_v1",
+      "record_kind": "project-work",
+      "record_status": "active",
+      "record": {
+        "contract_version": "atlas.card-record.v2",
+        "card_id": "MAZER-ACCT-050",
+        "project_id": "mazer",
+        "board_id": "discordos:project-feedback:mazer",
+        "title": "The streak is a login streak: signing in counts the day, the badge never shows 0",
+        "description": "Streak counts consecutive days an account signed in (first login = day 1), the top-left badge and the Streak board read the same best-ever login streak, and neither depends on Daily plays or coin claims. Board update 2026-12-27: Correction to the last line: headless proof is the build stamp and login function name on mazer.fawxzzy.com plus the signed-out load. A real login on the owner account wrote day 1 after the deploy. The headless QA sign-in did not show the streak badge, so QA badge is not verified. Real phone not verified. Deployed: production build 50e649d8. Checked only in headless Chromium, not on a real phone. Board update 2026-12-27: Streak badge and board follow-up: PR 952 (merged 0722ac57f936) makes the streak +3 coin collect itself and fade after about 4 s. Live on mazer.fawxzzy.com as 0722ac57f936 (alias moved, headless probe). Real phone not verified. PR #952 merged (0722ac57). Deployed: production build 0722ac57f936. Checked only in headless Chromium, not on a real phone. Board update 2026-12-30: Streak records the login day from the sign-in (PR 960, SQL applied 2026-12-29) and the leaderboard shows the login-only streak with the missed-day reset (PR 964); both are merged and live in build 815a50a4. Real phone check not done. PR #960 merged (2e93bc4e), PR #964 merged (5ef0673c). Deployed: production build 815a50a4. Checked only in headless Chromium, not on a real phone.",
+        "card_type": "bug",
+        "lifecycle": "review",
+        "priority": "medium",
+        "owner": "mazer",
+        "dependencies": [],
+        "board_version": 1,
+        "updated_at": "2026-12-30T21:09:27.000Z",
+        "source_ref": "repos/mazer/config/mazer-owner-work-registry.json#MAZER-ACCT-050",
+        "extensions": {
+          "owner_status": "review",
+          "public_safe": true
+        }
+      },
+      "source": {
+        "source_id": "mazer-owner-work-registry",
+        "source_ref": "repos/mazer/config/mazer-owner-work-registry.json#MAZER-ACCT-050",
+        "source_status": "current",
+        "source_updated_at": "2026-12-30T21:09:27.000Z"
+      },
+      "content": {
+        "summary": "Streak counts consecutive days an account signed in (first login = day 1), the top-left badge and the Streak board read the same best-ever login streak, and neither depends on Daily plays or coin claims. Board update 2026-12-27: Correction to the last line: headless proof is the build stamp and login function name on mazer.fawxzzy.com plus the signed-out load. A real login on the owner account wrote day 1 after the deploy. The headless QA sign-in did not show the streak badge, so QA badge is not verified. Real phone not verified. Deployed: production build 50e649d8. Checked only in headless Chromium, not on a real phone. Board update 2026-12-27: Streak badge and board follow-up: PR 952 (merged 0722ac57f936) makes the streak +3 coin collect itself and fade after about 4 s. Live on mazer.fawxzzy.com as 0722ac57f936 (alias moved, headless probe). Real phone not verified. PR #952 merged (0722ac57). Deployed: production build 0722ac57f936. Checked only in headless Chromium, not on a real phone. Board update 2026-12-30: Streak records the login day from the sign-in (PR 960, SQL applied 2026-12-29) and the leaderboard shows the login-only streak with the missed-day reset (PR 964); both are merged and live in build 815a50a4. Real phone check not done. PR #960 merged (2e93bc4e), PR #964 merged (5ef0673c). Deployed: production build 815a50a4. Checked only in headless Chromium, not on a real phone.",
+        "objective": "Streak counts consecutive days an account signed in (first login = day 1), the top-left badge and the Streak board read the same best-ever login streak, and neither depends on Daily plays or coin claims. Board update 2026-12-27: Correction to the last line: headless proof is the build stamp and login function name on mazer.fawxzzy.com plus the signed-out load. A real login on the owner account wrote day 1 after the deploy. The headless QA sign-in did not show the streak badge, so QA badge is not verified. Real phone not verified. Deployed: production build 50e649d8. Checked only in headless Chromium, not on a real phone. Board update 2026-12-27: Streak badge and board follow-up: PR 952 (merged 0722ac57f936) makes the streak +3 coin collect itself and fade after about 4 s. Live on mazer.fawxzzy.com as 0722ac57f936 (alias moved, headless probe). Real phone not verified. PR #952 merged (0722ac57). Deployed: production build 0722ac57f936. Checked only in headless Chromium, not on a real phone. Board update 2026-12-30: Streak records the login day from the sign-in (PR 960, SQL applied 2026-12-29) and the leaderboard shows the login-only streak with the missed-day reset (PR 964); both are merged and live in build 815a50a4. Real phone check not done. PR #960 merged (2e93bc4e), PR #964 merged (5ef0673c). Deployed: production build 815a50a4. Checked only in headless Chromium, not on a real phone.",
+        "acceptance_criteria": [
+          "Signing in counts the day: the first login is day 1 and a missed day resets the streak",
+          "The top-left badge and the Streak board show the same best-ever login streak",
+          "The streak does not depend on Daily plays or coin claims"
         ],
         "discoveries": [],
         "next_actions": [],
@@ -3253,7 +3304,7 @@
         "project_id": "mazer",
         "board_id": "discordos:project-feedback:mazer",
         "title": "Add shared-seed daily and weekly challenges",
-        "description": "Daily and weekly challenges from a shared seed. Not started; server seed and leaderboard parts would be provider-gated, and the design needs an owner decision. Board update 2026-12-24: PRs 916, 917 and 918 deployed, release entries docs and tests only; daily flags stay off; headless only, not device-checked PR #916 merged (8153a8c2), PR #917 merged (fd96f29f), PR #918 merged (8fa449d7). Deployed: production build 8fa449d7. Checked only in headless Chromium, not on a real phone. Board update 2026-12-25: Daily maze play scene is merged and in the live build, still behind both OFF switches: play board, input, results with the Place ring, share card and a not-open-yet screen. The top-100 board, coin rules and shared ties are the next PR; nothing is player-visible until the switches flip. PR #920 merged (922667bd). Deployed: production build 922667bd. Checked only in headless Chromium, not on a real phone. Board update 2026-12-25: Daily play scene (PR 920) and the top-100 board, shared ties, coin rules and hold line (PR 925) are merged and live in the 88d541cc build, still behind both OFF switches so nothing is player-visible. Remaining: owner go-live word, real-phone check, release message in the flip PR. Headless only, not device-checked. PR #920 merged (922667bd), PR #925 merged (09b9ebcb). Deployed: production build 88d541cc. Checked only in headless Chromium, not on a real phone.",
+        "description": "Daily and weekly challenges from a shared seed. Not started; server seed and leaderboard parts would be provider-gated, and the design needs an owner decision. Board update 2026-12-25: Daily play scene (PR 920) and the top-100 board, shared ties, coin rules and hold line (PR 925) are merged and live in the 88d541cc build, still behind both OFF switches so nothing is player-visible. Remaining: owner go-live word, real-phone check, release message in the flip PR. Headless only, not device-checked. PR #920 merged (922667bd), PR #925 merged (09b9ebcb). Deployed: production build 88d541cc. Checked only in headless Chromium, not on a real phone. Board update 2026-12-25: Daily go-live and guest Sign in screen deployed (PRs 927, 929); phone check pending PR #929 merged (b5843363). Deployed: production build b58433631a46. Checked only in headless Chromium, not on a real phone. Board update 2026-12-30: Daily is live for players in build 815a50a4: PR 955 (Daily redo v2 on the one play path), server step PR 966 and the flag flip PR 968 are merged and deployed; the Daily tab opens, the card shows the countdown and Enter. Real phone play of a full Daily finish is not checked. PR #955 merged (0f8802e1), PR #966 merged (f4119145), PR #968 merged (815a50a4). Deployed: production build 815a50a4. Checked only in headless Chromium, not on a real phone.",
         "card_type": "feature",
         "lifecycle": "review",
         "priority": "low",
@@ -3262,7 +3313,7 @@
           "MAZER-PROG-002"
         ],
         "board_version": 1,
-        "updated_at": "2026-12-25T03:37:40.000Z",
+        "updated_at": "2026-12-30T21:09:22.000Z",
         "source_ref": "repos/mazer/config/mazer-owner-work-registry.json#MAZER-CHAL-001",
         "extensions": {
           "owner_status": "review",
@@ -3273,11 +3324,11 @@
         "source_id": "mazer-owner-work-registry",
         "source_ref": "repos/mazer/config/mazer-owner-work-registry.json#MAZER-CHAL-001",
         "source_status": "current",
-        "source_updated_at": "2026-12-25T03:37:40.000Z"
+        "source_updated_at": "2026-12-30T21:09:22.000Z"
       },
       "content": {
-        "summary": "Daily and weekly challenges from a shared seed. Not started; server seed and leaderboard parts would be provider-gated, and the design needs an owner decision. Board update 2026-12-24: PRs 916, 917 and 918 deployed, release entries docs and tests only; daily flags stay off; headless only, not device-checked PR #916 merged (8153a8c2), PR #917 merged (fd96f29f), PR #918 merged (8fa449d7). Deployed: production build 8fa449d7. Checked only in headless Chromium, not on a real phone. Board update 2026-12-25: Daily maze play scene is merged and in the live build, still behind both OFF switches: play board, input, results with the Place ring, share card and a not-open-yet screen. The top-100 board, coin rules and shared ties are the next PR; nothing is player-visible until the switches flip. PR #920 merged (922667bd). Deployed: production build 922667bd. Checked only in headless Chromium, not on a real phone. Board update 2026-12-25: Daily play scene (PR 920) and the top-100 board, shared ties, coin rules and hold line (PR 925) are merged and live in the 88d541cc build, still behind both OFF switches so nothing is player-visible. Remaining: owner go-live word, real-phone check, release message in the flip PR. Headless only, not device-checked. PR #920 merged (922667bd), PR #925 merged (09b9ebcb). Deployed: production build 88d541cc. Checked only in headless Chromium, not on a real phone.",
-        "objective": "Daily and weekly challenges from a shared seed. Not started; server seed and leaderboard parts would be provider-gated, and the design needs an owner decision. Board update 2026-12-24: PRs 916, 917 and 918 deployed, release entries docs and tests only; daily flags stay off; headless only, not device-checked PR #916 merged (8153a8c2), PR #917 merged (fd96f29f), PR #918 merged (8fa449d7). Deployed: production build 8fa449d7. Checked only in headless Chromium, not on a real phone. Board update 2026-12-25: Daily maze play scene is merged and in the live build, still behind both OFF switches: play board, input, results with the Place ring, share card and a not-open-yet screen. The top-100 board, coin rules and shared ties are the next PR; nothing is player-visible until the switches flip. PR #920 merged (922667bd). Deployed: production build 922667bd. Checked only in headless Chromium, not on a real phone. Board update 2026-12-25: Daily play scene (PR 920) and the top-100 board, shared ties, coin rules and hold line (PR 925) are merged and live in the 88d541cc build, still behind both OFF switches so nothing is player-visible. Remaining: owner go-live word, real-phone check, release message in the flip PR. Headless only, not device-checked. PR #920 merged (922667bd), PR #925 merged (09b9ebcb). Deployed: production build 88d541cc. Checked only in headless Chromium, not on a real phone.",
+        "summary": "Daily and weekly challenges from a shared seed. Not started; server seed and leaderboard parts would be provider-gated, and the design needs an owner decision. Board update 2026-12-25: Daily play scene (PR 920) and the top-100 board, shared ties, coin rules and hold line (PR 925) are merged and live in the 88d541cc build, still behind both OFF switches so nothing is player-visible. Remaining: owner go-live word, real-phone check, release message in the flip PR. Headless only, not device-checked. PR #920 merged (922667bd), PR #925 merged (09b9ebcb). Deployed: production build 88d541cc. Checked only in headless Chromium, not on a real phone. Board update 2026-12-25: Daily go-live and guest Sign in screen deployed (PRs 927, 929); phone check pending PR #929 merged (b5843363). Deployed: production build b58433631a46. Checked only in headless Chromium, not on a real phone. Board update 2026-12-30: Daily is live for players in build 815a50a4: PR 955 (Daily redo v2 on the one play path), server step PR 966 and the flag flip PR 968 are merged and deployed; the Daily tab opens, the card shows the countdown and Enter. Real phone play of a full Daily finish is not checked. PR #955 merged (0f8802e1), PR #966 merged (f4119145), PR #968 merged (815a50a4). Deployed: production build 815a50a4. Checked only in headless Chromium, not on a real phone.",
+        "objective": "Daily and weekly challenges from a shared seed. Not started; server seed and leaderboard parts would be provider-gated, and the design needs an owner decision. Board update 2026-12-25: Daily play scene (PR 920) and the top-100 board, shared ties, coin rules and hold line (PR 925) are merged and live in the 88d541cc build, still behind both OFF switches so nothing is player-visible. Remaining: owner go-live word, real-phone check, release message in the flip PR. Headless only, not device-checked. PR #920 merged (922667bd), PR #925 merged (09b9ebcb). Deployed: production build 88d541cc. Checked only in headless Chromium, not on a real phone. Board update 2026-12-25: Daily go-live and guest Sign in screen deployed (PRs 927, 929); phone check pending PR #929 merged (b5843363). Deployed: production build b58433631a46. Checked only in headless Chromium, not on a real phone. Board update 2026-12-30: Daily is live for players in build 815a50a4: PR 955 (Daily redo v2 on the one play path), server step PR 966 and the flag flip PR 968 are merged and deployed; the Daily tab opens, the card shows the countdown and Enter. Real phone play of a full Daily finish is not checked. PR #955 merged (0f8802e1), PR #966 merged (f4119145), PR #968 merged (815a50a4). Deployed: production build 815a50a4. Checked only in headless Chromium, not on a real phone.",
         "acceptance_criteria": [
           "The same seed gives the same maze for everyone",
           "The owner decides cadence",
@@ -3642,6 +3693,57 @@
           "Touch, drag, keyboard and gamepad input are ignored while the maze generates and the generation plays to the end",
           "Controls work on the first frame after generation ends and the timer starts only then",
           "A test proves a move during generation changes nothing and Reduce Motion generation also locks input"
+        ],
+        "discoveries": [],
+        "next_actions": [],
+        "blockers": [],
+        "evidence": [
+          "repos/mazer/config/mazer-owner-work-registry.json"
+        ]
+      },
+      "relationships": {
+        "parent_card_id": null,
+        "duplicate_of": null,
+        "superseded_by": null
+      }
+    },
+    {
+      "idempotency_key": "pbk_mazer_mazer-ctrl-008_v1",
+      "record_kind": "project-work",
+      "record_status": "active",
+      "record": {
+        "contract_version": "atlas.card-record.v2",
+        "card_id": "MAZER-CTRL-008",
+        "project_id": "mazer",
+        "board_id": "discordos:project-feedback:mazer",
+        "title": "Menu and Settings buttons act on tap release, not press",
+        "description": "Canvas buttons used to fire on pointerdown, so a swipe or scroll drag that began on a button could open it. They now arm on press and act on release inside an 8 px slop, with a press flash on touch-down and a replay for taps lost after a menu rebuild.",
+        "card_type": "bug",
+        "lifecycle": "review",
+        "priority": "high",
+        "owner": "mazer",
+        "dependencies": [],
+        "board_version": 1,
+        "updated_at": "2026-12-27T06:05:00.000Z",
+        "source_ref": "repos/mazer/config/mazer-owner-work-registry.json#MAZER-CTRL-008",
+        "extensions": {
+          "owner_status": "review",
+          "public_safe": true
+        }
+      },
+      "source": {
+        "source_id": "mazer-owner-work-registry",
+        "source_ref": "repos/mazer/config/mazer-owner-work-registry.json#MAZER-CTRL-008",
+        "source_status": "current",
+        "source_updated_at": "2026-12-27T06:05:00.000Z"
+      },
+      "content": {
+        "summary": "Canvas buttons used to fire on pointerdown, so a swipe or scroll drag that began on a button could open it. They now arm on press and act on release inside an 8 px slop, with a press flash on touch-down and a replay for taps lost after a menu rebuild.",
+        "objective": "Canvas buttons used to fire on pointerdown, so a swipe or scroll drag that began on a button could open it. They now arm on press and act on release inside an 8 px slop, with a press flash on touch-down and a replay for taps lost after a menu rebuild.",
+        "acceptance_criteria": [
+          "A swipe that starts on the Menu button does not open it; a tap does",
+          "A scroll drag that starts on a Settings row (including Delete account) does not fire it",
+          "A fast tap, multi-touch and a cancelled touch behave correctly and nothing stays armed"
         ],
         "discoveries": [],
         "next_actions": [],
@@ -4462,6 +4564,57 @@
           "The change is covered by a test or a verify script",
           "Checked in Chromium and WebKit phone emulation",
           "Nothing else in the menu or game changes"
+        ],
+        "discoveries": [],
+        "next_actions": [],
+        "blockers": [],
+        "evidence": [
+          "repos/mazer/config/mazer-owner-work-registry.json"
+        ]
+      },
+      "relationships": {
+        "parent_card_id": null,
+        "duplicate_of": null,
+        "superseded_by": null
+      }
+    },
+    {
+      "idempotency_key": "pbk_mazer_mazer-debt-003_v1",
+      "record_kind": "project-work",
+      "record_status": "active",
+      "record": {
+        "contract_version": "atlas.card-record.v2",
+        "card_id": "MAZER-DEBT-003",
+        "project_id": "mazer",
+        "board_id": "discordos:project-feedback:mazer",
+        "title": "Bump three dev-only packages to clear the open dependency alerts",
+        "description": "Three dev-only packages pulled in by other packages were bumped within the ranges their parents allow, with no manifest change and no override.",
+        "card_type": "technical-debt",
+        "lifecycle": "completed",
+        "priority": "medium",
+        "owner": "mazer",
+        "dependencies": [],
+        "board_version": 1,
+        "updated_at": "2026-12-27T06:05:00.000Z",
+        "source_ref": "repos/mazer/config/mazer-owner-work-registry.json#MAZER-DEBT-003",
+        "extensions": {
+          "owner_status": "completed",
+          "public_safe": true
+        }
+      },
+      "source": {
+        "source_id": "mazer-owner-work-registry",
+        "source_ref": "repos/mazer/config/mazer-owner-work-registry.json#MAZER-DEBT-003",
+        "source_status": "current",
+        "source_updated_at": "2026-12-27T06:05:00.000Z"
+      },
+      "content": {
+        "summary": "Three dev-only packages pulled in by other packages were bumped within the ranges their parents allow, with no manifest change and no override.",
+        "objective": "Three dev-only packages pulled in by other packages were bumped within the ranges their parents allow, with no manifest change and no override.",
+        "acceptance_criteria": [
+          "The dependency audit is clean",
+          "The built app is identical apart from its build stamp",
+          "The open dependency alerts read 0 after the next scan"
         ],
         "discoveries": [],
         "next_actions": [],
@@ -12841,26 +12994,26 @@
     {
       "idempotency_key": "pbk_mazer_mazer-pwa-005_v1",
       "record_kind": "project-work",
-      "record_status": "candidate",
+      "record_status": "active",
       "record": {
         "contract_version": "atlas.card-record.v2",
         "card_id": "MAZER-PWA-005",
         "project_id": "mazer",
         "board_id": "discordos:project-feedback:mazer",
         "title": "Provide approved app icon art with proper corners and a clean screenshot capture route",
-        "description": "Carried from MAZER-PWA-002. The icon master has baked black corners and new icon art is owner-gated; the manifest screenshots carry a small preview label because the capture route has no clean mode. Needs approved icon art from the owner, then a screenshot route without the label. Not started. Board update 2026-11-14: Deferred by owner call on 2026-11-14: parked until approved icon art with clean corners exists. Board update 2026-11-14: Parked: later, waits on owner-approved icon art with clean corners.",
+        "description": "Carried from MAZER-PWA-002. The icon master has baked black corners and new icon art is owner-gated; the manifest screenshots carry a small preview label because the capture route has no clean mode. Needs approved icon art from the owner, then a screenshot route without the label. Not started. Board update 2026-11-14: Deferred by owner call on 2026-11-14: parked until approved icon art with clean corners exists. Board update 2026-11-14: Parked: later, waits on owner-approved icon art with clean corners. Board update 2026-12-30: The owner-approved fox icon now exists and replaces the Dec 29 logo: Mazer PR 967 (f8ecfb57) is live in build 815a50a4 (install gate, standalone sign-in, PWA icons) and FawxzzyWeb PR 289 (df32e8be) is live on fawxzzy.com, www and account (apps card, storefront icon, Mazer sign-in page, auth message icon), icon files read back byte-equal. The home-screen icon on a real phone is not checked. PR #967 merged (f8ecfb57). Deployed: production build 815a50a4. Checked only in headless Chromium, not on a real phone.",
         "card_type": "feature",
-        "lifecycle": "intake",
+        "lifecycle": "review",
         "priority": "low",
         "owner": "mazer",
         "dependencies": [
           "MAZER-PWA-002"
         ],
         "board_version": 1,
-        "updated_at": "2026-11-14T21:40:00.000Z",
+        "updated_at": "2026-12-30T21:09:36.000Z",
         "source_ref": "repos/mazer/config/mazer-owner-work-registry.json#MAZER-PWA-005",
         "extensions": {
-          "owner_status": "deferred_candidate",
+          "owner_status": "review",
           "public_safe": true
         }
       },
@@ -12868,11 +13021,11 @@
         "source_id": "mazer-owner-work-registry",
         "source_ref": "repos/mazer/config/mazer-owner-work-registry.json#MAZER-PWA-005",
         "source_status": "current",
-        "source_updated_at": "2026-11-14T21:40:00.000Z"
+        "source_updated_at": "2026-12-30T21:09:36.000Z"
       },
       "content": {
-        "summary": "Carried from MAZER-PWA-002. The icon master has baked black corners and new icon art is owner-gated; the manifest screenshots carry a small preview label because the capture route has no clean mode. Needs approved icon art from the owner, then a screenshot route without the label. Not started. Board update 2026-11-14: Deferred by owner call on 2026-11-14: parked until approved icon art with clean corners exists. Board update 2026-11-14: Parked: later, waits on owner-approved icon art with clean corners.",
-        "objective": "Carried from MAZER-PWA-002. The icon master has baked black corners and new icon art is owner-gated; the manifest screenshots carry a small preview label because the capture route has no clean mode. Needs approved icon art from the owner, then a screenshot route without the label. Not started. Board update 2026-11-14: Deferred by owner call on 2026-11-14: parked until approved icon art with clean corners exists. Board update 2026-11-14: Parked: later, waits on owner-approved icon art with clean corners.",
+        "summary": "Carried from MAZER-PWA-002. The icon master has baked black corners and new icon art is owner-gated; the manifest screenshots carry a small preview label because the capture route has no clean mode. Needs approved icon art from the owner, then a screenshot route without the label. Not started. Board update 2026-11-14: Deferred by owner call on 2026-11-14: parked until approved icon art with clean corners exists. Board update 2026-11-14: Parked: later, waits on owner-approved icon art with clean corners. Board update 2026-12-30: The owner-approved fox icon now exists and replaces the Dec 29 logo: Mazer PR 967 (f8ecfb57) is live in build 815a50a4 (install gate, standalone sign-in, PWA icons) and FawxzzyWeb PR 289 (df32e8be) is live on fawxzzy.com, www and account (apps card, storefront icon, Mazer sign-in page, auth message icon), icon files read back byte-equal. The home-screen icon on a real phone is not checked. PR #967 merged (f8ecfb57). Deployed: production build 815a50a4. Checked only in headless Chromium, not on a real phone.",
+        "objective": "Carried from MAZER-PWA-002. The icon master has baked black corners and new icon art is owner-gated; the manifest screenshots carry a small preview label because the capture route has no clean mode. Needs approved icon art from the owner, then a screenshot route without the label. Not started. Board update 2026-11-14: Deferred by owner call on 2026-11-14: parked until approved icon art with clean corners exists. Board update 2026-11-14: Parked: later, waits on owner-approved icon art with clean corners. Board update 2026-12-30: The owner-approved fox icon now exists and replaces the Dec 29 logo: Mazer PR 967 (f8ecfb57) is live in build 815a50a4 (install gate, standalone sign-in, PWA icons) and FawxzzyWeb PR 289 (df32e8be) is live on fawxzzy.com, www and account (apps card, storefront icon, Mazer sign-in page, auth message icon), icon files read back byte-equal. The home-screen icon on a real phone is not checked. PR #967 merged (f8ecfb57). Deployed: production build 815a50a4. Checked only in headless Chromium, not on a real phone.",
         "acceptance_criteria": [
           "Owner provides approved app icon art with proper corners",
           "Icon files and the icon hash verifier are regenerated from the approved art",
@@ -17966,6 +18119,159 @@
       }
     },
     {
+      "idempotency_key": "pbk_mazer_mazer-ui-120_v1",
+      "record_kind": "project-work",
+      "record_status": "active",
+      "record": {
+        "contract_version": "atlas.card-record.v2",
+        "card_id": "MAZER-UI-120",
+        "project_id": "mazer",
+        "board_id": "discordos:project-feedback:mazer",
+        "title": "Daily unranked reason, Help link tap size and payout timing copy",
+        "description": "The Daily result card names the real reason a finish is not on the board, matching the rank gate; the Help support link meets the 44 px tap rule; payout copy states the real lock time and when coins arrive.",
+        "card_type": "bug",
+        "lifecycle": "review",
+        "priority": "medium",
+        "owner": "mazer",
+        "dependencies": [],
+        "board_version": 1,
+        "updated_at": "2026-12-27T06:05:00.000Z",
+        "source_ref": "repos/mazer/config/mazer-owner-work-registry.json#MAZER-UI-120",
+        "extensions": {
+          "owner_status": "review",
+          "public_safe": true
+        }
+      },
+      "source": {
+        "source_id": "mazer-owner-work-registry",
+        "source_ref": "repos/mazer/config/mazer-owner-work-registry.json#MAZER-UI-120",
+        "source_status": "current",
+        "source_updated_at": "2026-12-27T06:05:00.000Z"
+      },
+      "content": {
+        "summary": "The Daily result card names the real reason a finish is not on the board, matching the rank gate; the Help support link meets the 44 px tap rule; payout copy states the real lock time and when coins arrive.",
+        "objective": "The Daily result card names the real reason a finish is not on the board, matching the rank gate; the Help support link meets the 44 px tap rule; payout copy states the real lock time and when coins arrive.",
+        "acceptance_criteria": [
+          "An unranked Daily finisher sees the real eligibility reason and the words make the board, never rank",
+          "The Help support link is at least 44 px tall with an unchanged look",
+          "Payout copy names the 03:10 UTC lock and credit on the next Daily open, with no fixed credit time"
+        ],
+        "discoveries": [],
+        "next_actions": [],
+        "blockers": [],
+        "evidence": [
+          "repos/mazer/config/mazer-owner-work-registry.json"
+        ]
+      },
+      "relationships": {
+        "parent_card_id": null,
+        "duplicate_of": null,
+        "superseded_by": null
+      }
+    },
+    {
+      "idempotency_key": "pbk_mazer_mazer-ui-121_v1",
+      "record_kind": "project-work",
+      "record_status": "active",
+      "record": {
+        "contract_version": "atlas.card-record.v2",
+        "card_id": "MAZER-UI-121",
+        "project_id": "mazer",
+        "board_id": "discordos:project-feedback:mazer",
+        "title": "Options page label overflow and text-overflow audit check",
+        "description": "The trail-perf options page showed a button wider than its box at phone widths. The page is fixed and the options tap audit now fails any control whose text is wider than the control, in two engines at three widths.",
+        "card_type": "bug",
+        "lifecycle": "completed",
+        "priority": "low",
+        "owner": "mazer",
+        "dependencies": [],
+        "board_version": 1,
+        "updated_at": "2026-12-27T06:05:00.000Z",
+        "source_ref": "repos/mazer/config/mazer-owner-work-registry.json#MAZER-UI-121",
+        "extensions": {
+          "owner_status": "completed",
+          "public_safe": true
+        }
+      },
+      "source": {
+        "source_id": "mazer-owner-work-registry",
+        "source_ref": "repos/mazer/config/mazer-owner-work-registry.json#MAZER-UI-121",
+        "source_status": "current",
+        "source_updated_at": "2026-12-27T06:05:00.000Z"
+      },
+      "content": {
+        "summary": "The trail-perf options page showed a button wider than its box at phone widths. The page is fixed and the options tap audit now fails any control whose text is wider than the control, in two engines at three widths.",
+        "objective": "The trail-perf options page showed a button wider than its box at phone widths. The page is fixed and the options tap audit now fails any control whose text is wider than the control, in two engines at three widths.",
+        "acceptance_criteria": [
+          "No options page control overflows at 320, 360 or 390 px in chromium and webkit",
+          "The tap audit fails on a control whose text is wider than the control, naming page and selector",
+          "Test comments no longer call an applied SQL folder not applied, guarded by a test"
+        ],
+        "discoveries": [],
+        "next_actions": [],
+        "blockers": [],
+        "evidence": [
+          "repos/mazer/config/mazer-owner-work-registry.json"
+        ]
+      },
+      "relationships": {
+        "parent_card_id": null,
+        "duplicate_of": null,
+        "superseded_by": null
+      }
+    },
+    {
+      "idempotency_key": "pbk_mazer_mazer-ui-122_v1",
+      "record_kind": "project-work",
+      "record_status": "active",
+      "record": {
+        "contract_version": "atlas.card-record.v2",
+        "card_id": "MAZER-UI-122",
+        "project_id": "mazer",
+        "board_id": "discordos:project-feedback:mazer",
+        "title": "Streak +3 coin collects itself and fades; Home demo maze shows no level number",
+        "description": "The signed-in streak +3 daily coin is collected automatically and fades after about 4 seconds, and it no longer lingers after leaving Home. The Home demo maze no longer shows a level number or the DEMO LEVEL caption.",
+        "card_type": "bug",
+        "lifecycle": "review",
+        "priority": "medium",
+        "owner": "mazer",
+        "dependencies": [],
+        "board_version": 1,
+        "updated_at": "2026-12-27T22:46:52.000Z",
+        "source_ref": "repos/mazer/config/mazer-owner-work-registry.json#MAZER-UI-122",
+        "extensions": {
+          "owner_status": "review",
+          "public_safe": true
+        }
+      },
+      "source": {
+        "source_id": "mazer-owner-work-registry",
+        "source_ref": "repos/mazer/config/mazer-owner-work-registry.json#MAZER-UI-122",
+        "source_status": "current",
+        "source_updated_at": "2026-12-27T22:46:52.000Z"
+      },
+      "content": {
+        "summary": "The signed-in streak +3 daily coin is collected automatically and fades after about 4 seconds, and it no longer lingers after leaving Home. The Home demo maze no longer shows a level number or the DEMO LEVEL caption.",
+        "objective": "The signed-in streak +3 daily coin is collected automatically and fades after about 4 seconds, and it no longer lingers after leaving Home. The Home demo maze no longer shows a level number or the DEMO LEVEL caption.",
+        "acceptance_criteria": [
+          "Signed-in streak +3 appears, collects itself and fades after about 4 s",
+          "No +coin remains after leaving Home",
+          "Home demo maze shows no level number or DEMO LEVEL caption"
+        ],
+        "discoveries": [],
+        "next_actions": [],
+        "blockers": [],
+        "evidence": [
+          "repos/mazer/config/mazer-owner-work-registry.json"
+        ]
+      },
+      "relationships": {
+        "parent_card_id": null,
+        "duplicate_of": null,
+        "superseded_by": null
+      }
+    },
+    {
       "idempotency_key": "pbk_mazer_mazer-vis-001_v1",
       "record_kind": "project-work",
       "record_status": "active",
@@ -21566,11 +21872,11 @@
     }
   ],
   "extensions": {
-    "stable_identity_count": 414,
-    "exported_public_card_count": 414,
-    "exported_open_card_count": 171,
-    "exported_completed_card_count": 113,
-    "exported_deferred_card_count": 22,
+    "stable_identity_count": 420,
+    "exported_public_card_count": 420,
+    "exported_open_card_count": 175,
+    "exported_completed_card_count": 116,
+    "exported_deferred_card_count": 21,
     "exported_archived_card_count": 108,
     "imported_research_candidate_count": 0,
     "research_candidate_exported_count": 0,

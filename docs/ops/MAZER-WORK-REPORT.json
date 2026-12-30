@@ -3,37 +3,37 @@
   "generatedFrom": {
     "registry": "config/mazer-owner-work-registry.json",
     "ledger": "config/mazer-work-ledger.json",
-    "registryUpdatedAt": "2026-12-25T03:37:40.000Z",
+    "registryUpdatedAt": "2026-12-30T21:45:00.000Z",
     "boardSync": {
-      "at": "2026-12-25T03:37:40.000Z",
-      "appliedEventCount": 734,
-      "lastEventId": "a39e481266a1"
+      "at": "2026-12-30T21:45:00.000Z",
+      "appliedEventCount": 748,
+      "lastEventId": "3448c530809e"
     }
   },
   "counters": {
-    "total": 414,
-    "open": 171,
-    "completed": 221,
-    "deferred": 22,
+    "total": 420,
+    "open": 175,
+    "completed": 224,
+    "deferred": 21,
     "buckets": {
-      "needs-you": 32,
-      "in-review": 100,
+      "needs-you": 33,
+      "in-review": 103,
       "blocked": 10,
       "ready": 1,
       "in-progress": 3,
       "unclassified": 25,
-      "deferred": 22,
-      "completed": 221
+      "deferred": 21,
+      "completed": 224
     },
     "needsYou": {
-      "decisions": 5,
+      "decisions": 6,
       "checks": 27
     },
     "completedByTier": {
       "device": 11,
-      "headless": 118,
+      "headless": 119,
       "source-only": 35,
-      "no-device-surface": 57,
+      "no-device-surface": 59,
       "unrecorded": 0
     },
     "blockedByGroup": {
@@ -110,6 +110,18 @@
         "recommendation": "Oldest account wins; the others keep email sign-in.",
         "context": "The resolution changes which account keeps a public username.",
         "prs": "",
+        "verify": []
+      },
+      {
+        "id": "MAZER-PWA-005",
+        "title": "Provide approved app icon art with proper corners and a clean screenshot capture route",
+        "status": "review",
+        "priority": "low",
+        "kind": "decision",
+        "ask": "Provide approved app icon art with proper corners (or say to keep the current icon).",
+        "recommendation": "Supply a master without baked corners; the build agent then regenerates the icons, the hash verifier and clean screenshots.",
+        "context": "The icon master has baked black corners and new icon art is owner-gated; screenshots carry a small preview label.",
+        "prs": "#967",
         "verify": []
       }
     ],
@@ -877,6 +889,17 @@
       }
     ],
     "headless": [
+      {
+        "id": "MAZER-ACCT-048",
+        "title": "Account delete entry default off with contact guard",
+        "status": "completed",
+        "priority": "medium",
+        "date": "2026-12-27",
+        "tier": "headless",
+        "prs": "#853, #914",
+        "deployedBuild": "d3fb5fd3",
+        "updatedAt": "2026-12-27T14:40:57.000Z"
+      },
       {
         "id": "MAZER-HAZ-016",
         "title": "Remove Pulse Gate, Sentry and Hunter from Endless",
@@ -2565,6 +2588,28 @@
     ],
     "no-device-surface": [
       {
+        "id": "MAZER-DEBT-003",
+        "title": "Bump three dev-only packages to clear the open dependency alerts",
+        "status": "completed",
+        "priority": "medium",
+        "date": "2026-12-27",
+        "tier": "no-device-surface",
+        "prs": "#950",
+        "deployedBuild": "d3fb5fd3",
+        "updatedAt": "2026-12-27T06:05:00.000Z"
+      },
+      {
+        "id": "MAZER-UI-121",
+        "title": "Options page label overflow and text-overflow audit check",
+        "status": "completed",
+        "priority": "low",
+        "date": "2026-12-27",
+        "tier": "no-device-surface",
+        "prs": "#947",
+        "deployedBuild": "d3fb5fd3",
+        "updatedAt": "2026-12-27T06:05:00.000Z"
+      },
+      {
         "id": "MAZER-DATA-006",
         "title": "Rating prompt record: a failed read falls back to a fresh record that a write can replace",
         "status": "completed",
@@ -3228,6 +3273,14 @@
       "note": ""
     },
     {
+      "id": "MAZER-CTRL-008",
+      "title": "Menu and Settings buttons act on tap release, not press",
+      "status": "review",
+      "priority": "high",
+      "prs": "#948",
+      "note": ""
+    },
+    {
       "id": "MAZER-GEN-021",
       "title": "Make generated mazes feel like a real maze",
       "status": "review",
@@ -3420,11 +3473,11 @@
       "note": ""
     },
     {
-      "id": "MAZER-ACCT-048",
-      "title": "Account delete entry default off with contact guard",
+      "id": "MAZER-ACCT-050",
+      "title": "The streak is a login streak: signing in counts the day, the badge never shows 0",
       "status": "review",
       "priority": "medium",
-      "prs": "#853",
+      "prs": "#951, #952, #960, #964",
       "note": ""
     },
     {
@@ -3761,6 +3814,22 @@
       "status": "review",
       "priority": "medium",
       "prs": "#889",
+      "note": ""
+    },
+    {
+      "id": "MAZER-UI-120",
+      "title": "Daily unranked reason, Help link tap size and payout timing copy",
+      "status": "review",
+      "priority": "medium",
+      "prs": "#949",
+      "note": ""
+    },
+    {
+      "id": "MAZER-UI-122",
+      "title": "Streak +3 coin collects itself and fades; Home demo maze shows no level number",
+      "status": "review",
+      "priority": "medium",
+      "prs": "#952",
       "note": ""
     },
     {
@@ -4261,14 +4330,6 @@
       "priority": "low",
       "why": "Milestone moments past rank S wait on the ladder and hazard work.",
       "waitsOn": "other-card"
-    },
-    {
-      "id": "MAZER-PWA-005",
-      "title": "Provide approved app icon art with proper corners and a clean screenshot capture route",
-      "status": "deferred_candidate",
-      "priority": "low",
-      "why": "The icon master has baked black corners and new icon art is owner-gated; screenshots carry a small preview label.",
-      "waitsOn": "Zac"
     },
     {
       "id": "MAZER-RUN-003",
@@ -5094,8 +5155,8 @@
       "sub": "no-device-surface"
     },
     "MAZER-PWA-005": {
-      "bucket": "deferred",
-      "sub": null
+      "bucket": "needs-you",
+      "sub": "decision"
     },
     "MAZER-MOTION-006": {
       "bucket": "completed",
@@ -6090,8 +6151,8 @@
       "sub": null
     },
     "MAZER-ACCT-048": {
-      "bucket": "in-review",
-      "sub": null
+      "bucket": "completed",
+      "sub": "headless"
     },
     "MAZER-UI-117": {
       "bucket": "in-review",
@@ -6144,6 +6205,30 @@
     "MAZER-UI-119": {
       "bucket": "completed",
       "sub": "headless"
+    },
+    "MAZER-CTRL-008": {
+      "bucket": "in-review",
+      "sub": null
+    },
+    "MAZER-UI-121": {
+      "bucket": "completed",
+      "sub": "no-device-surface"
+    },
+    "MAZER-UI-120": {
+      "bucket": "in-review",
+      "sub": null
+    },
+    "MAZER-DEBT-003": {
+      "bucket": "completed",
+      "sub": "no-device-surface"
+    },
+    "MAZER-ACCT-050": {
+      "bucket": "in-review",
+      "sub": null
+    },
+    "MAZER-UI-122": {
+      "bucket": "in-review",
+      "sub": null
     }
   }
 }
