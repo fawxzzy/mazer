@@ -37,7 +37,7 @@ sends them with the finish:
 | `scale` | board scale the generator builds at (the level's scale; lower only on a screen too narrow for the tile floor) | 0.9x the level's scale .. the level's scale (a real screen reaches 0.99x or more) |
 | `fraction` | how close the scale sits to the device ceiling (feeds the feeder count) | 0 .. 1 |
 | `gridGrowth` | extra rows/cols that fill the screen height, or null | each 0 .. 60 (the generator's own cap) |
-| `hudKeepOut` | cells the Menu icon and key counter cover, kept free of start/star/keys, or null | at most 6 rects, left/top 0..200, cols/rows 1..12, 60 cells in all (the real HUD is under 30) |
+| `hudKeepOut` | cells the Menu icon and key counter cover, kept free of start/star/keys, or null | at most 6 rects, left/top 0..200, cols/rows 1..18, 256 cells in all (the real HUD on a phone, tablet or desktop is up to 80 cells; odd tiny screens under 320 x 480 reach 231) |
 
 Plus a window on the product: the board must have 800 to 3000 cells (a real screen builds 897 to about 1500; the Daily's size ladder never builds fewer than 897 at the level's scale). The server rebuilds with the SAME
 pure module the game uses (`resolveMazerShapedProfile`, `buildMazerPlayableMaze`), so the client and the server cannot drift. The same
@@ -53,9 +53,9 @@ was reached after the last key; no move after the star; the move cap; one record
 easiest shape inside the bounds (scale at 0.9x the level's, an extreme aspect) and send a finish for that smaller or simpler board.
 The bounds limit how easy, and how costly (CPU), a forged board can be; they do not remove it. A forged easy board gets a faster
 time and rank on the Daily board but not more coins (the Daily maze has none) and not more tries. Bounds are judgement calls:
-the aspect clamp and the growth cap are the game's own; the 0.9x scale floor, the 800..3000-cell window and the 60-cell keep-out cap are mine and are for Zac / the
-reviewer to confirm. A legitimate screen that needs a scale below 0.9x the level's (a viewport narrower than about 160 px; the smallest real phones reach 0.99x) is refused and keeps its
-try: it fails safe, it does not lose a try. `?staircase=1` (QA) and other client overrides that change the maze are the same
+the aspect clamp and the growth cap are the game's own; the 0.9x scale floor, the 800..3000-cell window and the keep-out caps (18 per side, 256 cells) are mine and are for Zac / the
+reviewer to confirm. The keep-out caps were first set from a hand-made shape (12 per side, 60 cells) and that REFUSED real phones: a sweep of the real resolver (below) showed a 320 x 568 screen needs 68 to 72 cells on Fri/Sat/Sun. They are now sized from the sweep, not from a guess. A legitimate screen that needs a scale below 0.9x the level's (a viewport narrower than about 160 px; the smallest real phones reach 0.99x) is refused and keeps its
+try: it fails safe, it does not lose a try. Sweep result: across 1,101,989 real-resolver runs (157,427 screens, 200..1600 wide x 320..2400 tall, every day of the window, two salts) NOTHING was refused by the new bounds (before: 46,023 runs refused, all by the 60-cell keep-out). Largest values seen: keep-out 15 per side, 231 cells; board 861 to 2875 cells; scale share 0.9934 and up; aspect 0.45 to 2.2; growth 60 (the cap exactly, the game's own clamp); keep-out origin 54 of 200; 3 rects of 6. The sweep is a test (`tests/legacy-runtime/mazerScreenBounds.test.ts`) so a later change to the HUD or the resolver that outgrows a bound fails CI. `?staircase=1` (QA) and other client overrides that change the maze are the same
 fail-safe (fingerprint client fault).
 
 ## No SQL change (deviation from the 2026-12-28 size proposal)
@@ -69,10 +69,10 @@ The device shape is not stored (no column for it); the fingerprint plus the move
 
 | file | sha256 |
 |---|---|
-| `bundle/index.ts` (what gets deployed as `mazer-daily-submit/index.ts`, `verify_jwt` on) | `877de49a4f8857ba4440059f8ee62f7d0224f2e4625b02faa77d65cf56ddb40c` |
+| `bundle/index.ts` (what gets deployed as `mazer-daily-submit/index.ts`, `verify_jwt` on) | `7e7f84782f6141025f2934b14a934848ffe91daa531fd1f6152d819d7b0535e1` |
 | `rollback/index.ts` (the LIVE v1 bundle, reproduced) | `22580b099ec3c21ac8eb8c9faf69bd235aacf725810b6a026a11a163c21f7005` |
 
-Re-derive: `node scripts/daily/bundle-daily-submit.mjs --check 877de49a4f8857ba4440059f8ee62f7d0224f2e4625b02faa77d65cf56ddb40c`
+Re-derive: `node scripts/daily/bundle-daily-submit.mjs --check 7e7f84782f6141025f2934b14a934848ffe91daa531fd1f6152d819d7b0535e1`
 (a test, `tests/legacy-runtime/dailySubmitBundle.test.ts`, rebuilds the bundle and runs it). The full per-file list is `SHA256SUMS.txt`
 (`node scratch-test/make-sums.mjs --check`). Salt-early (separate, proposal only, NOT part of this box):
 `../mazer-daily-salt-early-20261229/README.md` (sha256 `b2fe8f911c2bf603529fe2f0836c9a14a536c74c7667bb6d1f1586b78a2580fe`, no `apply.sql` yet); it needs state-function SQL, a
@@ -109,17 +109,26 @@ the box step must run a fresh read-only `functions download` and compare its sha
   (`mazerGeneratorReplay.test.ts`).
 - DEV fake server (`?dailyServer=stub`, `verify: true`): `tests/legacy-runtime/dailyStubVerify.test.ts`, and the emulation harness
   scenarios `daily-*` accept the scene's real finish on each device preset.
-- Timing under Node, 2026-12-30 (`scratch-test/scan.mjs`, `timing.mjs`; build + fingerprint + replay of one move, wall clock, the machine at 8 to 17% CPU for the repeats; Deno unmeasured):
-  - Forged shapes inside the OLD bounds (scale 0.5x, keep-out up to 24 x 24, no board floor): 864 shapes, worst 3.9 s, 358 over 1 s, 95 over 2 s. The slow
-    tail was NOT the big boards but the small and keep-out-heavy ones (the generator retries its quality search).
-  - Inside the NEW bounds (scale 0.9x, 800 to 3000 cells, keep-out 60 cells): 156 shapes, median 0.19 s, 15 over 1 s, worst 2.1 s (a loaded-machine
-    reading of a shape that repeats at 1.1 s idle). Boards of 800 to 900 cells still take about 0.8 s at the median; they exist only at 0.9x to 0.95x scale, which no real screen uses.
-  - **The bounds cannot take the worst case under 1 s, because the slow tail is now the slowest LEGITIMATE board.** Real finishes over 45 days
-    (Jan 1 to Feb 14 2027), one run each: tall phone median 183 ms, worst **3.6 s** (2027-01-04, repeats 2.3 to 2.9 s idle), 3 of 45 days over 1 s; small phone worst 1.9 s,
-    9 of 45 over 1 s; tablet worst 0.5 s; desktop worst 1.5 s, 3 of 45 over 1 s. So about 8% of legitimate finishes cost over 1 s of CPU under Node and
-    the worst about 2.5 to 3.6 s. The Edge Function CPU limit is about 2 s: those finishes may fail on Deno (the client keeps the try and can retry; it
-    never loses it, but it also never gets a verified finish for that day on that device). This is a generator cost (the quality search), not a bounds
-    choice; fixing it means cutting generator time or letting the client send the attempt index the build settled on so the server builds once. Follow-up card.
+- Keep-out sweep (`scratch-test/keepout-sweep.mjs`, also a test): see the sweep result above; 0 refused at the new caps.
+- Timing, 2026-12-30 (`scratch-test/cpu-scan.mjs`, `ab-timing.mjs`; build + fingerprint + replay of one move, wall clock). **Honest caveat: the AFTER runs and the Deno runs happened
+  while other sessions held the machine at 46 to 62% CPU, so every AFTER number is inflated roughly 1.5x against an idle machine; same-shape cases that pass old and new bounds identically
+  (320x568 on 2027-02-04: 1587 ms before, 2302 ms after; 360x640: 1462 vs 2005) show the inflation. A fresh idle rerun is still to do.**
+  - Legit screens (12 real screens x 45 days x 2 salts, pass 1 once, the top 8 re-timed 3x). BEFORE (old caps): 1010 timed, 70 REFUSED (all keep-out), median 132 ms, p90 722, p99 1317, max 1714, 32 over 1 s, 0 over 2 s.
+    AFTER (new caps): 1080 timed, 0 refused, median 231, p90 1194, p99 2555, max 4839 (first pass), 138 over 1 s, 26 over 2 s, worst of 3 re-times 2334 ms (412x915, 2027-01-16, salt a1b2). The AFTER set
+    includes the screens the old bound refused, which are now timed, plus load inflation.
+  - Forged shapes. BEFORE (old caps): 690 timed, 174 refused, median 167, p90 900, max 2029, 34 over 1 s, 1 over 2 s. AFTER (new caps): 828 timed, 36 refused, median 317, p90 1321, p99 2322, max 3311,
+    155 over 1 s, 11 over 2 s, worst of 3 re-times 3477 ms (18x14 keep-out, 0.45 aspect, 2027-01-10).
+  - Paired load-fair A/B (`ab-timing.mjs 5`, one process, round robin, so both arms see the same load): the worst forged case under the OLD caps min 2566 / median 2833 ms; under the NEW caps min 2533 /
+    median 2491 to 2726 ms (ratio about 1.0). So the larger keep-out does NOT make the worst in-bounds case materially slower; cost is the generator's quality search, not the bound. Legit worst
+    (min of 5, loaded): 320x568 02-04 1980 ms, 412x915 01-16 1930, 320x480 01-18 1907, 280x653 02-11 1656; 320x568 on Sunday 2027-01-03 (previously refused) 796.
+  - Correction to the earlier figure: the "tall phone worst 3.6 s on 2027-01-04" in the previous draft is NOT reproducible. With the same shape builder, tall phone on 2027-01-04 takes 131 to 264 ms and the small phone
+    768 to 1196 ms (salt dependent: a1b2 is slower than 0123). The 3.6 s was a one-run reading on a loaded machine. The slow days are screen-, day- and salt-specific; the repeatable table above replaces it.
+  - **Deno (local desktop deno 2.9.10, bundle with the jsr supabase import stubbed; 5 reps, min / median ms, same loaded machine; Node paired min in brackets):** 320x568 02-04 3764 / 3978 (1980); 280x653 02-11 2219 / 2428 (1656);
+    412x915 01-16 2788 / 2961 (1930); 390x844 01-16 2619 / 2655 (1812); 320x568 01-03 903 / 918 (796); 320x480 01-18 2306 / 2363 (1907). Forged: old-cap worst 2365 / 2790 (2566); new-cap 6 rects of 14x3 2241 / 2373 (2104);
+    new-cap 18x14 low 3080 / 3166 (2533). Deno ran about 1.0x to 1.9x the Node time. **The slowest legitimate case (320x568 on 2027-02-04, 989 cells) took about 3.8 to 4.0 s under local Deno on a loaded machine, above a 2 s Edge
+    limit if that limit applies as wall time.** About 8% of legitimate finishes cost over 1 s of CPU and a few percent over 2 s. The Edge limit itself was not measured here.
+  - Consequence if the limit bites: the request fails, the client keeps the try and retries; the same day, salt and shape build the same maze every try, so a device whose verify times out times out on EVERY retry until the try window ends:
+    it plays but gets no verified finish that day. Possible fixes (follow-up card): the client sends the attempt index the build settled on so the server builds once, or a cheaper generator retry.
 - Safe error: a verifier that throws is answered as a 422 `fingerprint` client fault, try kept (`mazerGeneratorSubmit.test.ts`, "a verifier that throws").
 - Key and Switch layer: the fingerprint (`mazerMazeFingerprint`) covers contract, size, grid, start, goal and seed, NOT the keys or Switches. The server never
   takes keys from the client: it rebuilds the key layer itself from the same maze and inputs and replays against it. A client whose key layer differs
@@ -132,18 +141,16 @@ the box step must run a fresh read-only `functions download` and compare its sha
 
 ## What Zac must judge
 
-- The floors: scale 0.9x, 800 to 3000 cells, keep-out 12 per side and 60 cells (mine; a screen outside them is refused and keeps its try but can never verify).
+- The floors: scale 0.9x, 800 to 3000 cells, keep-out 18 per side and 256 cells (mine, now sized from the sweep; a screen outside them is refused and keeps its try but can never verify).
 - Forgery: a forger can snap to the easiest in-bounds shape (about 0.9x scale) and send a finish for that board: faster time and rank on the Daily board, no extra coins or tries.
 - No rate limit on the function; each request costs up to the CPU numbers above.
-- Deno CPU is unmeasured, and the legitimate tail above may exceed the Edge limit on some days.
+- Deno CPU on the Edge runtime is unmeasured (local deno 2.9.10 only), and the legitimate tail above (up to about 4 s under local Deno, loaded machine) may exceed the Edge limit on some days. Approve knowing that some device and day combinations may never verify.
 
 ## Not verified (UNVERIFIED)
 
-- Deno: no Deno installed here, so the bundle was run under Node only. CPU time and import resolution under the Supabase Edge runtime are unproven (the bundle is
-  one self-contained file with only `jsr:@supabase/supabase-js@2` external, and a test asserts it holds no `window`, `document`, `localStorage` or Phaser).
-  **CPU risk:** the slowest legitimate finish measured under Node is 3.6 s (a tall phone on 2027-01-04; see Timing above); the Edge Function CPU
-  limit is about 2 s and Deno may be slower or faster. If it exceeds the limit the request fails and the client keeps the try (it fails
-  safe); the fix would be to cache nothing and cut generator time, or to move the check to a worker. Zac / the reviewer should weigh this before approving.
+- Supabase Edge runtime: UNVERIFIED. The bundle was run under Node and under a LOCAL deno 2.9.10 (npm package, `--allow-read`) with the `jsr:@supabase/supabase-js@2` import stubbed and `Deno.serve` replaced, so the verifier ran but the real handler wiring, the jsr import and the Edge CPU limit (about 2 s, not enforced locally) were not exercised. A test asserts the bundle holds no `window`, `document`, `localStorage` or Phaser.
+  **CPU risk:** see the Deno numbers in Evidence; the slowest legitimate finish measured is about 3.8 to 4.0 s under local Deno on a loaded machine. If it exceeds the limit the request fails and the client keeps the try (fails safe) but cannot verify that day. Zac / the reviewer should weigh this before approving; an idle rerun and a deployed probe would settle it.
+- Not fixed here (follow-up cards): no rate limit on the function; a forger can still pick the easiest in-bounds shape; the fingerprint does not cover keys or Switches (see Evidence).
 - Real phone: nothing was checked on a real phone.
-- Whether the 0.9x scale floor and 800-cell floor refuse a real device: the full emulation harness (`--preset default --scenario all`, 7 presets: iPhone SE, iPhone 15, iPhone 15 WebKit, iPhone 15 standalone, Android small, iPad portrait, desktop 720; stub server with `verify: true`, i.e. the real verifier) ran 182 pass, 14 pass-with-skips, 0 fail on this branch's head, and no `daily-*` scenario hit a 422 fingerprint refusal. Real phones were not tried; a screen smaller than these presets is the only case left (it is refused and keeps its try).
+- Whether the 0.9x scale floor and 800-cell floor refuse a real device: the full emulation harness (`--preset default --scenario all`, 7 presets: iPhone SE, iPhone 15, iPhone 15 WebKit, iPhone 15 standalone, Android small, iPad portrait, desktop 720; stub server with `verify: true`, i.e. the real verifier) ran 182 pass, 14 pass-with-skips, 0 fail on this branch's head, and no `daily-*` scenario hit a 422 fingerprint refusal. Real phones were not tried; a screen smaller than these presets is the only case left (it is refused and keeps its try). The harness presets are not the evidence for the bounds; the 1.1 M run sweep above is.
 - Live preimage (above).
