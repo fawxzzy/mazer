@@ -90,7 +90,7 @@ export const deviceShapeFor = (key: MazerModeKey, name: DeviceShapeName): MazerD
     case 'tall-phone':
       return { aspectRatio: 0.48, fraction: 0.55, gridGrowth: { cols: 0, rows: 6 }, hudKeepOut: [{ cols: 5, left: 0, rows: 2, top: 0 }, { cols: 6, left: 14, rows: 2, top: 0 }], scale: levelScale };
     case 'small-phone':
-      return { aspectRatio: 0.52, fraction: 0.7, gridGrowth: null, hudKeepOut: [{ cols: 4, left: 0, rows: 2, top: 0 }], scale: levelScale * 0.8 };
+      return { aspectRatio: 0.52, fraction: 0.7, gridGrowth: null, hudKeepOut: [{ cols: 4, left: 0, rows: 2, top: 0 }], scale: levelScale * 0.95 };
     case 'tablet':
       return { aspectRatio: 0.75, fraction: 0.4, gridGrowth: { cols: 2, rows: 2 }, hudKeepOut: null, scale: levelScale };
     default:

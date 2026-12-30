@@ -179,6 +179,9 @@ describe('mazerGeneratorReplay: the device shape is bounded (what the server can
       { ...good, hudKeepOut: 'all' },
       { ...good, hudKeepOut: Array.from({ length: MAZER_SHAPE_BOUNDS.keepOutRectsMax + 1 }, () => ({ cols: 1, left: 0, rows: 1, top: 0 })) },
       { ...good, hudKeepOut: [{ cols: MAZER_SHAPE_BOUNDS.keepOutCellsMax + 1, left: 0, rows: 1, top: 0 }] },
+      // each rectangle is within its own cap but together they cover more than keepOutAreaMax
+      { ...good, hudKeepOut: Array.from({ length: 3 }, (_, i) => ({ cols: MAZER_SHAPE_BOUNDS.keepOutCellsMax, left: 0, rows: Math.ceil(MAZER_SHAPE_BOUNDS.keepOutAreaMax / 3 / MAZER_SHAPE_BOUNDS.keepOutCellsMax) + 1, top: i * 10 })) },
+      { ...good, hudKeepOut: [{ cols: MAZER_SHAPE_BOUNDS.keepOutCellsMax, left: 0, rows: Math.floor(MAZER_SHAPE_BOUNDS.keepOutAreaMax / MAZER_SHAPE_BOUNDS.keepOutCellsMax) + 1, top: 0 }] },
       { ...good, hudKeepOut: [{ cols: 0, left: 0, rows: 1, top: 0 }] },
       { ...good, hudKeepOut: [{ cols: 1, left: 0, rows: 1, top: MAZER_SHAPE_BOUNDS.keepOutOriginMax + 1 }] },
       { ...good, hudKeepOut: [null] }
@@ -192,6 +195,7 @@ describe('mazerGeneratorReplay: the device shape is bounded (what the server can
       const maze = buildMazerPlayableMaze(DAILY_MODE_CONFIG, key(day), shape)!.maze;
       expect(mazerBoardCells(resolveMazerGeneration(inputs, shape))).toBe(maze.width * maze.height);
       expect(maze.width * maze.height).toBeLessThan(MAZER_SHAPE_BOUNDS.cellsMax);
+      expect(maze.width * maze.height).toBeGreaterThanOrEqual(MAZER_SHAPE_BOUNDS.cellsMin);
     }
   });
 
@@ -203,9 +207,22 @@ describe('mazerGeneratorReplay: the device shape is bounded (what the server can
     const verdict = verifyMazerSubmission({ clientFingerprint: 'a'.repeat(32), config: DAILY_MODE_CONFIG, key: key(day), moves: 'R', shape: worst });
     expect(verdict).toEqual({ fingerprint: null, kind: 'client-fault', reason: 'fingerprint' });
     expect(performance.now() - started).toBeLessThan(200);
-    const smallest = { aspectRatio: 1, fraction: 0, gridGrowth: null, hudKeepOut: null, scale: levelScale * MAZER_SHAPE_BOUNDS.scaleMinShare };
-    const floor = buildMazerPlayableMaze(DAILY_MODE_CONFIG, key(day), smallest)!.maze;
-    expect(floor.width * floor.height).toBeGreaterThan(100);
+  });
+
+  it('a board smaller than any real screen builds is refused before it is built too (the slow builds are the small forged ones)', () => {
+    // 2027-01-04 is the smallest level of the Daily's size ladder (897 cells at the level's own scale); at the scale floor it builds fewer than cellsMin
+    const smallDay = '2027-01-04';
+    const smallInputs = resolveMazerModeInputs(DAILY_MODE_CONFIG, key(smallDay))!;
+    const smallScale = resolveMazerLevelScale(smallInputs.track);
+    const real = { aspectRatio: 1, fraction: 0.6, gridGrowth: null, hudKeepOut: null, scale: smallScale };
+    expect(mazerBoardCells(resolveMazerGeneration(smallInputs, real))).toBeGreaterThanOrEqual(MAZER_SHAPE_BOUNDS.cellsMin);
+    const small = { ...real, scale: smallScale * MAZER_SHAPE_BOUNDS.scaleMinShare };
+    expect(parseMazerDeviceShape(small, smallScale)).not.toBeNull();
+    expect(mazerBoardCells(resolveMazerGeneration(smallInputs, small))).toBeLessThan(MAZER_SHAPE_BOUNDS.cellsMin);
+    const started = performance.now();
+    const verdict = verifyMazerSubmission({ clientFingerprint: 'a'.repeat(32), config: DAILY_MODE_CONFIG, key: key(smallDay), moves: 'R', shape: small });
+    expect(verdict).toEqual({ fingerprint: null, kind: 'client-fault', reason: 'fingerprint' });
+    expect(performance.now() - started).toBeLessThan(200);
   });
 
   it('an out-of-bounds shape in a finish is a client fault, never a rejection: the try is kept', () => {

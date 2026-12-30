@@ -77,22 +77,36 @@ export interface MazerDeviceShape {
  * What the server will accept as a device shape (the server cannot see the screen, so it bounds the numbers instead). A shape
  * outside these bounds is a client fault, never a rejection. The aspect clamp is the scene's own (0.45..2.2); the scale may only
  * sit at or below the level's own scale and not below this share of it; growth is the generator's own cap; the keep-out is at
- * most the generator's six rectangles of a few cells each.
+ * most the generator's six rectangles of a few cells each (60 cells in all).
  */
 export const MAZER_SHAPE_BOUNDS = Object.freeze({
   aspectMax: 2.2,
   aspectMin: 0.45,
   growthMax: LEGACY_GRID_GROWTH_MAX,
-  keepOutCellsMax: 24,
+  keepOutCellsMax: 12,
+  /**
+   * The most cells all keep-out rectangles together may cover. The generator retries its search until the start, star and keys sit
+   * outside them, so a big keep-out (24 x 24 allowed before) made the slowest builds measured (about 3.9 s under Node on a loaded
+   * machine). The real HUD is two or three rectangles of 1 to 2 rows and a few columns (tests/reset/legacy-hud-keepout.test.ts),
+   * well under 30 cells; 60 leaves twice that.
+   */
+  keepOutAreaMax: 60,
   keepOutOriginMax: 200,
   keepOutRectsMax: LEGACY_HUD_KEEP_OUT_MAX_RECTS,
-  scaleMinShare: 0.5,
+  scaleMinShare: 0.9,
   /**
-   * The most cells a verified board may have (width x height after growth). A real screen builds 800 to 1500 cells (a 21 x 51 tall
+   * The most cells a verified board may have (width x height after growth). A real screen builds 1000 to 1500 cells (a 21 x 51 tall
    * phone, a 47 x 29 desktop); the numbers alone allow 105 x 81 = 8500, which costs the server about 1.8 s of build time (measured
    * under Node, scratch-test/timing.mjs). The cap keeps the worst case a forger can ask for near twice the biggest real board.
    */
-  cellsMax: 3000
+  cellsMax: 3000,
+  /**
+   * The fewest cells a verified board may have. The build is NOT cheapest on the smallest board: boards under about 900 cells make
+   * the generator retry its quality search (median about 1 s under Node on a loaded machine, against about 0.12 s at 1000 cells and
+   * up; scratch-test/scan.mjs). The Daily's own size ladder builds at least 897 cells at the level's scale on any screen shape, and
+   * the smallest real viewport still reaches 0.99x of it, so a floor of 800 refuses no real screen and removes the slowest builds.
+   */
+  cellsMin: 800
 });
 
 /** The level's own board scale: what the Daily builds at on a screen with room to spare (no viewport, no tile-size cap). */
@@ -132,6 +146,7 @@ export const parseMazerDeviceShape = (raw: unknown, levelScale: number): MazerDe
       if (!inRange(r.cols, 1, bounds.keepOutCellsMax) || !inRange(r.rows, 1, bounds.keepOutCellsMax)) return null;
       hudKeepOut.push({ cols: r.cols, left: r.left, rows: r.rows, top: r.top });
     }
+    if (hudKeepOut.reduce((sum, r) => sum + r.cols * r.rows, 0) > bounds.keepOutAreaMax) return null;
   }
   return { aspectRatio: shape.aspectRatio, fraction: shape.fraction, gridGrowth, hudKeepOut, scale: shape.scale };
 };
@@ -308,8 +323,9 @@ export const verifyMazerSubmission = (input: MazerVerifyInput): MazerVerdict => 
   // would not accept, the try is kept.
   const shape = parseMazerDeviceShape(input.shape, resolveMazerLevelScale(modeInputs.track));
   if (shape === null) return { fingerprint: null, kind: 'client-fault', reason: 'fingerprint' };
-  // A board bigger than any real screen builds is refused before the build (the CPU a forged shape could ask for).
-  if (mazerBoardCells(resolveMazerGeneration(modeInputs, shape)) > MAZER_SHAPE_BOUNDS.cellsMax) return { fingerprint: null, kind: 'client-fault', reason: 'fingerprint' };
+  // A board bigger (or smaller) than any real screen builds is refused before the build (the CPU a forged shape could ask for).
+  const cells = mazerBoardCells(resolveMazerGeneration(modeInputs, shape));
+  if (cells > MAZER_SHAPE_BOUNDS.cellsMax || cells < MAZER_SHAPE_BOUNDS.cellsMin) return { fingerprint: null, kind: 'client-fault', reason: 'fingerprint' };
   const play = buildMazerPlayableMaze(input.config, input.key, shape);
   if (play === null) return { fingerprint: null, kind: 'client-fault', reason: 'fingerprint' };
   if (input.clientFingerprint !== play.fingerprint) return { fingerprint: play.fingerprint, kind: 'client-fault', reason: 'fingerprint' };

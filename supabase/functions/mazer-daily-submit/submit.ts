@@ -173,9 +173,23 @@ export const handleDailySubmit = async (req: Request, deps: DailySubmitDeps): Pr
     return json(500, { ok: false, reason: 'server-version' });
   }
 
-  const outcome = parsed.contract === MAZER_GENERATOR_CONTRACT
-    ? verifyMazerGeneratorSubmission({ day: parsed.day, salt: ctx.salt, tryNo: ctx.tryNo as number, moves: parsed.moves, clientFingerprint: parsed.fingerprint, shape: parsed.shape })
-    : verifyDailySubmission({ day: parsed.day, salt: ctx.salt, moves: parsed.moves, clientFingerprint: parsed.fingerprint });
+  // Anything the verifier throws (a shape the generator cannot build, a bug) is answered like a different maze: 422 fingerprint, the
+  // try is kept, nothing is recorded. An uncaught throw would be a bare 500 that tells the client nothing and is retried blind.
+  const salt = ctx.salt;
+  const attempt = (): ReturnType<typeof verifyMazerGeneratorSubmission> | ReturnType<typeof verifyDailySubmission> | null => {
+    try {
+      return parsed.contract === MAZER_GENERATOR_CONTRACT
+        ? verifyMazerGeneratorSubmission({ day: parsed.day, salt, tryNo: ctx.tryNo as number, moves: parsed.moves, clientFingerprint: parsed.fingerprint, shape: parsed.shape })
+        : verifyDailySubmission({ day: parsed.day, salt, moves: parsed.moves, clientFingerprint: parsed.fingerprint });
+    } catch {
+      return null;
+    }
+  };
+  const outcome = attempt();
+  if (outcome === null) {
+    log({ verdict: 'client-fault', rejectReason: 'verify-error' });
+    return json(422, { ok: false, reason: 'fingerprint', tryKept: true });
+  }
   if (outcome.kind === 'client-fault') {
     log({ verdict: 'client-fault', rejectReason: outcome.reason });
     return json(422, { ok: false, reason: outcome.reason, tryKept: true });

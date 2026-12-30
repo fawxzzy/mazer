@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 
 import {
   MAX_TRY_NO,
@@ -9,6 +9,19 @@ import {
 } from '../../supabase/functions/mazer-daily-submit/submit';
 import { DAILY_MAZE_VERSION } from '../../supabase/functions/mazer-daily-submit/dailyMazeCore';
 import { DEVICE_SHAPE_NAMES, clientFinishFor, deviceShapeFor, weekDays } from './mazerFinishHelper';
+
+// A switch that makes the replay module's verdict function throw (the real one never should): the safe-error test below.
+const verifierSwitch = vi.hoisted(() => ({ throwNext: false }));
+vi.mock('../../src/legacy-runtime/mazerGeneratorReplay', async (importOriginal) => {
+  const real = await importOriginal<typeof import('../../src/legacy-runtime/mazerGeneratorReplay')>();
+  return {
+    ...real,
+    verifyMazerSubmission: (input: Parameters<typeof real.verifyMazerSubmission>[0]) => {
+      if (verifierSwitch.throwNext) throw new Error('verifier blew up');
+      return real.verifyMazerSubmission(input);
+    }
+  };
+});
 
 // The `mazer-generator-v1` body through the Edge Function's REAL request flow (submit.ts), the database faked: a real client
 // finish (the maze the game builds, walked start -> keys -> end star) is recorded verified, a tampered one is refused the way the
@@ -158,5 +171,21 @@ describe('mazer-generator-v1 submit: the device shape (Option A: each device kee
     const res = await handleDailySubmit(post({ ...finish.body, shape: deviceShapeFor(key, 'desktop') }), fakeDeps(started(1), calls));
     expect(res.status).toBe(422);
     expect(calls.map((c) => c.name)).toEqual(['mazer_daily_replay_context_v1']);
+  });
+
+  it('a verifier that throws is answered as a safe 422 fingerprint (the try is kept, nothing recorded), never an uncaught 500', async () => {
+    const finish = clientFinishFor(key);
+    const calls: Call[] = [];
+    const lines: string[] = [];
+    verifierSwitch.throwNext = true;
+    try {
+      const res = await handleDailySubmit(post(finish.body), { ...fakeDeps(started(1), calls), log: (line) => lines.push(line) });
+      expect(res.status).toBe(422);
+      expect(await res.json()).toEqual({ ok: false, reason: 'fingerprint', tryKept: true });
+      expect(calls.map((c) => c.name)).toEqual(['mazer_daily_replay_context_v1']);
+      expect(lines.join('')).toContain('verify-error');
+    } finally {
+      verifierSwitch.throwNext = false;
+    }
   });
 });
