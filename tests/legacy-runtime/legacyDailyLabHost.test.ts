@@ -87,11 +87,11 @@ describe('daily host: release state', () => {
     expect(applyDailyLabToModeSelectItems(items, { enabled: false }, undefined, true)).toBe(items);
     expect(applyDailyLabToModeSelectItems(items, { enabled: true }, undefined, true)[0]!.playable).toBe(true);
   });
-  it('the live server is not used for the game path until the server proposal is applied; the fake server is', async () => {
-    expect(DAILY_SERVER_ACCEPTS_MAZER_GENERATOR).toBe(false);
+  it('the live server is used for the game path once the server accepts the Mazer Generator contract; the fake server always is', async () => {
+    expect(DAILY_SERVER_ACCEPTS_MAZER_GENERATOR).toBe(true);
     resetDailyRedoServer();
     const live = await startDailyRedoGameTry({ loadTransport: async () => createDailyStubServer({ preset: 'fresh' }), serverFlag: { mode: 'live', preset: 'fresh' } });
-    expect(live).toBeNull();
+    expect(live).toMatchObject({ tryNo: 1 });
     resetDailyRedoServer();
     const stub = await startDailyRedoGameTry({ loadTransport: async () => createDailyStubServer({ preset: 'fresh' }), serverFlag: { mode: 'stub', preset: 'fresh' } });
     expect(stub).toMatchObject({ tryNo: 1 });

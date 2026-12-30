@@ -23,12 +23,12 @@ export const DAILY_MAX_TRIES_PER_DAY = 1 + DAILY_MAX_PAID_RETRIES;
 export const DAILY_SERVER_MAZE_VERSION = DAILY_MAZE_VERSION;
 
 /**
- * The release switch for the game's own Daily path on the LIVE server. False while the deployed Edge Function still replays
+ * The release switch for the game's own Daily path on the LIVE server. True since the Edge Function of docs/ops/sql-proposals/mazer-generator-server-20261230/ was deployed and read back (Zac's go-ahead); it was false while the deployed Edge Function still replayed
  * finishes against its frozen v1 maze: a finish of the Mazer Generator's maze would be recorded as rejected and keep the paid
- * retry. Flip to true (with the `dailyRedo` build default) only after docs/ops/sql-proposals/mazer-generator-submit-20261229/
- * is applied (Zac's go-ahead). The fake server (DEV) always takes the game path.
+ * retry. Rollback: set it back to false (with the `dailyRedo` build default) and redeploy the previous function bundle.
+ * The fake server (DEV) always takes the game path.
  */
-export const DAILY_SERVER_ACCEPTS_MAZER_GENERATOR = false;
+export const DAILY_SERVER_ACCEPTS_MAZER_GENERATOR = true;
 
 export const DAILY_START_RPC = 'mazer_daily_start_v1';
 export const DAILY_RETRY_RPC = 'mazer_daily_retry_v1';

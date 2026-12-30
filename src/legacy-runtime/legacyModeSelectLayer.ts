@@ -160,7 +160,7 @@ export const createLegacyModeSelectLayer = (deps: LegacyModeSelectLayerDeps): Le
         // Daily maze (MAZER-CHAL-001, build default on since 2026-12-25): while the switch is on, Daily is playable and opens the
         // daily screen over the selector; with `?lab=off` the items are passed through untouched (Daily stays locked).
         const dailyLab = resolveDailyLabStateFromWindow();
-        // Flag `dailyRedo` (dailyRedo.ts, build default off): countdown-only card, "Pay N to try again" once the free run is used,
+        // Flag `dailyRedo` (dailyRedo.ts, build default on): countdown-only card, "Pay N to try again" once the free run is used,
         // and one tap straight into the try. Off: the shipped card and Daily screen, unchanged.
         const redo = dailyLab.enabled && resolveDailyRedoFlagFromWindow();
         const items = applyDailyLabToModeSelectItems(opts.items, dailyLab, undefined, redo);
