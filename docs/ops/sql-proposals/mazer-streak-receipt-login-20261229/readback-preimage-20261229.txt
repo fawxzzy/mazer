@@ -1,0 +1,202 @@
+# Fresh read-only runs via sb-query.ps1 (SELECT-only wrapper), 2026-12-30 UTC (00:09-00:10, still the 2026-12-29 evening in New York), one run per query.
+# Counts, days and flags only; no person ids, emails, tokens or usernames. Each block: tested_file + sha256 (LF-normalised), ran_at (UTC; the
+# result carries it where the query returns now(), else the saved output file time), the query text, the result JSON.
+# postimage-readback.sql was run BEFORE any apply: it shows no function and no hooks (session_fn_present false, hooks_enabled 0); the UTC day had just rolled, so missed_today and logons_today are both 0 in this saved run.
+
+### tested_file=docs/ops/sql-proposals/mazer-streak-receipt-login-20261229/preimage.sql sha256=8132ffe76050a26a8ea0a72d179afb6627c8ddeb97e809986cf2b5e86d1c7dc6 (LF-normalised)
+### ran_at=2026-12-30T00:10:01.622277Z exit=0 rows=1
+### query:
+#   -- Read-only preimage for mazer-streak-receipt-login-20261229 (wrapper-safe: one statement, no danger words).
+#   -- Expect before apply.sql: login_md5 = ea47cde1e9689ef709d69c998f3943f5; session_fn_absent, receipt_fn_absent,
+#   -- session_hooks_absent true; sessions_user_triggers = 0 (nothing user-defined on auth.sessions today); audit_absent
+#   -- true; sessions_owner = supabase_auth_admin and runner_can_trigger = true (the runner postgres may create the
+#   -- triggers but does not own the table: undo is DROP FUNCTION .. CASCADE, see rollback.sql); lock_bodies_match = 2
+#   -- (play and claim keep the md5s the apply.sql guard pins). repair_candidates = accounts with a Mazer log-on
+#   -- (a session created, or a refresh token issued, on a UTC day on or after 2026-12-27) and NO streak row; it is the
+#   -- row count repair.sql pins in v_expected (read it at the time of the box, after apply.sql). session_rows sizes the scan.
+#   select
+#     (select pg_catalog.md5(p.prosrc) from pg_catalog.pg_proc p where p.oid = to_regprocedure('mazer.mazer_streak_login_v1(uuid)')) as login_md5,
+#     to_regprocedure('mazer.mazer_streak_session_login_v1()') is null as session_fn_absent,
+#     to_regprocedure('mazer.mazer_streak_receipt_login_v1()') is null as receipt_fn_absent,
+#     not exists (select 1 from pg_catalog.pg_trigger t where t.tgrelid = 'auth.sessions'::regclass
+#                 and t.tgname like 'mazer_streak_%') as session_hooks_absent,
+#     (select count(*) from pg_catalog.pg_trigger t where t.tgrelid = 'auth.sessions'::regclass and not t.tgisinternal) as sessions_user_triggers,
+#     to_regclass('mazer.mazer_streak_receipt_repair_20261229') is null as audit_absent,
+#     pg_catalog.pg_get_userbyid((select c.relowner from pg_catalog.pg_class c where c.oid = 'auth.sessions'::regclass)) as sessions_owner,
+#     pg_catalog.has_table_privilege(current_user, 'auth.sessions', 'TRIGGER') as runner_can_trigger,
+#     (select count(*) from mazer.mazer_streak_states) as streak_rows,
+#     (select count(distinct e.user_id) from (
+#         select s.user_id, s.oauth_client_id from auth.sessions s where s.created_at >= timestamptz '2026-12-27 00:00:00+00'
+#         union all
+#         select s.user_id, s.oauth_client_id from auth.refresh_tokens r join auth.sessions s on s.id = r.session_id
+#         where r.created_at >= timestamptz '2026-12-27 00:00:00+00') e
+#        join auth.users u on u.id = e.user_id and not coalesce(u.is_anonymous, false)
+#        left join mazer.mazer_streak_states st on st.user_id = e.user_id
+#      where st.user_id is null
+#        and (e.oauth_client_id = 'da286bbf-2a57-43b1-a5ea-364f72cf461d'::uuid
+#             or (e.oauth_client_id is null and exists (select 1 from mazer.mazer_progression_states g where g.user_id = e.user_id)))) as repair_candidates,
+#     (select count(*) from auth.sessions) as session_rows,
+#     pg_catalog.timezone('utc', pg_catalog.now()) as db_now_utc,
+#     (select count(*) from (values
+#         ('mazer.mazer_streak_play_v1(uuid)', '038e4e7680d96194204d81535eefa06d'),
+#         ('mazer.mazer_streak_claim_v1(uuid)', '03e81eec77c827f4a94d951bb759f551')
+#       ) as x(sig, want)
+#      join pg_catalog.pg_proc p on p.oid = to_regprocedure(x.sig) and pg_catalog.md5(p.prosrc) = x.want) as lock_bodies_match;
+### result:
+{
+ "audit_absent": true,
+ "db_now_utc": "2026-12-30 00:10:01.622277",
+ "lock_bodies_match": 2,
+ "login_md5": "ea47cde1e9689ef709d69c998f3943f5",
+ "receipt_fn_absent": true,
+ "repair_candidates": 3,
+ "runner_can_trigger": true,
+ "session_fn_absent": true,
+ "session_hooks_absent": true,
+ "session_rows": 556,
+ "sessions_owner": "supabase_auth_admin",
+ "sessions_user_triggers": 0,
+ "streak_rows": 4
+}
+
+### tested_file=docs/ops/sql-proposals/mazer-streak-receipt-login-20261229/postimage-readback.sql sha256=e25b0fabcae31f22f42ee409624e6717a3bd818f086b9d0213531c8a5687e601 (LF-normalised)
+### ran_at=2026-12-30T00:09:44Z (file time) exit=0 rows=1
+### query:
+#   -- Read-only postimage for mazer-streak-receipt-login-20261229 (wrapper-safe: one statement, no danger words).
+#   -- After apply.sql expect: session_fn_present, hooks_enabled = 2, definer true, fn_md5 = the body md5 printed by
+#   -- scratch-test/make-sums.mjs, fn_config contains search_path= and the 1s lock timeout, client_exec false, login_md5 unchanged
+#   -- (ea47cde1e9689ef709d69c998f3943f5), receipt_fn_absent true (no level-receipt path exists).
+#   -- After repair.sql expect audit_rows = the number it reported, repair_candidates = 0.
+#   -- missed_today = accounts with a Mazer log-on today (UTC; session created or token issued, same filters as the hook)
+#   -- that hold no streak day today. The hook's catch-all only warns into the Postgres log, so this is the check that it
+#   -- works: it passes only with logons_today > 0 AND missed_today = 0 (an account whose session was created or refreshed
+#   -- before the apply on the apply day can show up: run it again on the first full UTC day after the apply).
+#   select
+#     to_regprocedure('mazer.mazer_streak_session_login_v1()') is not null as session_fn_present,
+#     (select count(*) from pg_catalog.pg_trigger t where t.tgrelid = 'auth.sessions'::regclass and t.tgenabled = 'O'
+#        and t.tgname in ('mazer_streak_session_login_after_insert', 'mazer_streak_session_login_after_refresh')) as hooks_enabled,
+#     (select p.prosecdef from pg_catalog.pg_proc p where p.oid = to_regprocedure('mazer.mazer_streak_session_login_v1()')) as definer,
+#     (select pg_catalog.md5(p.prosrc) from pg_catalog.pg_proc p where p.oid = to_regprocedure('mazer.mazer_streak_session_login_v1()')) as fn_md5,
+#     (select pg_catalog.array_to_string(p.proconfig, ';') from pg_catalog.pg_proc p where p.oid = to_regprocedure('mazer.mazer_streak_session_login_v1()')) as fn_config,
+#     coalesce(pg_catalog.has_function_privilege('authenticated', to_regprocedure('mazer.mazer_streak_session_login_v1()'), 'execute'), false)
+#       or coalesce(pg_catalog.has_function_privilege('anon', to_regprocedure('mazer.mazer_streak_session_login_v1()'), 'execute'), false) as client_exec,
+#     (select pg_catalog.md5(p.prosrc) from pg_catalog.pg_proc p where p.oid = to_regprocedure('mazer.mazer_streak_login_v1(uuid)')) as login_md5,
+#     to_regprocedure('mazer.mazer_streak_receipt_login_v1()') is null as receipt_fn_absent,
+#     (select count(*) from pg_catalog.pg_class c where c.oid = to_regclass('mazer.mazer_streak_receipt_repair_20261229')) as audit_present,
+#     (select count(distinct e.user_id) from (
+#         select s.user_id, s.oauth_client_id from auth.sessions s where s.created_at >= timestamptz '2026-12-27 00:00:00+00'
+#         union all
+#         select s.user_id, s.oauth_client_id from auth.refresh_tokens r join auth.sessions s on s.id = r.session_id
+#         where r.created_at >= timestamptz '2026-12-27 00:00:00+00') e
+#        join auth.users u on u.id = e.user_id and not coalesce(u.is_anonymous, false)
+#        left join mazer.mazer_streak_states st on st.user_id = e.user_id
+#      where st.user_id is null
+#        and (e.oauth_client_id = 'da286bbf-2a57-43b1-a5ea-364f72cf461d'::uuid
+#             or (e.oauth_client_id is null and exists (select 1 from mazer.mazer_progression_states g where g.user_id = e.user_id)))) as repair_candidates,
+#     (select count(distinct e.user_id) from (
+#         select s.user_id, s.oauth_client_id, s.created_at as at from auth.sessions s
+#         union all
+#         select s.user_id, s.oauth_client_id, r.created_at from auth.refresh_tokens r join auth.sessions s on s.id = r.session_id) e
+#        join auth.users u on u.id = e.user_id and not coalesce(u.is_anonymous, false)
+#        left join mazer.mazer_streak_states st on st.user_id = e.user_id
+#      where e.at >= (pg_catalog.timezone('utc', pg_catalog.now()))::date::timestamp at time zone 'utc'
+#        and (st.user_id is null or st.last_play_day < (pg_catalog.timezone('utc', pg_catalog.now()))::date)
+#        and (e.oauth_client_id = 'da286bbf-2a57-43b1-a5ea-364f72cf461d'::uuid
+#             or (e.oauth_client_id is null and exists (select 1 from mazer.mazer_progression_states g where g.user_id = e.user_id)))) as missed_today,
+#     (select count(distinct e.user_id) from (
+#         select s.user_id, s.created_at as at from auth.sessions s
+#         union all
+#         select s.user_id, r.created_at from auth.refresh_tokens r join auth.sessions s on s.id = r.session_id) e
+#      where e.at >= (pg_catalog.timezone('utc', pg_catalog.now()))::date::timestamp at time zone 'utc') as logons_today;
+### result:
+{
+ "audit_present": 0,
+ "client_exec": false,
+ "definer": null,
+ "fn_config": null,
+ "fn_md5": null,
+ "hooks_enabled": 0,
+ "login_md5": "ea47cde1e9689ef709d69c998f3943f5",
+ "logons_today": 0,
+ "missed_today": 0,
+ "receipt_fn_absent": true,
+ "repair_candidates": 3,
+ "session_fn_present": false
+}
+
+### tested_file=docs/ops/sql-proposals/mazer-streak-receipt-login-20261229/readback-repair-candidates-20261229.sql sha256=11bf0af53e72a1f86272b0df3d27bbff014f25729c84e56c9696d103d5bf5161 (LF-normalised)
+### ran_at=2026-12-30T00:09:50.188438+00:00 exit=0 rows=1
+### query:
+#   -- Read-only (wrapper-safe, one statement): who the repair would create a row for. Counts, days and flags only; no ids, names, emails or tokens.
+#   select json_build_object(
+#     'ran_at', pg_catalog.now(),
+#     'candidates', (select json_agg(json_build_object(
+#         'login_days_utc', c.days, 'mazer_client_session', c.mazer_client, 'null_client_session', c.null_client,
+#         'has_progression_row', c.has_prog, 'receipts_since_1227', c.receipts, 'last_sign_in_utc', c.last_sign_in) order by c.first_day)
+#       from (
+#         select min(e.day) as first_day, pg_catalog.array_agg(distinct e.day order by e.day) as days,
+#                bool_or(e.oauth_client_id is not null) as mazer_client, bool_or(e.oauth_client_id is null) as null_client,
+#                exists (select 1 from mazer.mazer_progression_states g where g.user_id = e.user_id) as has_prog,
+#                (select count(*) from mazer.mazer_cycle_receipts r where r.user_id = e.user_id and r.created_at >= timestamptz '2026-12-27 00:00:00+00') as receipts,
+#                (select pg_catalog.timezone('utc', u.last_sign_in_at) from auth.users u where u.id = e.user_id) as last_sign_in
+#         from (
+#           select s.user_id, s.oauth_client_id, (pg_catalog.timezone('utc', s.created_at))::date as day from auth.sessions s where s.created_at >= timestamptz '2026-12-27 00:00:00+00'
+#           union all
+#           select s.user_id, s.oauth_client_id, (pg_catalog.timezone('utc', r.created_at))::date from auth.refresh_tokens r join auth.sessions s on s.id = r.session_id
+#           where r.created_at >= timestamptz '2026-12-27 00:00:00+00') e
+#         join auth.users u on u.id = e.user_id and not coalesce(u.is_anonymous, false)
+#         left join mazer.mazer_streak_states st on st.user_id = e.user_id
+#         where st.user_id is null
+#           and (e.oauth_client_id = 'da286bbf-2a57-43b1-a5ea-364f72cf461d'::uuid
+#                or (e.oauth_client_id is null and exists (select 1 from mazer.mazer_progression_states g where g.user_id = e.user_id)))
+#         group by e.user_id) c)
+#   ) as repair_candidates_detail;
+### result:
+{
+ "candidates": [
+  {
+   "has_progression_row": true,
+   "last_sign_in_utc": "2026-12-27T04:11:04.901414",
+   "login_days_utc": [
+    "2026-12-27"
+   ],
+   "mazer_client_session": true,
+   "null_client_session": true,
+   "receipts_since_1227": 0
+  },
+  {
+   "has_progression_row": true,
+   "last_sign_in_utc": "2026-11-13T04:58:47.458267",
+   "login_days_utc": [
+    "2026-12-29"
+   ],
+   "mazer_client_session": true,
+   "null_client_session": false,
+   "receipts_since_1227": 0
+  },
+  {
+   "has_progression_row": true,
+   "last_sign_in_utc": "2026-12-29T21:32:25.27227",
+   "login_days_utc": [
+    "2026-12-29"
+   ],
+   "mazer_client_session": false,
+   "null_client_session": true,
+   "receipts_since_1227": 0
+  }
+ ],
+ "ran_at": "2026-12-30T00:09:50.188438+00:00"
+}
+
+### tested_file=docs/ops/sql-proposals/mazer-streak-receipt-login-20261229/readback-player-marker-20261229.sql sha256=db0c2a7a0d2dc14a1a3df65b965c1ccc8fddd93e5186d1e90e289be81bfe31c3 (LF-normalised)
+### ran_at=2026-12-30T00:09:55.461005+00 exit=0 rows=1
+### query:
+#   select (select count(*) from auth.users) as auth_users, (select count(*) from mazer.mazer_progression_states) as progression_rows, (select count(*) from mazer.mazer_streak_states) as streak_rows, (select count(*) from mazer.mazer_streak_states s where not exists (select 1 from mazer.mazer_progression_states g where g.user_id = s.user_id)) as streak_rows_without_progression, now() as ran_at;
+### result:
+{
+ "auth_users": 138,
+ "progression_rows": 35,
+ "ran_at": "2026-12-30 00:09:55.461005+00",
+ "streak_rows": 4,
+ "streak_rows_without_progression": 0
+}

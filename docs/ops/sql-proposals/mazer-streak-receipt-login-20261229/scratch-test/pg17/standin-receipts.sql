@@ -1,6 +1,6 @@
--- PG17 scratch stand-in (runner postgres, after the app stub): the parts of mazer.mazer_cycle_receipts the trigger needs.
--- Live has more columns and one BEFORE INSERT hook (mazer_receipt_typed_columns_before_insert); a no-op hook of the same
--- name stands in for it so preimage.sql reads receipt_user_triggers = 1 here as in production.
+-- PG17 scratch stand-in (runner postgres, after the app stub): a level-receipt table, used ONLY as the negative control
+-- (inserting a receipt must change no streak row). Nothing in the proposal reads or writes it. Live has more columns and
+-- one BEFORE INSERT hook (mazer_receipt_typed_columns_before_insert); a no-op hook of the same name stands in for it.
 create table mazer.mazer_cycle_receipts (
   id uuid primary key default gen_random_uuid(),
   user_id uuid not null,

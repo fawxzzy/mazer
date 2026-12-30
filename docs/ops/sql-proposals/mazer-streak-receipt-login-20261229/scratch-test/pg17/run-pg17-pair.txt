@@ -1,10 +1,11 @@
-### tested_file=docs/ops/sql-proposals/mazer-streak-receipt-login-20261229/apply.sql sha256=2e279a76c360f2758778e9b6edb937e5d0277e3299d39de59b0c159bae9fd9fb (LF-normalised)
-### tested_file=docs/ops/sql-proposals/mazer-streak-receipt-login-20261229/rollback.sql sha256=2c3161a1fe3f719e15e68cc1580ecea2a3baccc06a437adbb26fcdd3f9deec88 (LF-normalised)
+### tested_file=docs/ops/sql-proposals/mazer-streak-receipt-login-20261229/apply.sql sha256=84287a2e7174f0f2846254f6f453b414fb6f8bf55a97e7193beabbf2d8fdac04 (LF-normalised)
+### tested_file=docs/ops/sql-proposals/mazer-streak-receipt-login-20261229/rollback.sql sha256=a11cdf5e8b26147883f4e19c94eef5d77c5a192671faf12c394e127c687a4944 (LF-normalised)
 ### tested_file=docs/ops/sql-proposals/mazer-boards-20261219/scratch-test/pg17/seed.sql sha256=032dc92e25dd170413780833dee5ef9b5e5ed23fa8adf4ea0144d3acdf4188ae (LF-normalised)
-### tested_file=docs/ops/sql-proposals/mazer-streak-receipt-login-20261229/preimage.sql sha256=c118f99dd5eaeb408ecd33636db18fd395b6bbd6a631227e60b888c6c921d9a3 (LF-normalised)
-### tested_file=docs/ops/sql-proposals/mazer-streak-receipt-login-20261229/postimage-readback.sql sha256=0d7acb449f709a4cc4ddafcbf56d36fa38fe4f6af7ec804512ba2b90d40357fc (LF-normalised)
+### tested_file=docs/ops/sql-proposals/mazer-streak-receipt-login-20261229/scratch-test/pg17/seed-login.sql sha256=6693dfca304ceb18ad0fd6f8dfd97aeb31d6d436d8120a042fd00c47a00c48bf (LF-normalised)
+### tested_file=docs/ops/sql-proposals/mazer-streak-receipt-login-20261229/preimage.sql sha256=8132ffe76050a26a8ea0a72d179afb6627c8ddeb97e809986cf2b5e86d1c7dc6 (LF-normalised)
+### tested_file=docs/ops/sql-proposals/mazer-streak-receipt-login-20261229/postimage-readback.sql sha256=e25b0fabcae31f22f42ee409624e6717a3bd818f086b9d0213531c8a5687e601 (LF-normalised)
 ### tested_file=docs/ops/sql-proposals/mazer-boards-20261219/scratch-test/pg17/stub-super.sql sha256=a9b300a780592184b4bf5932bf3930c2bbd7dbec2b50993093afb051a077e04b (LF-normalised)
-### tested_file=docs/ops/sql-proposals/mazer-streak-receipt-login-20261229/scratch-test/pg17/standin-auth-super.sql sha256=ef197f4e42043047dec9fa4cc4088c116cb849a9331ff71b24989736905c16a4 (LF-normalised)
+### tested_file=docs/ops/sql-proposals/mazer-streak-receipt-login-20261229/scratch-test/pg17/standin-auth-super.sql sha256=443045e8b2e54856459d9dd859927782a1c8731eeda80feadb7f67c01820e4d6 (LF-normalised)
 ### tested_file=docs/ops/sql-proposals/mazer-boards-20261219/scratch-test/pg17/app-stub.sql sha256=1b337c9cce38cdb92f0dfa068aff05fc790356e5e169d60239e8093b5e18d5c7 (LF-normalised)
 ### tested_file=docs/ops/sql-proposals/mazer-coin-seen-sync-20261211/apply.sql sha256=c44a6c537cc179cea0d3b3c607645829074102b92f2989cd3e19ac2385253542 (LF-normalised)
 ### tested_file=docs/ops/sql-proposals/mazer-streak-claim-20261219/apply.sql sha256=b315e9a5815aad59c386ecdf7097889b93aafc91f3c2bb3293aa2d02f5459cae (LF-normalised)
@@ -12,37 +13,56 @@
 ### tested_file=docs/ops/sql-proposals/mazer-daily-maze-20261220-v3/apply.sql sha256=cfd96f9bdfb19cee9fd668ec84fcbf3afc87a2248a563669b7980013ed3b0cd1 (LF-normalised)
 ### tested_file=docs/ops/sql-proposals/mazer-boards-20261219/apply.sql sha256=09e997ce1695ec3842f4588648afd67cb3c4a859c470f9c804c91af0c18ee811 (LF-normalised)
 ### tested_file=docs/ops/sql-proposals/mazer-streak-login-20261227/apply.sql sha256=972465fd599fe922491715840f49ca43b1d4db52823356682c59153b1d8a403c (LF-normalised)
-### tested_file=docs/ops/sql-proposals/mazer-streak-receipt-login-20261229/scratch-test/pg17/standin-receipts.sql sha256=68801f465fb5df57ef9f281db2b67df9e737dc6f2a3a3ff32343afb5bf7a7673 (LF-normalised)
-### tested_file=supabase/migrations/20260828153000_mazer_maze_seed_unsigned32_widen.sql sha256=21db8b9f4370a5cf2dfe7e6d13d7479277064368beb176632f91d24acab599d9 (LF-normalised)
-### tested_file=docs/ops/sql-proposals/mazer-streak-receipt-login-20261229/scratch-test/pg17/run-pg17.mjs sha256=e1c65bd022036d7588e8222ab28f97cb7a16e017ebbed1280eb90a6c289fce96 (LF-normalised)
-## PostgreSQL 17.9 on x86_64-windows, compiled by msvc-19.44.35225, 64-bit; runner role postgres (rolsuper,rolbypassrls = false,true); new dir, port 3201; UTC today 2026-12-29
+### tested_file=docs/ops/sql-proposals/mazer-streak-receipt-login-20261229/scratch-test/pg17/standin-receipts.sql sha256=a57e784aad87e698b8de5abb17d994f9453d1c116f3acf47346fd5ec2dce778b (LF-normalised)
+### tested_file=docs/ops/sql-proposals/mazer-streak-receipt-login-20261229/scratch-test/pg17/run-pg17.mjs sha256=a54b19ccf6bc5055e675503f2a7a268157673c3c455ed8c75b00c23acf677255 (LF-normalised)
+## PostgreSQL 17.9 on x86_64-windows, compiled by msvc-19.44.35225, 64-bit; runner role postgres (rolsuper,rolbypassrls = false,true); UTC today 2026-12-30
 PASS  applier postgres is not a superuser - false,true
-## scratch-pg.mjs pair --apply apply.sql --rollback rollback.sql --seed <boards seed> --reapply --schemas mazer
+PASS  stand-in auth.sessions is owned by supabase_auth_admin; postgres holds TRIGGER but is not the owner
+## scratch-pg.mjs pair --apply apply.sql --rollback rollback.sql --seed <boards seed + login seed> --reapply --schemas mazer
 PASS  apply file runs clean as the runner role (postgres)
 PASS  apply changed the catalog (not a no-op)
 PASS  second apply either aborts by its own guard or changes nothing - refused by its guard
 PASS  rollback file runs clean as the runner role (postgres)
 PASS  catalog after rollback equals the catalog before apply
 PASS  pair exits 0 (apply clean, second run refused, rollback clean, catalog equal)
-preimage.sql: ea47cde1e9689ef709d69c998f3943f5|t|t|1|t|3|0|0|2026-12-29 21:23:42.64485|5
-PASS  preimage.sql runs as postgres; login md5 = guard; function + hook absent; 1 user trigger - ea47cde1e9689ef709d69c998f3943f5|t|t|1|t|3|0|0|2026-12-29 21:23:42.64485|5
-PASS  preimage.sql lock_bodies_match = 5 (both completion RPCs, play, claim, coin sync at the guard md5s) - 5
-PASS  md5(prosrc) = the apply.sql body (LF) - dd68e4f442e0060a3c6cbb23394b229c vs dd68e4f442e0060a3c6cbb23394b229c
-PASS  trigger function owner is postgres (non-superuser definer)
-PASS  a client-role receipt for an account with no streak row -> 1/1/today - 1/1/2026-12-29
-PASS  a second receipt the same UTC day changes nothing
-PASS  existing row 50/50 last 2026-12-18 -> gap -> 1/50/today (best kept) - 1/50/2026-12-29
-PASS  anonymous account: receipt accepted, no streak row
-PASS  a failing streak upsert (no auth user) never fails the receipt, warns - WARNING:  mazer_streak_receipt_login_v1 skipped: insert or update on table "mazer_streak_states" violates foreign key constraint "mazer_streak_states_user_id_fkey" (23503)
-PASS  authenticated cannot call the trigger function - ERROR:  permission denied for function mazer_streak_receipt_login_v1
-postimage-readback.sql: t|O|t|dd68e4f442e0060a3c6cbb23394b229c|f|ea47cde1e9689ef709d69c998f3943f5|0|0|0|3
-PASS  postimage-readback.sql: present, enabled O, definer, md5 = file, no client exec, login unchanged - t|O|t|dd68e4f442e0060a3c6cbb23394b229c|f|ea47cde1e9689ef709d69c998f3943f5|0|0|0|3
-PASS  postimage missed_today = 0 with receipts_today > 0 (every signed-in receipt today has its streak day) - t|O|t|dd68e4f442e0060a3c6cbb23394b229c|f|ea47cde1e9689ef709d69c998f3943f5|0|0|0|3
-PASS  login body drifted for the guard test - 4e639fae586a7495b9057add47a18af3
-PASS  apply refuses a drifted login body with PREIMAGE_LOGIN_MD5 - psql:docs/ops/sql-proposals/mazer-streak-receipt-login-20261229/apply.sql:88: ERROR:  MAZER_STREAK_RECEIPT_LOGIN_PREIMAGE_LOGIN_MD5 live=4e639fae586a7495b9057add47a18af3
-PASS  after the refusal: no trigger function, user trigger count unchanged - true|1 (before 1)
-PASS  postimage missed_today counts a receipt with no streak day (the check fires) - f||||f|4e639fae586a7495b9057add47a18af3|0|1|1|1
-PASS  complete_level body drifted for the lock guard test - 4d12cc3b6132b5997c6bf93f92a9047f
-PASS  apply refuses a drifted completion body with PREIMAGE_LOCK_MD5 - psql:docs/ops/sql-proposals/mazer-streak-receipt-login-20261229/apply.sql:88: ERROR:  MAZER_STREAK_RECEIPT_LOGIN_PREIMAGE_LOCK_MD5 mazer.mazer_complete_level(bigint,uuid,text,bigint,integer,uuid,text,integer,text,timestamp with time zone,jsonb) live=4d12cc3b6132b5997c6bf93f92a9047f
-PASS  after the lock refusal: no trigger function, user trigger count unchanged - true|1 (before 1)
+preimage.sql: ea47cde1e9689ef709d69c998f3943f5|t|t|t|0|t|supabase_auth_admin|t|8|0|3|2026-12-30 00:10:21.864124|2
+PASS  preimage.sql runs as postgres: login md5 = guard; session/receipt fn absent; no hooks; 0 user triggers on auth.sessions; owner supabase_auth_admin; runner may trigger - ea47cde1e9689ef709d69c998f3943f5|t|t|t|0|t|supabase_auth_admin|t|8|0|3|2026-12-30 00:10:21.864124|2
+PASS  preimage.sql lock_bodies_match = 2 (play, claim)
+PASS  apply.sql runs as postgres (not owner of auth.sessions)
+PASS  md5(prosrc) = the apply.sql body (LF) - e2890c9e87e5bfdd1ad3e3db33c1aae4 vs e2890c9e87e5bfdd1ad3e3db33c1aae4
+PASS  function owner is postgres; two triggers on auth.sessions
+PASS  postgres cannot DROP TRIGGER on auth.sessions (why rollback uses DROP FUNCTION CASCADE)
+PASS  (a) old build sign-in (session insert by the auth role, no RPC call) -> 1/1/today - 1/1/2026-12-30
+PASS  (a) a second sign-in the same UTC day changes nothing
+PASS  (a) a token refresh the same UTC day changes nothing
+PASS  (a) a session with no OAuth client of a Mazer player (progression row) counts -> 1/1/today - 1/1/2026-12-30
+PASS  (d) long-lived session, no sign-in: a token refresh on a new UTC day -> yesterday 5/7 becomes 6/7 - 6/7/2026-12-30
+PASS  (d) a session update that does not move refreshed_at changes nothing (2/2 stays yesterday) - 2/2/2026-12-29
+PASS  (d) its token refresh -> 3/3/today - 3/3/2026-12-30
+PASS  gap: 50/50 last 2026-12-18 -> 1/50/today (best kept) - 1/50/2026-12-30
+PASS  same day: 3/3/today stays
+PASS  (b) new build: login_v1 first (1/1/today), then the hook (sign-in) is a same-day no-op - 1/1/2026-12-30 -> 1/1/2026-12-30
+PASS  (b) hook first (1/1/today), then login_v1 is a same-day no-op (no double count) - 1/1/2026-12-30 -> 1/1/2026-12-30
+PASS  (c) no OAuth client and NO progression row (not a Mazer player) -> no row
+PASS  (c) Finance OAuth client session -> no row
+PASS  (c) anonymous account (Mazer client) -> no row
+PASS  negative control: receipts for an account with no row and for one with a yesterday row change no streak row -  | 4/4/2026-12-29
+PASS  the only user trigger on the receipts table is the stand-in typed-columns hook (nothing from this proposal)
+PASS  authenticated cannot call the trigger function - ERROR:  permission denied for function mazer_streak_session_login_v1
+PASS  board: mazer_leaderboard_streak_v1 shows the old-build player (oldbuild11, value 1) after the sign-in alone - {"rows": [{"rank": 1, "value": 50, "username": "hotel", "isRequestingUser": false}, {"rank": 2, "value": 7, "username": "bravo", "isRequestingUser": false}, {"r
+postimage-readback.sql: t|2|t|e2890c9e87e5bfdd1ad3e3db33c1aae4|search_path="";lock_timeout=1s|f|ea47cde1e9689ef709d69c998f3943f5|t|0|0|0|9
+PASS  postimage-readback.sql: fn present, 2 hooks enabled, definer, md5 = file, search_path + lock_timeout config, no client exec, login unchanged, receipt fn absent - t|2|t|e2890c9e87e5bfdd1ad3e3db33c1aae4|search_path="";lock_timeout=1s|f|ea47cde1e9689ef709d69c998f3943f5|t|0|0|0|9
+PASS  postimage missed_today = 0 with logons_today > 0 (every Mazer log-on today has its streak day) - missed=0 logons=9
+PASS  rollback.sql runs as postgres; function and both triggers gone - psql:docs/ops/sql-proposals/mazer-streak-receipt-login-20261229/rollback.sql:14: NOTICE:  drop cascades to 2 other objects
+PASS  after rollback a sign-in changes nothing (no row)
+PASS  rollback kept the rows written (same shape as login rows)
+PASS  rollback.sql run twice is a clean no-op - psql:docs/ops/sql-proposals/mazer-streak-receipt-login-20261229/rollback.sql:14: NOTICE:  function mazer.mazer_streak_session_login_v1() does not exist, skipping
+PASS  apply refuses a drifted login body with PREIMAGE_LOGIN_MD5 - psql:docs/ops/sql-proposals/mazer-streak-receipt-login-20261229/apply.sql:91: ERROR:  MAZER_STREAK_SESSION_LOGIN_PREIMAGE_LOGIN_MD5 live=4e639fae586a7495b9057add47a18af3
+PASS  driftlogin: after the refusal no function and no trigger on auth.sessions
+PASS  apply refuses a drifted play body with PREIMAGE_LOCK_MD5 - psql:docs/ops/sql-proposals/mazer-streak-receipt-login-20261229/apply.sql:91: ERROR:  MAZER_STREAK_SESSION_LOGIN_PREIMAGE_LOCK_MD5 mazer.mazer_streak_play_v1(uuid) live=3b95e7d3f2dfcff727d6a0c9014ce997
+PASS  driftplay: after the refusal no function and no trigger on auth.sessions
+PASS  apply refuses when the old receipt function exists - psql:docs/ops/sql-proposals/mazer-streak-receipt-login-20261229/apply.sql:91: ERROR:  MAZER_STREAK_SESSION_LOGIN_ALREADY_APPLIED
+PASS  receiptfn: after the refusal no function and no trigger on auth.sessions
+PASS  apply refuses when auth.sessions lacks a column it reads - psql:docs/ops/sql-proposals/mazer-streak-receipt-login-20261229/apply.sql:91: ERROR:  MAZER_STREAK_SESSION_LOGIN_PREIMAGE_SESSION_COLUMNS
+PASS  nosessions: after the refusal no function and no trigger on auth.sessions
 SECTION pair: PASS

@@ -3,16 +3,20 @@ import { readFileSync, readdirSync, statSync } from 'node:fs';
 import { relative, resolve } from 'node:path';
 import { describe, expect, test } from 'vitest';
 
-// The receipt-login SQL (docs/ops/sql-proposals/mazer-streak-receipt-login-20261229) is PROPOSED, NOT APPLIED.
-// Zac 2026-12-29: a signed-in player "played yesterday and her streak never went to 1 and she isn't on the board".
-// Cause: she ran a weeks-old cached build that never calls mazer_streak_login_v1 (or its play_v1 fallback), the only writers of the login streak.
-// The fix records the login day from the cycle receipt of any build that uploads level receipts (builds made with
-// VITE_MAZER_REMOTE_PROGRESSION on, old ones included). These pins keep the trigger's rule byte-equal
-// to the live login rule, unable to fail a level completion, closed to clients, guarded, reversible, and hash-listed.
+// The login-streak SQL (docs/ops/sql-proposals/mazer-streak-receipt-login-20261229) is PROPOSED, NOT APPLIED.
+// The folder and this test keep their first names (the first draft used level receipts); that design is gone.
+// Zac 2026-12-29: "change the logic so a streak day is recorded when the player logs on, not when they complete a
+// level. Remove the level-receipt trigger path from #960; nothing about finishing a level may move the streak. Players
+// on an old cached build must still get their login day counted (on sign-in or app open), and the one-time repair
+// for unicornxxbb stays."
+// The fix records the day in the auth server's own log-on events (auth.sessions insert = sign-in, refreshed_at change =
+// token refresh), for every client build. These pins keep the rule byte-equal to the live login rule, unable to fail
+// a sign-in or a token refresh, closed to clients, guarded, reversible, hash-listed, and free of any level-receipt path.
 const dir = resolve(__dirname, '../../docs/ops/sql-proposals/mazer-streak-receipt-login-20261229');
 const read = (name: string) => readFileSync(resolve(dir, name), 'utf8').replace(/\r\n/g, '\n');
 const stripComments = (sql: string) => sql.split('\n').filter((line) => !line.trimStart().startsWith('--')).join('\n');
 const md5 = (s: string) => createHash('md5').update(s, 'utf8').digest('hex');
+const sha256 = (s: string) => createHash('sha256').update(s, 'utf8').digest('hex');
 const bodyAfter = (sql: string, header: string) => {
   const at = sql.indexOf('as $$', sql.indexOf(header));
   return sql.slice(at + 5, sql.indexOf('$$;', at + 5));
@@ -23,189 +27,229 @@ const upsertOf = (body: string) => {
   return body.slice(from, body.indexOf(end, from) + end.length).split('\n').map((l) => l.trim()).join('\n');
 };
 const LOGIN_MD5 = 'ea47cde1e9689ef709d69c998f3943f5';
+const PLAY_MD5 = '038e4e7680d96194204d81535eefa06d';
+const CLAIM_MD5 = '03e81eec77c827f4a94d951bb759f551';
+const MAZER_CLIENT = 'da286bbf-2a57-43b1-a5ea-364f72cf461d';
+const FINANCE_CLIENT = '0b4c11cc-5445-40ec-a9ed-33d5a6c4e28e';
+const prefix = 'docs/ops/sql-proposals/mazer-streak-receipt-login-20261229/';
 const apply = read('apply.sql');
 const code = stripComments(apply);
-const trigger = bodyAfter(apply, 'create function mazer.mazer_streak_receipt_login_v1');
+const fn = bodyAfter(apply, 'create function mazer.mazer_streak_session_login_v1');
 const liveLogin = bodyAfter(read('../mazer-streak-login-20261227/apply.sql'), 'create function mazer.mazer_streak_login_v1');
+const proposalSql = readdirSync(dir).filter((f) => f.endsWith('.sql'));
 
-describe('receipt-login streak SQL (proposed 2026-12-29)', () => {
-  test('the trigger upsert is the live login upsert, line for line (only the user id source differs)', () => {
-    expect(upsertOf(liveLogin)).toContain('values (v_user_id, 1, 1, v_today)');
-    expect(upsertOf(trigger)).toBe(upsertOf(liveLogin).replace('values (v_user_id, 1, 1, v_today)', 'values (new.user_id, 1, 1, v_today)'));
-    expect(trigger).toContain("v_today date := (pg_catalog.timezone('utc', pg_catalog.now()))::date;");
+describe('login-streak SQL from the auth log-on (proposed 2026-12-29)', () => {
+  test('NO level-receipt path: no proposal SQL (comments stripped) touches the receipts table or reads receipts', () => {
+    // Zac 2026-12-29: nothing about finishing a level may move the streak.
+    expect(proposalSql).toEqual(expect.arrayContaining(['apply.sql', 'rollback.sql', 'repair.sql', 'rollback-repair.sql', 'preimage.sql', 'postimage-readback.sql']));
+    for (const f of ['apply.sql', 'rollback.sql', 'repair.sql', 'rollback-repair.sql', 'preimage.sql', 'postimage-readback.sql']) {
+      const code = stripComments(read(f));
+      expect(code, f).not.toMatch(/cycle_receipts|mazer_cycle_receipt/i);
+      // The only allowed mention of the OLD function name is the refuse-if-present guard in apply.sql (a name in a catalog lookup, never a writer).
+      expect(code, f).not.toMatch(/(?:create|alter)s+(?:ors+replaces+)?(?:function|trigger)[^;]*receipt/i);
+    }
+    // Neither the old trigger, nor its function, nor any trigger on the receipts table can exist after the apply.
+    expect(code).not.toMatch(/on mazer\.mazer_cycle_receipts/);
+    expect(code).toContain('after insert on auth.sessions');
+    expect(code).toContain('after update of refreshed_at on auth.sessions');
+    expect([...code.matchAll(/create trigger (\w+)/g)].map((m) => m[1]).sort()).toEqual([
+      'mazer_streak_session_login_after_insert',
+      'mazer_streak_session_login_after_refresh',
+    ]);
+    // Rollback and the old-design objects are absent from the repair too.
+    expect(stripComments(read('repair.sql'))).not.toMatch(/receipt_login|mazer_cycle_receipts/);
+    // The old receipts-based scratch runner and logs are gone.
+    expect(readdirSync(resolve(dir, 'scratch-test')).sort()).toEqual(['make-sums.mjs', 'pg17']);
   });
 
-  test('nothing in the trigger can fail the receipt: every table read/write sits inside the exception block', () => {
-    const guardAt = trigger.indexOf('  begin\n');
-    const catchAt = trigger.indexOf('exception when others then');
+  test('the function upsert is the live login upsert, line for line (only the user id source differs)', () => {
+    expect(upsertOf(liveLogin)).toContain('values (v_user_id, 1, 1, v_today)');
+    expect(upsertOf(fn)).toBe(upsertOf(liveLogin).replace('values (v_user_id, 1, 1, v_today)', 'values (new.user_id, 1, 1, v_today)'));
+    expect(fn).toContain("v_today date := (pg_catalog.timezone('utc', pg_catalog.now()))::date;");
+  });
+
+  test('nothing in the function can fail the auth write: every check and write sits inside the exception block', () => {
+    const guardAt = fn.indexOf('  begin\n');
+    const catchAt = fn.indexOf('exception when others then');
     expect(guardAt).toBeGreaterThan(-1);
     expect(catchAt).toBeGreaterThan(guardAt);
-    for (const touch of ['from auth.users', 'insert into mazer.mazer_streak_states']) {
-      const at = trigger.indexOf(touch);
-      expect(at).toBeGreaterThan(guardAt);
-      expect(at).toBeLessThan(catchAt);
+    for (const touch of ['new.user_id is null', 'from auth.users', 'from mazer.mazer_progression_states', 'from mazer.mazer_streak_states s', 'insert into mazer.mazer_streak_states']) {
+      const at = fn.indexOf(touch);
+      expect(at, touch).toBeGreaterThan(guardAt);
+      expect(at, touch).toBeLessThan(catchAt);
     }
-    expect(trigger).toContain("raise warning 'mazer_streak_receipt_login_v1 skipped: % (%)', sqlerrm, sqlstate;");
-    expect(trigger).toContain('u.is_anonymous');
-    expect((trigger.match(/return null;/g) ?? []).length).toBe(3);
+    expect(fn).toContain("raise warning 'mazer_streak_session_login_v1 skipped: % (%)', sqlerrm, sqlstate;");
+    expect(fn.slice(catchAt)).toMatch(/end;\s*\n\s*return null;\s*\nend;/);
+    expect((fn.match(/return null;/g) ?? []).length).toBe(6);
   });
 
-  test('definer, empty search path, no client execute, AFTER INSERT on the receipts table', () => {
+  test('who counts: anonymous skipped, other OAuth clients skipped, no-client session only with a Mazer progression row, fast exit', () => {
+    expect(fn).toContain(`new.oauth_client_id <> '${MAZER_CLIENT}'::uuid`);
+    expect(fn).toContain('u.is_anonymous');
+    expect(fn).toContain('new.oauth_client_id is null\n       and not exists (select 1 from mazer.mazer_progression_states g where g.user_id = new.user_id)');
+    expect(fn).toContain('s.last_play_day >= v_today');
+    // The Finance client id is documented in the README as the client this skips; it is never allowed by the function.
+    expect(fn).not.toContain(FINANCE_CLIENT);
+    expect(read('README.md')).toContain(FINANCE_CLIENT.slice(0, 8));
+  });
+
+  test('definer, empty search path, lock_timeout 1s, no client execute, two triggers on auth.sessions', () => {
     expect(code).toContain('security definer');
     expect(code).toContain("set search_path = ''");
-    expect(code).toContain('revoke all on function mazer.mazer_streak_receipt_login_v1() from public, anon, authenticated, service_role;');
-    expect(code).not.toMatch(/grant execute on function mazer\.mazer_streak_receipt_login_v1/);
+    expect(code).toContain("set lock_timeout = '1s'");
+    expect(code).toContain('revoke all on function mazer.mazer_streak_session_login_v1() from public, anon, authenticated, service_role;');
+    expect(code).not.toMatch(/grant execute on function mazer\.mazer_streak_session_login_v1/);
     expect(code).toContain([
-      'create trigger mazer_streak_receipt_login_after_insert',
-      'after insert on mazer.mazer_cycle_receipts',
-      'for each row execute function mazer.mazer_streak_receipt_login_v1();',
+      'create trigger mazer_streak_session_login_after_insert',
+      'after insert on auth.sessions',
+      'for each row execute function mazer.mazer_streak_session_login_v1();',
     ].join('\n'));
+    expect(code).toContain([
+      'create trigger mazer_streak_session_login_after_refresh',
+      'after update of refreshed_at on auth.sessions',
+      'for each row when (new.refreshed_at is distinct from old.refreshed_at)',
+      'execute function mazer.mazer_streak_session_login_v1();',
+    ].join('\n'));
+    expect(code).toContain("set local lock_timeout = '3s';");
   });
 
-  test('the apply is guarded by the live login md5 (= the 12-27 body), refuses a second run, one transaction', () => {
+  test('the apply is guarded by the live login/play/claim md5s, refuses a second run, one transaction', () => {
     expect(md5(liveLogin)).toBe(LOGIN_MD5);
     expect(code).toContain(`'${LOGIN_MD5}'`);
-    expect(code).toContain("raise exception 'MAZER_STREAK_RECEIPT_LOGIN_ALREADY_APPLIED'");
-    expect(code).toContain("raise exception 'MAZER_STREAK_RECEIPT_LOGIN_PREIMAGE_LOGIN_MD5 live=%'");
+    expect(code).toContain("raise exception 'MAZER_STREAK_SESSION_LOGIN_ALREADY_APPLIED'");
+    expect(code).toContain("raise exception 'MAZER_STREAK_SESSION_LOGIN_PREIMAGE_LOGIN_MD5 live=%'");
+    expect(code).toContain("raise exception 'MAZER_STREAK_SESSION_LOGIN_PREIMAGE_SESSION_COLUMNS'");
     expect(code).toMatch(/^begin;$/m);
     expect(code).toMatch(/^commit;$/m);
-    expect(apply).toContain('fails closed');
+    expect(apply).toMatch(/fails closed/i);
   });
 
-  test('rollback drops only the trigger and its function', () => {
-    const rollback = stripComments(read('rollback.sql'));
-    expect(rollback).toContain('drop trigger if exists mazer_streak_receipt_login_after_insert on mazer.mazer_cycle_receipts;');
-    expect(rollback).toContain('drop function if exists mazer.mazer_streak_receipt_login_v1();');
-    expect(rollback).not.toMatch(/delete from|update mazer|mazer_streak_login_v1\(uuid\);/);
-  });
-
-  test('repair: own box, lock before reading, same rule, never backwards, audit closed to clients, exact undo', () => {
-    const repair = stripComments(read('repair.sql'));
-    expect(repair).toContain("raise exception 'MAZER_STREAK_RECEIPT_REPAIR_NEEDS_APPLY'");
-    expect(repair).toContain("raise exception 'MAZER_STREAK_RECEIPT_REPAIR_ALREADY_RUN'");
-    const lockAt = repair.indexOf('lock table mazer.mazer_streak_states in share row exclusive mode;');
-    expect(lockAt).toBeGreaterThan(-1);
-    expect(lockAt).toBeLessThan(repair.indexOf('insert into mazer.mazer_streak_receipt_repair_20261229'));
-    expect(repair).toContain('revoke all on table mazer.mazer_streak_receipt_repair_20261229 from public, anon, authenticated, service_role;');
-    expect(repair).toContain("where r.created_at >= timestamptz '2026-12-27 00:00:00+00'");
-    expect(repair).toContain('where t.last_play_day < d.day;');
-    expect(repair).toContain("raise exception 'MAZER_STREAK_RECEIPT_REPAIR_LOWERED_A_ROW'");
-    expect(repair).not.toMatch(/claimed_coins_total|last_claim_day\s*=/);
-    const undo = stripComments(read('rollback-repair.sql'));
-    expect(undo).toContain('and s.last_claim_day is null and s.claimed_coins_total = 0;');
-    expect(undo).toContain('and a.old_current is not null and a.old_best is not null and a.old_last is not null');
-    expect(undo).toContain('drop table mazer.mazer_streak_receipt_repair_20261229;');
-  });
-
-  test('README states the status and both scratch runs passed', () => {
-    const readme = read('README.md');
-    expect(readme).toMatch(/^Status: \*\*PROPOSED, NOT APPLIED\.\*\*/m);
-    expect(read('scratch-test/pglite/run-pglite.txt')).toMatch(/PGLITE RESULT: PASS/);
-    for (const log of ['run-pg17-pair.txt', 'run-pg17-repair-pair.txt', 'run-pg17-cost-concurrency.txt']) {
-      const text = read(`scratch-test/pg17/${log}`);
-      expect(text).toMatch(/^SECTION [a-z-]+: PASS$/m);
-      expect(text).not.toMatch(/^FAIL /m);
-      expect(text).toContain(`### tested_file=docs/ops/sql-proposals/mazer-streak-receipt-login-20261229/apply.sql sha256=${createHash('sha256').update(apply, 'utf8').digest('hex')}`);
-    }
-  });
-
-  test('claims stay honest: repair not needed now, the 20:41 count is inferred, the catch-all names what it misses', () => {
-    // Review 2026-12-29 (HOLD on b77d0d2d): "optional" repair and "never fails" overstated what the files do.
-    const readme = read('README.md');
-    const repair = read('repair.sql');
-    expect(readme).not.toMatch(/optional/i);
-    expect(repair).not.toMatch(/optional/i);
-    // 2026-12-29 21:00:29 UTC she got her row by signing in on a current build; 21:10:57 UTC repair_candidates = 0.
-    expect(readme).toMatch(/Repair is its own box, and it is not needed now/);
-    expect(readme).not.toMatch(/the reported player needs it|She is the only account affected|whatever build it runs|Every build since/);
-    expect(repair).toMatch(/^-- NOT NEEDED as of 2026-12-29 21:10 UTC/m);
-    expect(apply).not.toMatch(/every build|whatever build/i);
-    for (const text of [readme, apply]) {
-      expect(text).not.toMatch(/a streak problem never fails/);
-      expect(text).toMatch(/query_canceled/);
-    }
-    // Every readback claim in the README points at a saved, timestamped output.
-    const readback = read('readback-20261229.txt');
-    expect(readback).toMatch(/ran_at \d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}Z \(UTC\)/);
-    expect(readback).toMatch(/^Unicornxxbb\|false\|true\|false\|/m);
-    expect(readback).not.toMatch(/@|[0-9a-f]{8}-[0-9a-f]{4}-/);
-    // Review 2026-12-29 (HOLD on 16842388): readback-20261229.txt is earlier output in an earlier column wording, it
-    // holds no repair_candidates, and the 20:41 count of 1 is an inference, never a saved number.
-    expect(readback).toMatch(/^# EARLIER OUTPUT, reformatted by the worker\./);
-    expect(readback).not.toMatch(/repair_candidates\s*=|^### tested_file=/m);
-    expect(readback).toMatch(/INFERRED/);
-    expect(readme).toMatch(/At 20:41 UTC it was 1 \(her\), INFERRED, not a saved count/);
-    expect(readme).toMatch(/At 20:41 UTC that was 1 account, INFERRED/);
-    expect(readme).not.toMatch(/exactly 1 account|04:38|seen markers, mail rows|would hit the same timeout/);
-    // Review 2026-12-29 (HOLD on 44c18151): every readback file the README cites exists, is non-empty and carries no ids.
-    const cited = [...new Set([...readme.matchAll(/`(readback-[\w-]+\.txt)`/g)].map((m) => m[1]))];
-    expect(cited).toEqual(expect.arrayContaining(['readback-20261229.txt', 'readback-fresh-20261229.txt']));
-    for (const f of cited) {
-      const text = read(f);
-      expect(text.trim().length, f).toBeGreaterThan(0);
-      expect(text, f).not.toMatch(/@|[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-/);
-    }
-    // Each fresh block names the query file with its current sha256, a run time and the query text.
-    const fresh = read('readback-fresh-20261229.txt');
-    const blocks = [...fresh.matchAll(/^### tested_file=docs\/ops\/sql-proposals\/mazer-streak-receipt-login-20261229\/(\S+) sha256=([0-9a-f]{64})/gm)];
-    expect(blocks.length).toBeGreaterThanOrEqual(7);
-    for (const [, f, h] of blocks) expect(createHash('sha256').update(read(f), 'utf8').digest('hex'), f).toBe(h);
-    expect((fresh.match(/^### ran_at=\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}Z /gm) ?? []).length).toBe(blocks.length);
-    expect((fresh.match(/^### query:$/gm) ?? []).length).toBe(blocks.length);
-  });
-
-  test('repair.sql pins its row count to the fresh preimage repair_candidates (0 at 21:10:57 UTC)', () => {
-    const repair = stripComments(read('repair.sql'));
-    const m = /v_expected constant integer := (\d+);/.exec(repair);
-    expect(m).not.toBeNull();
-    expect(repair).toContain("raise exception 'MAZER_STREAK_RECEIPT_REPAIR_ROW_COUNT expected=% got=%', v_expected, v_rows;");
-    expect(repair.indexOf('v_expected constant')).toBeGreaterThan(repair.indexOf('insert into mazer.mazer_streak_receipt_repair_20261229'));
-    expect(repair.indexOf('v_expected constant')).toBeLessThan(repair.indexOf('do $replay$'));
-    const fresh = read('readback-fresh-20261229.txt').split('\n');
-    const head = fresh.findIndex((l) => l.startsWith('audit_absent|') && l.includes('|repair_candidates|'));
-    expect(head).toBeGreaterThan(-1);
-    const cols = fresh[head].split('|');
-    const vals = fresh[head + 1].split('|');
-    expect(vals[cols.indexOf('repair_candidates')]).toBe(m?.[1]);
-    expect(vals[cols.indexOf('lock_bodies_match')]).toBe('5');
-    expect(read('README.md')).toContain('set `v_expected` to N');
-  });
-
-  test('lock-order guard: the five md5s in apply.sql = preimage.sql = the repo bodies', () => {
+  test('lock-order guard: play and claim md5s in apply.sql = preimage.sql = the repo bodies', () => {
     const lockMd5 = (sql: string) => Object.fromEntries([...sql.matchAll(/\('(mazer\.[a-z_0-9]+)\([^']*\)', '([0-9a-f]{32})'\)/g)].map((m) => [m[1], m[2]]));
     const fromApply = lockMd5(code);
     expect(lockMd5(read('preimage.sql'))).toEqual(fromApply);
-    const proposals = resolve(dir, '..');
-    const repoFile = (rel: string) => readFileSync(resolve(proposals, rel), 'utf8').replace(/\r\n/g, '\n');
-    const completion = repoFile('../../../supabase/migrations/20260828153000_mazer_maze_seed_unsigned32_widen.sql');
-    const claim = repoFile('mazer-streak-claim-20261219/apply.sql');
-    const payout = repoFile('mazer-streak-payout-20261219/apply.sql');
+    const claim = readFileSync(resolve(dir, '../mazer-streak-claim-20261219/apply.sql'), 'utf8').replace(/\r\n/g, '\n');
     expect(fromApply).toEqual({
-      'mazer.mazer_complete_level': md5(bodyAfter(completion, 'create function mazer.mazer_complete_level(')),
-      'mazer.mazer_complete_ai_level': md5(bodyAfter(completion, 'create function mazer.mazer_complete_ai_level(')),
       'mazer.mazer_streak_play_v1': md5(bodyAfter(claim, 'create function mazer.mazer_streak_play_v1(')),
       'mazer.mazer_streak_claim_v1': md5(bodyAfter(claim, 'create function mazer.mazer_streak_claim_v1(')),
-      'mazer.mazer_coin_sync_v1': md5(bodyAfter(payout, 'create or replace function mazer.mazer_coin_sync_v1(')),
     });
-    expect(fromApply['mazer.mazer_complete_level']).toBe('d129e05890030950a57f886cda01f836');
-    expect(code).toContain("raise exception 'MAZER_STREAK_RECEIPT_LOGIN_PREIMAGE_MISSING_LOCK_FN %', v_fn.sig;");
-    expect(code).toContain("raise exception 'MAZER_STREAK_RECEIPT_LOGIN_PREIMAGE_LOCK_MD5 % live=%', v_fn.sig, v_live;");
-    const fresh = read('readback-fresh-20261229.txt');
-    for (const [name, want] of Object.entries(fromApply)) {
-      expect(fresh, name).toMatch(new RegExp(`^0\\|${name.slice('mazer.'.length)}\\|[^\\n]*\\|${want}\\|postgres\\|mazer$`, 'm'));
+    expect(fromApply['mazer.mazer_streak_play_v1']).toBe(PLAY_MD5);
+    expect(fromApply['mazer.mazer_streak_claim_v1']).toBe(CLAIM_MD5);
+    expect(code).toContain("raise exception 'MAZER_STREAK_SESSION_LOGIN_PREIMAGE_MISSING_LOCK_FN %', v_fn.sig;");
+    expect(code).toContain("raise exception 'MAZER_STREAK_SESSION_LOGIN_PREIMAGE_LOCK_MD5 % live=%', v_fn.sig, v_live;");
+    // The saved live scan lists the same three bodies.
+    const scan = read('readback-streak-states-scan-20261229.txt');
+    expect(scan).toContain(`mazer.mazer_streak_login_v1(p_expected_user_id uuid)|${LOGIN_MD5}`);
+    expect(scan).toContain(`mazer.mazer_streak_play_v1(p_expected_user_id uuid)|${PLAY_MD5}`);
+    expect(scan).toContain(`mazer.mazer_streak_claim_v1(p_expected_user_id uuid)|${CLAIM_MD5}`);
+  });
+
+  test('rollback is one DROP FUNCTION .. CASCADE (postgres does not own auth.sessions) and nothing else', () => {
+    const rollback = stripComments(read('rollback.sql'));
+    expect(rollback).toContain('drop function if exists mazer.mazer_streak_session_login_v1() cascade;');
+    expect((rollback.match(/\bdrop\b/g) ?? []).length).toBe(1);
+    expect(rollback).not.toMatch(/drop trigger|delete from|update mazer|insert into/);
+    expect(rollback).toContain("raise exception 'MAZER_STREAK_SESSION_LOGIN_ROLLBACK_LEFT_OBJECTS'");
+    expect(rollback).toContain('mazer_streak_login_v1(uuid)');
+    expect(read('README.md')).toMatch(/DROP FUNCTION .. CASCADE/);
+  });
+
+  test('repair: own box, create-only, log-on evidence, set-wise, audit closed to clients, exact undo', () => {
+    const repair = stripComments(read('repair.sql'));
+    expect(repair).toContain("raise exception 'MAZER_STREAK_RECEIPT_REPAIR_NEEDS_APPLY'");
+    expect(repair).toContain("raise exception 'MAZER_STREAK_RECEIPT_REPAIR_ALREADY_RUN'");
+    expect(repair).toContain("to_regprocedure('mazer.mazer_streak_session_login_v1()') is null");
+    expect(repair).toContain('revoke all on table mazer.mazer_streak_receipt_repair_20261229 from public, anon, authenticated, service_role;');
+    expect(repair).toContain("from auth.sessions s where s.created_at >= timestamptz '2026-12-27 00:00:00+00'");
+    expect(repair).toContain("where r.created_at >= timestamptz '2026-12-27 00:00:00+00'");
+    expect(repair).toContain('where st.user_id is null');
+    expect(repair).toContain(`e.oauth_client_id = '${MAZER_CLIENT}'::uuid`);
+    expect(repair).toContain('not coalesce(u.is_anonymous, false)');
+    expect(repair).toContain('on conflict (user_id) do nothing;');
+    expect(repair).toContain("raise exception 'MAZER_STREAK_RECEIPT_REPAIR_RACE audit=% created=%', v_audit, v_made;");
+    expect(repair).not.toMatch(/claimed_coins_total|last_claim_day|update mazer\.mazer_streak_states|delete from mazer\.mazer_streak_states/);
+    const undo = stripComments(read('rollback-repair.sql'));
+    expect(undo).toContain('and s.last_claim_day is null and s.claimed_coins_total = 0;');
+    expect(undo).toContain('and s.current_streak = a.new_current and s.best_streak = a.new_best and s.last_play_day = a.new_last');
+    expect(undo).toContain('drop table mazer.mazer_streak_receipt_repair_20261229;');
+    expect(undo).not.toMatch(/mazer_cycle_receipts/);
+  });
+
+  test('repair.sql pins its row count to the fresh preimage repair_candidates, and the README says the same number', () => {
+    const repair = stripComments(read('repair.sql'));
+    const m = /v_expected constant integer := (\d+);/.exec(repair);
+    expect(m).not.toBeNull();
+    const expected = m![1];
+    expect(repair).toContain("raise exception 'MAZER_STREAK_RECEIPT_REPAIR_ROW_COUNT expected=% got=%', v_expected, v_rows;");
+    expect(repair.indexOf('v_expected constant')).toBeGreaterThan(repair.indexOf('insert into mazer.mazer_streak_receipt_repair_20261229'));
+    expect(repair.indexOf('v_expected constant')).toBeLessThan(repair.indexOf('do $create$'));
+    // The saved fresh preimage run (readback-preimage-20261229.txt, block of preimage.sql) carries the same number.
+    const saved = read('readback-preimage-20261229.txt');
+    const start = saved.indexOf('### tested_file=' + prefix + 'preimage.sql ');
+    expect(start).toBeGreaterThan(-1);
+    const block = saved.slice(start, saved.indexOf('\n### tested_file=', start + 10));
+    expect(block).toMatch(/"repair_candidates": (\d+)/);
+    expect(/"repair_candidates": (\d+)/.exec(block)![1]).toBe(expected);
+    expect(/"lock_bodies_match": (\d+)/.exec(block)![1]).toBe('2');
+    expect(block).toContain(`"login_md5": "${LOGIN_MD5}"`);
+    expect(block).toContain('"sessions_owner": "supabase_auth_admin"');
+    const readme = read('README.md');
+    expect(readme).toContain(`**Row count: \`repair.sql\` creates ${expected} rows** (\`repair_candidates = ${expected}\`, fresh read-only preimage`);
+    expect(readme).toContain(`\`v_expected = ${expected}\``);
+    expect(readme).toContain('set `v_expected` to the new count');
+  });
+
+  test('README states the status and the mechanism, answers (a) to (d), and keeps its claims honest', () => {
+    const readme = read('README.md');
+    expect(readme).toMatch(/^Status: \*\*PROPOSED, NOT APPLIED\.\*\*/m);
+    expect(readme).toMatch(/historical/);
+    for (const part of ['(a) **Old build**', '(b) **New build**', '(c) **Guests / anonymous accounts**', '(d) **Long-lived session']) expect(readme).toContain(part);
+    expect(readme).toContain('Nothing here reads\nor writes `mazer_cycle_receipts`');
+    expect(readme).toContain('## Same-class sweep');
+    expect(readme).toContain('## Order');
+    expect(readme).toContain('## Rollback');
+    expect(readme).toContain('mazer_streak_play_v1');
+    expect(readme).toContain('claude/leaderboard-login-20261229');
+    expect(readme).toMatch(/Not verified/);
+    expect(readme).not.toMatch(/optional/i);
+    expect(readme).not.toMatch(/AFTER INSERT ON `mazer\.mazer_cycle_receipts`|receipt trigger design is the fix/i);
+    expect(readme).toMatch(/query[ _]cancel/i);
+    expect(read('repair.sql')).not.toMatch(/optional|NOT NEEDED/i);
+  });
+
+  test('every readback file the README cites exists, is non-empty and carries no person ids (OAuth client ids are allowed)', () => {
+    const readme = read('README.md');
+    const cited = [...new Set([...readme.matchAll(/`(readback-[\w-]+\.txt)`/g)].map((m) => m[1]))];
+    expect(cited).toEqual(expect.arrayContaining(['readback-20261229.txt', 'readback-fresh-20261229.txt', 'readback-login-moment-20261229.txt', 'readback-preimage-20261229.txt']));
+    const allowed = [MAZER_CLIENT, FINANCE_CLIENT.slice(0, 8)];
+    for (const f of readdirSync(dir).filter((n) => /^readback-.*\.txt$/.test(n))) {
+      const text = read(f);
+      expect(text.trim().length, f).toBeGreaterThan(0);
+      expect(text, f).not.toMatch(/@/);
+      const uuids = [...text.matchAll(/[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}/g)].map((m) => m[0]).filter((u) => !allowed.some((a) => u.startsWith(a)));
+      expect(uuids, f).toEqual([]);
     }
+    for (const f of cited) expect(readdirSync(dir), f).toContain(f);
+    const earlier = read('readback-20261229.txt');
+    expect(earlier).toMatch(/^# EARLIER OUTPUT, reformatted by the worker\./);
+    expect(earlier).not.toMatch(/repair_candidates\s*=|^### tested_file=/m);
   });
 
   test('every saved readback .txt is pinned: block list, query-file sha256, run time and query text', () => {
-    // Review 2026-12-29 (HOLD on 16842388, mutation M1): a changed sha256 or block header in ANY saved readback must fail.
-    const prefix = 'docs/ops/sql-proposals/mazer-streak-receipt-login-20261229/';
-    const sha256 = (s: string) => createHash('sha256').update(s, 'utf8').digest('hex');
+    // A changed sha256 or block header in ANY saved readback must fail (review 2026-12-29, mutation M1).
+    const ranAt = /^### ran_at=\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(?:\.\d+)?(?:Z|\+00(?::00)?)(?: \(file time\))? exit=0 rows=\d+$/;
     const blocks: Record<string, string[]> = {
       'readback-20261229.txt': ['query_file_now=readback-cause-20261229.sql', 'query_file_now=readback-builds-20261229.sql'],
       'readback-fresh-20261229.txt': [
-        'tested_file=preimage.sql', 'tested_file=postimage-readback.sql', 'tested_file=readback-lock-bodies-20261229.sql',
-        'tested_file=readback-activity-20261229.sql', 'tested_file=readback-cause-20261229.sql',
-        'tested_file=readback-builds-20261229.sql', 'tested_file=readback-followup-20261229.sql',
+        'tested_file=readback-lock-bodies-20261229.sql', 'tested_file=readback-activity-20261229.sql',
+        'tested_file=readback-cause-20261229.sql', 'tested_file=readback-builds-20261229.sql', 'tested_file=readback-followup-20261229.sql',
+      ],
+      'readback-login-moment-20261229.txt': [
+        'tested_file=readback-login-moment-20261229.sql', 'tested_file=readback-session-refresh-20261229.sql', 'tested_file=readback-oauth-clients-20261229.sql',
+      ],
+      'readback-preimage-20261229.txt': [
+        'tested_file=preimage.sql', 'tested_file=postimage-readback.sql', 'tested_file=readback-repair-candidates-20261229.sql',
+        'tested_file=readback-player-marker-20261229.sql',
       ],
       'readback-streak-states-scan-20261229.txt': ['tested_file=readback-streak-states-scan-20261229.sql'],
     };
@@ -225,10 +269,12 @@ describe('receipt-login streak SQL (proposed 2026-12-29)', () => {
         expect(sha256(query), `${file}:${p.at + 1}`).toBe(p.hash);
         if (p.kind !== 'tested_file') continue;
         // A tested_file block carries its run time and the exact committed query text.
-        expect(lines[p.at + 1], `${file}:${p.at + 2}`).toMatch(/^### ran_at=\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}Z exit=0 rows=\d+$/);
+        expect(lines[p.at + 1], `${file}:${p.at + 2}`).toMatch(ranAt);
         expect(lines[p.at + 2]).toBe('### query:');
         const text = query.replace(/\n$/, '').split('\n');
         expect(lines.slice(p.at + 3, p.at + 3 + text.length).map((l) => l.replace(/^# {0,3}/, '')), `${file}:${p.at + 4}`).toEqual(text);
+        // The two older readback files keep pipe-table results without a result marker line.
+        if (['readback-preimage-20261229.txt', 'readback-login-moment-20261229.txt'].includes(file)) expect(lines[p.at + 3 + text.length], `${file}:${p.at + 4 + text.length}`).toBe('### result:');
       }
     }
     // The scan's row count matches its rows.
@@ -237,35 +283,28 @@ describe('receipt-login streak SQL (proposed 2026-12-29)', () => {
     expect(scan).toContain(`rows=${scanRows.length}`);
   });
 
-  test('live scan: no view or trigger on the streak table; every function that mentions it is pinned or a plain stable read', () => {
-    // README "Lock order": the scan (2026-12-29T21:55:14Z) found nine functions. Four are pinned by the guard; the other
-    // five are matched here to repo bodies with the same md5(prosrc) and read for row locks or writes on the table.
-    const scan = read('readback-streak-states-scan-20261229.txt');
-    const rows = scan.split('\n').filter((l) => /^(function|view|trigger)\|/.test(l)).map((l) => l.split('|'));
-    expect(rows.filter(([kind]) => kind !== 'function')).toEqual([]);
-    const live = Object.fromEntries(rows.map(([, obj, h]) => [obj.slice('mazer.'.length, obj.indexOf('(')), h]));
-    const proposals = resolve(dir, '..');
-    const repoFile = (rel: string) => readFileSync(resolve(proposals, rel), 'utf8').replace(/\r\n/g, '\n');
-    const pinned = Object.fromEntries([...code.matchAll(/\('mazer\.([a-z_0-9]+)\([^']*\)', '([0-9a-f]{32})'\)/g)].map((m) => [m[1], m[2]]));
-    const readers: Record<string, [string, string]> = {
-      mazer_coin_spendable_v1: ['mazer-daily-maze-20261220-v3/apply.sql', 'create function mazer.mazer_coin_spendable_v1('],
-      mazer_coin_state_v1: ['mazer-streak-payout-20261219/apply.sql', 'create or replace function mazer.mazer_coin_state_v1('],
-      mazer_leaderboard_coins_v1: ['mazer-boards-20261219/apply.sql', 'create function mazer.mazer_leaderboard_coins_v1('],
-      mazer_leaderboard_streak_v1: ['mazer-streak-login-20261227/apply.sql', 'create or replace function mazer.mazer_leaderboard_streak_v1('],
-      mazer_streak_state_build_v1: ['mazer-streak-claim-20261219/apply.sql', 'create function mazer.mazer_streak_state_build_v1('],
-    };
-    expect(Object.keys(live).sort()).toEqual([...Object.keys(pinned).filter((n) => n in live), 'mazer_streak_login_v1', ...Object.keys(readers)].sort());
-    expect(live.mazer_streak_login_v1).toBe(LOGIN_MD5);
-    for (const n of Object.keys(pinned)) if (n in live) expect(live[n], n).toBe(pinned[n]);
-    for (const [n, [rel, header]] of Object.entries(readers)) {
-      const sql = repoFile(rel);
-      const body = bodyAfter(sql, header);
-      expect(md5(body), n).toBe(live[n]);
-      expect(sql.slice(sql.indexOf(header), sql.indexOf('as $$', sql.indexOf(header))), n).toMatch(/^\s*stable\s*$/m);
-      expect(body, n).toContain('mazer.mazer_streak_states');
-      expect(body, n).not.toMatch(/for (update|share|no key update|key share)|lock table|\b(insert|update|delete|merge)\b/i);
+  test('scratch evidence: four PG17 section logs PASS, no FAIL line, and every tested file header equals the current file bytes', () => {
+    const sections: Record<string, string> = { 'run-pg17-pair.txt': 'pair', 'run-pg17-failure.txt': 'failure', 'run-pg17-repair-pair.txt': 'repair-pair', 'run-pg17-cost.txt': 'cost' };
+    expect(readdirSync(resolve(dir, 'scratch-test/pg17')).filter((f) => f.endsWith('.txt')).sort()).toEqual(Object.keys(sections).sort());
+    const repoRoot = resolve(dir, '../../../..');
+    for (const [log, section] of Object.entries(sections)) {
+      const text = read(`scratch-test/pg17/${log}`);
+      expect(text, log).toContain(`SECTION ${section}: PASS`);
+      expect(text, log).not.toMatch(/^FAIL /m);
+      const heads = [...text.matchAll(/^### tested_file=(\S+) sha256=([0-9a-f]{64}) \(LF-normalised\)$/gm)];
+      expect(heads.length, log).toBeGreaterThanOrEqual(10);
+      for (const [, file, hash] of heads) {
+        const body = readFileSync(resolve(repoRoot, file), 'utf8').replace(/\r\n/g, '\n');
+        expect(sha256(body), `${log}: ${file}`).toBe(hash);
+      }
+      const names = heads.map((h) => h[1]);
+      expect(names, log).toContain(prefix + (section === 'repair-pair' ? 'repair.sql' : 'apply.sql'));
     }
-    expect(read('README.md')).toMatch(/only plain-read the table/);
+    // The negative control (a level receipt changes nothing) and the board check were part of the run.
+    const pair = read('scratch-test/pg17/run-pg17-pair.txt');
+    expect(pair).toMatch(/PASS  negative control: receipts for an account with no row and for one with a yesterday row change no streak row/);
+    expect(pair).toMatch(/board: mazer_leaderboard_streak_v1 shows the old-build player/);
+    expect(pair).toContain('shows the old-build player (oldbuild11, value 1) after the sign-in alone');
   });
 
   test('SHA256SUMS.txt matches every file (LF bytes)', () => {

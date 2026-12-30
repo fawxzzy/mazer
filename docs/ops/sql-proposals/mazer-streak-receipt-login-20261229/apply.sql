@@ -27,8 +27,10 @@
 -- trigger copies that rule, so a changed login rule stops this apply. The streak writers that lock the streak row
 -- (play, claim) are pinned too, because the no-deadlock argument (README "Lock order") rests on them. Fails closed.
 -- Order: preimage.sql (read-only) -> this file -> postimage-readback.sql (read-only) -> repair.sql (own box, only when a
--- fresh preimage shows repair_candidates > 0). Rollback: rollback.sql (drops both triggers and the function; rows
--- written stay, same shape as login rows).
+-- fresh preimage shows repair_candidates > 0). Rollback: rollback.sql (DROP FUNCTION .. CASCADE removes the function and both
+-- triggers: postgres does not own auth.sessions, so DROP TRIGGER is not available; rows written stay, same shape as login rows).
+-- Apply cost: CREATE TRIGGER takes a SHARE ROW EXCLUSIVE lock on auth.sessions; lock_timeout 3s below means the apply gives up
+-- (nothing written) rather than hold sign-ins for more than 3 s.
 
 begin;
 
@@ -98,16 +100,15 @@ as $$
 declare
   v_today date := (pg_catalog.timezone('utc', pg_catalog.now()))::date;
 begin
-  if new.user_id is null then
-    return null;
-  end if;
-  -- Another product's OAuth client (for example Fawxzzy Finance): not a Mazer log-on.
-  if new.oauth_client_id is not null and new.oauth_client_id <> 'da286bbf-2a57-43b1-a5ea-364f72cf461d'::uuid then
-    return null;
-  end if;
-
-  -- Everything that reads or writes another table sits inside this block: nothing here can fail the auth write.
+  -- Everything sits inside this block, including the first checks: nothing here can fail the auth write.
   begin
+    if new.user_id is null then
+      return null;
+    end if;
+    -- Another product's OAuth client (for example Fawxzzy Finance): not a Mazer log-on.
+    if new.oauth_client_id is not null and new.oauth_client_id <> 'da286bbf-2a57-43b1-a5ea-364f72cf461d'::uuid then
+      return null;
+    end if;
     if exists (select 1 from auth.users u where u.id = new.user_id and u.is_anonymous) then
       return null;
     end if;
