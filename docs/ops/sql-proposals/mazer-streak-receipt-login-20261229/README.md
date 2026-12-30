@@ -3,7 +3,11 @@
 The folder name `mazer-streak-receipt-login-20261229` is historical (first draft used level receipts). Nothing here reads
 or writes `mazer_cycle_receipts`: finishing a level never moves the streak.
 
-Status: **PROPOSED, NOT APPLIED.** Nothing in this folder has run on any database. Written 2026-12-29 for Zac's report:
+Status: **APPLIED 2026-12-29 21:00 -05:00 (Zac approved: "yes, apply it (apply.sql and the 3-row repair.sql), then verify with a read-only readback").**
+`apply.sql` (sha256 `84287a2e7174f0f2846254f6f453b414fb6f8bf55a97e7193beabbf2d8fdac04`) created `mazer.mazer_streak_session_login_v1()` (md5 `e2890c9e87e5bfdd1ad3e3db33c1aae4`) and its 2 hooks on `auth.sessions`;
+`repair.sql` (sha256 `d1aaa5af1c6acf197b6d102bdae301b38e4471d170008daab834154657d3b48e`) inserted 3 streak rows (streak rows 4 to 7, `repair_candidates` 3 to 0, audit table 1 entry).
+Read-only readback: the 4 original rows unchanged; the 3 new rows are current/best 1/1. Preimage, readbacks and the unrun `rollback.sql` / `rollback-repair.sql` are saved on the operator machine under `C:\ATLAS\tmp\supabase-applies\mazer-960-20261229\` (not committed).
+The text below is the original proposal, kept as written. Written 2026-12-29 for Zac's report:
 "the streak board shows me and max5th, but unicornxxbb played yesterday and her streak never went to 1 and she isn't on
 the board", and his decision on PR #960: "change the logic so a streak day is recorded when the player logs on, not when
 they complete a level. Remove the level-receipt trigger path from #960; nothing about finishing a level may move the

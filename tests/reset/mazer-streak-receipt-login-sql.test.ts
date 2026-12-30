@@ -3,7 +3,7 @@ import { readFileSync, readdirSync, statSync } from 'node:fs';
 import { relative, resolve } from 'node:path';
 import { describe, expect, test } from 'vitest';
 
-// The login-streak SQL (docs/ops/sql-proposals/mazer-streak-receipt-login-20261229) is PROPOSED, NOT APPLIED.
+// The login-streak SQL (docs/ops/sql-proposals/mazer-streak-receipt-login-20261229) was PROPOSED, then APPLIED 2026-12-29 21:00 -05:00 after Zac's yes (see its README).
 // The folder and this test keep their first names (the first draft used level receipts); that design is gone.
 // Zac 2026-12-29: "change the logic so a streak day is recorded when the player logs on, not when they complete a
 // level. Remove the level-receipt trigger path from #960; nothing about finishing a level may move the streak. Players
@@ -201,7 +201,8 @@ describe('login-streak SQL from the auth log-on (proposed 2026-12-29)', () => {
 
   test('README states the status and the mechanism, answers (a) to (d), and keeps its claims honest', () => {
     const readme = read('README.md');
-    expect(readme).toMatch(/^Status: \*\*PROPOSED, NOT APPLIED\.\*\*/m);
+    expect(readme).toMatch(/^Status: \*\*APPLIED 2026-12-29 21:00 -05:00 /m);
+    expect(readme).not.toMatch(/PROPOSED, NOT APPLIED/);
     expect(readme).toMatch(/historical/);
     for (const part of ['(a) **Old build**', '(b) **New build**', '(c) **Guests / anonymous accounts**', '(d) **Long-lived session']) expect(readme).toContain(part);
     expect(readme).toContain('Nothing here reads\nor writes `mazer_cycle_receipts`');
