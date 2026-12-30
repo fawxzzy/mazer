@@ -166,7 +166,12 @@ const ARROW = { D: 'ArrowDown', L: 'ArrowLeft', R: 'ArrowRight', U: 'ArrowUp' };
 /** One arrow key through the real keyboard path; waits for the player tile to change (a dropped key is pressed again). */
 const stepArrow = async (page, letter) => {
   for (let attempt = 0; attempt < 3; attempt += 1) {
-    const before = (await boardState(page))?.player ?? null;
+    const state = await boardState(page);
+    const before = state?.player ?? null;
+    // A retry that finds the player ON the goal: the previous press already landed the last step (under load the poll below
+    // timed out because the finish blocked the page), and a key pressed on the goal tile moves nothing. That step is done.
+    if (attempt > 0 && before && state.goal && before.x === state.goal.x && before.y === state.goal.y) return true;
+    if (attempt > 0 && await page.locator('#mazer-daily-results').count().catch(() => 0) > 0) return true;
     await page.keyboard.press(ARROW[letter]);
     const moved = await page.waitForFunction((b) => {
       try { const p = window.__MAZER_QA__?.getBoardRect?.().player; return Boolean(p && b && (p.x !== b.x || p.y !== b.y)); } catch { return false; }
