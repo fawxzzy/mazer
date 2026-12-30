@@ -112,14 +112,14 @@ the box step must run a fresh read-only `functions download` and compare its sha
 - Keep-out sweep (`scratch-test/keepout-sweep.mjs`, also a test): see the sweep result above; 0 refused at the new caps.
 - Timing, 2026-12-30 (`scratch-test/cpu-scan.mjs`, `ab-timing.mjs`; build + fingerprint + replay of one move, wall clock). **Honest caveat: the AFTER runs and the Deno runs happened
   while other sessions held the machine at 46 to 62% CPU, so every AFTER number is inflated roughly 1.5x against an idle machine; same-shape cases that pass old and new bounds identically
-  (320x568 on 2027-02-04: 1587 ms before, 2302 ms after; 360x640: 1462 vs 2005) show the inflation. A fresh idle rerun is still to do.**
+  (320x568 on 2027-02-04: 1587 ms before, 2302 ms after; 360x640: 1462 vs 2005) show the inflation. A fresh idle rerun is still to do.** The AFTER legit medians and percentiles also include the 70 screens the old bound refused (now admitted and timed, and the heaviest of the set), so load inflation and newly admitted heavy screens are mixed in the BEFORE/AFTER difference; the paired A/B below is the only like-for-like comparison.
   - Legit screens (12 real screens x 45 days x 2 salts, pass 1 once, the top 8 re-timed 3x). BEFORE (old caps): 1010 timed, 70 REFUSED (all keep-out), median 132 ms, p90 722, p99 1317, max 1714, 32 over 1 s, 0 over 2 s.
     AFTER (new caps): 1080 timed, 0 refused, median 231, p90 1194, p99 2555, max 4839 (first pass), 138 over 1 s, 26 over 2 s, worst of 3 re-times 2334 ms (412x915, 2027-01-16, salt a1b2). The AFTER set
     includes the screens the old bound refused, which are now timed, plus load inflation.
   - Forged shapes. BEFORE (old caps): 690 timed, 174 refused, median 167, p90 900, max 2029, 34 over 1 s, 1 over 2 s. AFTER (new caps): 828 timed, 36 refused, median 317, p90 1321, p99 2322, max 3311,
     155 over 1 s, 11 over 2 s, worst of 3 re-times 3477 ms (18x14 keep-out, 0.45 aspect, 2027-01-10).
   - Paired load-fair A/B (`ab-timing.mjs 5`, one process, round robin, so both arms see the same load): the worst forged case under the OLD caps min 2566 / median 2833 ms; under the NEW caps min 2533 /
-    median 2491 to 2726 ms (ratio about 1.0). So the larger keep-out does NOT make the worst in-bounds case materially slower; cost is the generator's quality search, not the bound. Legit worst
+    median 2491 to 2726 ms in this run; a reviewer rerun of the same script gave NEW-cap 18x14 low 2866 to 3010 ms against the OLD worst 2648 ms, and the cpu-scan re-time gave 3477 ms. So the forged worst is about 2.5 to 3.5 s on a loaded machine and the larger cap raises it by roughly 10 to 30 percent. It is not a new abuse path (there is no rate limit anyway, and the legitimate tail below is already worse); cost is mostly the generator's quality search. Legit worst
     (min of 5, loaded): 320x568 02-04 1980 ms, 412x915 01-16 1930, 320x480 01-18 1907, 280x653 02-11 1656; 320x568 on Sunday 2027-01-03 (previously refused) 796.
   - Correction to the earlier figure: the "tall phone worst 3.6 s on 2027-01-04" in the previous draft is NOT reproducible. With the same shape builder, tall phone on 2027-01-04 takes 131 to 264 ms and the small phone
     768 to 1196 ms (salt dependent: a1b2 is slower than 0123). The 3.6 s was a one-run reading on a loaded machine. The slow days are screen-, day- and salt-specific; the repeatable table above replaces it.
@@ -141,10 +141,13 @@ the box step must run a fresh read-only `functions download` and compare its sha
 
 ## What Zac must judge
 
+- Edge CPU limit (about 2 s): UNVERIFIED. Only local Node and a local deno 2.9.10 with stubs were run, on a loaded machine. Run a deployed probe on 320x568 and 412x915 before flipping Daily live; rollback `22580b09...7005` stays ready.
+- Heaviest legitimate case: 320x568 on 2027-02-04 took about 2.0 to 2.3 s on Node and 3.8 to 4.0 s on local Deno (loaded machine). If the limit bites, that device cannot verify that day (the try is kept, there is no verified finish and no rank).
+- Locally about 2% of legitimate finishes are over 2 s and about 8% over 1 s (loaded machine, so likely high).
+- Forged worst case: about 2.5 to 3.5 s; the larger keep-out cap adds roughly 10 to 30 percent to it. There is no rate limit on the function.
 - The floors: scale 0.9x, 800 to 3000 cells, keep-out 18 per side and 256 cells (mine, now sized from the sweep; a screen outside them is refused and keeps its try but can never verify).
 - Forgery: a forger can snap to the easiest in-bounds shape (about 0.9x scale) and send a finish for that board: faster time and rank on the Daily board, no extra coins or tries.
-- No rate limit on the function; each request costs up to the CPU numbers above.
-- Deno CPU on the Edge runtime is unmeasured (local deno 2.9.10 only), and the legitimate tail above (up to about 4 s under local Deno, loaded machine) may exceed the Edge limit on some days. Approve knowing that some device and day combinations may never verify.
+- Approve knowing that some device and day combinations may never verify.
 
 ## Not verified (UNVERIFIED)
 
