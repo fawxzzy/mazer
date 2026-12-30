@@ -13074,28 +13074,80 @@ var LegacyShardRun = class {
 };
 
 // src/legacy-runtime/mazerGeneratorReplay.ts
-var MAZER_PINNED_BASE_SCALE = 50;
-var MAZER_PINNED_ASPECT_RATIO = 1;
+var MAZER_BASE_SCALE = 50;
 var MAZER_MAX_MOVES_PER_TILE = 8;
 var MAZER_MAX_MOVES_ABSOLUTE = 5e3;
-var resolveMazerPinnedScale = (track) => resolveLegacyProgressionScaleDetail(MAZER_PINNED_BASE_SCALE, track, { surface: "play" }).scale;
-var resolveMazerPinnedProfile = (track) => {
-  const { fraction, sizeRule } = resolveLegacyProgressionScaleDetail(MAZER_PINNED_BASE_SCALE, track, { surface: "play" });
-  return resolveLegacyMazeGenerationProfileForProgression(track, { fraction, sizeRule });
+var MAZER_SHAPE_BOUNDS = Object.freeze({
+  aspectMax: 2.2,
+  aspectMin: 0.45,
+  growthMax: LEGACY_GRID_GROWTH_MAX,
+  keepOutCellsMax: 24,
+  keepOutOriginMax: 200,
+  keepOutRectsMax: LEGACY_HUD_KEEP_OUT_MAX_RECTS,
+  scaleMinShare: 0.5,
+  /**
+   * The most cells a verified board may have (width x height after growth). A real screen builds 800 to 1500 cells (a 21 x 51 tall
+   * phone, a 47 x 29 desktop); the numbers alone allow 105 x 81 = 8500, which costs the server about 1.8 s of build time (measured
+   * under Node, scratch-test/timing.mjs). The cap keeps the worst case a forger can ask for near twice the biggest real board.
+   */
+  cellsMax: 3e3
+});
+var resolveMazerLevelScale = (track) => resolveLegacyProgressionScaleDetail(MAZER_BASE_SCALE, track, { surface: "play" }).scale;
+var isNum = (value) => typeof value === "number" && Number.isFinite(value);
+var inRange = (value, min, max) => isNum(value) && value >= min && value <= max;
+var parseMazerDeviceShape = (raw, levelScale) => {
+  if (raw === null || typeof raw !== "object" || Array.isArray(raw)) return null;
+  const shape = raw;
+  const bounds = MAZER_SHAPE_BOUNDS;
+  if (!inRange(shape.aspectRatio, bounds.aspectMin, bounds.aspectMax)) return null;
+  if (!inRange(shape.scale, levelScale * bounds.scaleMinShare, levelScale + 1e-6)) return null;
+  if (!inRange(shape.fraction, 0, 1)) return null;
+  let gridGrowth = null;
+  if (shape.gridGrowth !== null && shape.gridGrowth !== void 0) {
+    const growth = shape.gridGrowth;
+    if (typeof growth !== "object" || Array.isArray(growth)) return null;
+    if (!inRange(growth.rows, 0, bounds.growthMax) || !inRange(growth.cols, 0, bounds.growthMax)) return null;
+    gridGrowth = { cols: growth.cols, rows: growth.rows };
+  }
+  let hudKeepOut = null;
+  if (shape.hudKeepOut !== null && shape.hudKeepOut !== void 0) {
+    if (!Array.isArray(shape.hudKeepOut) || shape.hudKeepOut.length > bounds.keepOutRectsMax) return null;
+    hudKeepOut = [];
+    for (const rect of shape.hudKeepOut) {
+      if (rect === null || typeof rect !== "object") return null;
+      const r = rect;
+      if (!inRange(r.left, 0, bounds.keepOutOriginMax) || !inRange(r.top, 0, bounds.keepOutOriginMax)) return null;
+      if (!inRange(r.cols, 1, bounds.keepOutCellsMax) || !inRange(r.rows, 1, bounds.keepOutCellsMax)) return null;
+      hudKeepOut.push({ cols: r.cols, left: r.left, rows: r.rows, top: r.top });
+    }
+  }
+  return { aspectRatio: shape.aspectRatio, fraction: shape.fraction, gridGrowth, hudKeepOut, scale: shape.scale };
 };
-var resolveMazerPinnedGeneration = (inputs) => ({
-  aspectRatio: MAZER_PINNED_ASPECT_RATIO,
+var resolveMazerShapedProfile = (track, shape) => {
+  const sizeRule = resolveLegacyBoardSizeRuleForSurface("play");
+  const base = resolveLegacyMazeGenerationProfileForProgression(track, { fraction: shape.fraction, sizeRule });
+  const grown = shape.gridGrowth !== null && (shape.gridGrowth.rows > 0 || shape.gridGrowth.cols > 0) ? { ...base, gridGrowth: { cols: shape.gridGrowth.cols, rows: shape.gridGrowth.rows } } : base;
+  return shape.hudKeepOut === null ? grown : { ...grown, hudKeepOut: shape.hudKeepOut };
+};
+var mazerBoardCells = (generation) => {
+  const base = resolveLegacyBoardDimensions(generation.scale, generation.aspectRatio);
+  const axis = generation.profile.minGridAxis;
+  const growth = generation.profile.gridGrowth;
+  return normalizeGridDimension(base.width + (growth?.cols ?? 0), axis) * normalizeGridDimension(base.height + (growth?.rows ?? 0), axis);
+};
+var resolveMazerGeneration = (inputs, shape) => ({
+  aspectRatio: shape.aspectRatio,
   exposureStage: inputs.exposureStage,
   level: parseLegacyTrackLevel(inputs.track.level),
-  profile: resolveMazerPinnedProfile(inputs.track),
-  scale: resolveMazerPinnedScale(inputs.track),
+  profile: resolveMazerShapedProfile(inputs.track, shape),
+  scale: shape.scale,
   seed: inputs.seed,
   targetComplexity: inputs.track.targetComplexity
 });
-var buildMazerPlayableMaze = (config, key) => {
+var buildMazerPlayableMaze = (config, key, shape) => {
   const inputs = resolveMazerModeInputs(config, key);
   if (inputs === null) return null;
-  const pinned = resolveMazerPinnedGeneration(inputs);
+  const pinned = resolveMazerGeneration(inputs, shape);
   const request = createLegacyGenerationRequest({
     aspectRatio: pinned.aspectRatio,
     currentSeed: pinned.seed,
@@ -13160,7 +13212,12 @@ var replayMazerMoves = (play, moves) => {
 };
 var verifyMazerSubmission = (input) => {
   if (input.moves.length === 0) return { fingerprint: null, kind: "client-fault", reason: "empty" };
-  const play = buildMazerPlayableMaze(input.config, input.key);
+  const modeInputs = resolveMazerModeInputs(input.config, input.key);
+  if (modeInputs === null) return { fingerprint: null, kind: "client-fault", reason: "fingerprint" };
+  const shape = parseMazerDeviceShape(input.shape, resolveMazerLevelScale(modeInputs.track));
+  if (shape === null) return { fingerprint: null, kind: "client-fault", reason: "fingerprint" };
+  if (mazerBoardCells(resolveMazerGeneration(modeInputs, shape)) > MAZER_SHAPE_BOUNDS.cellsMax) return { fingerprint: null, kind: "client-fault", reason: "fingerprint" };
+  const play = buildMazerPlayableMaze(input.config, input.key, shape);
   if (play === null) return { fingerprint: null, kind: "client-fault", reason: "fingerprint" };
   if (input.clientFingerprint !== play.fingerprint) return { fingerprint: play.fingerprint, kind: "client-fault", reason: "fingerprint" };
   const replay = replayMazerMoves(play, input.moves);
@@ -13177,7 +13234,8 @@ var verifyMazerGeneratorSubmission = (input) => {
     clientFingerprint: input.clientFingerprint,
     config: DAILY_MODE_CONFIG,
     key: { day: input.day, salt: input.salt, tryNo: input.tryNo },
-    moves: input.moves
+    moves: input.moves,
+    shape: input.shape
   });
   const stored = verdict.fingerprint === null ? null : verdict.fingerprint.slice(0, DB_FINGERPRINT_LENGTH);
   if (verdict.kind === "verified") return { kind: "verified", fingerprint: stored, moves: verdict.moves, switchLit: verdict.switchLit };
@@ -13200,7 +13258,7 @@ var MAX_BODY_BYTES = 16384;
 var FINGERPRINT = /^[0-9a-f]{16}$/;
 var MAZER_GENERATOR_CONTRACT = "mazer-generator-v1";
 var MAZER_FINGERPRINT = /^[0-9a-f]{32}$/;
-var MAX_BOARD_AXIS = 101;
+var MAX_BOARD_AXIS = 250;
 var MAX_TRY_NO = 4;
 var CORS = {
   "Access-Control-Allow-Origin": "*",
@@ -13231,7 +13289,7 @@ var parseSubmitBody = (raw) => {
     if (!Number.isInteger(body.tryNo) || body.tryNo < 1 || body.tryNo > MAX_TRY_NO) return null;
     tryNo = body.tryNo;
   }
-  return { day: body.day, moves: body.moves, clientMs, fingerprint: body.fingerprint, contract, tryNo };
+  return { day: body.day, moves: body.moves, clientMs, fingerprint: body.fingerprint, contract, shape: contract === "v1" ? null : body.shape ?? null, tryNo };
 };
 var readBodyCapped = async (req, max) => {
   const declared = req.headers.get("Content-Length");
@@ -13293,7 +13351,7 @@ var handleDailySubmit = async (req, deps) => {
   if (ctx.mazeVersion !== DAILY_MAZE_VERSION || typeof ctx.salt !== "string" || !isValidDailySalt(ctx.salt)) {
     return json(500, { ok: false, reason: "server-version" });
   }
-  const outcome = parsed.contract === MAZER_GENERATOR_CONTRACT ? verifyMazerGeneratorSubmission({ day: parsed.day, salt: ctx.salt, tryNo: ctx.tryNo, moves: parsed.moves, clientFingerprint: parsed.fingerprint }) : verifyDailySubmission({ day: parsed.day, salt: ctx.salt, moves: parsed.moves, clientFingerprint: parsed.fingerprint });
+  const outcome = parsed.contract === MAZER_GENERATOR_CONTRACT ? verifyMazerGeneratorSubmission({ day: parsed.day, salt: ctx.salt, tryNo: ctx.tryNo, moves: parsed.moves, clientFingerprint: parsed.fingerprint, shape: parsed.shape }) : verifyDailySubmission({ day: parsed.day, salt: ctx.salt, moves: parsed.moves, clientFingerprint: parsed.fingerprint });
   if (outcome.kind === "client-fault") {
     log({ verdict: "client-fault", rejectReason: outcome.reason });
     return json(422, { ok: false, reason: outcome.reason, tryKept: true });
