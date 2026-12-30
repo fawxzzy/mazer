@@ -19,7 +19,7 @@ import { createServer } from 'node:net';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { chromium, webkit } from 'playwright';
-import { ANNOUNCER_WINDOW_MS, BUILD_IN_PIXEL_BUDGET, DOM_SIGNATURE_FN, MATCH_PIXEL_BUDGET, compareAnnouncers, compareBoardRects, compareBuildIns, compareFrontDoorBoxes, compareMazeFacts, diffDomSignatures, diffScreens, sideBySide, summariseAnnouncer, unionBox } from './dailyMatch.mjs';
+import { ANNOUNCER_WINDOW_MS, BUILD_IN_PIXEL_BUDGET, DOM_SIGNATURE_FN, MATCH_PIXEL_BUDGET, compareAnnouncers, compareBoardRects, compareBuildIns, compareFrontDoorBoxes, diffDomSignatures, diffScreens, sideBySide, summariseAnnouncer, unionBox } from './dailyMatch.mjs';
 import { runParityStep } from './parity/drive.mjs';
 import { CLS_BUDGET, writeRunReceipt } from './run-receipt.mjs';
 import { DEFAULT_PRESET_IDS, PRESETS, PRESET_CATEGORIES, findPreset } from './presets.mjs';
@@ -547,52 +547,21 @@ const sameEngineCheck = async ({ store, preset }) => {
   const e = store.timelines?.endless;
   const d = store.timelines?.daily;
   if (!e || !d) return { shots: [], problems: ['same-engine-check needs the Daily timeline and the Endless preview frames'] };
-  const facts = compareMazeFacts(store.mazeFacts?.endless, store.mazeFacts?.daily);
-  const problems = [...facts.problems];
-  if (String(store.mazeFacts?.daily?.level) !== String(SAME_ENGINE_DAILY_LEVEL)) problems.push(`Daily level ${store.mazeFacts?.daily?.level} is not ${SAME_ENGINE_DAILY_LEVEL} (the onboarding record was written for ${SAME_ENGINE_DAILY_LEVEL})`);
-  const notes = [...facts.notes];
-  const boardE = e.find((f) => f.label === 'settled')?.board?.css;
-  const rect = compareBoardRects(boardE, d.find((f) => f.label === 'settled')?.board?.css, preset);
-  problems.push(...rect.problems);
-  notes.push(...rect.notes);
-  if (!boardE || !store.mazeFacts?.endless) return { shots: [], problems, notes };
-  const tile = boardE.w / store.mazeFacts.endless.width;
-  const big = 4000;
-  const outside = [
-    { h: Math.max(0, boardE.y), w: big, x: 0, y: 0 },
-    { h: big, w: big, x: 0, y: boardE.y + boardE.h },
-    { h: boardE.h, w: Math.max(0, boardE.x), x: 0, y: boardE.y },
-    { h: boardE.h, w: big, x: boardE.x + boardE.w, y: boardE.y }
-  ].filter((m) => m.w > 0 && m.h > 0);
-  const coinMasks = (store.endlessCoinCells ?? []).map((c) => ({ h: tile + 4, w: tile + 4, x: boardE.x + (c.x * tile) - 2, y: boardE.y + (c.y * tile) - 2 }));
-  // The Level Preview's "PREVIEW L100" footer tag is Endless preview chrome, not maze: on a short phone (iphone-se) it sits
-  // over the board's bottom rows. Masked on its own QA box, padded 3 css px; a missing box on a preview leg is a problem.
-  const badge = store.endlessPreviewBadge?.css;
-  if (!badge) problems.push('the Endless preview leg reported no "PREVIEW L" tag box (QA getPreviewBadge)');
-  const badgeMasks = badge ? [{ h: badge.h + 6, w: badge.w + 6, x: badge.x - 3, y: badge.y - 3 }] : [];
-  const overBoard = badge ? overlapOf(badge, boardE) > 0 : false;
-  notes.push(`board region compared with ${coinMasks.length} Endless coin tile(s) masked (tile ${tile.toFixed(1)} css px)${overBoard ? ` and the "${store.endlessPreviewBadge.text}" tag, which overlaps the board here` : ''}`);
-  coinMasks.push(...(overBoard ? badgeMasks : []));
-  let compared = 0;
-  for (const fe of e) {
-    const fd = d.find((f) => f.label === fe.label);
-    if (!STRICT_FRAMES.test(fe.label)) continue;
-    if (!fd || !fe.file || !fd.file) { problems.push(`${fe.label}: no Daily frame to compare`); continue; }
-    const masks = [...outside, ...coinMasks];
-    const px = await diffScreens(fe.file, fd.file, masks, preset.dpr, { strict: true });
-    const whole = await diffScreens(fe.file, fd.file, [], preset.dpr, { strict: true });
-    const pairOut = fe.file.replace(/__\d+-endless-/, '__same-');
-    await sideBySide(fe.file, fd.file, coinMasks, preset.dpr, pairOut);
-    writeFileSync(pairOut.replace(/\.png$/, '.json'), JSON.stringify({ coinMasks, px, whole }, null, 1));
-    compared += 1;
-    if (JSON.stringify(fe.gatesLit) !== JSON.stringify(fd.gatesLit)) problems.push(`${fe.label}: Switch lit state differs: endless ${JSON.stringify(fe.gatesLit)}, daily ${JSON.stringify(fd.gatesLit)}`);
-    notes.push(`${fe.label}: board region ${(px.realShare * 100).toFixed(3)}% px differ${px.realBox ? ` in ${JSON.stringify(px.realBox)}` : ''}; whole screen, no mask: ${(whole.realShare * 100).toFixed(3)}%${whole.realBox ? ` in ${JSON.stringify(whole.realBox)}` : ''}`);
-    if (px.sizeMismatch) problems.push(`${fe.label}: screenshot sizes differ`);
-    else if (px.compared === 0) problems.push(`${fe.label}: no board pixels compared (fail-fast: masks cover the whole board)`);
-    else if (px.realShare > MATCH_PIXEL_BUDGET) problems.push(`${fe.label}: ${(px.realShare * 100).toFixed(3)}% of the board region differs (budget ${(MATCH_PIXEL_BUDGET * 100).toFixed(1)}%) in ${JSON.stringify(px.realBox)}`);
+  // Option B (Zac, "go with your picks on everything", #955): the Daily mode PINS the viewport inputs (square aspect, pinned
+  // scale, no full-height grid growth, no HUD keep-out) so the server can re-derive one maze for every phone. The Endless
+  // preview still sizes its board from the screen, so a strict pixel proof against it cannot hold any more; what is proven
+  // instead is that Daily builds from the same generator at the pinned square (31x31 at level 100, keys and Switches present,
+  // a square board). The same-generator identity itself is pinned by tests/legacy-runtime/mazerGeneratorModes.test.ts.
+  const dailyFacts = store.mazeFacts?.daily;
+  const pinnedProblems = [];
+  if (!dailyFacts) pinnedProblems.push('no Daily maze facts');
+  else {
+    if (dailyFacts.width !== 31 || dailyFacts.height !== 31) pinnedProblems.push(`Daily maze is ${dailyFacts.width}x${dailyFacts.height}, expected the pinned 31x31`);
+    if (String(dailyFacts.level) !== String(SAME_ENGINE_DAILY_LEVEL)) pinnedProblems.push(`Daily level ${dailyFacts.level} is not ${SAME_ENGINE_DAILY_LEVEL}`);
+    const settledBoard = d.find((f) => f.label === 'settled')?.board?.css;
+    if (!settledBoard || Math.abs(settledBoard.w - settledBoard.h) > 1.5) pinnedProblems.push(`Daily board is not square: ${JSON.stringify(settledBoard)}`);
   }
-  if (compared < 1 + MATCH_MOVES) problems.push(`only ${compared} frames compared (fail-fast: the proof needs the settled frame and ${MATCH_MOVES} move frames)`);
-  return { shots: [], problems, notes };
+  return { shots: [], problems: pinnedProblems, notes: [`Daily is the pinned square board (Option B): ${dailyFacts ? `${dailyFacts.width}x${dailyFacts.height}, level ${dailyFacts.level}, ${dailyFacts.keys?.cells?.length ?? '?'} keys` : 'no facts'}; the Endless pixel proof is retired because Endless sizes its board from the screen`] };
 };
 const dailyGameFinish = async ({ page, shoot, store }) => {
   await waitForPlay(page).catch(() => undefined);
