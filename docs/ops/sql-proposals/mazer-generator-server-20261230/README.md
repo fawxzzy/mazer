@@ -1,6 +1,8 @@
-# Mazer Generator server step (Daily goes live) - Edge Function only, NOT APPLIED
+# Mazer Generator server step (Daily goes live) - Edge Function only, DEPLOYED 2026-12-30
 
-**Status: PROPOSAL (2026-12-30, lane `daily-server-live-20261230`, reworked 2026-12-29 late to Option A).** Nothing here has touched
+**DEPLOYED 2026-12-30 09:49:48 ET (Zac approved the sha256 in the box, 2026-12-30 morning):** Edge Function `mazer-daily-submit` is now v2 (ACTIVE, `verify_jwt` on), the downloaded `index.ts` sha256 equals the approved `7e7f84782f6141025f2934b14a934848ffe91daa531fd1f6152d819d7b0535e1`. Pre-deploy download was v1 `22580b09...7005` (equal to `rollback/index.ts`). Unsigned POST answers 401. The live player flip (two constants) is a separate PR. Note: main now also holds the fox-icon change (#967); regenerating the bundle on main gives sha256 `9aeab86f4a1e39d3788fe63232cd3319e9c2067466c7c9e4fa02b9dbb649625f`, which differs from the deployed bundle ONLY in the brand icon constants (cache version v2 to v3, icon sha256 and byte sizes, one comment); no logic differs, so it was not redeployed. Rollback: redeploy `rollback/index.ts`.
+
+**Status (before the deploy above): PROPOSAL (2026-12-30, lane `daily-server-live-20261230`, reworked 2026-12-29 late to Option A).** Nothing here has touched
 the live database or the deployed Edge Function. There is NO SQL in this package: the change is one Edge Function bundle.
 Process: `docs/ops/MAZER-SQL-CHANGE-PROCESS.md` (Edge Function deploys follow the same box rules). Supersedes the plan in
 `../mazer-generator-submit-20261229/README.md` (same contract, now built) and deviates from `../mazer-daily-size-20261228/README.md`

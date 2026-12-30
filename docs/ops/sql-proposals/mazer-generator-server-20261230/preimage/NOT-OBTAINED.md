@@ -8,3 +8,7 @@ No Supabase access was taken (hard stop for the lane; no CLI, no token). What is
 
 Before deploying the new bundle, run (read-only, via the `atlas-supabase` wrapper) `functions download mazer-daily-submit`, take the
 sha256 of the downloaded `index.ts`, and compare to the value above. Equal: deploy. Different: stop and re-diff; do not deploy.
+
+## Update 2026-12-30 (deploy step)
+
+The read-only `functions download` was run before the deploy: the live `mazer-daily-submit` was v1 and its `index.ts` sha256 was `22580b099ec3c21ac8eb8c9faf69bd235aacf725810b6a026a11a163c21f7005`, equal to `rollback/index.ts`, so the deploy went ahead (copy kept at `C:/ATLAS/tmp/daily-fn-deploy-20261230/preimage-live-v1`).
