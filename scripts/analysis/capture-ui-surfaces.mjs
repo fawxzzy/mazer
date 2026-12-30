@@ -2217,7 +2217,7 @@ const collectCyberArcadeMaterialIssues = (surfaceId, surface) => {
   if (material.iconQualityTargetVersion !== 'mazer-icon-quality-target-v3') {
     issues.push(`${surfaceId}:iconQualityTargetVersion=${material.iconQualityTargetVersion ?? 'missing'}`);
   }
-  if (material.iconTargetSha256 !== 'a63351ddd82d63c74203ecdc1bed97cabc1763e8f8a901dbd3c26fa82ee26e9b') {
+  if (material.iconTargetSha256 !== '291b26222de6287ad98e9d12fa6a364e9562dcffbbe6cf134a628d9bff462bf8') {
     issues.push(`${surfaceId}:iconTargetSha256=${material.iconTargetSha256 ?? 'missing'}`);
   }
   if (missingRoles.length > 0) {

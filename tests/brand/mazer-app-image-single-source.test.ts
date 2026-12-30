@@ -18,7 +18,7 @@ import {
   measureBrightArtRaw
 } from '../../scripts/brand/generate-mazer-icons.mjs';
 
-// MAZER-VIS-039: ONE app image everywhere. Since 2026-12-29 the source is Zac's logo, committed unretouched as
+// MAZER-VIS-039: ONE app image everywhere. Since 2026-12-30 the source is Zac's fox-and-M icon (it replaced the 2026-12-29 logo), committed unretouched as
 // src/brand/source-art/mazer-logo-original-1254.png; scripts/brand/generate-mazer-icons.mjs resizes it to the 1024 master
 // src/brand/source-art/mazer-app-icon-master.png. Every delivered icon and the boot-loader icon are derived from that master
 // by committed scripts, and the FawxzzyWeb site's Mazer icon (public/apps/mazer/icon.png) is a byte copy of it.
@@ -29,8 +29,8 @@ const bytes = (path: string): Buffer => readFileSync(resolve(root, path));
 const sha256 = (payload: Buffer | string): string => createHash('sha256').update(payload).digest('hex');
 
 const SITE_SOURCE_REPO_PATH = 'public/apps/mazer/icon.png';
-const SITE_SOURCE_SHA256 = 'a63351ddd82d63c74203ecdc1bed97cabc1763e8f8a901dbd3c26fa82ee26e9b';
-// The pre-logo site icon: FawxzzyWeb keeps it until its own copy PR lands (docs/ops/MAZER-LOGO-SWAP-2026-12-29.md, merge order).
+const SITE_SOURCE_SHA256 = '291b26222de6287ad98e9d12fa6a364e9562dcffbbe6cf134a628d9bff462bf8';
+// The pre-logo site icon: FawxzzyWeb keeps it until its own copy PR lands (docs/ops/MAZER-LOGO-SWAP-2026-12-30.md, merge order; the 2026-12-29 logo never reached FawxzzyWeb).
 const PRE_LOGO_SITE_SHA256 = '91764e546b8c1488b3d48baeda927ae18600b088178e190244fb9d8ce35e2440';
 const RETIRED_ICON_SHA256 = [
   'ede90e596682795d10f97bed615071ca1f60e08e290eacf1ea143006df914d78', // the neon-diamond master replaced by this card
@@ -45,7 +45,17 @@ const RETIRED_ICON_SHA256 = [
   '19bc5c22e17ba4bef417776182381776537fa6b962285f2f392058256cc17c38', // icon-192-maskable.png
   '2b403b4d1375ec453b36c05113b11a4cf071d7cbf0e1e4ea1178dcab7fdde9ad', // icon-512-maskable.png
   '0da75cc2a44bc6931eadeeff61c842baa959ee584ead510b3f945d802294dd8b', // boot-loader webp
-  'd369527a7cf096cc16dc701ef8986b70875a78eff17a3e5016d27e0beec00826' // FawxzzyWeb apps/mazer/storefront-icon.webp
+  'd369527a7cf096cc16dc701ef8986b70875a78eff17a3e5016d27e0beec00826', // FawxzzyWeb apps/mazer/storefront-icon.webp
+  // Retired by the fox-icon swap (2026-12-30): the 2026-12-29 logo (#963) and everything the generators made from it.
+  '1d2d0d2e5a2366856920cc2ea1098a30c65d2db87a1298a3bd2ff13f0a7ece79', // the 2026-12-29 logo source
+  'a63351ddd82d63c74203ecdc1bed97cabc1763e8f8a901dbd3c26fa82ee26e9b', // 2026-12-29 master, mazer-app-icon.png
+  '6c101aa5b6999dfb91a64b34bae391f03707090ec82b0f6dae5ff47883f3e539', // 2026-12-29 favicon.ico + mazer-app-icon.ico
+  '99f2b463d352c7584337952e1e1485919ae1d78404c3eefe3a914811a6fa25c9', // 2026-12-29 apple-touch-icon.png
+  '45de9e073578c147cef476f56b5f4024df78f8a94d7c006f0b62155b839a77b9', // 2026-12-29 icon-192.png
+  '0546514302f902adce45cf1736fbba2cdbe570b4def5eae8b560a5e7cdbcbdac', // 2026-12-29 icon-512.png
+  'eae38fe43b39e20cdac10d613b34d2eb7d8bd8496901f45967efbc8cfea3d4a3', // 2026-12-29 icon-192-maskable.png
+  '37cc18531d5f52a9efb8d0dad36130f34d4a1843812e71803f8ad1bad58e5bef', // 2026-12-29 icon-512-maskable.png
+  'aca1f958b47e1842b40f397b57d6fa5daf8c93e170632d4b793c3cb717f13305' // 2026-12-29 boot-loader webp
 ];
 
 const indexHtml = read('index.html');
@@ -81,7 +91,7 @@ describe('the site image is the one source (MAZER-VIS-039)', () => {
     // Pending window: the Web copy PR ships after this one. The pre-logo icon is the ONLY other accepted value; any other
     // image there is real drift and fails.
     if (siteSha === PRE_LOGO_SITE_SHA256) {
-      console.warn('FawxzzyWeb public/apps/mazer/icon.png is still the pre-logo icon: ship the Web copy (docs/ops/MAZER-LOGO-SWAP-2026-12-29.md).');
+      console.warn('FawxzzyWeb public/apps/mazer/icon.png is still the pre-logo icon: ship the Web copy (docs/ops/MAZER-LOGO-SWAP-2026-12-30.md).');
       return;
     }
     expect(siteSha).toBe(SITE_SOURCE_SHA256);
@@ -233,6 +243,7 @@ describe('no retired icon is referenced or shipped', () => {
       expect(text, file).not.toContain('mazer-final-icon-v2');
       expect(text, file).not.toContain('mazer-emblem');
       expect(text, file).not.toContain('mazer-site-icon-v1');
+      expect(text, file).not.toContain('mazer-site-icon-v2');
       // The icon-quality target keeps the two pre-July evidence hashes as explicitly non-authoritative history.
       if (file === 'src/brand/mazerIconQualityTarget.ts') continue;
       for (const hash of RETIRED_ICON_SHA256) expect(text, file).not.toContain(hash);

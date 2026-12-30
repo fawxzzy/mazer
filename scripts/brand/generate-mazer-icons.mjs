@@ -1,10 +1,10 @@
-// Generates every Mazer brand icon from ONE committed source: Zac's logo (src/brand/source-art/mazer-logo-original-1254.png,
-// committed unchanged, 2026-12-29). Deterministic (sharp only, no network). Steps:
+// Generates every Mazer brand icon from ONE committed source: Zac's fox-and-M icon (src/brand/source-art/mazer-logo-original-1254.png,
+// committed unchanged, 2026-12-30; it replaced the 2026-12-29 logo, sha256 1d2d0d2e...). Deterministic (sharp only, no network). Steps:
 //   1. source (1254 x 1254, pinned sha256) -> 1024 master (lanczos3, no sharpening, no colour change, metadata stripped),
 //      written to src/brand/source-art/mazer-app-icon-master.png and pinned (MASTER_SHA256).
 //   2. master -> favicon/Windows ICO, apple-touch, 192/512 "any", 192/512 maskable, 1024 copy.
 //   3. `--external-out <dir>`: the FawxzzyWeb copies and the app-store files (outside this repo, never committed here).
-// `--check` compares the repository outputs instead of writing. Doc: docs/ops/MAZER-LOGO-SWAP-2026-12-29.md.
+// `--check` compares the repository outputs instead of writing. Doc: docs/ops/MAZER-LOGO-SWAP-2026-12-30.md.
 //
 // Usage: node scripts/brand/generate-mazer-icons.mjs [--check] [--output-root <dir>] [--proof-dir <dir>] [--external-out <dir>]
 import { createHash } from 'node:crypto';
@@ -15,17 +15,18 @@ import sharp from 'sharp';
 
 const REPO_ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '..', '..');
 export const SOURCE_RELATIVE_PATH = 'src/brand/source-art/mazer-logo-original-1254.png';
-export const SOURCE_SHA256 = '1d2d0d2e5a2366856920cc2ea1098a30c65d2db87a1298a3bd2ff13f0a7ece79';
-export const SOURCE_BYTES = 2_373_039;
+export const SOURCE_SHA256 = 'c7c1d89dc304bc38f6ef8766b51c480d8d8349cf529f83d17bf1493f86608d59';
+export const SOURCE_BYTES = 1_873_682;
 export const SOURCE_SIZE = 1254;
 export const MASTER_RELATIVE_PATH = 'src/brand/source-art/mazer-app-icon-master.png';
 // The master is a generated output (step 1). Its sha256 is pinned so a sharp/libvips change that alters the pixels fails
 // loudly here instead of silently re-colouring every icon.
-export const MASTER_SHA256 = 'a63351ddd82d63c74203ecdc1bed97cabc1763e8f8a901dbd3c26fa82ee26e9b';
+export const MASTER_SHA256 = '291b26222de6287ad98e9d12fa6a364e9562dcffbbe6cf134a628d9bff462bf8';
 export const MASTER_SIZE = 1024;
 export const MASKABLE_SAFE_DIAMETER_RATIO = 0.8;
-// Bright logo art vs dim maze texture (measured on the logo's histogram, see the swap doc): the maze texture never
-// reaches a channel value of 64, the glyph, trails and markers are 80+ (most are 220+). A pixel at 80+ is bright art.
+// Bright logo art vs dim maze texture (measured on the fox-and-M icon, 2026-12-30, see the swap doc): the dim maze texture
+// stays far below 48, the neon M, fox eyes, markers and their glow are 48+, and the bright-art radius is stable from a
+// threshold of 48 to 120 (494.2 down to 491.7 px of 1024), so 80 sits safely inside that plateau. A pixel at 80+ is bright art.
 export const BRIGHT_ART_MIN_CHANNEL = 80;
 // Small bright specks (the scattered stars, under 100 px at 1254) are texture, not logo art: a bright connected group
 // counts only when its area is at least this fraction of the image area (1/8000: 131 px at 1024, 196 px at 1254).

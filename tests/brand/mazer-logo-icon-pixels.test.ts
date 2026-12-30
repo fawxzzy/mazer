@@ -18,7 +18,7 @@ import {
 } from '../../scripts/brand/generate-mazer-icons.mjs';
 import { renderLoaderIconWebp } from '../../scripts/brand/generate-boot-loader-icon.mjs';
 
-// Pixel proof for the 2026-12-29 logo swap (repo rule: a generated asset ships with a test that re-renders it and compares
+// Pixel proof for the 2026-12-30 fox-icon swap (it replaced the 2026-12-29 logo) (repo rule: a generated asset ships with a test that re-renders it and compares
 // decoded pixels). Every delivered icon is re-rendered from the COMMITTED logo through the generator's own pure functions and
 // compared, as decoded RGBA, with the file on disk. Two negative controls prove the comparison can fail.
 
@@ -157,7 +157,7 @@ describe('Mazer logo swap: decoded-pixel proof', async () => {
       ...readdirSync(resolve(root, 'src/brand/source-art')).map((name) => `src/brand/source-art/${name}`),
       'public/favicon.ico'
     ].filter((path) => /.(png|ico|webp|svg|jpe?g)$/i.test(path));
-    const doc = readFileSync(resolve(root, 'docs/ops/MAZER-LOGO-SWAP-2026-12-29.md'), 'utf8');
+    const doc = readFileSync(resolve(root, 'docs/ops/MAZER-LOGO-SWAP-2026-12-30.md'), 'utf8');
     const orphans = files.filter((path) => !generated.has(path) && !allowed.has(path));
     expect(orphans, 'image files no generator writes (add a generator output or an allow-list entry with a reason)').toEqual([]);
     const undocumented = files.filter((path) => !doc.includes(path.split('/').at(-1) as string));

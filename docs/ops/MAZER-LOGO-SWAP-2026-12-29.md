@@ -1,5 +1,7 @@
 # Mazer logo swap, 2026-12-29: surface table
 
+> SUPERSEDED 2026-12-30: the logo described here was replaced by the fox-and-M icon, see `docs/ops/MAZER-LOGO-SWAP-2026-12-30.md`. Kept as history; its hashes are in the retired list of `tests/brand/mazer-app-image-single-source.test.ts`.
+
 Owner request (verbatim, 2026-12-29): "replace every Mazer icon and image with my new logo, everywhere: the website, the app (PWA icons, favicon, splash/loading screens), the account screens, share images, app store assets, everything. ... First list every place a Mazer image is used, then make the sized versions each spot needs, and give me a preview link before anything goes live."
 
 Source: `src/brand/source-art/mazer-logo-original-1254.png` (Zac's `mazer-logo.png`, 1254 x 1254 RGB PNG, 2,373,039 bytes, SHA-256 `1d2d0d2e5a2366856920cc2ea1098a30c65d2db87a1298a3bd2ff13f0a7ece79`), committed unretouched. Master: `src/brand/source-art/mazer-app-icon-master.png`, 1024 x 1024, 1,464,030 bytes, SHA-256 `a63351ddd82d63c74203ecdc1bed97cabc1763e8f8a901dbd3c26fa82ee26e9b`, a Lanczos3 resize of the logo and nothing else. Everything below is derived by `scripts/brand/generate-mazer-icons.mjs` and `scripts/brand/generate-boot-loader-icon.mjs` (deterministic: two runs, identical sha256; `--check` passes; `tests/brand/mazer-logo-icon-pixels.test.ts` re-renders every file and compares decoded pixels).
