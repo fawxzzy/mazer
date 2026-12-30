@@ -165,7 +165,7 @@ const waitForPlay = (page, timeout = 20000) => page.waitForFunction(() => {
 const ARROW = { D: 'ArrowDown', L: 'ArrowLeft', R: 'ArrowRight', U: 'ArrowUp' };
 /** One arrow key through the real keyboard path; waits for the player tile to change (a dropped key is pressed again). */
 const stepArrow = async (page, letter) => {
-  for (let attempt = 0; attempt < 3; attempt += 1) {
+  for (let attempt = 0; attempt < 5; attempt += 1) {
     const state = await boardState(page);
     const before = state?.player ?? null;
     // A retry that finds the player ON the goal: the previous press already landed the last step (under load the poll below
@@ -175,7 +175,7 @@ const stepArrow = async (page, letter) => {
     await page.keyboard.press(ARROW[letter]);
     const moved = await page.waitForFunction((b) => {
       try { const p = window.__MAZER_QA__?.getBoardRect?.().player; return Boolean(p && b && (p.x !== b.x || p.y !== b.y)); } catch { return false; }
-    }, before, { timeout: 1500 }).then(() => true, () => false);
+    }, before, { timeout: 4000 }).then(() => true, () => false);
     if (moved) return true;
     // The DEV stub server verifies the finish with the real replay verifier IN THE PAGE (up to ~1 s of blocked main thread on
     // a tall phone board, Option A 2026-12-29; longer on a loaded WebKit run), so the page cannot answer the poll above and the

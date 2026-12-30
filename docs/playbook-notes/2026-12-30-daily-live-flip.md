@@ -8,3 +8,5 @@ Rule: merge ONLY after (1) the server-step PR is merged, (2) the Edge Function b
 
 Evidence: tests/legacy-runtime/dailyRedo.test.ts, legacyDailyLabHost.test.ts (live server path now used), build-default-flags-sweep.test.ts; full tests/legacy-runtime + tests/test-harness + tests/scenes pass (111 files, 1430 tests).
 Status: NOT MERGED, waiting on the server deploy.
+
+Harness: stepArrow in scripts/test-harness/run.mjs now waits up to 4000 ms per attempt and tries 5 times (was 1500 ms x 3). On a loaded machine the WebKit preset dropped the keypress budget at a different move each run (move 48, 77, 133), also on origin/main with no change of ours; with the larger wait daily-game-match passes on origin/main. No product code is touched by this.
