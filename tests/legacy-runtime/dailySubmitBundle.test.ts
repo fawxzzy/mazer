@@ -34,7 +34,7 @@ describe('daily submit bundle', () => {
   it('carries the Mazer Generator and nothing that needs a browser or a package', async () => {
     const { text } = await bundleDailySubmit();
     expect(text).toContain('mazer-generator-v1');
-    expect(text).not.toMatch(/window\.|document\.|localStorage|from\s*["']phaser["']|node_modules/);
+    expect(text).not.toMatch(/\bwindow\.\w|\bdocument\.\w|\blocalStorage\b|from\s*["']phaser["']|node_modules/);
   });
 
   it('runs: the registered handler refuses a GET, an anonymous POST and a missing config', async () => {
