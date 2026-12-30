@@ -1778,11 +1778,31 @@
             "repo": "fawxzzy/mazer",
             "number": 925,
             "mergedSha": "09b9ebcb"
+          },
+          {
+            "repo": "fawxzzy/mazer",
+            "number": 929,
+            "mergedSha": "b58433631a4657b7f0c29705d07ea35051610f02"
+          },
+          {
+            "repo": "fawxzzy/mazer",
+            "number": 955,
+            "mergedSha": "0f8802e1"
+          },
+          {
+            "repo": "fawxzzy/mazer",
+            "number": 966,
+            "mergedSha": "f4119145"
+          },
+          {
+            "repo": "fawxzzy/mazer",
+            "number": 968,
+            "mergedSha": "815a50a4"
           }
         ],
         "headless": true,
         "deviceChecked": false,
-        "deployedBuild": "88d541cc"
+        "deployedBuild": "815a50a4"
       },
       "blocker": {
         "ask": "Waits on MAZER-ECON-001 and MAZER-HAZ-002.",
@@ -2349,7 +2369,18 @@
       "note": "PR #489 open for review, not merged."
     },
     "MAZER-PWA-005": {
-      "evidence": null,
+      "evidence": {
+        "prs": [
+          {
+            "repo": "fawxzzy/mazer",
+            "number": 967,
+            "mergedSha": "f8ecfb57"
+          }
+        ],
+        "headless": true,
+        "deviceChecked": false,
+        "deployedBuild": "815a50a4"
+      },
       "blocker": {
         "kind": "owner-decision",
         "summary": "The icon master has baked black corners and new icon art is owner-gated; screenshots carry a small preview label.",
@@ -2359,7 +2390,11 @@
       },
       "verify": [],
       "lane": "owner-only",
-      "filesHint": ["public/icons","public/manifest.webmanifest","scripts/analysis/capture-pwa-screenshots.mjs"],
+      "filesHint": [
+        "public/icons",
+        "public/manifest.webmanifest",
+        "scripts/analysis/capture-pwa-screenshots.mjs"
+      ],
       "note": "Carried from MAZER-PWA-002, which shipped without new icon art."
     },
     "MAZER-MOTION-006": {
@@ -7023,11 +7058,16 @@
             "repo": "fawxzzy/mazer",
             "number": 853,
             "mergedSha": "542d4367"
+          },
+          {
+            "repo": "fawxzzy/mazer",
+            "number": 914,
+            "mergedSha": "1f5a16be"
           }
         ],
         "headless": true,
         "deviceChecked": false,
-        "deployedBuild": "dlc98lgrq"
+        "deployedBuild": "d3fb5fd3"
       },
       "blocker": null,
       "verify": [],
@@ -7292,6 +7332,129 @@
         "headless": true,
         "deviceChecked": false,
         "deployedBuild": "88d541cc"
+      },
+      "blocker": null,
+      "verify": [],
+      "lane": null,
+      "filesHint": []
+    },
+    "MAZER-CTRL-008": {
+      "evidence": {
+        "prs": [
+          {
+            "repo": "fawxzzy/mazer",
+            "number": 948,
+            "mergedSha": "d3fb5fd3a75f7467618206ad6c28c6dbc7a7f031"
+          }
+        ],
+        "headless": true,
+        "deviceChecked": false,
+        "deployedBuild": "d3fb5fd3"
+      },
+      "blocker": null,
+      "verify": [],
+      "lane": null,
+      "filesHint": []
+    },
+    "MAZER-UI-121": {
+      "evidence": {
+        "prs": [
+          {
+            "repo": "fawxzzy/mazer",
+            "number": 947,
+            "mergedSha": "c001b77364b695df0cacb6dc143872eb0d6ff4de"
+          }
+        ],
+        "headless": true,
+        "deviceChecked": null,
+        "deployedBuild": "d3fb5fd3"
+      },
+      "blocker": null,
+      "verify": [],
+      "lane": null,
+      "filesHint": []
+    },
+    "MAZER-UI-120": {
+      "evidence": {
+        "prs": [
+          {
+            "repo": "fawxzzy/mazer",
+            "number": 949,
+            "mergedSha": "b77171a3e8881be1821de574fa6407e994e5e37b"
+          }
+        ],
+        "headless": true,
+        "deviceChecked": false,
+        "deployedBuild": "d3fb5fd3"
+      },
+      "blocker": null,
+      "verify": [],
+      "lane": null,
+      "filesHint": []
+    },
+    "MAZER-DEBT-003": {
+      "evidence": {
+        "prs": [
+          {
+            "repo": "fawxzzy/mazer",
+            "number": 950,
+            "mergedSha": "cd9dcedcc7d718af9322fa71864429a8ca253724"
+          }
+        ],
+        "headless": true,
+        "deviceChecked": null,
+        "deployedBuild": "d3fb5fd3"
+      },
+      "blocker": null,
+      "verify": [],
+      "lane": null,
+      "filesHint": []
+    },
+    "MAZER-ACCT-050": {
+      "evidence": {
+        "prs": [
+          {
+            "repo": "fawxzzy/mazer",
+            "number": 951,
+            "mergedSha": "50e649d8"
+          },
+          {
+            "repo": "fawxzzy/mazer",
+            "number": 952,
+            "mergedSha": "0722ac57f936c7ab9adf4555df91905d7bee0c44"
+          },
+          {
+            "repo": "fawxzzy/mazer",
+            "number": 960,
+            "mergedSha": "2e93bc4e"
+          },
+          {
+            "repo": "fawxzzy/mazer",
+            "number": 964,
+            "mergedSha": "5ef0673c"
+          }
+        ],
+        "headless": true,
+        "deviceChecked": false,
+        "deployedBuild": "815a50a4"
+      },
+      "blocker": null,
+      "verify": [],
+      "lane": null,
+      "filesHint": []
+    },
+    "MAZER-UI-122": {
+      "evidence": {
+        "prs": [
+          {
+            "repo": "fawxzzy/mazer",
+            "number": 952,
+            "mergedSha": "0722ac57f936c7ab9adf4555df91905d7bee0c44"
+          }
+        ],
+        "headless": true,
+        "deviceChecked": false,
+        "deployedBuild": "0722ac57f936"
       },
       "blocker": null,
       "verify": [],
