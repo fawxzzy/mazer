@@ -1,6 +1,6 @@
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
-import { dailySeedForDate, dailySizeForDate } from '../../src/legacy-runtime/dailyCalendar';
+import { dailySeedForDate } from '../../src/legacy-runtime/dailyCalendar';
 import { createLegacyMaze } from '../../src/legacy-runtime/legacyMaze';
 import {
   DAILY_MODE_CONFIG,
@@ -8,6 +8,7 @@ import {
   MAZER_GENERATOR_NAME,
   MAZER_MODE_CONFIGS,
   MAZER_SUBMIT_CONTRACT,
+  dailyModeSizeForDate,
   mazerMazeFingerprint,
   resolveMazerLevelForSize,
   resolveMazerModeInputs,
@@ -33,7 +34,7 @@ describe('Mazer Generator: the mode configs', () => {
   it('Daily fixes the day\'s seed and size, which map to Endless level 100 at the first weekday size scale', () => {
     const inputs = resolveMazerModeInputs(DAILY_MODE_CONFIG, KEY)!;
     expect(inputs.seed).toBe(dailySeedForDate(KEY.day, KEY.salt));
-    expect(inputs.size).toBe(dailySizeForDate(KEY.day));
+    expect(inputs.size).toBe(dailyModeSizeForDate(KEY.day));
     expect(resolveMazerLevelForSize(31)).toBe(100);
     expect(inputs.level).toBe(resolveMazerLevelForSize(inputs.size));
     expect(DAILY_MODE_CONFIG.submit).toBe(MAZER_SUBMIT_CONTRACT);

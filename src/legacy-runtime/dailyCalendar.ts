@@ -13,8 +13,9 @@
 /** The server's `p_maze_version` for the live rules (the frozen core builds this version). */
 export const DAILY_MAZE_VERSION = 2;
 
-// Monday .. Sunday (UTC). Sizes are odd; Thursday and Friday share 21. This is the LIVE ladder (server-pinned);
-// DAILY_REDO_SIZE_BY_WEEKDAY (dailyRedo.ts) is the proposed one.
+// Monday .. Sunday (UTC). Sizes are odd; Thursday and Friday share 21. This is the FROZEN v1 ladder, kept only because the
+// deployed v1 server replay (and its parity test) still pins it. The game's Daily board size is DAILY_MODE_SIZE_BY_WEEKDAY
+// (mazerGeneratorModes.ts, 31..37).
 export const DAILY_SIZE_BY_WEEKDAY: readonly number[] = [15, 17, 19, 21, 21, 23, 25];
 
 const SALT_PATTERN = /^[0-9a-f]{0,64}$/;

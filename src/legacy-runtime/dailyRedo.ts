@@ -8,14 +8,14 @@
  * With it off nothing here runs and the Daily flow is exactly the shipped one. Coins, rank and the server rules are untouched:
  * the same session (dailyTrySession.ts) and the same RPCs carry every try.
  *
- * Size (Zac's pick 2026-12-28: "start the Daily at the size Endless reaches at level 100"): the deployed server replays every
- * finish with its own frozen v1 maze core (supabase/functions/mazer-daily-submit/dailyMazeCore.ts), so the live size is pinned by
- * that weekday ladder (dailyCalendar.ts DAILY_SIZE_BY_WEEKDAY) and moves only with the server change in
- * docs/ops/sql-proposals/mazer-generator-submit-20261229/ (proposal, not applied). Until then the new ladder exists for the
- * preview only: in a DEV build on the fake server (`dailyServer=stub`) the redo plays DAILY_REDO_SIZE_BY_WEEKDAY, and
- * `dailySize=N` pins every weekday to N. Both are the Mazer Generator at that size and nothing reaches production.
+ * Size (Zac's pick 2026-12-28: "start the Daily at the size Endless reaches at level 100"): the Daily mode config's weekday
+ * ladder (mazerGeneratorModes.ts DAILY_MODE_SIZE_BY_WEEKDAY, 31..37). The server re-derives the maze from the same config
+ * (src/legacy-runtime/mazerGeneratorReplay.ts, bundled into the Edge Function; package
+ * docs/ops/sql-proposals/mazer-generator-server-20261230/), so the size is the same on every device and on the server. In a
+ * DEV build on the fake server (`dailyServer=stub`) `dailySize=N` pins every weekday to N for a preview; nothing reaches production.
  */
 import { DAILY_RETRY_COST_COINS } from './dailyRetryContract';
+import { DAILY_MODE_SIZE_BY_WEEKDAY } from './mazerGeneratorModes';
 import type { DailyTrySnapshot } from './dailyTrySession';
 
 export const DAILY_REDO_BUILD_DEFAULT = false;
@@ -32,16 +32,16 @@ export const DAILY_REDO_SHARE_LABEL = 'Share';
 
 /**
  * Endless at level 100 (legacyBoardScale.ts resolveLegacyBoardScaleForLevelRule3, size rule 3): scale 30.9459, i.e. about
- * 958 cells spread over the screen's aspect (21 x 45 on a 390 x 844 phone, 23 x 41 on a 375 x 667 one). The Daily is one
- * square maze for every screen, so the same scale on a square is 31 x 31 (odd, the core's lattice), 961 cells.
+ * 958 cells spread over the screen's aspect (21 x 45 on a 390 x 844 phone, 23 x 41 on a 375 x 667 one). The Daily keeps each
+ * device's own board shape (Zac 2026-12-29, Option A), consistent per device; the ladder below is the board SCALE in
+ * square-equivalent terms: the same scale on a square is 31 x 31 (odd, the core's lattice), 961 cells.
  */
 export const DAILY_REDO_START_SIZE = 31;
 /**
- * The proposed weekday ladder (Mon..Sun, server change v3, NOT live): starts at the level-100 size and keeps the shipped
- * ladder's shape (it grows through the week, two weekdays per step) but stops at 37: 41 x 41 built in up to 280 ms on a
- * desktop (37: 131 ms), too slow for a phone and the Edge Function's CPU budget. A flat 31 is the one-line alternative.
+ * The Daily's weekday ladder (Mon..Sun): the Daily mode config's own (mazerGeneratorModes.ts), 31 at the start and 37 at the
+ * end. Kept under this name for the preview helpers below; it is the SAME array, so the DEV `dailySize=N` preview moves both.
  */
-export const DAILY_REDO_SIZE_BY_WEEKDAY: readonly number[] = [31, 31, 33, 33, 35, 35, 37];
+export const DAILY_REDO_SIZE_BY_WEEKDAY: readonly number[] = DAILY_MODE_SIZE_BY_WEEKDAY;
 /** The sizes `dailySize=N` accepts (odd, as the core's lattice needs). */
 export const DAILY_SIZE_PREVIEW_MIN = 15;
 export const DAILY_SIZE_PREVIEW_MAX = 41;

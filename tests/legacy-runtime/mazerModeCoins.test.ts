@@ -72,4 +72,5 @@ describe('Daily mode config: coins none (one setting, no Daily-only code)', () =
   });
 });
 
-const DAILY_GOLDEN: string[] = ['d0cb7134b5841005b4840e72af840693', 'd59148621987b2b31887b1201f87bc25', 'd5d9f9fd4d36f9584e36faeb533702ca'];
+// Re-pinned 2026-12-29 with the Daily size ladder 31..37 (DAILY_MODE_SIZE_BY_WEEKDAY, Zac's L100 pick); the old goldens were the 15..25 ladder.
+const DAILY_GOLDEN: string[] = ['eebc6ed6e2142827e1142694e0142501', 'f264f5322654e6632554e4d02c54efd5', '3fb2398534ded72035ded8b33adee092'];

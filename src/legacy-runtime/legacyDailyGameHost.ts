@@ -12,6 +12,7 @@ import { resolveDailyUpcomingTry, type DailyUpcomingInfo } from './dailyRedo';
 import { openDailyLab, startDailyRedoGameTry, type DailyRedoGameTry } from './legacyDailyLabHost';
 import type { LegacyMazeSnapshot, LegacyPoint } from './legacyMaze';
 import { DAILY_MODE_CONFIG, ENDLESS_MODE_CONFIG, type MazerModeConfig } from './mazerGeneratorModes';
+import type { MazerDeviceShape } from './mazerGeneratorReplay';
 import type { LegacyProgressionTrack } from './legacyProgression';
 
 /** What the build-in announcer draws where the level number goes during a Daily try; one definition, in dailyGameRun.ts. */
@@ -33,6 +34,8 @@ interface ActiveTry {
   finished: boolean;
   /** The maze the player played (the Mazer Generator's), set at the finish: its fingerprint goes with the moves. */
   played: LegacyMazeSnapshot | null;
+  /** The board shape (this screen's) the played maze was built with; the server rebuilds from it (Option A). */
+  shape: MazerDeviceShape | null;
 }
 
 export class LegacyDailyGameHost {
@@ -52,7 +55,7 @@ export class LegacyDailyGameHost {
     if (ticket !== this.ticket || started === null) return false;
     const run = createDailyGameRun(started.day, started.salt, started.tryNo);
     this.closeMenu();
-    this.active = { clientMs: 0, finished: false, played: null, run, started, startedAtMs: this.hooks.now() };
+    this.active = { clientMs: 0, finished: false, played: null, run, shape: null, started, startedAtMs: this.hooks.now() };
     return true;
   }
 
@@ -115,12 +118,13 @@ export class LegacyDailyGameHost {
   }
 
   /** The player reached the goal: send the moves, freeze, and open the results menu. */
-  finish(doc: Document | null, maze: LegacyMazeSnapshot): void {
+  finish(doc: Document | null, maze: LegacyMazeSnapshot, shape: MazerDeviceShape | null): void {
     const a = this.active;
     if (!a || a.finished) return;
     a.finished = true;
     a.clientMs = Math.max(0, Math.round(this.hooks.now() - a.startedAtMs));
     a.played = maze;
+    a.shape = shape;
     this.send(a);
     if (doc !== null) void this.openMenu(doc, a);
   }
@@ -160,8 +164,8 @@ export class LegacyDailyGameHost {
   }
 
   private send(a: ActiveTry): void {
-    if (a.played === null) return;
-    void a.started.server.session.submit(a.run.moves(), a.clientMs, a.played).catch(() => undefined);
+    if (a.played === null || a.shape === null) return;
+    void a.started.server.session.submit(a.run.moves(), a.clientMs, a.played, a.shape).catch(() => undefined);
   }
 
   private closeMenu(): void {

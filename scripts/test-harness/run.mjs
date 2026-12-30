@@ -166,12 +166,25 @@ const ARROW = { D: 'ArrowDown', L: 'ArrowLeft', R: 'ArrowRight', U: 'ArrowUp' };
 /** One arrow key through the real keyboard path; waits for the player tile to change (a dropped key is pressed again). */
 const stepArrow = async (page, letter) => {
   for (let attempt = 0; attempt < 3; attempt += 1) {
-    const before = (await boardState(page))?.player ?? null;
+    const state = await boardState(page);
+    const before = state?.player ?? null;
+    // A retry that finds the player ON the goal: the previous press already landed the last step (under load the poll below
+    // timed out because the finish blocked the page), and a key pressed on the goal tile moves nothing. That step is done.
+    if (attempt > 0 && before && state.goal && before.x === state.goal.x && before.y === state.goal.y) return true;
+    if (attempt > 0 && await page.locator('#mazer-daily-results').count().catch(() => 0) > 0) return true;
     await page.keyboard.press(ARROW[letter]);
     const moved = await page.waitForFunction((b) => {
       try { const p = window.__MAZER_QA__?.getBoardRect?.().player; return Boolean(p && b && (p.x !== b.x || p.y !== b.y)); } catch { return false; }
     }, before, { timeout: 1500 }).then(() => true, () => false);
     if (moved) return true;
+    // The DEV stub server verifies the finish with the real replay verifier IN THE PAGE (up to ~1 s of blocked main thread on
+    // a tall phone board, Option A 2026-12-29; longer on a loaded WebKit run), so the page cannot answer the poll above and the
+    // wait times out although the step landed (on the last step a second key press does nothing: the player is on the goal).
+    // Wait once more, long, for the same change before pressing the key again.
+    const late = await page.waitForFunction((b) => {
+      try { const p = window.__MAZER_QA__?.getBoardRect?.().player; return Boolean(p && b && (p.x !== b.x || p.y !== b.y)); } catch { return false; }
+    }, before, { timeout: 8000 }).then(() => true, () => false);
+    if (late) return true;
   }
   return false;
 };
@@ -540,6 +553,9 @@ const matchCheck = async ({ page, store, preset }) => {
  * keys, Switches, wraps, player) must match with no mask except the Endless coins' own tiles (a Daily try has no level
  * coins: the server pays it); the whole screen is also diffed with no mask at all and reported (the Endless side carries
  * the coin counter and the dev-only "PREVIEW L100" tag; the chrome match is daily-game-match's job).
+ * Option A (Zac 2026-12-29/30): Daily uses each device's OWN board shape, the same on every try on that device, so on one
+ * device the Daily size-31 board and the Endless level-100 board come from the same sizing rule and must match exactly;
+ * nothing here may force a 31x31 square. (The shape the server verifies against is the one the client sent, within bounds.)
  */
 /** The ladder-size-31 Daily level (the Endless level-100 board); the same-engine scenario pins dailySize=31. */
 const SAME_ENGINE_DAILY_LEVEL = 100;

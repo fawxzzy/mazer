@@ -1,7 +1,7 @@
 // Supabase Edge Function `mazer-daily-submit` (MAZER-CHAL-001 Daily maze, rules v2). SOURCE ONLY: NOT DEPLOYED.
 //
 // Deno entry. It only wires the real clients; the request flow is `submit.ts` and the pure replay verdict is
-// `verify.ts`, which import the function's own frozen core `./dailyMazeCore.ts` (the deployed v1 bytes; the Mazer Generator replaces it, see docs/ops/sql-proposals/mazer-generator-submit-20261229).
+// `verify.ts`, which import the function's own frozen core `./dailyMazeCore.ts` (the deployed v1 bytes, kept for old-body requests; new bodies with contract mazer-generator-v1 are re-derived with the Mazer Generator, see docs/ops/sql-proposals/mazer-generator-server-20261230).
 // Because those imports leave this folder, DEPLOY THE BUNDLE, not the folder: `node scripts/daily/bundle-daily-submit.mjs
 // --out <dir>` inlines everything into one `supabase/functions/mazer-daily-submit/index.ts` and prints its sha256, the
 // hash the owner approves (see README.md here). Deploy with verify_jwt = true (the default): only a signed-in Mazer

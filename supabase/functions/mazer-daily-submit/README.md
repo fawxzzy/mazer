@@ -18,7 +18,7 @@ is answered from the stored outcome with no rebuild.
 
 One copy of the v1 rules: `verify.ts` and `submit.ts` import the FROZEN `dailyMazeCore.ts` in this folder (the client now
 builds mazes with the Mazer Generator, `src/legacy-runtime/mazerGeneratorModes.ts`; see
-`docs/ops/sql-proposals/mazer-generator-submit-20261229`); nothing here duplicates the maze. A test (`tests/legacy-runtime/dailyMazeServerParity.test.ts`) fails if a generator copy appears
+`docs/ops/sql-proposals/mazer-generator-server-20261230`); nothing here duplicates the maze. A test (`tests/legacy-runtime/dailyMazeServerParity.test.ts`) fails if a generator copy appears
 under `supabase/` or if this folder gains an unexpected file.
 
 ## Deploy (owner-approved, NOT done in the PR that added this)
@@ -43,3 +43,13 @@ Verified: unit tests for the verdict (52 table-driven cases), the HTTP flow with
 imports nothing outside itself, runs under a stubbed Deno), and an end-to-end run of `submit.ts` against the scratch
 PostgreSQL 17 database (`run-pg17-e2e.txt`, 13 cases). NOT verified: a run under real Deno or on Supabase (nothing is
 deployed), the live `auth.users` column shape the SQL gate reads, a real player's move list (none exists yet), a phone.
+
+## Mazer Generator body (contract `mazer-generator-v1`, Option A: each device keeps its own board shape)
+
+A body with `contract: "mazer-generator-v1"` carries the 32-hex maze `fingerprint`, `width`, `height`, `moves`, `clientMs`, `tryNo` and
+`shape`: the five numbers the player's screen built the board with (`aspectRatio`, `scale`, `fraction`, `gridGrowth`,
+`hudKeepOut`; src/legacy-runtime/mazerGeneratorReplay.ts `MazerDeviceShape`). The server bounds them (`parseMazerDeviceShape`),
+rebuilds the maze from (day, salt, shape), compares the fingerprint and replays the moves. A missing or out-of-bounds shape is a
+client fault (`fingerprint`, the try is kept). It cannot check that the shape matches a real screen, only that the maze is a
+genuine Generator output for it. The one maze per day stays the same on every try of one device. See the package README in
+`docs/ops/sql-proposals/mazer-generator-server-20261230/`.

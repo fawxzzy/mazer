@@ -20,10 +20,8 @@
  * Pure: no Phaser, no DOM globals, no network. See
  * docs/ui/MAZER-LEVEL-PREVIEW-2026-11-09.md.
  */
-import {
-  LEGACY_RUNTIME_DIAGNOSTICS_AUTH_FIXTURE_USER_ID,
-  type LegacyAuthSessionSnapshot
-} from './legacyAuth';
+import type { LegacyAuthSessionSnapshot } from './legacyAuth';
+import { LEGACY_RUNTIME_DIAGNOSTICS_AUTH_FIXTURE_USER_ID } from './legacyAuthFixtureId';
 import {
   LEGACY_PROGRESSION_MAX_COMPLEXITY,
   LEGACY_PROGRESSION_MIN_COMPLEXITY,

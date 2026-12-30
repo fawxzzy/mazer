@@ -15,7 +15,8 @@ import {
   resolveDailySizePreviewLadder
 } from '../../src/legacy-runtime/dailyRedo';
 import { buildDailyRedoCardStats } from '../../src/legacy-runtime/legacyDailyCard';
-import { DAILY_SIZE_BY_WEEKDAY, dailySizeForDate } from '../../src/legacy-runtime/dailyCalendar';
+import { DAILY_SIZE_BY_WEEKDAY } from '../../src/legacy-runtime/dailyCalendar';
+import { DAILY_MODE_SIZE_BY_WEEKDAY, dailyModeSizeForDate } from '../../src/legacy-runtime/mazerGeneratorModes';
 import { createDailyGameRun } from '../../src/legacy-runtime/dailyGameRun';
 import { createLegacyMazeGenerationJobInput, runLegacyMazeGenerationJob } from '../../src/legacy-runtime/legacyMazeGenerationJob';
 import { resolveLegacyMazeGenerationProfileForProgression, resolveLegacyProgressionGenerationScale, resolveLegacyProgressionScaleDetail } from '../../src/legacy-runtime/legacyProgression';
@@ -101,7 +102,7 @@ describe('daily redo Enter button', () => {
   });
 });
 
-describe('daily size: Endless level 100 (Zac pick 2026-12-28), preview only until the server change', () => {
+describe('daily size: Endless level 100 (Zac pick 2026-12-28), the Daily mode config ladder', () => {
   it('the start size is Endless level 100 on a square board: scale 30.95 -> 31 x 31, and levels 99 and 101 agree', () => {
     for (const level of [99, 100, 101]) {
       const { width, height } = resolveLegacyBoardDimensions(resolveLegacyBoardScaleForRule(level, LEGACY_BOARD_SIZE_RULE_LATEST), 1);
@@ -111,13 +112,13 @@ describe('daily size: Endless level 100 (Zac pick 2026-12-28), preview only unti
     expect(DAILY_REDO_SIZE_BY_WEEKDAY[0]).toBe(DAILY_REDO_START_SIZE);
     expect(DAILY_REDO_SIZE_BY_WEEKDAY).toEqual([31, 31, 33, 33, 35, 35, 37]);
   });
-  it('the live core ladder is untouched (the server pins it until the v3 proposal is applied)', () => {
+  it('the frozen v1 calendar ladder (the old server replay) is untouched and is not the game ladder', () => {
     expect(DAILY_SIZE_BY_WEEKDAY).toEqual([15, 17, 19, 21, 21, 23, 25]);
+    expect(DAILY_MODE_SIZE_BY_WEEKDAY).toBe(DAILY_REDO_SIZE_BY_WEEKDAY);
+    expect(DAILY_MODE_SIZE_BY_WEEKDAY).toEqual([31, 31, 33, 33, 35, 35, 37]);
   });
-  it('every weekday of the proposed ladder builds and solves with the Mazer Generator (Daily mode config)', () => {
-    const live = [...DAILY_SIZE_BY_WEEKDAY];
-    try {
-      applyDailySizePreviewLadder(DAILY_SIZE_BY_WEEKDAY, DAILY_REDO_SIZE_BY_WEEKDAY);
+  it('every weekday of the ladder builds and solves with the Mazer Generator (Daily mode config)', () => {
+    {
       // 2027-01-04 is a Monday (UTC): one week covers every weekday of the ladder.
       for (let d = 0; d < 7; d += 1) {
         const day = new Date(Date.parse('2027-01-04T12:00:00Z') + d * 86_400_000).toISOString().slice(0, 10);
@@ -144,21 +145,21 @@ describe('daily size: Endless level 100 (Zac pick 2026-12-28), preview only unti
         }
         expect(seen.has(`${maze.goal.x},${maze.goal.y}`), day).toBe(true);
       }
-    } finally {
-      applyDailySizePreviewLadder(DAILY_SIZE_BY_WEEKDAY, live);
     }
     expect(DAILY_SIZE_BY_WEEKDAY).toEqual([15, 17, 19, 21, 21, 23, 25]);
   });
-  it('the fake server writes the preview ladder over the core, so the client builds that size (no dynamic chunk import)', () => {
-    const live = [...DAILY_SIZE_BY_WEEKDAY];
+  it('the fake server writes the preview ladder over the Daily config ladder, so the client builds that size (no dynamic chunk import)', () => {
+    const live = [...DAILY_MODE_SIZE_BY_WEEKDAY];
     try {
       createDailyStubServer({ sizeLadder: [33, 33, 33, 33, 33, 33, 33] });
-      expect(dailySizeForDate('2027-01-04')).toBe(33);
+      expect(dailyModeSizeForDate('2027-01-04')).toBe(33);
+      expect(createDailyGameRun('2027-01-04', '', 1).size).toBe(33);
       createDailyStubServer({ sizeLadder: null });
-      expect(DAILY_SIZE_BY_WEEKDAY).toEqual(Array(7).fill(33));
+      expect(DAILY_MODE_SIZE_BY_WEEKDAY).toEqual(Array(7).fill(33));
     } finally {
-      applyDailySizePreviewLadder(DAILY_SIZE_BY_WEEKDAY, live);
+      applyDailySizePreviewLadder(DAILY_MODE_SIZE_BY_WEEKDAY, live);
     }
+    expect(DAILY_SIZE_BY_WEEKDAY).toEqual([15, 17, 19, 21, 21, 23, 25]);
   });
   it('the preview ladder is read only in a DEV build on the fake server; dailySize=N pins every weekday to an odd N', () => {
     expect(resolveDailySizePreviewLadder({ dev: true, redo: true, search: '?dailyServer=stub' })).toEqual(DAILY_REDO_SIZE_BY_WEEKDAY);

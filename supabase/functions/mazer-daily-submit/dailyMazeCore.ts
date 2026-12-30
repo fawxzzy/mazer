@@ -4,7 +4,7 @@
 // submitted moves on THIS maze. The client no longer builds it: every mode plays the Mazer Generator (src/legacy-runtime/
 // mazerGeneratorModes.ts) and the client keeps only the calendar helpers (src/legacy-runtime/dailyCalendar.ts, pinned
 // against this file by tests/legacy-runtime/dailyCalendarServerParity.test.ts). The server moves to the Mazer Generator
-// only through the SQL/Edge proposal docs/ops/sql-proposals/mazer-generator-submit-20261229/ (not applied).
+// only through the SQL/Edge proposal docs/ops/sql-proposals/mazer-generator-server-20261230/ (verify.ts branch contract mazer-generator-v1; not applied).
 // It has ZERO imports, no DOM, no Phaser, no Date.now(), no Math.random(): every output is a pure function of the UTC date key.
 //
 // Spec (Zac, 2026-12-18): one maze per day, resets 00:00 UTC; size ramps from about 15x15 on Monday to 25x25 on
