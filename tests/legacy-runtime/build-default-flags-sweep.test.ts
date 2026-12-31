@@ -8,10 +8,7 @@ import { describe, expect, it } from 'vitest';
  * expected value; a flag that ships OFF must carry the reason it is still off. Adding a flag, or flipping one, means editing
  * this table in the same PR, so the decision is written down and reviewed instead of drifting.
  */
-const OFF_REASONS: Record<string, string> = {
-  // ui-polish-20261230: the polish pass ships behind ?polish=on until Zac compares the before/after preview and OKs it.
-  UI_POLISH_BUILD_DEFAULT: 'polish pass awaits the owner before/after review (ui-polish-20261230)'
-};
+const OFF_REASONS: Record<string, string> = {};
 const EXPECTED_ON = [
   'ACCOUNT_DELETE_ENTRY_BUILD_DEFAULT',
   'BOARDS_BUILD_DEFAULT',
@@ -25,7 +22,9 @@ const EXPECTED_ON = [
   'LEGACY_HUD_STYLE_BUILD_DEFAULT',
   'LEVEL_STARS_BUILD_DEFAULT',
   'STREAK_BUILD_DEFAULT',
-  'TUTORIAL_BUILD_DEFAULT_ON'
+  'TUTORIAL_BUILD_DEFAULT_ON',
+  // ui-polish-20261230: ON for players since Zac's OK 2026-12-31; ?polish=off is the escape hatch.
+  'UI_POLISH_BUILD_DEFAULT'
 ];
 const NON_BOOLEAN = ['LEGACY_LEVEL_ONE_BUILD_DEFAULT'];
 

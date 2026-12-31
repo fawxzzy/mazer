@@ -2021,7 +2021,7 @@ export class MenuScene extends Phaser.Scene {
   // (legacyPlayMenu.ts rows), the pause surface showing (dropdown or the Settings sheet it opened), and the Reset
   // level two-tap arm (same rule as Quit, legacyQuitConfirm.ts).
   private playMenu!: LegacyMenuDropdownController<LegacyPlayMenuRowId>;
-  // UI polish pass (ui-polish-20261230, ?polish=on, build default off): read once through uiPolishFlag.ts (boot set the
+  // UI polish pass (ui-polish-20261230, build default ON, ?polish=off escapes): read once through uiPolishFlag.ts (boot set the
   // root attribute before Phaser) and handed to the pure plan resolvers in src/ui/polish/uiPolishPlan.ts.
   private readonly uiPolish = isUiPolishEnabled();
   // Freeze while either dropdown is open (legacyMenuFreezeClock.ts): the world runs on a pausable sim clock.

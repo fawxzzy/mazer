@@ -2,7 +2,7 @@
  * UI polish pass (ui-polish-20261230): the pure plan resolvers for the canvas / JS snaps.
  *
  * Every resolver takes `polish: boolean` (from src/legacy-runtime/uiPolishFlag.ts, the one module that reads the flag)
- * and returns TODAY's value when it is false, so the flag-off game is the shipping game. With it true the value snaps to
+ * and returns TODAY's value when it is false, so the flag-off (?polish=off) game is the pre-polish game. With it true the value snaps to
  * the design-token scale (docs/contracts/mazer-ui-rework-design-tokens.v1.json). Pinned by tests/legacy-runtime/ui-polish-plan.test.ts.
  *
  * Pure: no Phaser, DOM, randomness or wall-clock dependency.

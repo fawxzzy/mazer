@@ -1,10 +1,10 @@
 /**
  * UI polish pass (ui-polish-20261230): the ONE switch for the consistency and motion snaps.
  *
- *   ?polish=on    the polish pass is on: the root element gets `data-mazer-polish="on"`, the one CSS file
+ *   ?polish=on    (or absent: the build default) the polish pass is on: the root element gets `data-mazer-polish="on"`, the one CSS file
  *                 (src/styles/uiPolish.css) applies its snaps under `:root[data-mazer-polish='on']`, and the canvas /
  *                 JS snaps get `true` through the pure plan resolvers (src/ui/polish/uiPolishPlan.ts).
- *   ?polish=off   or absent (the build default): nothing changes; the game is the shipping game.
+ *   ?polish=off   the escape hatch: nothing changes; the game is the pre-polish game (the flag-off baseline the harness proves).
  *
  * This is the ONLY module that reads the flag (the query param or the root attribute).
  * tests/architecture/ui-polish-flag-contained.test.ts fails when any other src file reads either, so the pass stays one
@@ -14,10 +14,10 @@
 export const UI_POLISH_QUERY_PARAM = 'polish';
 /** The root dataset key (`document.documentElement.dataset.mazerPolish`), i.e. the attribute `data-mazer-polish`. */
 export const UI_POLISH_ROOT_ATTRIBUTE = 'data-mazer-polish';
-/** Build default: off. Flip this (and only this) to ship the pass to everyone after Zac's OK. */
-export const UI_POLISH_BUILD_DEFAULT = false;
+/** Build default: ON for players (Zac OK 2026-12-31). Flip this (and only this) to take the pass off again; `?polish=off` is the per-visit escape hatch. */
+export const UI_POLISH_BUILD_DEFAULT = true;
 
-/** True only with `polish=on`; `polish=off` is false; absent or unparsable = the build default. */
+/** `polish=on` is true; `polish=off` is false; absent or unparsable = the build default (on). */
 export const resolveUiPolishEnabled = (search: string): boolean => {
   try {
     const value = new URLSearchParams(search).get(UI_POLISH_QUERY_PARAM);
@@ -47,7 +47,7 @@ export const installUiPolishRootFlag = (
       else root.removeAttribute(UI_POLISH_ROOT_ATTRIBUTE);
     }
   } catch {
-    // A locked-down document keeps the shipping look.
+    // A locked-down document publishes nothing; runtime reads then see the pass as off.
   }
   return enabled;
 };

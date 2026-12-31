@@ -44,7 +44,7 @@ export const FLAG_OVERRIDES: readonly FlagOverrideRow[] = [
   { mode: 'set', name: 'tileStyle', note: 'board tile style', param: 'tileStyle', source: 'src/render/boardTileLayer.ts', values: 'any' },
   { mode: 'set', name: 'trailLimit', note: 'off | 2..200', param: 'trailLimit', source: 'src/render/trailLengthLimit.ts', values: 'any' },
   { mode: 'set', name: COIN_SPIN_QUERY_PARAM, note: 'coin spin flag', param: COIN_SPIN_QUERY_PARAM, source: 'src/legacy-runtime/coinSpinFlag.ts', values: 'any' },
-  { mode: 'set', name: UI_POLISH_QUERY_PARAM, note: 'UI polish pass (ui-polish-20261230): on | off (build default off)', param: UI_POLISH_QUERY_PARAM, source: 'src/legacy-runtime/uiPolishFlag.ts', values: ['on', 'off'] },
+  { mode: 'set', name: UI_POLISH_QUERY_PARAM, note: 'UI polish pass (ui-polish-20261230): on | off (build default on; off is the escape hatch)', param: UI_POLISH_QUERY_PARAM, source: 'src/legacy-runtime/uiPolishFlag.ts', values: ['on', 'off'] },
   { mode: 'set', name: 'autoSignIn', note: '0 keeps the Mazer sign-in screen', param: 'autoSignIn', source: 'src/legacy-runtime/legacySignedOutHandoff.ts', values: ['0', '1'] },
   { mode: 'set', name: 'runtimeDiagnostics', note: 'window.__MAZER_QA__ hooks', param: 'runtimeDiagnostics', source: 'src/scenes/menuRuntimeDiagnostics.ts', values: ['1', '0'] }
 ];

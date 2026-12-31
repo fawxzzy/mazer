@@ -1,9 +1,9 @@
 /*
  * UI polish pass (ui-polish-20261230): the ONE file for the DOM consistency and motion snaps.
  *
- * Every rule here is scoped under :root[data-mazer-polish='on'], which boot sets only with ?polish=on
- * (src/legacy-runtime/uiPolishFlag.ts; build default off). With the flag off no selector in this file matches, so
- * the shipping look is untouched. tests/architecture/ui-polish-flag-contained.test.ts fails on an unscoped rule.
+ * Every rule here is scoped under :root[data-mazer-polish='on'], which boot sets unless the visit says ?polish=off
+ * (src/legacy-runtime/uiPolishFlag.ts; build default on). With the flag off no selector in this file matches, so
+ * the pre-polish look is untouched. tests/architecture/ui-polish-flag-contained.test.ts fails on an unscoped rule.
  * Reduced motion follows the one DOM value (:root[data-mazer-motion='reduced'], src/render/reducedMotionDom.ts).
  * Values come from the design tokens (src/theme/tokens.css); no colour, font family, copy or asset changes here.
  */

@@ -273,7 +273,7 @@ const boot = async (): Promise<void> => {
   // Seed the one DOM reduced-motion value with the device preference; MenuScene overwrites it with the effective
   // value (Settings > Reduce Motion System / On / Off) as soon as it has the player's settings.
   publishMazerDeviceMotionAtBoot(window);
-  // UI polish pass (ui-polish-20261230, ?polish=on, build default off): the root attribute before Phaser and any sheet.
+  // UI polish pass (ui-polish-20261230, build default ON, ?polish=off escapes): the root attribute before Phaser and any sheet.
   const uiPolish = installUiPolishRootFlag(window, document);
   const viewportGeometry = installMazerViewportGeometry();
 

@@ -1,8 +1,8 @@
 /**
- * UI polish pass (ui-polish-20261230): ONE flag, `?polish=on|off`, build default off. It is read only in
+ * UI polish pass (ui-polish-20261230): ONE flag, `?polish=on|off`, build default ON (Zac OK 2026-12-31), `?polish=off` the escape hatch. It is read only in
  * src/legacy-runtime/uiPolishFlag.ts (query param and root attribute); every DOM snap lives in src/styles/uiPolish.css
  * under `:root[data-mazer-polish='on']`; canvas / JS snaps get a boolean through src/ui/polish/uiPolishPlan.ts. This test
- * keeps it that way so the pass can be flipped or removed in one place and the flag-off game stays the shipping game.
+ * keeps it that way so the pass can be flipped or removed in one place and the flag-off game stays the pre-polish game.
  */
 import { readdirSync, readFileSync, statSync } from 'node:fs';
 import { join, relative, sep } from 'node:path';
@@ -61,15 +61,16 @@ const ruleSelectors = (css: string): string[] => {
   return out;
 };
 
-describe('UI polish: one flag, read in one module, default off', () => {
-  test('the flag is polish=on|off and the build default is off', () => {
+describe('UI polish: one flag, read in one module, default on, ?polish=off escapes', () => {
+  test('the flag is polish=on|off and the build default is on', () => {
     expect(UI_POLISH_QUERY_PARAM).toBe('polish');
     expect(UI_POLISH_ROOT_ATTRIBUTE).toBe('data-mazer-polish');
-    expect(UI_POLISH_BUILD_DEFAULT).toBe(false);
-    expect(resolveUiPolishEnabled('')).toBe(false);
+    expect(UI_POLISH_BUILD_DEFAULT).toBe(true);
+    expect(resolveUiPolishEnabled('')).toBe(true);
     expect(resolveUiPolishEnabled('?polish=on')).toBe(true);
     expect(resolveUiPolishEnabled('?polish=off')).toBe(false);
-    expect(resolveUiPolishEnabled('?polish=1')).toBe(false);
+    expect(resolveUiPolishEnabled('?polish=1')).toBe(true);
+    expect(resolveUiPolishEnabled('?previewLevel=30')).toBe(true);
     expect(resolveUiPolishEnabled('?previewLevel=30&polish=on')).toBe(true);
   });
 
@@ -82,15 +83,17 @@ describe('UI polish: one flag, read in one module, default off', () => {
         setAttribute: (name: string, value: string) => { attrs.set(name, value); }
       }
     };
-    expect(installUiPolishRootFlag({ location: { search: '' } }, doc)).toBe(false);
-    expect(attrs.has(UI_POLISH_ROOT_ATTRIBUTE)).toBe(false);
-    expect(isUiPolishEnabled(doc)).toBe(false);
-    expect(installUiPolishRootFlag({ location: { search: '?polish=on' } }, doc)).toBe(true);
+    // A fresh visit (no ?polish) publishes the attribute: the polished game is the default.
+    expect(installUiPolishRootFlag({ location: { search: '' } }, doc)).toBe(true);
     expect(attrs.get(UI_POLISH_ROOT_ATTRIBUTE)).toBe('on');
     expect(isUiPolishEnabled(doc)).toBe(true);
+    expect(installUiPolishRootFlag({ location: { search: '?polish=on' } }, doc)).toBe(true);
+    expect(attrs.get(UI_POLISH_ROOT_ATTRIBUTE)).toBe('on');
+    // The escape hatch: ?polish=off removes the attribute and every runtime read sees the pre-polish game.
     expect(installUiPolishRootFlag({ location: { search: '?polish=off' } }, doc)).toBe(false);
+    expect(attrs.has(UI_POLISH_ROOT_ATTRIBUTE)).toBe(false);
     expect(isUiPolishEnabled(doc)).toBe(false);
-    expect(installUiPolishRootFlag(null, null)).toBe(false);
+    expect(installUiPolishRootFlag(null, null)).toBe(true);
   });
 
   test('no src script outside uiPolishFlag.ts reads the query param or the root attribute', () => {
