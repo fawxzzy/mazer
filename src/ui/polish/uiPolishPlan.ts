@@ -56,7 +56,7 @@ export const resolvePolishDropdownDimLayerAlpha = (openProgress: number, polish:
   return Math.max(0, Math.min(1, openProgress));
 };
 
-/** Exit length for a DOM sheet / scrim (help, mail, feedback, age gate, share card, mode select, daily): `fast`. */
+/** Exit length for a DOM sheet / scrim (help, mail, feedback, age gate, share card, daily): `fast`. Not the mode selector: it closes into the game build, and a 120 ms fade-out over that build lengthened the Endless tap frame by about 170 ms on WebKit (ui-polish-20261230 A/B), so it leaves at once. */
 export const resolvePolishSheetExitMs = (polish: boolean, reducedMotion: boolean): number => (
   polish && !reducedMotion ? designTokens.motion.durationMs.fast : 0
 );

@@ -2,6 +2,7 @@
  * UI polish pass (ui-polish-20261230): each snap resolver returns TODAY's value with the flag off (the shipping game)
  * and the design-token value with it on. Same-class guard: a new snap added to uiPolishPlan.ts gets a row here.
  */
+import { readFileSync } from 'node:fs';
 import { describe, expect, test } from 'vitest';
 import {
   LEGACY_MENU_DROPDOWN_CLOSE_MS,
@@ -141,5 +142,11 @@ describe('UI polish sheet exit helper', () => {
     expect(f.timers.map((t) => t.ms)).toEqual([designTokens.motion.durationMs.fast]);
     f.timers[0].fn();
     expect(f.calls).toEqual(['destroy', 'remove']);
+  });
+
+  test('the mode selector leaves at once: a fade-out over the game build lengthened the Endless tap frame (WebKit A/B 2026-12-31)', () => {
+    const mount = readFileSync('src/ui/modeSelect/modeSelectMount.ts', 'utf8');
+    expect(mount).not.toContain('removePolishSheet');
+    expect(mount).toContain('layer.remove();');
   });
 });
