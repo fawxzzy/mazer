@@ -190,7 +190,9 @@ describe('the DOM value', () => {
 /** The only places allowed to read the device media query in code (the index.html pre-boot splash is outside src). */
 const MEDIA_QUERY_READERS = new Set(['src/render/reducedMotionDom.ts', 'src/scenes/MenuScene.ts']);
 
-const CSS_GATE_PREFIX = /^.*?(?::root\[data-mazer-motion='reduced'\]|\.is-reduced-motion\b)\s*/;
+const CSS_GATE_PREFIX = /^.*?(?::root(?:\[[^\]]*\])*\[data-mazer-motion='reduced'\](?:\[[^\]]*\])*|\.is-reduced-motion\b)\s*/;
+/** The reduced attribute inside a compound root (`:root[data-mazer-polish='on'][data-mazer-motion='reduced'] .x`). */
+const CSS_REDUCED_ATTR = "[data-mazer-motion='reduced']";
 const CSS_FULL_ONLY =/^:root:not\(\[data-mazer-motion='reduced'\]\)\s+/;
 
 /**
@@ -242,7 +244,13 @@ describe('every animation source honours the one reduced-motion value', () => {
       const gated = new Set(rules.flatMap((rule) => rule.selector.split(',').map((part) => part.trim()))
         .filter((part) => CSS_GATE_PREFIX.test(part))
         // `.scope.is-reduced-motion .child` gates `.child`: drop everything up to and including the gate token.
-        .map((part) => part.replace(CSS_GATE_PREFIX, '').trim()));
+        // `:root[data-mazer-polish='on'][data-mazer-motion='reduced'] .x` gates exactly `:root[data-mazer-polish='on'] .x`
+        // (the same selector minus the reduced attribute, so the override can never lose on specificity).
+        .flatMap((part) => {
+          const stripped = part.replace(CSS_GATE_PREFIX, '').trim();
+          const compound = /^:root\[(?!data-mazer-motion=)/.test(part) ? part.replace(CSS_REDUCED_ATTR, '').trim() : null;
+          return compound ? [stripped, compound] : [stripped];
+        }));
       for (const rule of rules.filter((candidate) => isMotionDeclaration(candidate.body))) {
         for (const part of rule.selector.split(',').map((piece) => piece.trim())) {
           if (CSS_GATE_PREFIX.test(part) || CSS_FULL_ONLY.test(part) || gated.has(part)) {

@@ -47,15 +47,17 @@
   pointer-events: none;
 }
 
-/* Reduced motion: no fades or rises (the exit helper also removes at once). */
+/* Reduced motion: no fades or rises (the exit helper also removes at once). Each selector mirrors its motion rule
+   exactly (plus the reduced attribute), so it always wins on specificity; tests/render/reduced-motion-sources.test.ts
+   pairs them one to one. */
 :root[data-mazer-polish='on'][data-mazer-motion='reduced'] .mazer-feedback-scrim,
-:root[data-mazer-polish='on'][data-mazer-motion='reduced'] .mazer-feedback-scrim > *,
+:root[data-mazer-polish='on'][data-mazer-motion='reduced'] .mazer-feedback-scrim:not(.mazer-help-scrim--shell):not(.mazer-mail-scrim--shell) > *,
 :root[data-mazer-polish='on'][data-mazer-motion='reduced'] .mazer-share,
 :root[data-mazer-polish='on'][data-mazer-motion='reduced'] .mazer-share__panel,
 :root[data-mazer-polish='on'][data-mazer-motion='reduced'] .mazer-mode-select,
 :root[data-mazer-polish='on'][data-mazer-motion='reduced'] .mazer-daily-lab,
-:root[data-mazer-polish='on'][data-mazer-motion='reduced'] .mazer-dialog-layer,
-:root[data-mazer-polish='on'][data-mazer-motion='reduced'] .mazer-confirm-dialog,
+:root[data-mazer-polish='on'][data-mazer-motion='reduced'] .mazer-dialog-layer:not([hidden]),
+:root[data-mazer-polish='on'][data-mazer-motion='reduced'] .mazer-dialog-layer:not([hidden]) > .mazer-confirm-dialog,
 :root[data-mazer-polish='on'][data-mazer-motion='reduced'] [data-polish-leaving='true'] {
   animation: none;
 }
