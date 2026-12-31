@@ -724,7 +724,8 @@ describe('mode-select redesign wiring', () => {
     expect(mount).toContain('layer.append(backdrop.element, rail.root);');
     expect(mount).toContain('backdrop.starfield?.setDark(theme === \'dark\');');
     expect(mount.indexOf('rail.rail.focus(')).toBeLessThan(mount.indexOf('startModeSelectFx(layer, backdrop.starfield)'));
-    expect(mount).toContain('fx.stop();\n      rail.destroy();\n      layer.remove();');
+    // removePolishSheet(layer) is layer.remove() at once with ?polish off (tests/legacy-runtime/ui-polish-plan.test.ts).
+    expect(mount).toContain('fx.stop();\n      rail.destroy();\n      removePolishSheet(layer);');
   });
 
   it('a drawn label hides its text on every card, locked ones included (no double image under the glyph word)', () => {

@@ -4,6 +4,7 @@ import './ageGate.css';
 import { createMazerButton, createStatusBanner } from '../dom';
 import { FEEDBACK_SCRIM_CLASS, installFeedbackKeyIsolation, trapTabInside } from '../feedback/feedbackKeyIsolation';
 import { applyFeedbackTheme } from '../feedback/feedbackTheme';
+import { removePolishSheet } from '../polish/polishSheetExit';
 import { LEGACY_AGE_GATE_COPY } from '../../legacy-runtime/legacyMinAgeCopy';
 import {
   LEGACY_AGE_GATE_MONTHS,
@@ -99,7 +100,7 @@ export const mountAgeGate = (options: AgeGateMountOptions): AgeGateMountHandle =
   const close = (reason: AgeGateCloseReason): void => {
     if (closed) return;
     closed = true;
-    scrim.remove();
+    removePolishSheet(scrim);
     try {
       previousFocus?.focus({ preventScroll: true });
     } catch {

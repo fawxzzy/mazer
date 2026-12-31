@@ -3,6 +3,7 @@ import '../feedback/feedbackPopup.css';
 import './mail.css';
 import { FEEDBACK_SCRIM_CLASS, installFeedbackKeyIsolation, trapTabInside } from '../feedback/feedbackKeyIsolation';
 import { applyFeedbackTheme } from '../feedback/feedbackTheme';
+import { removePolishSheet } from '../polish/polishSheetExit';
 import { createHelpSheetBackSvg, resolveHelpSheetBackSpec } from '../help/helpSheetBack';
 import { MAIL_COPY } from './mailCopy';
 import { createMailSheet, type MailSheetHandle } from './mailSheet';
@@ -96,8 +97,7 @@ export const mountMailSheet = (options: MailMountOptions): MailMountHandle => {
     closed = true;
     view?.removeEventListener('resize', onResize);
     if (view) view.clearTimeout(resizeTimer);
-    sheet.destroy();
-    scrim.remove();
+    removePolishSheet(scrim, () => sheet.destroy());
     try {
       previousFocus?.focus({ preventScroll: true });
     } catch {

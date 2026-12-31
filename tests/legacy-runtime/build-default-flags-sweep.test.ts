@@ -8,7 +8,10 @@ import { describe, expect, it } from 'vitest';
  * expected value; a flag that ships OFF must carry the reason it is still off. Adding a flag, or flipping one, means editing
  * this table in the same PR, so the decision is written down and reviewed instead of drifting.
  */
-const OFF_REASONS: Record<string, string> = {};
+const OFF_REASONS: Record<string, string> = {
+  // ui-polish-20261230: the polish pass ships behind ?polish=on until Zac compares the before/after preview and OKs it.
+  UI_POLISH_BUILD_DEFAULT: 'polish pass awaits the owner before/after review (ui-polish-20261230)'
+};
 const EXPECTED_ON = [
   'ACCOUNT_DELETE_ENTRY_BUILD_DEFAULT',
   'BOARDS_BUILD_DEFAULT',

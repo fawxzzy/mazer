@@ -57,6 +57,7 @@ import {
   LEGACY_PRESENCE_DOT_DIAMETER_PX,
   resolveLegacyPresenceDotAlpha
 } from '../legacy-runtime/legacyPresenceCounterLayout';
+import { resolvePolishDropdownLabelFontPx } from '../ui/polish/uiPolishPlan';
 
 /** Invisible hit zones (alpha 0.001 so Phaser still hit-tests them); the colour is a theme token, never seen. */
 const HIT_ZONE_FILL = MENU_DROPDOWN_PANEL_FILL;
@@ -102,6 +103,8 @@ export interface MenuDropdownHost<TId extends string = LegacyMenuDropdownItemId>
   readonly fontFamily: string;
   now(): number;
   reducedMotion(): boolean;
+  /** UI polish pass (ui-polish-20261230): the flag's value, read by the scene through uiPolishFlag.ts. Absent = off. */
+  polish?(): boolean;
   /** The Beacon ring's phase 0..1 for the closed toggle (resolveMenuToggleRingPhase: one sweep per header blink loop, quantised, held still by Reduced Motion). */
   ringPhase(time: number): number;
   /** The closed toggle's whole-control alpha (menuToggleIdleDim.ts: rest strength, half after an idle spell); default 1. `held` = open or pressed. */
@@ -220,14 +223,14 @@ export class LegacyMenuDropdownController<TId extends string = LegacyMenuDropdow
 
   /** True while the panel is open or still animating closed (input stays blocked for the whole close). */
   isShown(): boolean {
-    return this.state.open || resolveLegacyMenuDropdownLinearProgress(this.state, this.host.now(), this.host.reducedMotion()) > 0;
+    return this.state.open || resolveLegacyMenuDropdownLinearProgress(this.state, this.host.now(), this.host.reducedMotion(), this.polishOn()) > 0;
   }
 
   open(): void {
     if (this.state.open) {
       return;
     }
-    this.state = setLegacyMenuDropdownOpen(this.state, true, this.host.now(), this.host.reducedMotion());
+    this.state = setLegacyMenuDropdownOpen(this.state, true, this.host.now(), this.host.reducedMotion(), false, this.polishOn());
     this.highlightIndex = null;
     this.closeRebuildPending = false;
     this.host.requestRebuild();
@@ -239,7 +242,7 @@ export class LegacyMenuDropdownController<TId extends string = LegacyMenuDropdow
     if (!wasOpen && !instant) {
       return false;
     }
-    this.state = setLegacyMenuDropdownOpen(this.state, false, this.host.now(), this.host.reducedMotion(), instant);
+    this.state = setLegacyMenuDropdownOpen(this.state, false, this.host.now(), this.host.reducedMotion(), instant, this.polishOn());
     this.highlightIndex = null;
     if (instant || this.host.reducedMotion()) {
       this.closeRebuildPending = false;
@@ -296,8 +299,13 @@ export class LegacyMenuDropdownController<TId extends string = LegacyMenuDropdow
    * buttons: while the menu is open the scene freezes the game behind it (legacyMenuFreezeClock.ts) and that frame time
    * holds, but the slide, fade, press flash and dot pulse must keep moving. State is written and read with host.now().
    */
+  /** UI polish pass: the host's flag value (absent host hook = off, the shipping dropdown). */
+  private polishOn(): boolean {
+    return this.host.polish?.() === true;
+  }
+
   private progress(): number {
-    return resolveLegacyMenuDropdownProgress(this.state, this.host.now(), this.host.reducedMotion());
+    return resolveLegacyMenuDropdownProgress(this.state, this.host.now(), this.host.reducedMotion(), this.polishOn());
   }
 
   /** The X or a tap outside: the main menu animates shut; the in-game menu shuts at once and resumes. */
@@ -673,7 +681,7 @@ export class LegacyMenuDropdownController<TId extends string = LegacyMenuDropdow
     const label = scene.add.text(row.labelLeft, row.centerY, row.item.label, {
       color: toCyberArcadeCssHex(MENU_DROPDOWN_FOREGROUND),
       fontFamily: this.host.fontFamily,
-      fontSize: `${LEGACY_MENU_DROPDOWN_LABEL_FONT_PX}px`
+      fontSize: `${resolvePolishDropdownLabelFontPx(LEGACY_MENU_DROPDOWN_LABEL_FONT_PX, this.polishOn())}px`
     }).setOrigin(0, 0.5).setDepth(MENU_DROPDOWN_ROW_DEPTH);
     this.host.prepareText(label);
     const stateText = row.item.stateText ?? null;

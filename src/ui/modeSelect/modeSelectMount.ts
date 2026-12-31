@@ -8,6 +8,7 @@ import { createModeSelectBackdrop } from './modeSelectBackdrop';
 import { startModeSelectFx } from './modeSelectFx';
 import { createModeSelectRail, type ModeSelectRailHandle, type ModeSelectRailOptions } from './modeSelectRail';
 import { resolveFrontDoorCssVars, type FrontDoorBoxes } from '../../legacy-runtime/frontDoorBoxes';
+import { removePolishSheet } from '../polish/polishSheetExit';
 
 /**
  * Puts the game-mode selector (modeSelectRail.ts) on the page over the menu canvas. This is the only module
@@ -149,7 +150,7 @@ export const mountModeSelect = (options: ModeSelectMountOptions): ModeSelectMoun
       const hadFocus = layer.contains(doc.activeElement);
       fx.stop();
       rail.destroy();
-      layer.remove();
+      removePolishSheet(layer);
       if (hadFocus && previousFocus?.isConnected) previousFocus.focus({ preventScroll: true });
     },
     isClosed: () => closed,
