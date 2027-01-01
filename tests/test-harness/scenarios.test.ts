@@ -24,13 +24,18 @@ describe('test scenario registry', () => {
     }
   });
 
+  test('the coin shop (flag shop=preview) is reachable in test mode: the Menu dropdown Shop row opens the sheet', () => {
+    expect(findTestScenario('shop-preview')?.flags.shop).toBe('preview');
+    expect(findTestScenario('shop-preview')?.drive).toEqual(['wait-menu', 'open-shop']);
+  });
+
   test('covers the screens the emulation rule names', () => {
     const ids = TEST_SCENARIOS.map((s) => s.id);
     for (const id of ['menu', 'mode-select', 'daily-redo-finish', 'signed-out', 'age-gate', 'level-30', 'playthrough', 'mode-parity']) expect(ids).toContain(id);
   });
 
   test('daily redo (flag dailyRedo) is reachable in test mode: the steady picker, a played finish and the size preview', () => {
-    for (const id of ['mode-select-redo', 'mode-select-redo-streak', 'daily-redo-pay', 'daily-redo-finish', 'daily-redo-size-31', 'daily-redo-size-37', 'daily-game-match', 'daily-game-match-motion', 'daily-same-engine', 'shop-preview']) {
+    for (const id of ['mode-select-redo', 'mode-select-redo-streak', 'daily-redo-pay', 'daily-redo-finish', 'daily-redo-size-31', 'daily-redo-size-37', 'daily-game-match', 'daily-game-match-motion', 'daily-same-engine']) {
       expect(findTestScenario(id)?.flags.dailyRedo, id).toBe('on');
     }
     expect(findTestScenario('mode-select-redo')?.drive).toContain('slide-modes');

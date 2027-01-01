@@ -94,6 +94,8 @@ describe('Wave 2A primitive styling and isolation', () => {
         || path.startsWith(join(ROOT, 'src/ui/mail'))
         // src/ui/ageGate is the age check sheet (minimum age 13): loaded only by a dynamic import from legacyAgeGateController.ts.
         || path.startsWith(join(ROOT, 'src/ui/ageGate'))
+        // src/ui/shop is the coin shop sheet (coinshop-20270101): loaded only by a dynamic import from legacyShopHook.ts, behind ?shop=.
+        || path.startsWith(join(ROOT, 'src/ui/shop'))
         // src/ui/daily is the Daily results menu and share card (MAZER-CHAL-001), loaded by dynamic import only.
         || path.startsWith(join(ROOT, 'src/ui/daily'))
       ) return [];

@@ -47,7 +47,7 @@ export const COIN_SHOP_CATEGORIES: readonly CoinShopCategory[] = Object.freeze([
   { blurb: 'Recolour the glow that runs through every menu.', built: true, id: 'accent', label: 'Accent' },
   { blurb: 'One colour for your Spark, its trail, the lasers and the edge stars.', built: true, id: 'player-colour', label: 'Player colour' },
   { blurb: 'A new shape for your Spark.', built: false, id: 'player', ideas: ['Chip', 'Comet', 'Prism'], label: 'Player' },
-  { blurb: 'How the trail sparkles behind you.', built: false, id: 'trail', ideas: ['Neon tube', 'Embers', 'Pixel dust'], label: 'Trail' },
+  { blurb: 'How the trail sparkles behind you.', built: false, id: 'trail', ideas: ['Glow tube', 'Embers', 'Pixel dust'], label: 'Trail' },
   { blurb: 'The tile you start on.', built: false, id: 'start', ideas: ['Portal', 'Launch pad'], label: 'Start' },
   { blurb: 'The star you race to.', built: false, id: 'end', ideas: ['Nova', 'Crown', 'Gem'], label: 'End' },
   { blurb: 'The coins on the board.', built: false, id: 'coin', ideas: ['Gem', 'Ring', 'Hex'], label: 'Coins' },
