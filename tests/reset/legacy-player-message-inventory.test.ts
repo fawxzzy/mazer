@@ -230,7 +230,10 @@ const TECHNICAL_ONLY_FILES: readonly string[] = ['src/legacy-runtime/legacyRemot
  */
 const UNSCANNED_FILES: readonly string[] = [
   'src/legacy-runtime/legacyPlayerMessage.ts',
-  'src/legacy-runtime/legacyEndlessProgression.ts'
+  'src/legacy-runtime/legacyEndlessProgression.ts',
+  // Coin shop catalog (flag shop, default off): category blurbs and Soon ideas that only the shop sheet renders, and only when the
+  // flag is on (docs/architecture/MAZER-COIN-SHOP.md). Routes no toast or status; pin the rows here when the flag goes on by default.
+  'src/legacy-runtime/coinShopCatalog.ts'
 ];
 
 // src/ui/help (MAZER-ONB-001 family): the Help sheet's copy table (helpState.ts HELP_COPY) is player-facing, so it is pinned.

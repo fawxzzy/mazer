@@ -7,8 +7,10 @@ select
       'table', c.relname,
       'rls_on', c.relrowsecurity,
       'policies', (select count(*) from pg_catalog.pg_policies p where p.schemaname = 'mazer' and p.tablename = c.relname),
-      'client_privilege', pg_catalog.has_table_privilege('anon', c.oid, 'select,insert,update,delete')
-        or pg_catalog.has_table_privilege('authenticated', c.oid, 'select,insert,update,delete')
+      'client_privilege', exists (
+        select 1 from pg_catalog.aclexplode(coalesce(c.relacl, pg_catalog.acldefault('r', c.relowner))) a
+        where a.grantee in (select r.oid from pg_catalog.pg_roles r where r.rolname in ('anon', 'authenticated'))
+      )
     ) order by c.relname), '[]'::jsonb)
     from pg_catalog.pg_class c
     where c.relnamespace = 'mazer'::regnamespace
