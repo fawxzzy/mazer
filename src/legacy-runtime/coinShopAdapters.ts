@@ -7,9 +7,10 @@
  *  - PREVIEW adapter (`?shop=preview`): an in-memory wallet labelled "Preview coins". Purchases and equips last until the
  *    page reloads and are never saved or sent anywhere. It exists so the shop can be shown before the database change is
  *    approved; it never touches the real coin balance.
- *  - ACCOUNT adapter (`?shop=on`): three auth-bound server functions (docs/ops/sql-proposals/mazer-coin-shop-20270101,
- *    PROPOSED, NOT APPLIED): state, purchase (the server checks the price and spends atomically), equip. It takes a
- *    narrow transport, so it is unit-tested against a fake; this change does not wire it to the live client.
+ *  - ACCOUNT adapter (the default, `?shop=on`): three auth-bound server functions (docs/ops/sql-proposals/mazer-coin-shop-20270101,
+ *    scratch-tested; the live apply is a separate coordinator step): state, purchase (the server checks the price and
+ *    spends atomically), equip. It takes a narrow transport, so it is unit-tested against a fake; legacyShopHook.ts wires the
+ *    production transport (createLegacyAccountSyncSupabaseTransport). A missing function reads as "the shop is not open".
  *
  * Pure apart from the injected transport: no Phaser, no DOM.
  */

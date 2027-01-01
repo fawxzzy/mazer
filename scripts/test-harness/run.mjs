@@ -801,8 +801,10 @@ const DRIVE_STEPS = {
     return { notes, problems, shots: ['shop-equipped'] };
   },
   'close-shop': async ({ page }) => {
-    await page.locator('.mazer-shop .mazer-mail__close').first().click({ timeout: 5000 }).catch(() => page.keyboard.press('Escape'));
-    await sleep(MS.step);
+    // The full-height shell has a back arrow, the plain sheet a Close button; Escape is the last resort. The sheet animates out, so wait for it to leave.
+    const closer = page.locator('.mazer-shop .mazer-mail__sheet-back, .mazer-shop .mazer-mail__close').first();
+    if (await closer.count()) await closer.click({ timeout: 5000 }).catch(() => page.keyboard.press('Escape')); else await page.keyboard.press('Escape');
+    for (let i = 0; i < 12 && (await page.locator('.mazer-shop').count()) > 0; i += 1) await sleep(MS.step);
     const left = await page.locator('.mazer-shop').count();
     return { notes: [`close-shop: sheet ${left === 0 ? 'closed' : 'STILL OPEN'}`], problems: left === 0 ? [] : ['close-shop: the shop sheet did not close'], shots: ['menu-after-shop'] };
   },

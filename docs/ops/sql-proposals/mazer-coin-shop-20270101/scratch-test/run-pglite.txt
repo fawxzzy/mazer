@@ -1,0 +1,88 @@
+# coin shop scratch test (pglite in-memory Postgres; no live database touched)
+# apply.sql      sha256 4e025c693e5ab940ba467866d1143338db63be01cdba567abccf58afa2dadd8a
+# rollback.sql   sha256 789ae0378a504ea460b4d07e61f79e7f31671eb3d63bc3d28043f9e5b17e068f
+# preimage       sha256 66ee65b5b33d873e46dead13c0d3eed4a810da13138746ccc3bb225ee93fc7f6
+# postimage      sha256 9c8c1896cb214f3306437e155eb6b749b09e2d7528864e27678f01738f141431
+# ledger migration (real, verbatim) sha256 27dedf3c87dc407445916690b6c670908d338fc1554d0004cce4022077d9c157
+# harness        sha256 0ad51417e492085822b663bddb9715084265fe3534671c002b483cf11c40c25a
+# pglite 0.5.13
+
+## 1. apply.sql as committed
+PASS  preimage: schema, auth.users, coin ledger present; no shop object; 0 functions  [{"schema_present":true,"auth_users_present":true,"coin_ledger_present":true,"shop_items_present":false,"shop_owned_present":false,"shop_equipped_present":false,"coin_spends_present":false,"functions_found":0}]
+PASS  apply.sql runs in one transaction without error  [ok]
+PASS  postimage: 4 tables, RLS on, 0 policies, no client privilege  [[{"table":"mazer_coin_spends","rls_on":true,"policies":0,"client_privilege":false},{"table":"mazer_shop_equipped","rls_on":true,"policies":0,"client_privilege":false},{"table":"mazer_shop_items","rls_on":true,"policies":0,"client_privilege":false},{"table":"mazer_shop_owned","rls_on":true,"policies":0,"client_privilege":false}]]
+PASS  postimage: 12 items seeded
+PASS  postimage: 3 public functions authenticated-only, state_json nobody  [[{"anon":false,"function":"mazer.mazer_shop_equip_v1(uuid,text,text)","authenticated":true},{"anon":false,"function":"mazer.mazer_shop_purchase_v1(uuid,text,integer)","authenticated":true},{"anon":false,"function":"mazer.mazer_shop_state_json(uuid)","authenticated":false},{"anon":false,"function":"mazer.mazer_shop_state_v1(uuid)","authenticated":true}]]
+PASS  re-apply refused by preflight (MAZER_SHOP_PREIMAGE_TABLE_EXISTS)  [MAZER_SHOP_PREIMAGE_TABLE_EXISTS]
+PASS  state: balance 300, nothing owned, nothing equipped  [{"owned":[],"balance":300,"equipped":{}}]
+PASS  buy accent.mint at 40: bought, balance 260, owned  [{"owned":["accent.mint"],"status":"bought","balance":260,"equipped":{}}]
+PASS  replay of the same buy: owned, balance unchanged 260 (idempotent)  [{"owned":["accent.mint"],"status":"owned","balance":260,"equipped":{}}]
+PASS  wrong expected price 39 for a 40 item: price_changed, nothing spent  [{"owned":["accent.mint"],"status":"price_changed","balance":260,"equipped":{}}]
+PASS  client cannot set its own price (expected 1 for a 40 item): price_changed  [{"owned":["accent.mint"],"status":"price_changed","balance":260,"equipped":{}}]
+PASS  unknown item: unknown_item, nothing spent  [{"owned":["accent.mint"],"status":"unknown_item","balance":260,"equipped":{}}]
+PASS  default item (price 0): owned, no row stored, balance unchanged  [{"owned":["accent.mint"],"status":"owned","balance":260,"equipped":{}}]
+PASS  buy epic player-colour.white at 250: bought, balance 10  [{"owned":["accent.mint","player-colour.white"],"status":"bought","balance":10,"equipped":{}}]
+PASS  balance 10 cannot buy a 100 item: short, nothing spent  [{"owned":["accent.mint","player-colour.white"],"status":"short","balance":10,"equipped":{}}]
+PASS  null expected price: 22023 bad payload  [MAZER_SHOP_BAD_PAYLOAD]
+PASS  item id over 64 chars: 22023 bad payload  [MAZER_SHOP_BAD_PAYLOAD]
+PASS  balance exactly 40 buys a 40 item: bought, balance 0  [{"owned":["accent.mint"],"status":"bought","balance":0,"equipped":{}}]
+PASS  second 40 item at balance 0: short (no double spend), balance stays 0  [{"owned":["accent.mint"],"status":"short","balance":0,"equipped":{}}]
+PASS  balance 10 buying a 40 item: short  [{"owned":[],"status":"short","balance":10,"equipped":{}}]
+PASS  isolation: U2 sees none of U1/U3 purchases  [{"owned":[],"balance":10,"equipped":{}}]
+PASS  equip a not-owned item: 22023 MAZER_SHOP_NOT_OWNED  [MAZER_SHOP_NOT_OWNED]
+PASS  equip an unknown item: 22023 MAZER_SHOP_BAD_ITEM  [MAZER_SHOP_BAD_ITEM]
+PASS  equip an item into another slot: 22023 MAZER_SHOP_BAD_ITEM  [MAZER_SHOP_BAD_ITEM]
+PASS  equip owned accent.mint: equipped.accent = accent.mint  [{"owned":["accent.mint","player-colour.white"],"balance":10,"equipped":{"accent":"accent.mint"}}]
+PASS  double equip of the same item: same state, no error  [{"owned":["accent.mint","player-colour.white"],"balance":10,"equipped":{"accent":"accent.mint"}}]
+PASS  equip a second slot keeps the first  [{"owned":["accent.mint","player-colour.white"],"balance":10,"equipped":{"accent":"accent.mint","player-colour":"player-colour.white"}}]
+PASS  equip the slot default: deletes the row (no accent key)  [{"owned":["accent.mint","player-colour.white"],"balance":10,"equipped":{"player-colour":"player-colour.white"}}]
+PASS  equip with null item: 22023 bad payload  [MAZER_SHOP_BAD_PAYLOAD]
+PASS  state for another account id: 28000  [mazer_shop_state_v1 account mismatch]
+PASS  purchase with another account id: 28000, U2 untouched  [mazer_shop_purchase_v1 account mismatch]
+PASS  equip with another account id: 28000  [mazer_shop_equip_v1 account mismatch]
+PASS  no auth.uid() (signed out): 28000  [mazer_shop_state_v1 account mismatch]
+PASS  authenticated cannot select mazer.mazer_shop_items (permission denied)  [permission denied for table mazer_shop_items]
+PASS  authenticated cannot select mazer.mazer_shop_owned (permission denied)  [permission denied for table mazer_shop_owned]
+PASS  authenticated cannot select mazer.mazer_shop_equipped (permission denied)  [permission denied for table mazer_shop_equipped]
+PASS  authenticated cannot select mazer.mazer_coin_spends (permission denied)  [permission denied for table mazer_coin_spends]
+PASS  authenticated cannot insert into owned directly  [permission denied for table mazer_shop_owned]
+PASS  authenticated cannot change the price list  [permission denied for table mazer_shop_items]
+PASS  authenticated cannot execute the internal builder  [permission denied for function mazer_shop_state_json]
+PASS  anon cannot execute mazer_shop_state_v1  [permission denied for function mazer_shop_state_v1]
+PASS  anon cannot execute mazer_shop_purchase_v1  [permission denied for function mazer_shop_purchase_v1]
+PASS  anon cannot select the price list  [permission denied for table mazer_shop_items]
+PASS  service_role may select the price list (12 rows)  [[{"n":12}]]
+PASS  service_role cannot write tables directly either  [permission denied for table mazer_shop_items]
+PASS  ledger: 3 spend rows totalling 330 (mint x2 users, white), 350 grant rows untouched  [{"spends":3,"spent":330,"grants":350}]
+PASS  spend ledger primary key: one spend per (user, item)  [duplicate key value violates unique constraint "mazer_coin_spends_pkey"]
+PASS  deleting the account cascades owned + spends  [{"o":0,"s":0}]
+=> 48 pass, 0 fail
+
+## 2. rollback.sql
+PASS  rollback with player rows present runs without error
+PASS  functions all dropped (shop closed)  [{"i":true,"o":true,"e":true,"s":true,"f":0}]
+PASS  tables with rows are KEPT (owned, spends, equipped, items); rows intact  [{"i":true,"o":true,"e":true,"s":true,"f":0}]
+PASS  kept rows intact (owned 3, spends 3 after U3 cascade-delete and re-add: owned 2, spends 2)  [{"o":2,"s":2}]
+PASS  coin GRANT ledger untouched by rollback (350 minus 40 cascaded with U3)  [310]
+PASS  kept tables stay closed to clients (permission denied)  [permission denied for table mazer_shop_owned]
+PASS  apply then rollback on an empty shop: every shop object gone, coin ledger still there  [{"gone":true,"f":0,"ledger":true}]
+PASS  preimage after rollback equals preimage before apply  [{"schema_present":true,"auth_users_present":true,"coin_ledger_present":true,"shop_items_present":false,"shop_owned_present":false,"shop_equipped_present":false,"coin_spends_present":false,"functions_found":0}]
+PASS  re-apply after a clean rollback works
+PASS  rollback is re-runnable (second run is a no-op)
+=> 10 pass, 0 fail
+
+## 3. mutation tests (each mutant of apply.sql must fail at least one check)
+CAUGHT  M1 price check removed  [10 failing check(s): wrong expected price 39 for a 40 item: price_changed, nothing spent | client cannot set its own price (expected 1 for a 40 item): price_changed]
+CAUGHT  M2 balance check removed  [5 failing check(s): balance 10 cannot buy a 100 item: short, nothing spent | second 40 item at balance 0: short (no double spend), balance stays 0]
+CAUGHT  M3 equip ownership check removed  [1 failing check(s): equip a not-owned item: 22023 MAZER_SHOP_NOT_OWNED]
+CAUGHT  M4 purchase account check removed  [1 failing check(s): purchase with another account id: 28000, U2 untouched]
+CAUGHT  M5 client table grant added  [1 failing check(s): apply.sql runs in one transaction without error]
+CAUGHT  M6 slot mismatch allowed  [1 failing check(s): equip an item into another slot: 22023 MAZER_SHOP_BAD_ITEM]
+=> 6/6 mutants caught
+
+## Not exercised here
+- Two devices buying at the same instant: pglite is one connection; the advisory transaction lock is read, not raced.
+- Real Supabase roles, default ACLs (pg_default_acl), role memberships, PostgREST exposure of schema mazer, auth.users locks.
+- The live preimage (fresh read-only capture by the coordinator before apply).
+
+RESULT: ALL GREEN

@@ -700,7 +700,7 @@ describe('Mail row (MAZER-MSG-003): the Guide names the real Menu row and draws 
     expect(read('src/render/mailArt.ts')).toContain('export const paintMailEnvelopeGlyph');
     expect(read('src/render/mailArt.ts')).toMatch(/drawMailRowIcon[\s\S]*paintMailEnvelopeGlyph\(graphics/);
     expect(MENU_SCENE).toMatch(/case 'mail-envelope':\n\s+\/\/[^\n]*\n\s+paintMailEnvelopeGlyph\(graphics, centerX, centerY,/);
-    expect(MENU_SCENE).toContain("case 'mail-envelope': return MAIL_ACCENT;");
+    expect(MENU_SCENE).toContain("case 'mail-envelope': return liveAccent(MAIL_ACCENT);");
   });
 });
 
