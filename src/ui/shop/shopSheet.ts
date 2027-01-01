@@ -3,7 +3,7 @@
  * Mazer button and segmented control), so the shop is the app's own UI, not a new look.
  *
  *   header      "Shop" + the coin balance (gold coin chip)
- *   banner      preview mode: "Preview coins. Nothing you buy here is saved."; account mode with no answer: "opens soon"
+ *   banner      preview mode: "Preview coins. Nothing you buy here is saved."; account mode with no answer: "sign in" (guest) or "could not open"
  *   categories  one segmented control over the BUILT categories (Accent, Player colour)
  *   items       tiles (layout grid | list | rail): swatch, name, price or Owned / Wearing. A tap tries the look on.
  *   action      one button under the list: Buy for N (a second tap spends) / Wear it / Wearing
@@ -42,6 +42,8 @@ export interface ShopSheetOptions {
   readonly onLooks: (looks: CoinShopEquippedLooks) => void;
   /** The account state changed (a buy or an equip). */
   readonly onState?: (state: CoinShopState) => void;
+  /** false = a guest: the shop is account-based, so the banner says to sign in (default true). */
+  readonly signedIn?: boolean;
 }
 
 export interface ShopSheetHandle {
@@ -213,7 +215,7 @@ export const createShopSheet = (options: ShopSheetOptions, doc: Document = docum
     coins.setAttribute('aria-label', SHOP_COPY.coinsLabel(state.balance));
     bannerSlot.replaceChildren();
     if (adapter.kind === 'preview') bannerSlot.append(createStatusBanner({ className: 'mazer-shop__banner', message: SHOP_COPY.previewBanner, tone: 'info' }, doc));
-    else if (loaded && !available) bannerSlot.append(createStatusBanner({ className: 'mazer-shop__banner', message: SHOP_COPY.notOpen, tone: 'info' }, doc));
+    else if (loaded && !available) bannerSlot.append(createStatusBanner({ className: 'mazer-shop__banner', message: options.signedIn === false ? SHOP_COPY.signIn : SHOP_COPY.notOpen, tone: 'info' }, doc));
     blurb.textContent = COIN_SHOP_CATEGORIES.find((c) => c.id === category)?.blurb ?? '';
     list.replaceChildren(...coinShopItemsForSlot(category).map((item) => tile(item.id)));
     renderSoon();

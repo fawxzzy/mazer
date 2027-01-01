@@ -6,12 +6,14 @@
  * The sheet, its CSS and the kit load on demand (dynamic import), so none of it joins the boot bundle.
  *
  * Looks: while the shop is on, the equipped accent and player colour are applied when the Menu activates and after every
- * equip, and a try-on inside the sheet shows immediately and is put back to the equipped look when the sheet closes. Leaving
- * the scene (destroy) resets every look to the default, so a flag-off build can never inherit one.
+ * equip, and a try-on inside the sheet shows immediately and is put back to the equipped look when the sheet closes. The
+ * looks are account data: they stay on while the player moves from the Menu into a maze (the accent reaches the canvas
+ * through src/theme/liveAccent.ts), and go back to the defaults the moment the account changes or signs out.
  */
 import { createAccountCoinShopAdapter, createPreviewCoinShopAdapter, EMPTY_COIN_SHOP_STATE, resolveEquippedItemId, type CoinShopAdapter, type CoinShopState, type CoinShopTransport } from './coinShopAdapters';
+import { createLegacyAccountSyncSupabaseTransport } from './legacyAccountSyncTransport';
 import { readCoinShopConfig, type CoinShopConfig } from './coinShopFlag';
-import { applyCoinShopLooks, resetCoinShopLooks, type CoinShopEquippedLooks } from '../render/coinShopLooks';
+import { applyCoinShopLooks, type CoinShopEquippedLooks } from '../render/coinShopLooks';
 import type { ShopCloseReason, ShopMountHandle, ShopMountOptions } from '../ui/shop/shopMount';
 import { resolveLegacyDomSheetShellMount, type LegacyDomSheetShellHooks } from './legacyDomSheetShell';
 import type { LegacyShopRowPlace } from './legacyMenuRows';
@@ -25,8 +27,8 @@ export interface MenuShopHookDeps {
   /** The shared sheet shell (main menu): the card hangs from the header Menu button's frame; `onBack` reopens the dropdown. */
   getShell?: () => LegacyDomSheetShellHooks | undefined;
   /**
-   * The account transport for `?shop=on`. Absent or null = the shop has no server to talk to, so the sheet says it opens
-   * soon and nothing is spent (the SQL in docs/ops/sql-proposals/mazer-coin-shop-20270101 is PROPOSED, NOT APPLIED).
+   * The account transport for the live shop. Defaults to the shared Mazer auth client (the same RPC path as the coin and
+   * age syncs). Null = no server to talk to: the sheet says the shop could not open and nothing is spent.
    */
   getTransport?: () => CoinShopTransport | null;
   /** Test seams. */
@@ -71,6 +73,7 @@ export const createMenuShopHook = (deps: MenuShopHookDeps): MenuShopHook => {
   let open = false;
   let destroyed = false;
   let equipped: CoinShopEquippedLooks = { accent: null, playerColour: null };
+  let adapterScope: string | null | undefined;
 
   const looksOf = (state: CoinShopState): CoinShopEquippedLooks => ({
     accent: resolveEquippedItemId(state, 'accent'),
@@ -78,15 +81,37 @@ export const createMenuShopHook = (deps: MenuShopHookDeps): MenuShopHook => {
   });
 
   const resolveAdapter = (): CoinShopAdapter => {
-    if (adapter !== null) return adapter;
     const scope = deps.getScope();
-    const transport = config.mode === 'on' ? deps.getTransport?.() ?? null : null;
+    if (adapter !== null && adapterScope === scope) return adapter;
+    adapterScope = scope;
+    const transport = config.mode === 'on' ? (deps.getTransport ?? createLegacyAccountSyncSupabaseTransport)() : null;
     adapter = config.mode === 'preview'
       ? createPreviewCoinShopAdapter({ prices: config.prices })
       : transport !== null && scope !== null
         ? createAccountCoinShopAdapter({ transport, userId: scope })
         : createClosedShopAdapter();
     return adapter;
+  };
+
+  /** Loads the account's equipped looks and puts them on screen (not while the sheet is open: it shows its own try-on). */
+  const loadLooks = (): void => {
+    const current = resolveAdapter();
+    void current.load().then((state) => {
+      if (state === null || destroyed || current !== adapter) return;
+      equipped = looksOf(state);
+      if (!open) applyLooks(equipped);
+    }).catch(() => undefined);
+  };
+
+  /** The account changed (or signed out): the old account's looks must not stay on screen. */
+  const syncScope = (): void => {
+    if (!enabled || destroyed) return;
+    const scope = deps.getScope();
+    if (adapter === null || adapterScope === scope) return;
+    adapter = null;
+    equipped = { accent: null, playerColour: null };
+    if (!open) applyLooks(equipped);
+    if (scope !== null) loadLooks();
   };
 
   const finish = (reason: ShopCloseReason, onBack?: () => void): void => {
@@ -121,6 +146,7 @@ export const createMenuShopHook = (deps: MenuShopHookDeps): MenuShopHook => {
         onState: (state) => { equipped = looksOf(state); },
         prices: config.prices,
         shell: shell === undefined ? undefined : resolveLegacyDomSheetShellMount(shell),
+        signedIn: deps.getScope() !== null,
         theme: deps.isDarkTheme?.() === true ? 'dark' : 'default'
       });
     } catch {
@@ -132,13 +158,10 @@ export const createMenuShopHook = (deps: MenuShopHookDeps): MenuShopHook => {
     activate: () => {
       destroyed = false;
       if (!enabled) return;
-      // Put the equipped look on the Menu itself (so the teal shows as the chosen accent before the shop is ever opened).
-      const current = resolveAdapter();
-      void current.load().then((state) => {
-        if (state === null || destroyed) return;
-        equipped = looksOf(state);
-        if (!open) applyLooks(equipped);
-      }).catch(() => undefined);
+      // Put the equipped look on the Menu itself (so the chosen accent shows before the shop is ever opened). A different
+      // account than the last one starts from the defaults.
+      syncScope();
+      loadLooks();
     },
     destroy: () => {
       destroyed = true;
@@ -146,7 +169,7 @@ export const createMenuShopHook = (deps: MenuShopHookDeps): MenuShopHook => {
       open = false;
       handle = null;
       current?.close();
-      if (enabled) resetCoinShopLooks();
+      // Looks stay on: the maze reads them too. They reset on an account change (syncScope), not on leaving the Menu.
     },
     isOpen: () => open,
     open: () => {
@@ -154,6 +177,9 @@ export const createMenuShopHook = (deps: MenuShopHookDeps): MenuShopHook => {
       void mount();
       return true;
     },
-    row: () => (enabled ? { place: config.place } : null)
+    row: () => {
+      syncScope();
+      return enabled ? { place: config.place } : null;
+    }
   };
 };

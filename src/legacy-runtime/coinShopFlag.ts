@@ -1,18 +1,18 @@
 /**
- * Coin shop (coinshop-20270101): the ONE switch for the cosmetics shop, default OFF.
+ * Coin shop (coinshop-20270101): the ONE switch for the cosmetics shop, default ON (Zac 2027-01-01: "just ship all").
  *
- *   (absent) / ?shop=off  nothing changes: no Shop row, no shop code loaded, no look applied. The game is main.
+ *   (absent) / ?shop=on   the Shop row shows and the shop runs on the ACCOUNT adapter (server functions in
+ *                         docs/ops/sql-proposals/mazer-coin-shop-20270101). A guest is told to sign in; if the server
+ *                         does not answer, the sheet says the shop could not open and nothing is spent.
+ *   ?shop=off             nothing changes: no Shop row, no shop code loaded, no look applied (the kill switch).
  *   ?shop=preview         the Shop row shows and the shop runs on the PREVIEW adapter (coinShopAdapters.ts): an in-memory
  *                         wallet labelled "Preview coins", nothing is saved anywhere (no device storage, no network).
- *   ?shop=on              the Shop row shows and the shop runs on the ACCOUNT adapter (server functions in
- *                         docs/ops/sql-proposals/mazer-coin-shop-20270101, PROPOSED, NOT APPLIED). Until Zac approves and
- *                         the SQL is applied, the calls fail quietly and the sheet says the shop is not open yet.
  *
- * Pick knobs (only read while the shop is on; each is a reversible choice for the options page, so the pick later flips
- * one default here):
+ * Knobs (only read while the shop is on). The owner's picks are the defaults; the knobs stay as harmless non-default
+ * overrides for checking the other looks (the server owns prices, so ?shopPrices only changes the PREVIEW wallet):
  *   ?shopPlace=after-leaderboard|top|after-profile   where the row sits in the main-menu dropdown (default after-leaderboard)
  *   ?shopLayout=grid|list|rail                       the sheet's item layout (default grid)
- *   ?shopPrices=low|mid|high                         the price table (default mid; coinShopCatalog.ts)
+ *   ?shopPrices=low|mid|high                         the PREVIEW price table (default mid; the live shop always shows the server's mid seed)
  *   ?shopCats=built|all                              all = also list the categories that are not built yet, as "Soon"
  *
  * This is the ONLY module that reads these params. tests/architecture/coin-shop-flag-contained.test.ts fails when any other
@@ -35,8 +35,8 @@ export type CoinShopPriceTable = (typeof COIN_SHOP_PRICE_TABLES)[number];
 export const COIN_SHOP_CATEGORY_SETS = ['built', 'all'] as const;
 export type CoinShopCategorySet = (typeof COIN_SHOP_CATEGORY_SETS)[number];
 
-/** Build default: OFF. Nothing about the shop reaches players until Zac's OK (and the SQL for ?shop=on). */
-export const COIN_SHOP_BUILD_DEFAULT: CoinShopMode = 'off';
+/** Build default: ON (Zac 2027-01-01). `?shop=off` is the kill switch. The live calls need the SQL applied (docs/ops/sql-proposals). */
+export const COIN_SHOP_BUILD_DEFAULT: CoinShopMode = 'on';
 
 export interface CoinShopConfig {
   readonly mode: CoinShopMode;
@@ -58,7 +58,7 @@ const pick = <T extends string>(value: string | null, allowed: readonly T[], fal
   value !== null && (allowed as readonly string[]).includes(value) ? value as T : fallback
 );
 
-/** Pure: the shop config for a query string. Anything unparsable reads as the build default (off). */
+/** Pure: the shop config for a query string. An unknown value reads as the build default (on); a resolver error reads as off. */
 export const resolveCoinShopConfig = (search: string): CoinShopConfig => {
   try {
     const params = new URLSearchParams(search);
@@ -69,7 +69,7 @@ export const resolveCoinShopConfig = (search: string): CoinShopConfig => {
       layout: pick(params.get(COIN_SHOP_LAYOUT_PARAM), COIN_SHOP_LAYOUTS, COIN_SHOP_OFF.layout),
       mode,
       place: pick(params.get(COIN_SHOP_PLACE_PARAM), COIN_SHOP_PLACES, COIN_SHOP_OFF.place),
-      prices: pick(params.get(COIN_SHOP_PRICES_PARAM), COIN_SHOP_PRICE_TABLES, COIN_SHOP_OFF.prices)
+      prices: mode === 'preview' ? pick(params.get(COIN_SHOP_PRICES_PARAM), COIN_SHOP_PRICE_TABLES, COIN_SHOP_OFF.prices) : COIN_SHOP_OFF.prices
     });
   } catch {
     return COIN_SHOP_OFF;

@@ -217,7 +217,7 @@ describe('shop hook', () => {
     expect(onBack).not.toHaveBeenCalled();
   });
 
-  it('on with no transport: the closed adapter answers nothing, so the sheet says it opens soon and nothing is spent', async () => {
+  it('on with no usable server (guest): the closed adapter answers nothing and nothing is spent', async () => {
     const mounts: Array<{ adapter: { load: () => Promise<unknown>; purchase: (i: string, p: number) => Promise<{ status: string }> } }> = [];
     const hook = createMenuShopHook({
       getScope: () => 'u1',
@@ -231,7 +231,43 @@ describe('shop hook', () => {
     expect((await mounts[0]!.adapter.purchase('accent.mint', 40)).status).toBe('failed');
   });
 
-  it('destroy closes an open sheet and resets the looks', async () => {
+  it('account: the equipped looks load on activate, survive leaving the Menu, and reset when the account signs out', async () => {
+    let scope: string | null = 'u1';
+    const applyLooks = vi.fn();
+    const transport = { rpc: vi.fn(async () => ({ data: { balance: 100, equipped: { accent: 'accent.gold' }, owned: ['accent.gold'] }, error: null })) };
+    const hook = createMenuShopHook({ applyLooks, getScope: () => scope, getTransport: () => transport, onChanged: () => undefined, readConfig: () => ({ ...COIN_SHOP_OFF, mode: 'on' }) });
+    hook.activate();
+    await new Promise((r) => setTimeout(r, 0));
+    expect(transport.rpc).toHaveBeenCalledWith('mazer_shop_state_v1', { p_expected_user_id: 'u1' });
+    expect(applyLooks).toHaveBeenLastCalledWith({ accent: 'accent.gold', playerColour: 'player-colour.rainbow' });
+    applyLooks.mockClear();
+    hook.destroy(); // entering a maze: the accent must stay on
+    expect(applyLooks).not.toHaveBeenCalled();
+    hook.activate();
+    await new Promise((r) => setTimeout(r, 0));
+    scope = null; // signed out: the previous account's look is removed at the next Menu redraw
+    applyLooks.mockClear();
+    expect(hook.row()).not.toBeNull();
+    expect(applyLooks).toHaveBeenLastCalledWith({ accent: null, playerColour: null });
+  });
+
+  it('a guest is told to sign in (signedIn false reaches the sheet) and nothing is sent to the server', async () => {
+    const mounts: Array<{ signedIn?: boolean }> = [];
+    const transport = { rpc: vi.fn() };
+    const hook = createMenuShopHook({
+      getScope: () => null,
+      getTransport: () => transport,
+      loadMount: async () => ({ mountShopSheet: ((options: never) => { mounts.push(options); return sheet; }) as never }),
+      onChanged: () => undefined,
+      readConfig: () => ({ ...COIN_SHOP_OFF, mode: 'on' })
+    });
+    hook.open();
+    await new Promise((r) => setTimeout(r, 0));
+    expect(mounts[0]?.signedIn).toBe(false);
+    expect(transport.rpc).not.toHaveBeenCalled();
+  });
+
+  it('destroy closes an open sheet and keeps the looks on (the maze reads them)', async () => {
     const reset = vi.fn();
     const close = vi.fn();
     const hook = createMenuShopHook({

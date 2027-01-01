@@ -1,5 +1,5 @@
 /**
- * Coin shop (coinshop-20270101): ONE flag, `?shop=off|preview|on`, build default OFF. The params are read only in
+ * Coin shop (coinshop-20270101): ONE flag, `?shop=off|preview|on`, build default ON (shipped 2027-01-01). The params are read only in
  * src/legacy-runtime/coinShopFlag.ts; the shop code is loaded by the one hook (legacyShopHook.ts) and the sheet by dynamic
  * import only, so with the flag off no player gets any of it. This test keeps the flag one switch (pattern:
  * ui-polish-flag-contained.test.ts).
@@ -29,21 +29,28 @@ const srcFiles = (pattern: RegExp): { rel: string; code: string }[] => walk(join
   .filter((p) => pattern.test(p))
   .map((path) => ({ rel: toPosix(relative(ROOT, path)), code: stripComments(readFileSync(path, 'utf8')) }));
 
-describe('coin shop: one flag, read in one module, default off', () => {
-  test('the build default is off and anything unparsable reads as off', () => {
+describe('coin shop: one flag, read in one module, default on, ?shop=off is the kill switch', () => {
+  test('the build default is on; ?shop=off is off; an unknown value reads as the default', () => {
     expect(COIN_SHOP_QUERY_PARAM).toBe('shop');
-    expect(COIN_SHOP_BUILD_DEFAULT).toBe('off');
-    for (const search of ['', '?shop=off', '?shop=', '?shop=yes', '?shop=ON', '?shopLayout=list', '?shopPlace=top', '?previewLevel=30']) {
-      expect(resolveCoinShopConfig(search), search).toBe(COIN_SHOP_OFF);
+    expect(COIN_SHOP_BUILD_DEFAULT).toBe('on');
+    expect(resolveCoinShopConfig('?shop=off')).toBe(COIN_SHOP_OFF);
+    for (const search of ['', '?shop=', '?shop=yes', '?shop=ON', '?previewLevel=30']) {
+      expect(resolveCoinShopConfig(search).mode, search).toBe('on');
     }
-    expect(readCoinShopConfig(null).mode).toBe('off');
+    // Harmless non-default overrides keep working on the default.
+    expect(resolveCoinShopConfig('?shopLayout=list&shopPlace=top')).toMatchObject({ layout: 'list', mode: 'on', place: 'top' });
+    // Our own picks are the defaults (Shop row after Leaderboard, grid, mid prices, built categories).
+    expect(resolveCoinShopConfig('')).toEqual({ categories: 'built', layout: 'grid', mode: 'on', place: 'after-leaderboard', prices: 'mid' });
+    expect(readCoinShopConfig(null).mode).toBe('on');
     expect(readCoinShopConfig({ location: { search: '?shop=preview' } }).mode).toBe('preview');
   });
 
   test('preview and on read the pick knobs; a bad knob falls back to its default', () => {
     expect(resolveCoinShopConfig('?shop=preview')).toEqual({ categories: 'built', layout: 'grid', mode: 'preview', place: 'after-leaderboard', prices: 'mid' });
+    // The server owns live prices: ?shopPrices only reaches the preview wallet.
     expect(resolveCoinShopConfig('?shop=on&shopPlace=top&shopLayout=rail&shopPrices=high&shopCats=all'))
-      .toEqual({ categories: 'all', layout: 'rail', mode: 'on', place: 'top', prices: 'high' });
+      .toEqual({ categories: 'all', layout: 'rail', mode: 'on', place: 'top', prices: 'mid' });
+    expect(resolveCoinShopConfig('?shop=preview&shopPrices=high').prices).toBe('high');
     expect(resolveCoinShopConfig('?shop=preview&shopPlace=nope&shopLayout=&shopPrices=x&shopCats=y'))
       .toEqual({ categories: 'built', layout: 'grid', mode: 'preview', place: 'after-leaderboard', prices: 'mid' });
   });
