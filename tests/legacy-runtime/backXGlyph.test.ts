@@ -19,9 +19,11 @@ describe('Back X glyph', () => {
     expect(x.top).toBe(6 - x.bottom);
   });
 
-  it('the front-door Back draws it, sized by the menu button frame (same centre, 0.56 of the frame like the menu lines)', () => {
+  it('the front-door Back draws the shared close X, sized by the menu button frame (same centre, 0.56 of the frame like the menu lines)', () => {
     const source = readFileSync('src/ui/modeSelect/modeSelectFx.ts', 'utf8');
-    expect(source).toContain("frontDoor ? BACK_X_WORD : 'BACK'");
-    expect(source).toContain('BACK_X_SPAN_SHARE = 0.56');
+    expect(source).toContain("frontDoor ? MENU_CLOSE_X_WORD : 'BACK'");
+    const shared = readFileSync('src/render/menuCloseX.ts', 'utf8');
+    expect(shared).toContain("MENU_CLOSE_X_WORD = '×'");
+    expect(shared).toContain('MENU_CLOSE_X_SPAN_SHARE = 0.56');
   });
 });

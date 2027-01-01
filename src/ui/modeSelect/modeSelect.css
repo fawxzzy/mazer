@@ -327,6 +327,7 @@
 }
 .mazer-mode-select.mms-frontdoor .mms-back,
 .mazer-mode-select.mms-frontdoor .mms-back.mms-fxlabel {
+  background-color: transparent; /* the shared close X canvas (menuCloseX.ts) paints the dark glass */
   border-radius: 12px; /* the menu toggle plate's radius (MENU_TOGGLE_PLATE_RADIUS_PX) */
   height: var(--mms-fd-menu-height);
   left: var(--mms-fd-menu-left);

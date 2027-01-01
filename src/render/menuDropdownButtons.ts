@@ -28,6 +28,7 @@ import {
 } from './menuDropdownArt';
 import { drawMenuQuickButtonPlate, resolveMenuQuickPlatePlan } from './menuQuickButtonArt';
 import { MENU_TOGGLE_PLATE_PX, MENU_TOGGLE_RING_REDUCED_PHASE, drawMenuToggle } from './menuToggleArt';
+import { MenuCloseXImage, resolveMenuCloseXFade } from './menuCloseXImage';
 import {
   resolveLegacyMenuQuickAlpha,
   resolveLegacyMenuQuickLayout,
@@ -377,6 +378,9 @@ export class LegacyMenuDropdownController<TId extends string = LegacyMenuDropdow
     // MAZER-PWA-009: its own Graphics (world coordinates, never scaled by the blink) so the badge keeps full strength.
     const badgeGraphics = input.toggle?.updateBadge === true ? scene.add.graphics().setDepth(MENU_DROPDOWN_TOGGLE_DEPTH) : null;
     const mailGraphics = input.toggle?.mailSymbol === true ? scene.add.graphics().setDepth(MENU_DROPDOWN_TOGGLE_DEPTH) : null;
+    // Zac 2027-01-01: the OPENED menu's X is the mode selector's Back X, the one shared close X (menuCloseX.ts), shown over the
+    // Beacon's plate as it opens. Hidden (and unpainted) while the menu is closed.
+    const closeX = new MenuCloseXImage(scene, MENU_DROPDOWN_TOGGLE_DEPTH);
     const label = scene.add.text(centerX, centerY, '', { fontFamily: this.host.fontFamily, fontSize: '1px' })
       .setOrigin(0.5)
       .setVisible(false);
@@ -419,7 +423,12 @@ export class LegacyMenuDropdownController<TId extends string = LegacyMenuDropdow
       }
       // The header pulse lives in the ring (menuToggleArt.ts), never in a whole-control blink; the only whole-control fade is
       // the idle dim above, which is driven by input, not by a loop.
-      graphics.setAlpha(toggleAlpha).setScale(1);
+      // The Beacon plate hands over to the shared close X as the menu opens (and back as it closes); the X has no pressed look.
+      const closeXAlpha = resolveMenuCloseXFade(progress);
+      graphics.setAlpha(toggleAlpha * (1 - closeXAlpha)).setScale(1);
+      // Full strength, never the idle dim (0.85): the mode selector's X is not dimmed either. The rainbow runs on the real
+      // clock: `time` is held while the menu is open.
+      closeX.update(centerX, centerY, MENU_TOGGLE_PLATE_PX, closeXAlpha, this.host.now());
       openLabel?.setAlpha(progress).setVisible(this.state.open && progress > 0.01);
       if (badgeGraphics !== null) {
         const plan = resolveUpdateReadyBadgePlan({
@@ -479,6 +488,7 @@ export class LegacyMenuDropdownController<TId extends string = LegacyMenuDropdow
       updateFrame,
       destroy: () => {
         graphics.destroy();
+        closeX.destroy();
         badgeGraphics?.destroy();
         mailGraphics?.destroy();
         background.destroy();
