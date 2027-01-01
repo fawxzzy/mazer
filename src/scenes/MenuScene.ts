@@ -414,6 +414,7 @@ import { createLegacyHelpLauncher } from '../legacy-runtime/legacyHelpLauncher';
 import { createLegacyAgeGateController } from '../legacy-runtime/legacyAgeGateController';
 import { createMenuMailHook } from '../legacy-runtime/legacyMailHook'; // MAIL HOOK
 import type { LegacyDomSheetShellHooks } from '../legacy-runtime/legacyDomSheetShell'; // MAIL HOOK
+import { createMenuShopHook } from '../legacy-runtime/legacyShopHook'; // SHOP HOOK
 import {
   mazerUpdateReady,
   resolveMenuUpdateReadyShown,
@@ -2209,6 +2210,13 @@ export class MenuScene extends Phaser.Scene {
     },
     prefersReducedMotion: () => this.prefersLegacyReducedMotion()
   });
+  // SHOP HOOK (coinshop-20270101): the Shop row and the shop sheet live in legacyShopHook.ts; the ?shop flag defaults OFF (no row, nothing loaded).
+  private readonly shopHook = createMenuShopHook({
+    getScope: () => (this.authSnapshot.status === 'authenticated' ? this.authSnapshot.userId : null),
+    getShell: () => (this.mode === 'menu' ? this.resolveLegacyMailSheetShell() : undefined),
+    isDarkTheme: () => this.darkModeEnabled,
+    onChanged: () => { this.uiDirty = true; }
+  });
   // MAZER-MODE-002 look D: the game-mode selector is a DOM layer over the dimmed menu canvas (loaded on demand).
   private readonly modeSelectLayer = createLegacyModeSelectLayer({ onUnavailable: () => this.startModeSelectFallback() });
   // Daily redo v2 (flag dailyRedo): a Daily try is this scene's normal play run with a Daily config (legacyDailyGameHost.ts).
@@ -2919,8 +2927,9 @@ export class MenuScene extends Phaser.Scene {
     this.ageGate.activate();
     this.events.once(Phaser.Scenes.Events.SHUTDOWN, () => this.ageGate.destroy());
     this.mailHook.activate(); // MAIL HOOK
+    this.shopHook.activate(); // SHOP HOOK
     this.events.once(Phaser.Scenes.Events.SHUTDOWN, () => this.helpLauncher.destroy());
-    this.events.once(Phaser.Scenes.Events.SHUTDOWN, () => this.mailHook.destroy()); // MAIL HOOK
+    this.events.once(Phaser.Scenes.Events.SHUTDOWN, () => { this.mailHook.destroy(); this.shopHook.destroy(); }); // MAIL HOOK, SHOP HOOK
     // destroy() closes Mail without a change callback and this field survives a scene restart: reset the edge so a stale
     // "was open" never reads as a close (and drops one tap) on the first change after the restart.
     this.events.once(Phaser.Scenes.Events.SHUTDOWN, () => { this.frontDoorMailCloseEdge(false); });
@@ -5669,7 +5678,7 @@ export class MenuScene extends Phaser.Scene {
   private isFrontDoorStartBlocked(): boolean {
     return isFrontDoorStartBlocked({
       domSurfaceClosedAtMs: this.frontDoorSurfaceClosedAtMs,
-      domSurfaceOpen: this.mailHook.isOpen() || this.helpLauncher.isOpen() || this.ageGate.isOpen() || this.feedbackLauncher.isShown() || this.modeSelectLayer.isOpen(),
+      domSurfaceOpen: this.mailHook.isOpen() || this.shopHook.isOpen() || this.helpLauncher.isOpen() || this.ageGate.isOpen() || this.feedbackLauncher.isShown() || this.modeSelectLayer.isOpen(),
       dropdownShown: this.menuDropdown?.isShown() === true,
       nowMs: performance.now(),
       overlay: this.overlay
@@ -15741,6 +15750,9 @@ export class MenuScene extends Phaser.Scene {
       case 'mail': // MAIL HOOK
         this.mailHook.open();
         return;
+      case 'shop': // SHOP HOOK
+        this.shopHook.open();
+        return;
       case 'sound':
         this.applyOverlayToggleFieldChange('soundEnabled');
         this.uiDirty = true;
@@ -16011,6 +16023,7 @@ export class MenuScene extends Phaser.Scene {
     const items = buildLegacyMenuRows('main', {
       helpAvailable: this.helpLauncher.isEnabled(),
       mailRow: this.mailHook.row(), // MAIL HOOK
+      shopRow: this.shopHook.row(), // SHOP HOOK
       profileAvailable: this.authSnapshot.status !== 'unavailable',
       soundEnabled: this.settings.soundEnabled,
       updateReady: this.menuUpdateReadyShown

@@ -67,8 +67,8 @@ const recordingGraphics = (): { graphics: MenuBurgerGraphics & Parameters<typeof
 describe('one icon module: C Star Dust', () => {
   test('is the C set and covers every dropdown/HUD row (20 rows plus menuOpen; feedback added by MAZER-FB-001; lifebuoy by Help)', () => {
     expect(BUTTON_ICON_SET_ID).toBe('star-dust-c');
-    expect(BUTTON_ICON_IDS).toHaveLength(22);
-    for (const id of ['menu', 'menuOpen', 'resume', 'settings', 'guide', 'soundOn', 'soundOff', 'reset', 'home', 'leaderboard', 'profile', 'pause', 'back', 'close', 'signIn', 'eye', 'eyeOff', 'check', 'share', 'install', 'feedback', 'lifebuoy']) {
+    expect(BUTTON_ICON_IDS).toHaveLength(23);
+    for (const id of ['menu', 'menuOpen', 'resume', 'settings', 'guide', 'soundOn', 'soundOff', 'reset', 'home', 'leaderboard', 'profile', 'pause', 'back', 'close', 'signIn', 'eye', 'eyeOff', 'check', 'share', 'install', 'feedback', 'lifebuoy', 'shop']) {
       expect(isButtonIconId(id), id).toBe(true);
     }
     expect(isButtonIconId('nope')).toBe(false);

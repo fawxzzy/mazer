@@ -1,0 +1,193 @@
+/*
+ * Coin shop sheet (coinshop-20270101). Rides on the Mail card (mail.css: hairline mint card, shell placement, tabs, body,
+ * footer, notice slot); this file adds only the shop's own parts. Tokens only, no colour literals (the off-theme ratchet
+ * scans CSS). The selected-tile ring reads --mazer-token-color-semantic-info, the same token the accent shop item
+ * overrides, so trying an accent on re-tints the sheet itself. Layouts (data-layout on the card): grid (default), list, rail.
+ * Reduced motion: no transitions are defined here.
+ */
+.mazer-shop__head {
+  gap: var(--mazer-token-spacing-4, 4px);
+}
+
+.mazer-shop__coins {
+  color: var(--mazer-token-color-semantic-reward);
+  font: 600 0.875rem/1.2 var(--mazer-token-font-ui);
+  margin: 0;
+  text-align: center;
+}
+
+.mazer-shop__banner-slot {
+  display: grid;
+}
+
+.mazer-shop__banner-slot:empty {
+  display: none;
+}
+
+.mazer-shop__blurb {
+  color: var(--mazer-token-color-text-muted);
+  font: 400 0.875rem/1.36 var(--mazer-token-font-ui);
+  margin: 0;
+}
+
+.mazer-shop__items {
+  display: grid;
+  gap: var(--mazer-token-spacing-8, 8px);
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+
+.mazer-shop[data-layout="list"] .mazer-shop__items {
+  grid-template-columns: minmax(0, 1fr);
+}
+
+.mazer-shop[data-layout="rail"] .mazer-shop__items {
+  grid-auto-columns: 112px;
+  grid-auto-flow: column;
+  grid-template-columns: none;
+  overflow-x: auto;
+  overscroll-behavior-x: contain;
+  padding-bottom: var(--mazer-token-spacing-4, 4px);
+  scroll-snap-type: x proximity;
+}
+
+.mazer-shop[data-layout="rail"] .mazer-shop__item {
+  scroll-snap-align: start;
+}
+
+.mazer-shop__item {
+  -webkit-tap-highlight-color: transparent;
+  align-content: center;
+  appearance: none;
+  background: var(--mazer-token-color-bg-canvas);
+  border: 0;
+  border-radius: 12px;
+  box-shadow: 0 0 0 1px color-mix(in srgb, var(--mazer-neon-accent) 32%, transparent);
+  color: inherit;
+  cursor: pointer;
+  display: grid;
+  font: inherit;
+  gap: var(--mazer-token-spacing-8, 8px);
+  justify-items: center;
+  min-height: var(--mazer-token-touch-target-min, 44px);
+  padding: 12px 8px;
+  text-align: center;
+}
+
+.mazer-shop[data-layout="list"] .mazer-shop__item {
+  grid-template-columns: 28px minmax(0, 1fr) auto;
+  justify-items: start;
+  padding: 10px 12px;
+  text-align: left;
+}
+
+.mazer-shop__item[aria-pressed="true"] {
+  box-shadow: 0 0 0 2px var(--mazer-token-color-semantic-info);
+}
+
+.mazer-shop__item[data-state="wearing"] {
+  box-shadow: 0 0 0 1.5px color-mix(in srgb, var(--mazer-neon-accent) 70%, transparent);
+}
+
+.mazer-shop__item[data-state="wearing"][aria-pressed="true"] {
+  box-shadow: 0 0 0 2px var(--mazer-token-color-semantic-info);
+}
+
+.mazer-shop__item:focus-visible {
+  outline: var(--mazer-token-stroke-focus, 3px) solid var(--mazer-token-color-semantic-info);
+  outline-offset: 2px;
+}
+
+.mazer-shop__swatch {
+  background: var(--mazer-shop-swatch, var(--mazer-token-color-text-muted));
+  border-radius: 50%;
+  box-shadow: 0 0 0 1px color-mix(in srgb, var(--mazer-token-color-text-primary) 30%, transparent);
+  display: block;
+  height: 28px;
+  width: 28px;
+}
+
+/* The rainbow player colour: the game's own palette tokens in a ring. */
+.mazer-shop__swatch[data-rainbow="true"] {
+  background: conic-gradient(
+    var(--mazer-token-color-semantic-info),
+    var(--mazer-token-color-semantic-reward),
+    var(--mazer-token-color-semantic-anomaly),
+    var(--mazer-token-color-semantic-danger),
+    var(--mazer-token-color-semantic-energy),
+    var(--mazer-token-color-semantic-info)
+  );
+}
+
+.mazer-shop__item-name {
+  font: 600 0.875rem/1.2 var(--mazer-token-font-ui);
+  min-width: 0;
+}
+
+.mazer-shop__item-tag {
+  color: var(--mazer-token-color-text-muted);
+  font: 500 0.75rem/1.2 var(--mazer-token-font-ui);
+}
+
+.mazer-shop__item-tag[data-price="true"] {
+  color: var(--mazer-token-color-semantic-reward);
+}
+
+.mazer-shop__item[data-state="wearing"] .mazer-shop__item-tag {
+  color: var(--mazer-token-color-brand-mint);
+}
+
+.mazer-shop__action {
+  width: 100%;
+}
+
+.mazer-shop__soon {
+  display: grid;
+  gap: var(--mazer-token-spacing-8, 8px);
+}
+
+.mazer-shop__soon:empty {
+  display: none;
+}
+
+.mazer-shop__soon-heading {
+  color: var(--mazer-token-color-text-muted);
+  font: 600 0.75rem/1.2 var(--mazer-token-font-ui);
+  letter-spacing: 0.08em;
+  margin: 0;
+  text-transform: uppercase;
+}
+
+.mazer-shop__soon-row {
+  border-radius: 12px;
+  box-shadow: 0 0 0 1px color-mix(in srgb, var(--mazer-token-color-line-normal) 60%, transparent);
+  display: grid;
+  gap: 2px;
+  padding: 8px 12px;
+}
+
+.mazer-shop__soon-top {
+  align-items: baseline;
+  display: flex;
+  justify-content: space-between;
+}
+
+.mazer-shop__soon-name {
+  font: 600 0.875rem/1.2 var(--mazer-token-font-ui);
+}
+
+.mazer-shop__soon-tag {
+  color: var(--mazer-token-color-text-muted);
+  font: 500 0.75rem/1.2 var(--mazer-token-font-ui);
+}
+
+.mazer-shop__soon-ideas {
+  color: var(--mazer-token-color-text-muted);
+  font: 400 0.75rem/1.36 var(--mazer-token-font-ui);
+  margin: 0;
+}
+
+/* The shop stacks a banner, a tab row, a blurb and the tiles: on a tall phone use the whole shell sheet
+   height instead of the 520 px cap Mail gives a tabbed card, so the tile area shows more than one and a half rows. */
+.mazer-mail-scrim--shell .mazer-mail.mazer-shop:has(.mazer-mail__tabs) {
+  height: var(--mazer-sheet-max-height, 100%);
+}

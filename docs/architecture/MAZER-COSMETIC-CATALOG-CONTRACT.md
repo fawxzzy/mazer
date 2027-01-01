@@ -15,8 +15,9 @@ A catalog has `schemaVersion`, `catalogId`, `budget.maxEarnedItems`, `slots[]`, 
 - Slot: `id`, `labelKey`, `acceptedAssetKinds`, `requiresAssets`, `defaultItemId`. Slots are data, so a new
   category (trail, pulse, path, coin, sound, ...) is a new slot entry, not a code branch.
 - Item: `id`, `slotId`, `nameKey`, optional `descriptionKey`, `rarity`, `source`, `assetRefs` (render role to asset id).
-  `source` is `{ "type": "default" }` or `{ "type": "earned", "unlockRuleId": "<id>" }`. The unlock rule is a
-  reference to a rule owned elsewhere; this catalog stores no rule bodies, costs, or prices.
+  `source` is `{ "type": "default" }`, `{ "type": "earned", "unlockRuleId": "<id>" }` or `{ "type": "shop",
+  "priceTier": "common" | "rare" | "epic" }`. The unlock rule is a reference to a rule owned elsewhere; this catalog stores
+  no rule bodies. A `shop` item carries only a price TIER, never a coin amount (see Shop source).
 - Copy is by key (`labelKey`, `nameKey`), never display text.
 
 Ownership, selected state, and rendering are separate concerns that consume the catalog by id.
@@ -61,3 +62,12 @@ Windows, so running it directly there prints nothing; that is a pre-existing qui
 - No production catalog exists yet; only the test fixture.
 - No inventory rendering, visual proof, ownership or selection store, or unlock-rule registry.
 - Whether the product budget is exactly twelve is a configuration decision for the real catalog, not this module.
+
+## Shop source (coinshop-20270101)
+
+- `source.type` may be `shop` with a `priceTier` (`common`, `rare`, `epic`). The validator message for any other type is now
+  `source.type must be "default", "earned" or "shop".` (rule `invalid-source`; an unknown tier is also `invalid-source`).
+- The earlier "no prices" line still holds for the catalog: coin amounts per tier live in the shop's own table
+  (`src/legacy-runtime/coinShopCatalog.ts`, mid seed 40 / 100 / 250) and, for real purchases, in the server price list
+  (`docs/ops/sql-proposals/mazer-coin-shop-20270101/`, proposal only, not applied).
+- Shop is behind `?shop=off|preview|on` (default off). Design and inventory: `docs/architecture/MAZER-COIN-SHOP.md`.

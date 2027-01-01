@@ -3,6 +3,7 @@ import type { AssetIndex } from '../assets/assetManifest.ts';
 import {
   COSMETIC_CATALOG_SCHEMA_VERSION,
   COSMETIC_RARITIES,
+  COSMETIC_SHOP_PRICE_TIERS,
   DEFAULT_RESERVED_SLOT_IDS
 } from './cosmeticCatalog.ts';
 import type { CosmeticCatalog } from './cosmeticCatalog.ts';
@@ -152,8 +153,14 @@ export const validateCosmeticCatalog = (
     if (!(COSMETIC_RARITIES as readonly unknown[]).includes(item.rarity)) violations.push(v('invalid-rarity', at, `rarity must be one of ${COSMETIC_RARITIES.join(', ')}.`));
 
     const source = item.source;
-    if (!isObject(source) || (source.type !== 'default' && source.type !== 'earned')) {
-      violations.push(v('invalid-source', at, 'source.type must be "default" or "earned".'));
+    if (!isObject(source) || (source.type !== 'default' && source.type !== 'earned' && source.type !== 'shop')) {
+      violations.push(v('invalid-source', at, 'source.type must be "default", "earned" or "shop".'));
+    } else if (source.type === 'shop') {
+      // Coin shop (coinshop-20270101): the catalog names a price TIER; the coin amount is the price table's (config).
+      if (!(COSMETIC_SHOP_PRICE_TIERS as readonly unknown[]).includes(source.priceTier)) {
+        violations.push(v('invalid-source', at, `shop items require source.priceTier (${COSMETIC_SHOP_PRICE_TIERS.join(', ')}).`));
+      }
+      for (const key of Object.keys(source)) if (key !== 'type' && key !== 'priceTier') violations.push(v('invalid-source', at, `unknown source field "${key}".`));
     } else if (source.type === 'earned') {
       earnedCount += 1;
       if (!isText(source.unlockRuleId)) violations.push(v('invalid-source', at, 'earned items require source.unlockRuleId.'));

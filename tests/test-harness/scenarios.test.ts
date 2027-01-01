@@ -30,7 +30,7 @@ describe('test scenario registry', () => {
   });
 
   test('daily redo (flag dailyRedo) is reachable in test mode: the steady picker, a played finish and the size preview', () => {
-    for (const id of ['mode-select-redo', 'mode-select-redo-streak', 'daily-redo-pay', 'daily-redo-finish', 'daily-redo-size-31', 'daily-redo-size-37', 'daily-game-match', 'daily-game-match-motion', 'daily-same-engine']) {
+    for (const id of ['mode-select-redo', 'mode-select-redo-streak', 'daily-redo-pay', 'daily-redo-finish', 'daily-redo-size-31', 'daily-redo-size-37', 'daily-game-match', 'daily-game-match-motion', 'daily-same-engine', 'shop-preview']) {
       expect(findTestScenario(id)?.flags.dailyRedo, id).toBe('on');
     }
     expect(findTestScenario('mode-select-redo')?.drive).toContain('slide-modes');

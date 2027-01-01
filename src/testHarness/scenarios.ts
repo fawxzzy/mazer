@@ -18,6 +18,7 @@ export type TestScenarioDriveStep =
   | 'open-mode-select'
   | 'slide-modes'
   | 'open-daily'
+  | 'open-shop'
   | 'daily-enter'
   | 'daily-play-finish'
   | 'daily-retry'
@@ -69,6 +70,7 @@ export const TEST_SCENARIOS: readonly TestScenario[] = [
   { auth: 'signed-in', drive: ['wait-menu'], flags: {}, id: 'menu-server-error', mock: 'error', screen: 'home menu', title: 'Signed in, every data call answers 500' },
   { auth: 'signed-in', drive: ['wait-menu'], flags: {}, id: 'menu-offline', mock: 'offline', screen: 'home menu', title: 'Signed in, every data call fails like a dropped network' },
   { auth: 'signed-in', drive: ['wait-menu'], flags: {}, id: 'menu-slow', mock: 'slow', screen: 'home menu', title: 'Signed in, every data call answers after 1.5 s' },
+  { auth: 'signed-in', drive: ['wait-menu', 'open-shop'], flags: { shop: 'preview' }, id: 'shop-preview', mock: 'fresh', screen: 'shop sheet', title: 'Coin shop flag on in preview (fixture coins, nothing saved): the Menu dropdown Shop row opens the shop sheet, Mint tried on' },
   { auth: 'signed-in', drive: ['wait-menu', 'open-mode-select', 'slide-modes'], flags: { ...DAILY_STUB, dailyStub: 'fresh' }, id: 'mode-select', mock: 'fresh', screen: 'mode select', title: 'Mode select, slid through every mode' },
   { auth: 'signed-in', drive: ['wait-menu', 'open-mode-select', 'slide-modes'], flags: { ...DAILY_STUB, dailyRedo: 'on', dailyStub: 'ended' }, id: 'daily-redo-pay', mock: 'fresh', screen: 'daily', title: 'Daily redo flag on, free run used ("Pay N to try again")' },
   { auth: 'signed-in', drive: ['wait-menu', 'open-mode-select', 'slide-modes'], flags: { ...DAILY_STUB, dailyRedo: 'on', dailyStub: 'fresh' }, id: 'mode-select-redo', mock: 'fresh', screen: 'mode select', title: 'Daily redo flag on: mode select slid through every mode, the title must not move' },
