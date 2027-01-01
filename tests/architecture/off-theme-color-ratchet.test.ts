@@ -35,7 +35,9 @@ const OFF_THEME_ALLOWLIST_FILES = [
   // MAZER-A11Y-001: the colour-blind palettes define the alternate meaning colours.
   'src/theme/colourBlind/colourBlindPalettes.ts',
   // MAZER-UI-102: the dark theme's token values and source-to-role map define colours.
-  'src/theme/themes.ts'
+  'src/theme/themes.ts',
+  // Coin shop (coinshop-20270101): the shop's accent and player colour items ARE colour values (flag default off).
+  'src/render/coinShopLooks.ts'
 ] as const;
 /** Prefix allowlist: src/theme/tokens.ts and src/theme/tokens.css. */
 const OFF_THEME_ALLOWLIST_PREFIXES = ['src/theme/tokens.'] as const;

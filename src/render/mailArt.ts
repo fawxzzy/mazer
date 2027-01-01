@@ -23,6 +23,7 @@ import {
 } from './buttonIcons';
 import { MENU_DROPDOWN_ACCENT } from './menuDropdownArt';
 import { MENU_TOGGLE_RING_REACH_PX } from './menuToggleArt';
+import { liveAccent } from '../theme/liveAccent';
 
 const VOID = cssHexToNumber(designTokens.color['bg.canvas']);
 const HAIRLINE = cssHexToNumber(designTokens.color['line.subtle']);
@@ -158,9 +159,9 @@ export const drawMailRowTone = (
     return;
   }
   const top = rect.top + offsetY;
-  graphics.fillStyle(MAIL_ACCENT, 0.15 * alpha);
+  graphics.fillStyle(liveAccent(MAIL_ACCENT), 0.15 * alpha);
   graphics.fillRoundedRect(rect.left + 4, top + 2, rect.width - 8, rect.height - 4, 7);
-  graphics.fillStyle(MAIL_ACCENT, alpha);
+  graphics.fillStyle(liveAccent(MAIL_ACCENT), alpha);
   graphics.fillRect(rect.left + 4, top + 8, 3, rect.height - 16);
   graphics.lineStyle(1, HAIRLINE, 0.9 * alpha);
   graphics.lineBetween(rect.left + 12, top + rect.height + 0.5, rect.left + rect.width - 12, top + rect.height + 0.5);
@@ -173,20 +174,20 @@ export const drawMailSymbol = (graphics: Phaser.GameObjects.Graphics, plan: Mail
   }
   const { x, y, alpha } = plan;
   if (plan.pulse !== null) {
-    graphics.lineStyle(1.5, MAIL_ACCENT, 0.7 * (1 - plan.pulse) * alpha);
+    graphics.lineStyle(1.5, liveAccent(MAIL_ACCENT), 0.7 * (1 - plan.pulse) * alpha);
     graphics.strokeCircle(x + 2, y - 1, 11 + (plan.pulse * 9));
   }
   graphics.fillStyle(VOID, alpha);
   graphics.fillRoundedRect(x - 9.5, y - 7.5, 19, 15, 4);
-  graphics.fillStyle(MAIL_ACCENT, 0.16 * alpha);
+  graphics.fillStyle(liveAccent(MAIL_ACCENT), 0.16 * alpha);
   graphics.fillRoundedRect(x - 7.5, y - 5.5, 15, 11, 2.5);
-  graphics.lineStyle(1.5, MAIL_ACCENT, alpha);
+  graphics.lineStyle(1.5, liveAccent(MAIL_ACCENT), alpha);
   graphics.strokeRoundedRect(x - 7.5, y - 5.5, 15, 11, 2.5);
   graphics.lineBetween(x - 6.5, y - 4, x, y + 0.5);
   graphics.lineBetween(x, y + 0.5, x + 6.5, y - 4);
   // the unread dot on the corner
   graphics.fillStyle(VOID, alpha);
   graphics.fillCircle(x + 7.5, y - 5.5, 4.2);
-  graphics.fillStyle(MAIL_ACCENT, alpha);
+  graphics.fillStyle(liveAccent(MAIL_ACCENT), alpha);
   graphics.fillCircle(x + 7.5, y - 5.5, 2.8);
 };

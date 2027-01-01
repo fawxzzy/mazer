@@ -8,6 +8,7 @@ import {
 import { MOTION_LOOP_MS } from './motionScale';
 import { MENU_QUICK_CHIP_RADIUS_PX } from './menuQuickButtonArt';
 import { LEGACY_MENU_QUICK_CHIP_PX } from '../legacy-runtime/legacyMenuQuickButtons';
+import { liveAccent } from '../theme/liveAccent';
 
 /**
  * The Menu button's Beacon (Zac 2026-12-17: "the dropdown menu button: it's not super easy for users to spot and see /
@@ -87,7 +88,7 @@ export const resolveMenuTogglePlatePlan = (input: MenuTogglePlateInput): MenuTog
   const open = clamp01(input.openProgress);
   const ring = clamp01(input.ring);
   const closed = input.pressed ? 0 : clamp01(1 - (open * 2));
-  const accent = input.accent ?? MENU_DROPDOWN_ACCENT;
+  const accent = input.accent ?? liveAccent(MENU_DROPDOWN_ACCENT);
   return {
     fillAlpha: (input.pressed ? MENU_TOGGLE_FILL_ALPHA_PRESSED : MENU_TOGGLE_FILL_ALPHA) * alpha,
     fillColor: accent,

@@ -24,10 +24,10 @@ export const BUTTON_ICON_STROKE_UNITS = 2;
 /** Spark keyline width in authoring units (the spark is filled and stroked so its points read at 20 px). */
 export const BUTTON_ICON_SPARK_STROKE_UNITS = 1.1;
 
-/** The 22 button icons: the icon options page set, Reset level (in-game menu row), the Feedback bubble and the Help lifebuoy. */
+/** The 23 button icons: the icon options page set, Reset level (in-game menu row), the Feedback bubble, the Help lifebuoy and the Shop bag. */
 export const BUTTON_ICON_IDS = [
   'menu', 'menuOpen', 'settings', 'profile', 'leaderboard', 'pause', 'resume', 'home', 'back', 'close',
-  'soundOn', 'soundOff', 'guide', 'signIn', 'eye', 'eyeOff', 'check', 'share', 'install', 'reset', 'feedback', 'lifebuoy'
+  'soundOn', 'soundOff', 'guide', 'signIn', 'eye', 'eyeOff', 'check', 'share', 'install', 'reset', 'feedback', 'lifebuoy', 'shop'
 ] as const;
 export type ButtonIconId = (typeof BUTTON_ICON_IDS)[number];
 export type ButtonIconState = 'idle' | 'pressed';
@@ -296,7 +296,9 @@ export const BUTTON_ICON_SOURCES: Readonly<Record<ButtonIconId, ButtonIconSource
   lifebuoy: g(
     [circlePath(12, 12, 8), circlePath(12, 12, 3.4), 'M6.3 6.3l2.9 2.9M17.7 6.3l-2.9 2.9M6.3 17.7l2.9-2.9M17.7 17.7l-2.9-2.9'],
     [[20.2, 3.8, 1.9]]
-  )
+  ),
+  /** Coin shop (coinshop-20270101): a shopping bag with a handle and the Star Dust spark. Only the Shop row (flag ?shop) draws it. */
+  shop: g(['M5 8h14l-1.2 12H6.2z', 'M9 8V6.5a3 3 0 0 1 6 0V8'], [[12, 14, 2.6]])
 });
 
 export interface ButtonIconStroke extends IconPolyline { readonly width: number }

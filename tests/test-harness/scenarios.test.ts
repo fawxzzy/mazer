@@ -24,6 +24,14 @@ describe('test scenario registry', () => {
     }
   });
 
+  test('the coin shop is reachable in test mode as shipped (default on) and in preview: the Menu dropdown Shop row opens the sheet', () => {
+    expect(findTestScenario('shop-preview')?.flags.shop).toBe('preview');
+    expect(findTestScenario('shop-preview')?.drive).toEqual(['wait-menu', 'open-shop']);
+    expect(findTestScenario('shop')?.flags).toEqual({});
+    expect(findTestScenario('shop-offline')?.mock).toBe('offline');
+    expect(findTestScenario('shop-accent-maze')?.drive).toEqual(['wait-menu', 'open-shop', 'shop-equip', 'close-shop', 'start-endless']);
+  });
+
   test('covers the screens the emulation rule names', () => {
     const ids = TEST_SCENARIOS.map((s) => s.id);
     for (const id of ['menu', 'mode-select', 'daily-redo-finish', 'signed-out', 'age-gate', 'level-30', 'playthrough', 'mode-parity']) expect(ids).toContain(id);

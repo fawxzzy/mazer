@@ -16,6 +16,8 @@
  * stays stable while the data layer fails.
  */
 
+import { createMockShopRpc } from './mockShopRpc';
+
 export const MOCK_SUPABASE_URL = 'https://mock.mazer.test';
 export const MOCK_SUPABASE_ANON_KEY = 'mock-anon-key-not-a-real-key';
 /** supabase-js derives the storage key from the URL's first host label: `sb-<label>-auth-token`. */
@@ -166,6 +168,8 @@ export const createMockSupabaseTransport = (options: MockSupabaseOptions = {}): 
     return { access_token: token, expires_at: expiresAt, expires_in: expiresAt - Math.floor(now() / 1000), refresh_token: 'mock-refresh', token_type: 'bearer', user };
   };
 
+  const shopRpc = createMockShopRpc();
+
   const record = (method: string, path: string, status: number | 'network-error'): void => {
     calls.push({ method, path, status });
   };
@@ -182,8 +186,11 @@ export const createMockSupabaseTransport = (options: MockSupabaseOptions = {}): 
     const path = target.pathname;
     if (path.startsWith('/rest/v1/rpc/')) {
       const name = decodeURIComponent(path.slice('/rest/v1/rpc/'.length));
-      const answer = options.rpc && Object.prototype.hasOwnProperty.call(options.rpc, name) ? options.rpc[name] : null;
-      return json(200, answer);
+      if (options.rpc && Object.prototype.hasOwnProperty.call(options.rpc, name)) return json(200, options.rpc[name]);
+      // The coin shop functions answer from an in-memory stand-in (same statuses as the SQL); every other RPC answers null.
+      const body = await readBody(input, init);
+      const shop = shopRpc.answer(name, typeof body === 'object' && body !== null && !Array.isArray(body) ? body as Record<string, unknown> : {});
+      return shop ? json(shop.status, shop.body) : json(200, null);
     }
     const table = decodeURIComponent(path.slice('/rest/v1/'.length).split('/')[0] ?? '');
     const rows = tables.get(table) ?? [];

@@ -44,6 +44,7 @@ export const MENU_ROW_ICON_SOURCES: Readonly<Record<LegacyMenuRowId, MenuRowIcon
   profile: { hudIcon: 'profile', kind: 'hud' },
   'reset-level': { iconId: 'reset', kind: 'vector' },
   settings: { hudIcon: 'settings', kind: 'hud' },
+  shop: { iconId: 'shop', kind: 'vector' },
   share: { iconId: 'share', kind: 'vector' },
   sound: { iconId: 'soundOn', kind: 'vector', offIconId: 'soundOff' },
   // The "Update ready" notice row paints its own gold refresh glyph (menuDropdownButtons.ts, a `notice` row, from

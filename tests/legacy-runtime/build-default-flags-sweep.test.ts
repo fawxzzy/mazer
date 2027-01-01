@@ -29,7 +29,8 @@ const EXPECTED_ON = [
   // ui-polish-20261230: ON for players since Zac's OK 2026-12-31; ?polish=off is the escape hatch.
   'UI_POLISH_BUILD_DEFAULT'
 ];
-const NON_BOOLEAN = ['LEGACY_LEVEL_ONE_BUILD_DEFAULT'];
+// COIN_SHOP_BUILD_DEFAULT is the string 'on' (three modes: off | preview | on), ships ON since 2027-01-01 (?shop=off is the kill switch); tests/architecture/coin-shop-flag-contained.test.ts pins it.
+const NON_BOOLEAN = ['COIN_SHOP_BUILD_DEFAULT', 'LEGACY_LEVEL_ONE_BUILD_DEFAULT'];
 
 const walk = (dir: string): string[] =>
   readdirSync(dir, { withFileTypes: true }).flatMap((e) =>

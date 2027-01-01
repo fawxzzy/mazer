@@ -32,6 +32,7 @@ import { drawSwitchHalo } from './switchAsleepLook';
 import { resolveIridescentRestingCore } from './trailIridescence';
 import { TRAIL_WIDTH_RATIO } from './trailLegibility';
 import { designTokens, phaserMaterialAliases } from '../theme/tokens';
+import { liveAccent } from '../theme/liveAccent';
 
 export const MECHANIC_ICON_IDS = Object.freeze([
   'tile',
@@ -117,7 +118,7 @@ export const resolveMechanicIconCell = (badgeRadius: number): number => Math.rou
 
 /** CSS hex of an icon's accent (for the DOM skin's `--mazer-neon-accent`). */
 export const resolveMechanicIconAccentCss = (id: MechanicIconId): string => (
-  `#${MECHANIC_ICON_ACCENT[id].toString(16).padStart(6, '0').toUpperCase()}`
+  `#${liveAccent(MECHANIC_ICON_ACCENT[id]).toString(16).padStart(6, '0').toUpperCase()}`
 );
 
 // ---- the badge ------------------------------------------------------------------------------------------------
@@ -435,7 +436,7 @@ export const drawMechanicIcon = (
   badgeRadius: number,
   options: { env?: MechanicIconEnv; accent?: number; badge?: 'circle' | 'square' } = {}
 ): void => {
-  drawMechanicIconBadge(g, options.badge ?? MECHANIC_ICON_BADGE[id], centerX, centerY, badgeRadius, options.accent ?? MECHANIC_ICON_ACCENT[id]);
+  drawMechanicIconBadge(g, options.badge ?? MECHANIC_ICON_BADGE[id], centerX, centerY, badgeRadius, options.accent ?? liveAccent(MECHANIC_ICON_ACCENT[id]));
   drawMechanicIconGlyph(g, id, centerX, centerY, badgeRadius, options.env);
 };
 

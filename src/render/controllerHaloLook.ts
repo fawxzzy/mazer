@@ -17,6 +17,7 @@
  */
 
 import { phaserMaterialAliases } from '../theme/tokens';
+import { liveAccent } from '../theme/liveAccent';
 
 export interface ControllerHaloPoint {
   readonly x: number;
@@ -374,7 +375,7 @@ export const toControllerHaloCss = (color: number): string => `#${Math.trunc(col
 /** Full-opacity ring; the view sets the image alpha (ringAlpha) per frame. Context is already scaled to css px. */
 export const drawControllerHaloRing = (ctx: ControllerHaloCanvasContext, box: ControllerHaloBakeBox): void => {
   ctx.save();
-  ctx.strokeStyle = toControllerHaloCss(CONTROLLER_HALO.colors.cyan);
+  ctx.strokeStyle = toControllerHaloCss(liveAccent(CONTROLLER_HALO.colors.cyan));
   ctx.lineWidth = CONTROLLER_HALO.ringLineWidthPx;
   ctx.beginPath();
   ctx.arc(box.originXCss, box.originYCss, CONTROLLER_HALO.ringRadiusPx, 0, TAU);
@@ -385,7 +386,7 @@ export const drawControllerHaloRing = (ctx: ControllerHaloCanvasContext, box: Co
 /** The lit arc pointing right (sector 0); the view rotates the image to the lit sector. */
 export const drawControllerHaloLitArc = (ctx: ControllerHaloCanvasContext, box: ControllerHaloBakeBox): void => {
   ctx.save();
-  ctx.strokeStyle = toControllerHaloCss(CONTROLLER_HALO.colors.cyan);
+  ctx.strokeStyle = toControllerHaloCss(liveAccent(CONTROLLER_HALO.colors.cyan));
   ctx.lineWidth = CONTROLLER_HALO.litLineWidthPx;
   ctx.lineCap = 'round';
   ctx.beginPath();
@@ -402,9 +403,9 @@ export const drawControllerHaloNub = (
   shadowScale: number
 ): void => {
   ctx.save();
-  ctx.fillStyle = toControllerHaloCss(CONTROLLER_HALO.colors.cyan);
+  ctx.fillStyle = toControllerHaloCss(liveAccent(CONTROLLER_HALO.colors.cyan));
   if (glow) {
-    ctx.shadowColor = toControllerHaloCss(CONTROLLER_HALO.colors.cyan);
+    ctx.shadowColor = toControllerHaloCss(liveAccent(CONTROLLER_HALO.colors.cyan));
     // shadowBlur is in raw canvas px; the context transform does not scale it.
     ctx.shadowBlur = CONTROLLER_HALO.nubGlowBlurPx * shadowScale;
   }
@@ -426,7 +427,7 @@ export const drawControllerHaloLeashArc = (
   leashPx: number
 ): void => {
   ctx.save();
-  ctx.strokeStyle = toControllerHaloCss(CONTROLLER_HALO.colors.cyan);
+  ctx.strokeStyle = toControllerHaloCss(liveAccent(CONTROLLER_HALO.colors.cyan));
   ctx.lineWidth = CONTROLLER_HALO.leashLineWidthPx;
   ctx.setLineDash([...CONTROLLER_HALO.leashDashPx]);
   ctx.beginPath();
@@ -458,7 +459,7 @@ export const drawControllerHaloGuideGlyph = (
 ): void => {
   const radius = size * 0.82;
   const sectorAngle = resolveControllerHaloSectorAngle(7);
-  const cyan = CONTROLLER_HALO.colors.cyan;
+  const cyan = liveAccent(CONTROLLER_HALO.colors.cyan);
   graphics.lineStyle(Math.max(1, size * 0.08), cyan, 0.5);
   graphics.strokeCircle(centerX, centerY, radius);
   graphics.lineStyle(Math.max(1.5, size * 0.16), cyan, CONTROLLER_HALO.litAlpha);

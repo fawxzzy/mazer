@@ -7,6 +7,7 @@ import {
   resolveLegacyMenuBurgerSegments,
   type LegacyMenuDropdownRect
 } from '../legacy-runtime/legacyMenuDropdown';
+import { liveAccent } from '../theme/liveAccent';
 
 /**
  * L6 "Menu A: Dropdown panel" art: the three-line toggle that turns into an X and the glass panel. Phaser Graphics only
@@ -113,20 +114,20 @@ export const drawMenuDropdownPanel = (
   const radius = LEGACY_MENU_DROPDOWN_CORNER_RADIUS_PX;
   const left = panel.left;
   const top = panel.top + offsetY;
-  graphics.lineStyle(6, MENU_DROPDOWN_ACCENT, 0.05 * alpha);
+  graphics.lineStyle(6, liveAccent(MENU_DROPDOWN_ACCENT), 0.05 * alpha);
   graphics.strokeRoundedRect(left - 2, top - 2, panel.width + 4, panel.height + 4, radius + 2);
-  graphics.lineStyle(3, MENU_DROPDOWN_ACCENT, 0.1 * alpha);
+  graphics.lineStyle(3, liveAccent(MENU_DROPDOWN_ACCENT), 0.1 * alpha);
   graphics.strokeRoundedRect(left - 1, top - 1, panel.width + 2, panel.height + 2, radius + 1);
   graphics.fillStyle(MENU_DROPDOWN_PANEL_FILL, MENU_DROPDOWN_PANEL_FILL_ALPHA * alpha);
   graphics.fillRoundedRect(left, top, panel.width, panel.height, radius);
   // Half-px inset keeps a 1 px keyline on whole device pixels at DPR 1 and 3.
-  graphics.lineStyle(1, MENU_DROPDOWN_ACCENT, 0.62 * alpha);
+  graphics.lineStyle(1, liveAccent(MENU_DROPDOWN_ACCENT), 0.62 * alpha);
   graphics.strokeRoundedRect(left + 0.5, top + 0.5, panel.width - 1, panel.height - 1, radius);
   const row = highlightIndex === null ? undefined : rows[highlightIndex];
   if (row !== undefined) {
-    graphics.fillStyle(MENU_DROPDOWN_ACCENT, 0.13 * alpha);
+    graphics.fillStyle(liveAccent(MENU_DROPDOWN_ACCENT), 0.13 * alpha);
     graphics.fillRoundedRect(row.left + 4, row.top + offsetY + 2, row.width - 8, row.height - 4, 7);
-    graphics.fillStyle(MENU_DROPDOWN_ACCENT, alpha);
+    graphics.fillStyle(liveAccent(MENU_DROPDOWN_ACCENT), alpha);
     graphics.fillRect(row.left + 4, row.top + offsetY + 8, 3, row.height - 16);
   }
 };

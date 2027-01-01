@@ -8,6 +8,7 @@
  * `sourceRoles` is the migration map: today's registry value -> the role it plays. Anything not listed is mapped by
  * rule (neutral -> dark tone ramp, chromatic -> accent ramp) in darkThemeCanvasBridge.ts.
  */
+import { liveAccent } from './liveAccent';
 
 export type MazerThemeId = 'default' | 'dark';
 
@@ -126,5 +127,5 @@ export const getActiveMazerThemeId = (): MazerThemeId => activeMazerThemeId;
  * the accent. The default theme returns the input unchanged, so the default render path is untouched.
  */
 export const themeIconColor = (color: number): number => (
-  activeMazerThemeId === 'default' ? color : parseInt(mazerThemes[activeMazerThemeId].accent.slice(1), 16)
+  activeMazerThemeId === 'default' ? liveAccent(color) : parseInt(mazerThemes[activeMazerThemeId].accent.slice(1), 16)
 );

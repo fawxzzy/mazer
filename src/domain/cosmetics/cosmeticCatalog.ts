@@ -36,7 +36,19 @@ export interface EarnedCosmeticSource {
   readonly unlockRuleId: string;
 }
 
-export type CosmeticSource = DefaultCosmeticSource | EarnedCosmeticSource;
+/**
+ * Coin shop (coinshop-20270101): bought with coins. The catalog stores only a price TIER; the coin amount per tier is a
+ * price table owned by the shop (src/legacy-runtime/coinShopCatalog.ts) and, for real purchases, by the server.
+ */
+export const COSMETIC_SHOP_PRICE_TIERS = ['common', 'rare', 'epic'] as const;
+export type CosmeticShopPriceTier = (typeof COSMETIC_SHOP_PRICE_TIERS)[number];
+
+export interface ShopCosmeticSource {
+  readonly type: 'shop';
+  readonly priceTier: CosmeticShopPriceTier;
+}
+
+export type CosmeticSource = DefaultCosmeticSource | EarnedCosmeticSource | ShopCosmeticSource;
 
 export interface CosmeticItem {
   readonly id: string;

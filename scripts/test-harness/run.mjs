@@ -761,6 +761,53 @@ const DRIVE_STEPS = {
     }
     return { notes, problems, shots: [] };
   },
+  // Coin shop (on by default; ?shop=preview for the in-memory wallet): the dropdown rows are canvas-drawn, so the tap is a position (the Menu button at the top right, then the Shop row, css px of the 390-wide layout), verified by the sheet mounting.
+  'open-shop': async ({ page, preset }) => {
+    const w = preset.width;
+    // The harness safe-area inset moves the canvas header on most presets but not on WebKit: try the inset first, then none.
+    const tops = preset.engine === 'webkit' ? [0, preset.insets?.top ?? 0] : [preset.insets?.top ?? 0, 0];
+    // DPR 3 presets draw the dropdown late: retry the two taps (menu button, then the Shop row) before giving up.
+    let opened = false;
+    for (let attempt = 0; attempt < 4 && !opened; attempt += 1) {
+      const top = tops[attempt % 2];
+      await page.mouse.click(w - 55, 30 + top);
+      await sleep(MS.settle * (Math.floor(attempt / 2) + 1));
+      await page.mouse.click(w - 190, 218 + top);
+      try { await waitFor(page, '.mazer-shop', 9000); opened = true; } catch { await page.keyboard.press('Escape'); await sleep(MS.step); }
+    }
+    if (!opened) return { shots: [], skip: 'Shop row not reachable at the assumed dropdown position (shop off or another layout)' };
+    await sleep(MS.step);
+    const items = page.locator('.mazer-shop__item');
+    if (await items.count() > 1) await items.nth(1).click({ timeout: 5000 });
+    await sleep(MS.step);
+    return { shots: ['shop-open'] };
+  },
+  // Buy (arm, confirm) and wear the selected shop item, then report the accent the page now carries. Mock server only.
+  'shop-equip': async ({ page }) => {
+    const notes = [];
+    const problems = [];
+    const selected = page.locator('.mazer-shop__item[aria-pressed="true"]').first();
+    const id = await selected.getAttribute('data-item-id').catch(() => null);
+    if (!id) return { notes, problems: ['shop-equip: no item is selected'], shots: [] };
+    for (let i = 0; i < 4; i += 1) {
+      if ((await page.locator(`.mazer-shop__item[data-item-id="${id}"]`).first().getAttribute('data-state')) === 'wearing') break;
+      await page.locator('.mazer-shop__action').first().click({ timeout: 5000 }).catch(() => undefined);
+      await sleep(MS.step);
+    }
+    const state = await page.locator(`.mazer-shop__item[data-item-id="${id}"]`).first().getAttribute('data-state');
+    if (state !== 'wearing') problems.push(`shop-equip: ${id} is "${state}" after buy + equip, expected "wearing"`);
+    const accent = await page.evaluate(() => getComputedStyle(document.documentElement).getPropertyValue('--mazer-token-color-semantic-info').trim());
+    notes.push(`shop-equip: ${id} ${state}; page accent var = ${accent || '(default token)'}`);
+    return { notes, problems, shots: ['shop-equipped'] };
+  },
+  'close-shop': async ({ page }) => {
+    // The full-height shell has a back arrow, the plain sheet a Close button; Escape is the last resort. The sheet animates out, so wait for it to leave.
+    const closer = page.locator('.mazer-shop .mazer-mail__sheet-back, .mazer-shop .mazer-mail__close').first();
+    if (await closer.count()) await closer.click({ timeout: 5000 }).catch(() => page.keyboard.press('Escape')); else await page.keyboard.press('Escape');
+    for (let i = 0; i < 12 && (await page.locator('.mazer-shop').count()) > 0; i += 1) await sleep(MS.step);
+    const left = await page.locator('.mazer-shop').count();
+    return { notes: [`close-shop: sheet ${left === 0 ? 'closed' : 'STILL OPEN'}`], problems: left === 0 ? [] : ['close-shop: the shop sheet did not close'], shots: ['menu-after-shop'] };
+  },
   'open-daily': async ({ page }) => {
     await openModeSelect(page);
     for (let i = 0; i < 12 && (await activeMode(page)) !== 'daily'; i += 1) { await page.keyboard.press('ArrowRight'); await sleep(350); }

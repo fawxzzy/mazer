@@ -6,6 +6,7 @@ import {
   MENU_DROPDOWN_PANEL_FILL_ALPHA
 } from './menuDropdownArt';
 import { LEGACY_MENU_QUICK_CHIP_PX, type LegacyMenuQuickRect } from '../legacy-runtime/legacyMenuQuickButtons';
+import { liveAccent } from '../theme/liveAccent';
 
 /**
  * The plate behind a Menu quick button (the Guide "?" and Sound speaker chips that sit left of the Menu toggle while it
@@ -37,10 +38,10 @@ export const resolveMenuQuickPlatePlan = (
   const off = on === false;
   return {
     fillAlpha: (lit ? 0.18 : (on === true ? 0.1 : MENU_DROPDOWN_PANEL_FILL_ALPHA)) * alpha,
-    fillColor: lit || on === true ? MENU_DROPDOWN_ACCENT : MENU_DROPDOWN_PANEL_FILL,
+    fillColor: lit || on === true ? liveAccent(MENU_DROPDOWN_ACCENT) : MENU_DROPDOWN_PANEL_FILL,
     glyphAlpha: (off ? MENU_QUICK_OFF_GLYPH_ALPHA : 1) * alpha,
     keylineAlpha: (lit ? 0.95 : (off ? 0.28 : (on === true ? 0.85 : 0.62))) * alpha,
-    keylineColor: off && !lit ? MENU_DROPDOWN_FOREGROUND : MENU_DROPDOWN_ACCENT
+    keylineColor: off && !lit ? MENU_DROPDOWN_FOREGROUND : liveAccent(MENU_DROPDOWN_ACCENT)
   };
 };
 

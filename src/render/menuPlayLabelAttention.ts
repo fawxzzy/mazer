@@ -19,6 +19,7 @@
  * Pure: no Phaser, DOM, randomness or wall-clock dependency.
  */
 import { MOTION_EASING, MOTION_LOOP_MS } from './motionScale';
+import { accentKey, liveAccentRgb } from '../theme/liveAccent';
 
 /** Breathing loop (the 2.4 s blink loop of the motion scale). */
 export const MENU_PLAY_LABEL_BREATH_PERIOD_MS = MOTION_LOOP_MS.blink;
@@ -112,6 +113,8 @@ export const MENU_PLAY_LABEL_GLOW_TEXTURE_WIDTH = 256;
 export const MENU_PLAY_LABEL_GLOW_TEXTURE_HEIGHT = 64;
 /** Cyan of the lit gate ring (token semantic.info #6be8e1), as r,g,b for the canvas gradient. */
 export const MENU_PLAY_LABEL_GLOW_RGB = '107, 232, 225';
+/** The RGB the glow paints with: the default teal, or the shop accent (the texture key follows it, so a change repaints). */
+export const resolveMenuPlayLabelGlowRgb = (): string => liveAccentRgb(MENU_PLAY_LABEL_GLOW_RGB);
 /** Radial stops (offset, alpha) of the glow, centre to edge. The image alpha multiplies them. */
 export const MENU_PLAY_LABEL_GLOW_STOPS: readonly (readonly [number, number])[] = Object.freeze([
   Object.freeze([0, 0.3] as const),
@@ -168,7 +171,7 @@ export const paintMenuPlayLabelGlow = (context: MenuPlayLabelGlowContext): void 
   context.scale(1, height / width);
   const gradient = context.createRadialGradient(radius, radius, 0, radius, radius, radius);
   for (const [offset, alpha] of MENU_PLAY_LABEL_GLOW_STOPS) {
-    gradient.addColorStop(offset, `rgba(${MENU_PLAY_LABEL_GLOW_RGB}, ${alpha})`);
+    gradient.addColorStop(offset, `rgba(${resolveMenuPlayLabelGlowRgb()}, ${alpha})`);
   }
   context.fillStyle = gradient;
   context.fillRect(0, 0, width, width);
@@ -186,11 +189,12 @@ export interface MenuPlayLabelGlowTextures {
 
 /** Creates the glow texture once per game and returns its key (null if the canvas could not be made). */
 export const ensureMenuPlayLabelGlowTexture = (textures: MenuPlayLabelGlowTextures): string | null => {
-  if (textures.exists(MENU_PLAY_LABEL_GLOW_TEXTURE_KEY)) {
-    return MENU_PLAY_LABEL_GLOW_TEXTURE_KEY;
+  const key = `${MENU_PLAY_LABEL_GLOW_TEXTURE_KEY}${accentKey()}`;
+  if (textures.exists(key)) {
+    return key;
   }
   const texture = textures.createCanvas(
-    MENU_PLAY_LABEL_GLOW_TEXTURE_KEY,
+    key,
     MENU_PLAY_LABEL_GLOW_TEXTURE_WIDTH,
     MENU_PLAY_LABEL_GLOW_TEXTURE_HEIGHT
   );
@@ -200,5 +204,5 @@ export const ensureMenuPlayLabelGlowTexture = (textures: MenuPlayLabelGlowTextur
   }
   paintMenuPlayLabelGlow(context);
   texture.refresh();
-  return MENU_PLAY_LABEL_GLOW_TEXTURE_KEY;
+  return key;
 };

@@ -44,6 +44,7 @@ import {
   type SwitchAsleepGraphics
 } from './switchAsleepLook';
 import { drawSwitchBeamHints, isSwitchBeamHintActive, type SwitchBeamGraphics } from './switchBeamHint';
+import { liveAccent } from '../theme/liveAccent';
 
 /** Everything the layer paints with: the gate ring and brackets, the asleep halo and guide line, and the Switch beams. */
 export type BleedGateLayerGraphics = BleedGateGraphics & SwitchAsleepGraphics & SwitchBeamGraphics;
@@ -196,7 +197,7 @@ export const drawLegacyBleedGateLayer = (graphics: BleedGateLayerGraphics, input
           graphics.fillRect(cover.x, cover.y, cover.width, cover.height);
         }
         if (reveal.ring) {
-          graphics.lineStyle(Math.max(1, tileSize / 18), BLEED_GATE_LIT, reveal.ring.alpha * alpha);
+          graphics.lineStyle(Math.max(1, tileSize / 18), liveAccent(BLEED_GATE_LIT), reveal.ring.alpha * alpha);
           graphics.strokeCircle(rect.x + (rect.width / 2), rect.y + (rect.height / 2), reveal.ring.radius);
         }
         drew = true;

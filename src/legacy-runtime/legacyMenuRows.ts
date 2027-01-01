@@ -66,6 +66,15 @@ export type LegacyUpdateMenuRowId = typeof LEGACY_UPDATE_MENU_ROW_ID;
 export const LEGACY_MAIL_MENU_ROW_ID = 'mail' as const;
 export type LegacyMailMenuRowId = typeof LEGACY_MAIL_MENU_ROW_ID;
 
+/**
+ * Coin shop (coinshop-20270101): the Shop row. Main menu only, and only while the scene passes `shopRow` (the ?shop flag,
+ * coinShopFlag.ts, default off). `place` says where it sits among the screen's own rows (after Leaderboard by default).
+ * Kept out of the const lists, like Help, so with the flag off every list, label set and order is exactly as before.
+ */
+export const LEGACY_SHOP_MENU_ROW_ID = 'shop' as const;
+export type LegacyShopMenuRowId = typeof LEGACY_SHOP_MENU_ROW_ID;
+export type LegacyShopRowPlace = 'after-leaderboard' | 'top' | 'after-profile';
+
 /** Share last level: play dropdown only, first, while the scene passes `shareRow` (dim until a level is cleared). */
 export const LEGACY_SHARE_MENU_ROW_ID = 'share' as const;
 export type LegacyShareMenuRowId = typeof LEGACY_SHARE_MENU_ROW_ID;
@@ -75,7 +84,8 @@ export type LegacyMainMenuRowId =
   | LegacyMenuQuickId
   | LegacyHelpMenuRowId
   | LegacyUpdateMenuRowId
-  | LegacyMailMenuRowId;
+  | LegacyMailMenuRowId
+  | LegacyShopMenuRowId;
 export type LegacyPlayMenuRowId =
   | (typeof LEGACY_PLAY_MENU_ROW_IDS)[number]
   | LegacyMenuQuickId
@@ -93,6 +103,7 @@ export const LEGACY_MENU_ROW_LABELS: Readonly<Record<LegacyMenuRowId, string>> =
   'reset-level': 'Reset level',
   settings: 'Settings',
   share: 'Share last level',
+  shop: 'Shop',
   sound: 'Sound',
   update: 'Update ready'
 });
@@ -111,6 +122,7 @@ export const LEGACY_MENU_ROW_SEMANTIC_ACTIONS: Readonly<Record<LegacyMenuRowId, 
   'reset-level': 'Reset level',
   settings: 'Settings',
   share: 'Share',
+  shop: 'Shop',
   sound: 'Sound',
   update: 'Update ready'
 });
@@ -141,6 +153,8 @@ export interface LegacyMenuRowsState {
   readonly mailRow?: { readonly unread: boolean } | null;
   /** In a game only: the Share last level row leads the list, dim and inert while not `available`. Absent/null = no row. */
   readonly shareRow?: { readonly available: boolean } | null;
+  /** Main menu only: shows the Shop row at `place` (coinshop-20270101, the ?shop flag). Absent/null = no Shop row. */
+  readonly shopRow?: { readonly place: LegacyShopRowPlace } | null;
   /**
    * In a game only: the browser-tab tutorial is running (the first maze). Share last level (nothing cleared yet) and
    * Main menu (the tutorial has no menu to go back to; the tap only closed the sheet) are left out. Default false.
@@ -150,8 +164,14 @@ export interface LegacyMenuRowsState {
 
 type LegacyRowAvailability = Pick<
   LegacyMenuRowsState,
-  'profileAvailable' | 'helpAvailable' | 'updateReady' | 'mailRow' | 'shareRow' | 'tutorial'
+  'profileAvailable' | 'helpAvailable' | 'updateReady' | 'mailRow' | 'shareRow' | 'shopRow' | 'tutorial'
 >;
+const insertShopRow = (ids: readonly LegacyMenuRowId[], place: LegacyShopRowPlace): readonly LegacyMenuRowId[] => {
+  const anchor = place === 'top' ? -1 : ids.indexOf(place === 'after-profile' ? 'profile' : 'leaderboard');
+  const at = place === 'top' ? 0 : anchor >= 0 ? anchor + 1 : Math.max(0, ids.indexOf(LEGACY_MENU_DIVIDER_BEFORE_ROW_ID));
+  return [...ids.slice(0, at), LEGACY_SHOP_MENU_ROW_ID, ...ids.slice(at)];
+};
+
 export function resolveLegacyMenuRowIds(screen: 'main', state?: LegacyRowAvailability): readonly LegacyMainMenuRowId[];
 export function resolveLegacyMenuRowIds(screen: 'play', state?: LegacyRowAvailability): readonly LegacyPlayMenuRowId[];
 export function resolveLegacyMenuRowIds(
@@ -161,7 +181,9 @@ export function resolveLegacyMenuRowIds(
   const ids: readonly LegacyMenuRowId[] = screen === 'play' ? LEGACY_PLAY_MENU_ROW_IDS : LEGACY_MAIN_MENU_ROW_IDS;
   const tutorialPlay = screen === 'play' && state.tutorial === true;
   const profileShown = ids.filter((id) => id !== 'profile' || screen === 'play' || state.profileAvailable !== false);
-  const shown = tutorialPlay ? profileShown.filter((id) => id !== 'main-menu') : profileShown;
+  const playShown = tutorialPlay ? profileShown.filter((id) => id !== 'main-menu') : profileShown;
+  // Coin shop: main menu only; inserted at its place among the screen's own rows (always above the Settings divider).
+  const shown = screen === 'main' && state.shopRow ? insertShopRow(playShown, state.shopRow.place) : playShown;
   // Help sits directly below Settings, the last row.
   const withHelp = state.helpAvailable !== true ? shown : [...shown, LEGACY_HELP_MENU_ROW_ID];
   // MAZER-MSG-003: the Mail row leads the shared rows (Update ready, when shown, still sits above it). Main menu only.

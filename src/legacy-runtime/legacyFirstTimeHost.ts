@@ -69,6 +69,7 @@ import './legacyControlHintAccountRecord';
 import { resolveLegacyHeaderControlFrame } from './legacyHeaderControl';
 import { createLegacyInFlowNoticeHost, type LegacyInFlowNoticeHost } from './legacyInFlowNoticeHost';
 import type { LegacyPoint } from './legacyMaze';
+import { liveAccent } from '../theme/liveAccent';
 
 /** The notice host key: one first-time card on screen at a time (S2). */
 export const FIRST_TIME_NOTICE_KEY = 'firsttime.card';
@@ -782,7 +783,7 @@ const installSceneHost = (scene: Phaser.Scene): SceneHost | null => {
       dotRadius: Math.max(SHARD_LOOK.cage.minDotRadiusCss, local.tile * SHARD_LOOK.cage.dotRadiusOfTile),
       label: resolveLegacyFirstTimeCoachLabel(draw.label, cellScreen(draw.anchor)?.y ?? null, noticeTop, ring),
       ring,
-      accent: coachTone ?? COACH_ACCENT[draw.cardId] ?? phaserMaterialAliases['semantic.info'],
+      accent: liveAccent(coachTone ?? COACH_ACCENT[draw.cardId] ?? phaserMaterialAliases['semantic.info']),
       nowMs: time,
       reducedMotion,
       alpha: 1,
