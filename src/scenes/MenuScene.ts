@@ -23,6 +23,7 @@ import {
 } from '../render/boardTileLayer';
 import { StartPinwheelLayer, usesStartPinwheelLayer } from '../render/startPinwheelLayer';
 import { withCosmeticColours } from '../theme/cosmeticScope';
+import { liveAccent } from '../theme/liveAccent';
 import { themeIconColor } from '../theme/themes';
 import { readDarkModePreference, writeDarkModePreference } from '../legacy-runtime/legacyDarkModePreference';
 import {
@@ -9781,7 +9782,7 @@ export class MenuScene extends Phaser.Scene {
           glintSize,
           glintSize
         );
-        this.titleGraphics.lineStyle(1, LEGACY_MENU_PATH_TITLE_PRISM, alpha * 0.88);
+        this.titleGraphics.lineStyle(1, liveAccent(LEGACY_MENU_PATH_TITLE_PRISM), alpha * 0.88);
         this.strokeLegacyPolyline(this.titleGraphics, [
           {
             x: titleLayout.left + (cell.column * titleLayout.cellSize) + inset,
@@ -9849,7 +9850,7 @@ export class MenuScene extends Phaser.Scene {
       if (cell.order % 7 === 0) {
         const glintAlpha = clamp(alpha * (1.12 + (smoothstep(localPhase) * 0.58)), 0, 0.38);
         const glintLean = (smoothstep(localPhase) - 0.5) * titleLayout.cellSize * 0.16;
-        this.titleGraphics.lineStyle(1, LEGACY_MENU_PATH_TITLE_PRISM, glintAlpha);
+        this.titleGraphics.lineStyle(1, liveAccent(LEGACY_MENU_PATH_TITLE_PRISM), glintAlpha);
         this.strokeLegacyPolyline(this.titleGraphics, [
           {
             x: titleLayout.left + (cell.column * titleLayout.cellSize) + lineInset,
@@ -12727,7 +12728,7 @@ export class MenuScene extends Phaser.Scene {
     const drawScrollEdgeCue = (y: number, alpha: number): void => {
       const cueHalfWidth = Math.max(5, Math.round((track.width + 8) / 2));
       const cueCenterX = track.left + (track.width / 2);
-      graphics.lineStyle(1, LEGACY_CYBER_PANEL_STROKE_ALT, Math.min(0.54, alpha + 0.22));
+      graphics.lineStyle(1, liveAccent(LEGACY_CYBER_PANEL_STROKE_ALT), Math.min(0.54, alpha + 0.22));
       graphics.lineBetween(cueCenterX - cueHalfWidth, y, cueCenterX + cueHalfWidth, y);
     };
 
@@ -12767,7 +12768,7 @@ export class MenuScene extends Phaser.Scene {
     const thumbAlpha = metrics.enabled ? 0.92 : 0.58;
     const thumbCoreAlpha = metrics.enabled ? 0.38 : 0.22;
     fillScrollPill(track.left - 3, track.top - 2, track.width + 6, track.height + 4, LEGACY_CYBER_PANEL_SHADOW, railAlpha);
-    fillScrollPill(track.left - 1, track.top, track.width + 2, track.height, LEGACY_CYBER_PANEL_STROKE_ALT, trackAlpha);
+    fillScrollPill(track.left - 1, track.top, track.width + 2, track.height, liveAccent(LEGACY_CYBER_PANEL_STROKE_ALT), trackAlpha);
     fillScrollPill(thumb.left - 2, thumb.top, thumb.width + 4, thumb.height, LEGACY_PLAY_TOUCH_ACCENT, thumbAlpha);
     fillScrollPill(
       thumb.left,
@@ -13231,7 +13232,7 @@ export class MenuScene extends Phaser.Scene {
       fontSize: `${fontSize}px`
     })).setOrigin(0, 0.5).setAlpha(0.9);
     this.uiTexts.push(label);
-    this.overlayGraphics.lineStyle(1, LEGACY_CYBER_PANEL_STROKE_ALT, 0.32);
+    this.overlayGraphics.lineStyle(1, liveAccent(LEGACY_CYBER_PANEL_STROKE_ALT), 0.32);
     this.overlayGraphics.lineBetween(rect.left, rect.top + rect.height - 2, rect.left + rect.width, rect.top + rect.height - 2);
   }
 
@@ -13484,18 +13485,18 @@ export class MenuScene extends Phaser.Scene {
       case 'player-block': return cyberArcadeMaterial.signal.player;
       case 'touch-stick': return cyberArcadeMaterial.rail.mint;
       case 'trail-swatch': return playerPalette.trailColor;
-      case 'wrap-dock': return cyberArcadeMaterial.rail.cyan;
-      case 'bleed-gate': return BLEED_GATE_LIT;
+      case 'wrap-dock': return liveAccent(cyberArcadeMaterial.rail.cyan);
+      case 'bleed-gate': return liveAccent(BLEED_GATE_LIT);
       case 'locked-star': return MECHANIC_ICON_ACCENT['locked-star'];
       case 'coin': return MECHANIC_ICON_ACCENT.coin;
       case 'level-numeral': return playerPalette.playerCoreColor;
       case 'online-count': return LEGACY_PRESENCE_CHIP_FILL;
-      case 'menu-burger': return MENU_DROPDOWN_ACCENT;
-      case 'menu-pause': return MENU_DROPDOWN_ACCENT;
-      case 'help-lifebuoy': return MENU_DROPDOWN_ACCENT;
+      case 'menu-burger': return liveAccent(MENU_DROPDOWN_ACCENT);
+      case 'menu-pause': return liveAccent(MENU_DROPDOWN_ACCENT);
+      case 'help-lifebuoy': return liveAccent(MENU_DROPDOWN_ACCENT);
       case 'update-refresh': return UPDATE_READY_ACCENT;
-      case 'mail-envelope': return MAIL_ACCENT;
-      case 'sound-speaker': return cyberArcadeMaterial.rail.cyan;
+      case 'mail-envelope': return liveAccent(MAIL_ACCENT);
+      case 'sound-speaker': return liveAccent(cyberArcadeMaterial.rail.cyan);
       case 'hazard-shard': return resolveGuideHazardAccent(glyph);
     }
   }
@@ -13682,7 +13683,7 @@ export class MenuScene extends Phaser.Scene {
         return;
       case 'mail-envelope':
         // The Menu's Mail row icon (its own envelope painter), so the Guide, the row and the symbol cannot drift.
-        paintMailEnvelopeGlyph(graphics, centerX, centerY, badgeRadius * 1.8, MAIL_ACCENT, MAIL_ACCENT);
+        paintMailEnvelopeGlyph(graphics, centerX, centerY, badgeRadius * 1.8, liveAccent(MAIL_ACCENT), liveAccent(MAIL_ACCENT));
         return;
       case 'sound-speaker':
         drawGuideSoundGlyph(graphics, centerX, centerY, badgeRadius * 0.9, accentColor);
@@ -14408,7 +14409,7 @@ export class MenuScene extends Phaser.Scene {
       dot: LEGACY_PRESENCE_CHIP_FILL,
       eyebrow: rail.mint,
       number: rail.white,
-      rule: LEGACY_CYBER_PANEL_STROKE_ALT,
+      rule: liveAccent(LEGACY_CYBER_PANEL_STROKE_ALT),
       ruleAlpha: LEGACY_LEADERBOARD_SHEET_SIZES.ruleAlpha,
       word: rail.muted
     };
@@ -14432,13 +14433,13 @@ export class MenuScene extends Phaser.Scene {
         header.rect.left + (header.rect.width / 2),
         header.centerY,
         LEGACY_LEADERBOARD_COPY.loading,
-        material.rail.cyan,
+        liveAccent(material.rail.cyan),
         13,
         0.5,
         header.rect.width
       );
     }
-    this.overlayGraphics.lineStyle(1, LEGACY_CYBER_PANEL_STROKE_ALT, LEGACY_LEADERBOARD_SHEET_SIZES.ruleAlpha);
+    this.overlayGraphics.lineStyle(1, liveAccent(LEGACY_CYBER_PANEL_STROKE_ALT), LEGACY_LEADERBOARD_SHEET_SIZES.ruleAlpha);
     this.overlayGraphics.lineBetween(header.rect.left, header.ruleY, header.rect.left + header.rect.width, header.ruleY);
   }
 
@@ -14474,7 +14475,7 @@ export class MenuScene extends Phaser.Scene {
       graphics.fillRoundedRect(viewport.left + 8 + 8, top + (rect.height / 2) - 6, 32, 12, 6);
       graphics.fillRoundedRect(viewport.left + 64, top + (rect.height / 2) - 6, Math.round(viewport.width * 0.36), 12, 6);
       graphics.fillRoundedRect(viewport.left + viewport.width - 12 - 36, top + (rect.height / 2) - 6, 36, 12, 6);
-      graphics.lineStyle(1, LEGACY_CYBER_PANEL_STROKE_ALT, 0.18);
+      graphics.lineStyle(1, liveAccent(LEGACY_CYBER_PANEL_STROKE_ALT), 0.18);
       graphics.lineBetween(viewport.left + 8, top + rect.height + 9.5, viewport.left + viewport.width - 8, top + rect.height + 9.5);
     }
 
@@ -14499,7 +14500,7 @@ export class MenuScene extends Phaser.Scene {
         graphics.strokeRoundedRect(rect.left + 0.5, rect.top + 1.5, rect.width - 1, rect.height - 3, 8);
       }
       if (index < list.rows.length - 1 && !model.isOwn) {
-        graphics.lineStyle(1, LEGACY_CYBER_PANEL_STROKE_ALT, 0.26);
+        graphics.lineStyle(1, liveAccent(LEGACY_CYBER_PANEL_STROKE_ALT), 0.26);
         graphics.lineBetween(rect.left + 8, rect.top + rect.height - 0.5, rect.left + rect.width - 8, rect.top + rect.height - 0.5);
       }
       const rankColor = model.emphasized ? tierColor : model.isOwn ? material.rail.mint : material.rail.muted;
@@ -14545,7 +14546,7 @@ export class MenuScene extends Phaser.Scene {
   private paintLegacyLeaderboardState(block: NonNullable<LegacyLeaderboardOverlayPlan['stateBlock']>): void {
     const material = cyberArcadeMaterial;
     const model = block.model;
-    const tone = model.tone === 'error' ? material.signal.goal : model.tone === 'info' ? material.rail.cyan : material.rail.mint;
+    const tone = model.tone === 'error' ? material.signal.goal : model.tone === 'info' ? liveAccent(material.rail.cyan) : material.rail.mint;
     this.drawLegacyLeaderboardStateGlyph(model.kind, block.centerX, block.iconCenterY, 48, tone);
     if (model.heading !== null && block.headingCenterY !== null) {
       this.addLegacyLeaderboardText(block.centerX, block.headingCenterY, model.heading, material.rail.white, 18, 0.5, block.bodyMaxWidth, { bold: true });

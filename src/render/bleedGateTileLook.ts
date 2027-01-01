@@ -33,6 +33,7 @@
 import type { BoardCell, BoardTileGate } from './boardTileBake';
 import { mixBleedGateColor, BLEED_GATE_LIT, BLEED_GATE_PULSE_RATE } from './bleedGateRenderer';
 import { BLEED_GATE_TILE_FLOOR, BLEED_GATE_TILE_PLATE } from './palette';
+import { liveAccent } from '../theme/liveAccent';
 
 /** D: a LIT gate tile's floor (the chip fill inside the rim). The rim keeps the board's normal lit edge. */
 export const BLEED_GATE_FLOOR = BLEED_GATE_TILE_FLOOR;
@@ -169,7 +170,7 @@ export const resolveBleedGateBracketStyle = (input: {
   reducedMotion?: boolean;
 }): { color: number; alpha: number } => {
   const a = Math.max(0, Math.min(1, input.activation));
-  const color = mixBleedGateColor(BLEED_GATE_BRACKET_IDLE, BLEED_GATE_BRACKET_LIT, a);
+  const color = mixBleedGateColor(liveAccent(BLEED_GATE_BRACKET_IDLE), liveAccent(BLEED_GATE_BRACKET_LIT), a);
   if (input.reducedMotion === true) {
     return { color, alpha: 1 };
   }

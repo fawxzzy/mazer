@@ -13,6 +13,7 @@
 
 import type { BleedAxis } from '../legacy-runtime/legacyBleedPaths';
 import { phaserMaterialAliases } from '../theme/tokens';
+import { liveAccent } from '../theme/liveAccent';
 
 // Theme tokens (MAZER-UI-013): asleep is the muted text grey, lit is the info cyan (the options page's
 // #3d5a64 / #7ff3ff, mapped to the nearest registry colours).
@@ -95,7 +96,7 @@ export const resolveBleedGateDrawPlan = (input: {
   const t = input.timeSec * motion;
   const scale = tileSize / DESIGN_TILE;
   const radius = RING_RADIUS_SHARE * tileSize;
-  const color = input.lit === false ? BLEED_GATE_IDLE_INK : mixBleedGateColor(BLEED_GATE_DULL, BLEED_GATE_LIT, a);
+  const color = input.lit === false ? liveAccent(BLEED_GATE_IDLE_INK) : mixBleedGateColor(BLEED_GATE_DULL, liveAccent(BLEED_GATE_LIT), a);
 
   // Two chevrons pointing out along the axis, sliding outward and back while lit.
   const slide = a * Math.sin(t * ARROW_SLIDE_RATE) * ARROW_SLIDE_PX * scale;

@@ -5,12 +5,13 @@
  *
  *  - accent        sets the design token's CSS variable `--mazer-token-color-semantic-info` on the root element (inline
  *                  style, so it wins over src/theme/tokens.css); the default (Teal) removes it again. DOM surfaces that
- *                  read the token follow at once; canvas surfaces copied the token at import and do not follow yet.
+ *                  read the token follow at once; canvas surfaces follow through the live accent seam (src/theme/liveAccent.ts).
  *  - player-colour calls `setPlayerColour` (src/render/playerColour.ts), which recolours the player, the trail, the edge
  *                  lasers and the edge star fills together; the default (Rainbow) passes null = the shifting rainbow.
  *
  * Colours are defined here (this file is on the off-theme ratchet's allowlist, like the colour-blind palettes).
  */
+import { setLiveAccent } from '../theme/liveAccent';
 import { setPlayerColour } from './playerColour';
 
 export const COIN_SHOP_ACCENT_CSS_VARIABLE = '--mazer-token-color-semantic-info';
@@ -56,10 +57,10 @@ export interface CoinShopEquippedLooks {
 
 /** Puts the looks on screen. Unknown ids read as the defaults. Never throws. */
 export const applyCoinShopLooks = (looks: CoinShopEquippedLooks, doc?: LooksRootLike | null): void => {
+  const accent = looks.accent !== null && looks.accent !== COIN_SHOP_DEFAULT_ACCENT_ID ? COIN_SHOP_ACCENT_COLOURS[looks.accent] : undefined;
   try {
     const target = doc ?? (typeof document === 'undefined' ? null : document);
     const style = target?.documentElement?.style;
-    const accent = looks.accent !== null && looks.accent !== COIN_SHOP_DEFAULT_ACCENT_ID ? COIN_SHOP_ACCENT_COLOURS[looks.accent] : undefined;
     if (style) {
       if (accent) style.setProperty(COIN_SHOP_ACCENT_CSS_VARIABLE, accent);
       else style.removeProperty(COIN_SHOP_ACCENT_CSS_VARIABLE);
@@ -67,6 +68,8 @@ export const applyCoinShopLooks = (looks: CoinShopEquippedLooks, doc?: LooksRoot
   } catch {
     // A locked-down document keeps the default accent.
   }
+  // Canvas: the seam remaps the token's teal at draw time (null = default = no remap, so the default look is unchanged).
+  setLiveAccent(accent ? parseInt(accent.slice(1), 16) : null);
   const colour = looks.playerColour === null ? null : COIN_SHOP_PLAYER_COLOURS[looks.playerColour];
   setPlayerColour(typeof colour === 'number' ? colour : null);
 };

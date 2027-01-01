@@ -58,6 +58,7 @@ import {
   resolveLegacyPresenceDotAlpha
 } from '../legacy-runtime/legacyPresenceCounterLayout';
 import { resolvePolishDropdownLabelFontPx } from '../ui/polish/uiPolishPlan';
+import { liveAccent } from '../theme/liveAccent';
 
 /** Invisible hit zones (alpha 0.001 so Phaser still hit-tests them); the colour is a theme token, never seen. */
 const HIT_ZONE_FILL = MENU_DROPDOWN_PANEL_FILL;
@@ -331,7 +332,7 @@ export class LegacyMenuDropdownController<TId extends string = LegacyMenuDropdow
     const openLabel = openLabelText === null
       ? null
       : scene.add.text(Math.round(frame.left - OPEN_TOGGLE_LABEL_GAP_PX), Math.round(centerY), openLabelText, {
-        color: toCyberArcadeCssHex(MENU_DROPDOWN_ACCENT),
+        color: toCyberArcadeCssHex(liveAccent(MENU_DROPDOWN_ACCENT)),
         fontFamily: this.host.fontFamily,
         fontSize: `${LEGACY_MENU_DROPDOWN_LABEL_FONT_PX}px`
       }).setOrigin(1, 0.5).setDepth(MENU_DROPDOWN_TOGGLE_DEPTH).setVisible(false);
@@ -615,7 +616,7 @@ export class LegacyMenuDropdownController<TId extends string = LegacyMenuDropdow
       drawMenuDropdownPanel(panelGraphics, layout.panel, layout.rows.map((row) => row.rect), progress, offset, this.highlightIndex);
       if (dividerIndex > 0) {
         const rowRect = layout.rows[dividerIndex]!.rect;
-        panelGraphics.lineStyle(1, MENU_DROPDOWN_ACCENT, 0.24 * progress);
+        panelGraphics.lineStyle(1, liveAccent(MENU_DROPDOWN_ACCENT), 0.24 * progress);
         panelGraphics.lineBetween(rowRect.left + 14, rowRect.top + offset + 0.5, rowRect.left + rowRect.width - 14, rowRect.top + offset + 0.5);
       }
     };
@@ -688,7 +689,7 @@ export class LegacyMenuDropdownController<TId extends string = LegacyMenuDropdow
     const state = stateText === null
       ? null
       : scene.add.text(row.stateRight, row.centerY, stateText, {
-        color: toCyberArcadeCssHex(MENU_DROPDOWN_ACCENT),
+        color: toCyberArcadeCssHex(liveAccent(MENU_DROPDOWN_ACCENT)),
         fontFamily: this.host.fontFamily,
         fontSize: `${LEGACY_MENU_DROPDOWN_LABEL_FONT_PX - 2}px`
       }).setOrigin(1, 0.5).setDepth(MENU_DROPDOWN_ROW_DEPTH);
@@ -729,7 +730,7 @@ export class LegacyMenuDropdownController<TId extends string = LegacyMenuDropdow
         // The update notice keeps its gold words lit or not (its tint already marks it).
         .setColor(toCyberArcadeCssHex(notice
           ? UPDATE_READY_ACCENT
-          : (lit || info || mailMark?.unread === true ? MENU_DROPDOWN_ACCENT : MENU_DROPDOWN_FOREGROUND)))
+          : (lit || info || mailMark?.unread === true ? liveAccent(MENU_DROPDOWN_ACCENT) : MENU_DROPDOWN_FOREGROUND)))
         .setAlpha(alpha)
         .setVisible(alpha > 0.01);
       state?.setPosition(row.stateRight, row.centerY + offset).setAlpha(alpha).setVisible(alpha > 0.01);
@@ -756,7 +757,7 @@ export class LegacyMenuDropdownController<TId extends string = LegacyMenuDropdow
       if (noticeIconGraphics !== null) {
         noticeIconGraphics.clear();
         if (mailMark !== null) {
-          const ink = (lit || mailMark.unread) ? MAIL_ACCENT : MENU_DROPDOWN_FOREGROUND;
+          const ink = (lit || mailMark.unread) ? liveAccent(MAIL_ACCENT) : MENU_DROPDOWN_FOREGROUND;
           drawMailRowIcon(noticeIconGraphics, row.iconCenterX, row.centerY + offset, LEGACY_MENU_DROPDOWN_ICON_SIZE_PX, alpha, themeIconColor(ink), themeIconColor(ink));
         } else {
           drawUpdateReadyRefreshIcon(noticeIconGraphics, row.iconCenterX, row.centerY + offset, LEGACY_MENU_DROPDOWN_ICON_SIZE_PX, alpha);
@@ -765,7 +766,7 @@ export class LegacyMenuDropdownController<TId extends string = LegacyMenuDropdow
       if (dotGraphics !== null) {
         dotGraphics.clear();
         const radius = LEGACY_PRESENCE_DOT_DIAMETER_PX / 2;
-        drawPresenceDot(dotGraphics, this.host.presenceDotColor ?? MENU_DROPDOWN_ACCENT, row.iconCenterX, row.centerY + offset, radius, alpha * dotAlpha, true);
+        drawPresenceDot(dotGraphics, this.host.presenceDotColor ?? liveAccent(MENU_DROPDOWN_ACCENT), row.iconCenterX, row.centerY + offset, radius, alpha * dotAlpha, true);
       }
     };
     updateFrame();
