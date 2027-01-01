@@ -55,6 +55,7 @@ import {
 import { installMazerLazyChunkPrefetch } from './lazyChunkPrefetch';
 import { MAZER_IDLE_PREFETCH_CHUNKS } from './lazyChunks';
 import { installUiPolishRootFlag } from '../legacy-runtime/uiPolishFlag';
+import { installUiPolish2RootFlag } from '../legacy-runtime/uiPolish2Flag';
 import { resolvePolishPrefetchOrder, resolvePolishPrefetchStartDelayMs } from '../ui/polish/uiPolishPlan';
 import { installMazerStaleChunkRecovery, isMazerStaleChunkReloadSafe } from './staleChunkRecovery';
 import { installMazerViewportGeometry, syncMazerGameToViewport } from './viewportGeometry';
@@ -275,6 +276,8 @@ const boot = async (): Promise<void> => {
   publishMazerDeviceMotionAtBoot(window);
   // UI polish pass (ui-polish-20261230, build default ON, ?polish=off escapes): the root attribute before Phaser and any sheet.
   const uiPolish = installUiPolishRootFlag(window, document);
+  // UI polish pass 2 (polish-pass2-20270101, build default OFF, ?polish2=on): the root attribute, read back through uiPolish2Flag.ts.
+  installUiPolish2RootFlag(window, document);
   const viewportGeometry = installMazerViewportGeometry();
 
   if (isLocalhostRuntime()) {

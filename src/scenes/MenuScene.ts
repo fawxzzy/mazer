@@ -448,6 +448,8 @@ import { MENU_DROPDOWN_ACCENT, MENU_DROPDOWN_FOREGROUND } from '../render/menuDr
 import { drawMenuToggle, MENU_TOGGLE_PLATE_PX, resolveMenuToggleRingPhase } from '../render/menuToggleArt';
 import { resolveMenuToggleIdleAlpha } from '../render/menuToggleIdleDim';
 import { isUiPolishEnabled } from '../legacy-runtime/uiPolishFlag';
+import { isUiPolish2Enabled } from '../legacy-runtime/uiPolish2Flag';
+import { resolveMenuAudioPrepareDelayMs } from '../ui/polish/uiPolish2Plan';
 import { resolvePolishDropdownDimLayerAlpha, resolvePolishOverlayTitleFontPx } from '../ui/polish/uiPolishPlan';
 import { resolveLegacyMenuWordmarkCell } from '../legacy-runtime/legacyMenuWordmarkCell';
 import {
@@ -2025,6 +2027,8 @@ export class MenuScene extends Phaser.Scene {
   // UI polish pass (ui-polish-20261230, build default ON, ?polish=off escapes): read once through uiPolishFlag.ts (boot set the
   // root attribute before Phaser) and handed to the pure plan resolvers in src/ui/polish/uiPolishPlan.ts.
   private readonly uiPolish = isUiPolishEnabled();
+  // UI polish pass 2 (polish-pass2-20270101, build default OFF, ?polish2=on): read once through uiPolish2Flag.ts, handed to src/ui/polish/uiPolish2Plan.ts.
+  private readonly uiPolish2 = isUiPolish2Enabled();
   // Freeze while either dropdown is open (legacyMenuFreezeClock.ts): the world runs on a pausable sim clock.
   private menuFreeze: LegacyMenuFreezeHandle | null = null;
   private playMenuView: LegacyPlayMenuView = 'menu';
@@ -2946,6 +2950,11 @@ export class MenuScene extends Phaser.Scene {
     this.events.once(Phaser.Scenes.Events.SHUTDOWN, () => this.dailyGame.end());
     this.events.once(Phaser.Scenes.Events.SHUTDOWN, () => forgetLegacyPreferenceSceneSync(this));
     this.time.delayedCall(1200, () => this.modeSelectLayer.prefetch());
+    // Pass 2: build the audio context before the first tap (suspended), so the tap only resumes it (flag off: built inside the tap, as before).
+    const audioPrepareDelayMs = resolveMenuAudioPrepareDelayMs(this.uiPolish2);
+    if (audioPrepareDelayMs !== null) {
+      this.time.delayedCall(audioPrepareDelayMs, () => { this.legacySoundEffects.prepare(this.settings.soundEnabled); });
+    }
     // The rating prompt treats the first menu frame after a (re)create as a fresh main-menu entry.
     this.ratingPromptGate.reset();
     // MAZER-AUDIO-004: sound is on by default, but a drag step is not a valid activation gesture, so unlock the audio

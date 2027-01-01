@@ -15,6 +15,7 @@ import {
   COIN_SHOP_CATEGORY_SETS, COIN_SHOP_CATS_PARAM, COIN_SHOP_LAYOUT_PARAM, COIN_SHOP_LAYOUTS, COIN_SHOP_MODES, COIN_SHOP_PLACE_PARAM,
   COIN_SHOP_PLACES, COIN_SHOP_PRICE_TABLES, COIN_SHOP_PRICES_PARAM, COIN_SHOP_QUERY_PARAM
 } from '../legacy-runtime/coinShopFlag';
+import { UI_POLISH2_QUERY_PARAM } from '../legacy-runtime/uiPolish2Flag';
 
 export type FlagValueRule = readonly string[] | 'int' | 'any';
 
@@ -54,6 +55,7 @@ export const FLAG_OVERRIDES: readonly FlagOverrideRow[] = [
   { mode: 'set', name: COIN_SHOP_LAYOUT_PARAM, note: 'coin shop: item layout', param: COIN_SHOP_LAYOUT_PARAM, source: 'src/legacy-runtime/coinShopFlag.ts', values: COIN_SHOP_LAYOUTS },
   { mode: 'set', name: COIN_SHOP_PRICES_PARAM, note: 'coin shop: price table', param: COIN_SHOP_PRICES_PARAM, source: 'src/legacy-runtime/coinShopFlag.ts', values: COIN_SHOP_PRICE_TABLES },
   { mode: 'set', name: COIN_SHOP_CATS_PARAM, note: 'coin shop: built categories only, or also the planned ones as Soon', param: COIN_SHOP_CATS_PARAM, source: 'src/legacy-runtime/coinShopFlag.ts', values: COIN_SHOP_CATEGORY_SETS },
+  { mode: 'set', name: UI_POLISH2_QUERY_PARAM, note: 'UI polish pass 2 (polish-pass2-20270101): on | off (build default off)', param: UI_POLISH2_QUERY_PARAM, source: 'src/legacy-runtime/uiPolish2Flag.ts', values: ['on', 'off'] },
   { mode: 'set', name: 'autoSignIn', note: '0 keeps the Mazer sign-in screen', param: 'autoSignIn', source: 'src/legacy-runtime/legacySignedOutHandoff.ts', values: ['0', '1'] },
   { mode: 'set', name: 'runtimeDiagnostics', note: 'window.__MAZER_QA__ hooks', param: 'runtimeDiagnostics', source: 'src/scenes/menuRuntimeDiagnostics.ts', values: ['1', '0'] }
 ];
