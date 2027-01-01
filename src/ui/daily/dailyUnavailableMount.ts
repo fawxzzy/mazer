@@ -5,6 +5,7 @@ import { dailyDateKeyForInstant } from '../../legacy-runtime/dailyCalendar';
 import type { DailyTrySession } from '../../legacy-runtime/dailyTrySession';
 import { dailyUnavailableKind } from './dailyTryCopy';
 import { createDailyUnavailableScreen, dailyDateLabels } from './dailyUnavailableScreen';
+import { removePolishSheet } from '../polish/polishSheetExit';
 
 /**
  * The Daily's fallback layer (loaded on demand by src/legacy-runtime/legacyDailyLabHost.ts). The Daily maze itself is played in the
@@ -62,7 +63,7 @@ export const mountDailyUnavailable = (options: DailyUnavailableMountOptions): Da
     if (closed) return;
     closed = true;
     unsubscribe?.();
-    layer.remove();
+    removePolishSheet(layer);
   };
   const finish = (): void => {
     close();

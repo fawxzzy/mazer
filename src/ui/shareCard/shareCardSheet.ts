@@ -8,6 +8,7 @@ import { drawShareCard } from './shareCardImage';
 import type { ShareCardModel } from './shareCardModel';
 import { SHARE_FILE_NAME, sendShareCard, shareOutcomeMessage, type ShareSendNavigator, type ShareSendOutcome } from './shareCardSend';
 import { installShareSheetKeyGuard, isolateSharePointers } from './shareSheetKeys';
+import { removePolishSheet } from '../polish/polishSheetExit';
 
 /**
  * The share sheet and the after-clear chip (lazy chunk: loaded the first time either is needed).
@@ -98,7 +99,7 @@ export const mountShareSheet = (model: ShareCardModel, options: ShareSheetOption
     if (closed) return;
     closed = true;
     removeKeyGuard();
-    layer.remove();
+    removePolishSheet(layer);
     options.onClose?.();
   };
 

@@ -19,6 +19,7 @@
  * src/render/menuDropdownButtons.ts.
  */
 import { designTokens } from '../theme/tokens';
+import { resolvePolishDropdownDurationMs } from '../ui/polish/uiPolishPlan';
 import { LEGACY_MIN_HIT_TARGET_PX } from './legacyHitTarget';
 import { LEGACY_MENU_ROW_PANEL_WIDTH_PX, buildLegacyMenuRows, type LegacyMainMenuRowId } from './legacyMenuRows';
 
@@ -208,17 +209,23 @@ const clamp01 = (value: number): number => Math.max(0, Math.min(1, value));
 /** Cubic ease-out, the same curve the options page drew. */
 export const easeOutLegacyMenuDropdown = (t: number): number => 1 - ((1 - clamp01(t)) ** 3);
 
-/** Linear (un-eased) progress 0..1 at `now`; 1 = fully open. Reduced motion jumps straight to the end state. */
+/**
+ * Linear (un-eased) progress 0..1 at `now`; 1 = fully open. Reduced motion jumps straight to the end state.
+ * `polish` (ui-polish-20261230, flag-only) times the open / close on the motion ladder (200 / 120) instead of 180 / 140.
+ */
 export const resolveLegacyMenuDropdownLinearProgress = (
   state: LegacyMenuDropdownState,
   now: number,
-  reducedMotion: boolean
+  reducedMotion: boolean,
+  polish = false
 ): number => {
   const target = state.open ? 1 : 0;
   if (reducedMotion || !Number.isFinite(state.changedAt) || !Number.isFinite(now)) {
     return target;
   }
-  const duration = state.open ? LEGACY_MENU_DROPDOWN_OPEN_MS : LEGACY_MENU_DROPDOWN_CLOSE_MS;
+  const duration = polish
+    ? resolvePolishDropdownDurationMs(state.open, true)
+    : (state.open ? LEGACY_MENU_DROPDOWN_OPEN_MS : LEGACY_MENU_DROPDOWN_CLOSE_MS);
   const span = Math.abs(target - state.fromProgress);
   if (span <= 0) {
     return target;
@@ -231,9 +238,10 @@ export const resolveLegacyMenuDropdownLinearProgress = (
 export const resolveLegacyMenuDropdownProgress = (
   state: LegacyMenuDropdownState,
   now: number,
-  reducedMotion: boolean
+  reducedMotion: boolean,
+  polish = false
 ): number => {
-  const linear = resolveLegacyMenuDropdownLinearProgress(state, now, reducedMotion);
+  const linear = resolveLegacyMenuDropdownLinearProgress(state, now, reducedMotion, polish);
   return state.open ? easeOutLegacyMenuDropdown(linear) : 1 - easeOutLegacyMenuDropdown(1 - linear);
 };
 
@@ -242,7 +250,8 @@ export const setLegacyMenuDropdownOpen = (
   open: boolean,
   now: number,
   reducedMotion: boolean,
-  instant = false
+  instant = false,
+  polish = false
 ): LegacyMenuDropdownState => {
   if (state.open === open && !instant) {
     return state;
@@ -252,7 +261,7 @@ export const setLegacyMenuDropdownOpen = (
   }
   return {
     changedAt: now,
-    fromProgress: resolveLegacyMenuDropdownLinearProgress(state, now, reducedMotion),
+    fromProgress: resolveLegacyMenuDropdownLinearProgress(state, now, reducedMotion, polish),
     open
   };
 };

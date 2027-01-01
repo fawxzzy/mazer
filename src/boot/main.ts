@@ -3,6 +3,7 @@ import '../testHarness/testModeBoot';
 import '../theme/themeBoot';
 import Phaser from 'phaser';
 import '../styles/base.css';
+import '../styles/uiPolish.css';
 import {
   getLegacyAuthClient,
   isLegacyPasswordRecoveryRuntimeLocation
@@ -53,6 +54,8 @@ import {
 } from './serviceWorkerCacheWarning';
 import { installMazerLazyChunkPrefetch } from './lazyChunkPrefetch';
 import { MAZER_IDLE_PREFETCH_CHUNKS } from './lazyChunks';
+import { installUiPolishRootFlag } from '../legacy-runtime/uiPolishFlag';
+import { resolvePolishPrefetchOrder, resolvePolishPrefetchStartDelayMs } from '../ui/polish/uiPolishPlan';
 import { installMazerStaleChunkRecovery, isMazerStaleChunkReloadSafe } from './staleChunkRecovery';
 import { installMazerViewportGeometry, syncMazerGameToViewport } from './viewportGeometry';
 import { publishMazerDeviceMotionAtBoot } from '../render/reducedMotionDom';
@@ -270,6 +273,8 @@ const boot = async (): Promise<void> => {
   // Seed the one DOM reduced-motion value with the device preference; MenuScene overwrites it with the effective
   // value (Settings > Reduce Motion System / On / Off) as soon as it has the player's settings.
   publishMazerDeviceMotionAtBoot(window);
+  // UI polish pass (ui-polish-20261230, build default ON, ?polish=off escapes): the root attribute before Phaser and any sheet.
+  const uiPolish = installUiPolishRootFlag(window, document);
   const viewportGeometry = installMazerViewportGeometry();
 
   if (isLocalhostRuntime()) {
@@ -387,7 +392,8 @@ const boot = async (): Promise<void> => {
   // PWA-010 follow-up: hold the lazy chunks in memory before a new build can claim the page, so Help from the in-game
   // pause (and a notice, the rating popup, Mail) still opens after a deploy (lazyChunkPrefetch.ts).
   installMazerLazyChunkPrefetch({
-    chunks: MAZER_IDLE_PREFETCH_CHUNKS,
+    chunks: resolvePolishPrefetchOrder(MAZER_IDLE_PREFETCH_CHUNKS, uiPolish),
+    startDelayMs: resolvePolishPrefetchStartDelayMs(uiPolish),
     setTimer: (listener, ms) => {
       window.setTimeout(listener, ms);
     },

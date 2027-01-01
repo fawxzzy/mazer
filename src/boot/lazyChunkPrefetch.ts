@@ -41,6 +41,8 @@ export const MAZER_IDLE_PREFETCH_BUSY_RECHECK_MS = 2_000;
 
 export interface MazerLazyChunkPrefetchRuntime {
   readonly chunks: readonly MazerLazyChunk[];
+  /** Delay before the first load; absent = MAZER_IDLE_PREFETCH_START_DELAY_MS (the UI polish flag shortens it). */
+  readonly startDelayMs?: number;
   setTimer: (listener: () => void, ms: number) => void;
   /** requestIdleCallback; null where the engine has none (a zero-delay timer stands in). */
   requestIdle: ((listener: () => void) => void) | null;
@@ -148,5 +150,5 @@ export const installMazerLazyChunkPrefetch = (runtime: MazerLazyChunkPrefetchRun
     if (started) return;
     started = true;
     schedule(0);
-  }, MAZER_IDLE_PREFETCH_START_DELAY_MS);
+  }, runtime.startDelayMs ?? MAZER_IDLE_PREFETCH_START_DELAY_MS);
 };

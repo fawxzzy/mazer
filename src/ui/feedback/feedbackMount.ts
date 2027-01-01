@@ -4,6 +4,7 @@ import { FEEDBACK_SCRIM_CLASS, installFeedbackKeyIsolation, trapTabInside } from
 import { createFeedbackPopup, type FeedbackPopupHandle } from './feedbackPopup';
 import type { FeedbackDraft, FeedbackSubmitResult } from './feedbackState';
 import { applyFeedbackTheme } from './feedbackTheme';
+import { removePolishSheet } from '../polish/polishSheetExit';
 
 /**
  * MAZER-FB-001: puts the picked layout (A, Card) on the page as a modal over the game. This is the only module that
@@ -58,8 +59,7 @@ export const mountFeedbackPopup = (options: FeedbackMountOptions): FeedbackMount
     if (closed) return;
     closed = true;
     if (autoCloseTimer !== null) clearTimeout(autoCloseTimer);
-    popup.destroy();
-    scrim.remove();
+    removePolishSheet(scrim, () => popup.destroy());
     try {
       previousFocus?.focus({ preventScroll: true });
     } catch {

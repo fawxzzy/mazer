@@ -1,0 +1,142 @@
+/*
+ * UI polish pass (ui-polish-20261230): the ONE file for the DOM consistency and motion snaps.
+ *
+ * Every rule here is scoped under :root[data-mazer-polish='on'], which boot sets unless the visit says ?polish=off
+ * (src/legacy-runtime/uiPolishFlag.ts; build default on). With the flag off no selector in this file matches, so
+ * the pre-polish look is untouched. tests/architecture/ui-polish-flag-contained.test.ts fails on an unscoped rule.
+ * Reduced motion follows the one DOM value (:root[data-mazer-motion='reduced'], src/render/reducedMotionDom.ts).
+ * Values come from the design tokens (src/theme/tokens.css); no colour, font family, copy or asset changes here.
+ */
+
+/* ---- Motion M1 / M5: one enter and one exit for every DOM sheet and scrim ---- */
+@keyframes mazer-polish-fade-in {
+  from { opacity: 0; }
+  to { opacity: 1; }
+}
+
+@keyframes mazer-polish-rise-in {
+  from { opacity: 0; translate: 0 8px; }
+  to { opacity: 1; translate: 0 0; }
+}
+
+@keyframes mazer-polish-fade-out {
+  from { opacity: 1; }
+  to { opacity: 0; }
+}
+
+/* Scrims and full-screen layers fade in on the `base` step (the overlay-open length the canvas sheets use). */
+:root[data-mazer-polish='on'] .mazer-feedback-scrim,
+:root[data-mazer-polish='on'] .mazer-share,
+:root[data-mazer-polish='on'] .mazer-mode-select,
+:root[data-mazer-polish='on'] .mazer-daily-lab,
+:root[data-mazer-polish='on'] .mazer-dialog-layer:not([hidden]) {
+  animation: mazer-polish-fade-in var(--mazer-token-motion-duration-base, 200ms) ease-out both;
+}
+
+/* Floating cards rise 8 px as they fade in. Shell sheets (Help, Mail from the main menu) hang from the fixed header
+   like the canvas sheets, so they only fade: the back arrow never moves. */
+:root[data-mazer-polish='on'] .mazer-feedback-scrim:not(.mazer-help-scrim--shell):not(.mazer-mail-scrim--shell) > *,
+:root[data-mazer-polish='on'] .mazer-dialog-layer:not([hidden]) > .mazer-confirm-dialog,
+:root[data-mazer-polish='on'] .mazer-share__panel {
+  animation: mazer-polish-rise-in var(--mazer-token-motion-duration-base, 200ms) ease-out both;
+}
+
+/* Exit (src/ui/polish/polishSheetExit.ts marks the root, then removes it after the `fast` step). */
+:root[data-mazer-polish='on'] [data-polish-leaving='true'] {
+  animation: mazer-polish-fade-out var(--mazer-token-motion-duration-fast, 120ms) ease-in both;
+  pointer-events: none;
+}
+
+/* Reduced motion: no fades or rises (the exit helper also removes at once). Each selector mirrors its motion rule
+   exactly (plus the reduced attribute), so it always wins on specificity; tests/render/reduced-motion-sources.test.ts
+   pairs them one to one. */
+:root[data-mazer-polish='on'][data-mazer-motion='reduced'] .mazer-feedback-scrim,
+:root[data-mazer-polish='on'][data-mazer-motion='reduced'] .mazer-feedback-scrim:not(.mazer-help-scrim--shell):not(.mazer-mail-scrim--shell) > *,
+:root[data-mazer-polish='on'][data-mazer-motion='reduced'] .mazer-share,
+:root[data-mazer-polish='on'][data-mazer-motion='reduced'] .mazer-share__panel,
+:root[data-mazer-polish='on'][data-mazer-motion='reduced'] .mazer-mode-select,
+:root[data-mazer-polish='on'][data-mazer-motion='reduced'] .mazer-daily-lab,
+:root[data-mazer-polish='on'][data-mazer-motion='reduced'] .mazer-dialog-layer:not([hidden]),
+:root[data-mazer-polish='on'][data-mazer-motion='reduced'] .mazer-dialog-layer:not([hidden]) > .mazer-confirm-dialog,
+:root[data-mazer-polish='on'][data-mazer-motion='reduced'] [data-polish-leaving='true'] {
+  animation: none;
+}
+
+/* M5: the Play button's effect canvas has no size until modeSelectFx.ts sizes it (inline !important wins), so its
+   mount is not a full-viewport box that then jumps into place (the 0.786 layout-shift entry in the motion audit). */
+:root[data-mazer-polish='on'] .mms-play-fx {
+  height: 0 !important;
+  width: 0 !important;
+}
+
+/* ---- Input M2 / M6: a pressed state on the first frame; no grey tap flash or long-press callout on DOM chrome ---- */
+:root[data-mazer-polish='on'] body {
+  -webkit-tap-highlight-color: transparent;
+  -webkit-touch-callout: none;
+}
+
+:root[data-mazer-polish='on'] input,
+:root[data-mazer-polish='on'] textarea,
+:root[data-mazer-polish='on'] [contenteditable='true'] {
+  -webkit-touch-callout: default;
+}
+
+:root[data-mazer-polish='on'] .mazer-button:active:not(:disabled),
+:root[data-mazer-polish='on'] .mazer-icon-button:active:not(:disabled) {
+  scale: 0.97;
+}
+
+:root[data-mazer-polish='on'][data-mazer-motion='reduced'] .mazer-button:active:not(:disabled),
+:root[data-mazer-polish='on'][data-mazer-motion='reduced'] .mazer-icon-button:active:not(:disabled) {
+  filter: brightness(1.2);
+  scale: none;
+}
+
+/* ---- Motion M8: the literal durations move onto the motion ladder ---- */
+/* Help FAQ chevron 160 ms -> fast 120. */
+:root[data-mazer-polish='on'] .mazer-help__question::after {
+  transition-duration: var(--mazer-token-motion-duration-fast, 120ms);
+}
+
+/* Mail footer "more" fade 160 ms -> fast 120. */
+:root[data-mazer-polish='on'] .mazer-mail__footer::before {
+  transition-duration: var(--mazer-token-motion-duration-fast, 120ms);
+}
+
+/* Tutorial dim .5 s -> long 400. */
+:root[data-mazer-polish='on'] #tut-dim {
+  transition-duration: var(--mazer-token-motion-duration-long, 400ms);
+}
+
+/* Mode select card hue .6 s -> long 400. */
+:root[data-mazer-polish='on'] .mazer-mode-select {
+  transition-duration: var(--mazer-token-motion-duration-long, 400ms);
+}
+
+/* ---- Consistency snaps (static audit top 10) ---- */
+/* #2 DOM sheet title centre line: 94.8 -> 97, the canvas sheets' title centre (Settings, Leaderboard, Guide). */
+:root[data-mazer-polish='on'] .mazer-help__head,
+:root[data-mazer-polish='on'] .mazer-mail__head {
+  margin-top: 2px;
+}
+
+/* #3 Status banner corner 14 -> panel 12; #10 its row gap 2 -> 4 (the 4 grid). */
+:root[data-mazer-polish='on'] .mazer-status-banner {
+  border-radius: var(--mazer-token-radius-panel, 12px);
+  row-gap: var(--mazer-token-spacing-4, 4px);
+}
+
+/* #4 Banner action corner 10 -> control 8 (the 44-tall control radius). */
+:root[data-mazer-polish='on'] .mazer-status-banner__action.mazer-button {
+  border-radius: var(--mazer-token-radius-control, 8px);
+}
+
+/* #7 Mail card padding 10/12 -> 8/12 and row gap 2 -> 4 (same height for a two-line card); New pill 3/7 -> 4/8. */
+:root[data-mazer-polish='on'] .mazer-mail__item {
+  padding: var(--mazer-token-spacing-8, 8px) var(--mazer-token-spacing-12, 12px);
+  row-gap: var(--mazer-token-spacing-4, 4px);
+}
+
+:root[data-mazer-polish='on'] .mazer-mail__new {
+  padding: var(--mazer-token-spacing-4, 4px) var(--mazer-token-spacing-8, 8px);
+}

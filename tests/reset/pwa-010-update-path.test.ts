@@ -663,7 +663,8 @@ describe('idle prefetch of the lazy chunks (PWA-010 follow-up)', () => {
   test('main.ts starts the prefetch after the game exists, on window timers, idle and online', () => {
     const main = readFileSync(resolve(__dirname, '../../src/boot/main.ts'), 'utf8');
     expect(main).toContain('installMazerLazyChunkPrefetch({');
-    expect(main).toContain('chunks: MAZER_IDLE_PREFETCH_CHUNKS');
+    // ?polish off returns MAZER_IDLE_PREFETCH_CHUNKS unchanged and the 2500 ms delay (tests/legacy-runtime/ui-polish-plan.test.ts).
+    expect(main).toContain('chunks: resolvePolishPrefetchOrder(MAZER_IDLE_PREFETCH_CHUNKS, uiPolish)');
     // Only on the main menu with no run (the same check the deferred update reload uses).
     expect(main).toContain('isIdle: isGameIdleForUpdate');
     expect(main.indexOf('installMazerLazyChunkPrefetch({')).toBeGreaterThan(main.indexOf('gameForUpdateIdleCheck = game;'));

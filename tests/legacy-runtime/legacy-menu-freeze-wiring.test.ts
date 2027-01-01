@@ -26,7 +26,7 @@ describe('menu freeze wiring', () => {
 
   it('the dropdown animates and the confirm windows run on the REAL clock', () => {
     expect(scene).toContain('now: () => this.legacyUiNow(),');
-    expect(dropdown).toContain('resolveLegacyMenuDropdownProgress(this.state, this.host.now(), this.host.reducedMotion())');
+    expect(dropdown).toContain('resolveLegacyMenuDropdownProgress(this.state, this.host.now(), this.host.reducedMotion(), this.polishOn())');
     // No dropdown frame may read the scene frame time any more: it would hold while the dropdown is open.
     expect(dropdown).not.toMatch(/this\.progress\(time\)/);
     expect(scene).not.toMatch(/nowMs: this\.time\.now,\s*\n\s*quitState/);

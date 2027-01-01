@@ -446,6 +446,8 @@ import {
 import { MENU_DROPDOWN_ACCENT, MENU_DROPDOWN_FOREGROUND } from '../render/menuDropdownArt';
 import { drawMenuToggle, MENU_TOGGLE_PLATE_PX, resolveMenuToggleRingPhase } from '../render/menuToggleArt';
 import { resolveMenuToggleIdleAlpha } from '../render/menuToggleIdleDim';
+import { isUiPolishEnabled } from '../legacy-runtime/uiPolishFlag';
+import { resolvePolishDropdownDimLayerAlpha, resolvePolishOverlayTitleFontPx } from '../ui/polish/uiPolishPlan';
 import { resolveLegacyMenuWordmarkCell } from '../legacy-runtime/legacyMenuWordmarkCell';
 import {
   LEGACY_PHONE_PLAY_LABEL_RISE_PX,
@@ -2019,6 +2021,9 @@ export class MenuScene extends Phaser.Scene {
   // (legacyPlayMenu.ts rows), the pause surface showing (dropdown or the Settings sheet it opened), and the Reset
   // level two-tap arm (same rule as Quit, legacyQuitConfirm.ts).
   private playMenu!: LegacyMenuDropdownController<LegacyPlayMenuRowId>;
+  // UI polish pass (ui-polish-20261230, build default ON, ?polish=off escapes): read once through uiPolishFlag.ts (boot set the
+  // root attribute before Phaser) and handed to the pure plan resolvers in src/ui/polish/uiPolishPlan.ts.
+  private readonly uiPolish = isUiPolishEnabled();
   // Freeze while either dropdown is open (legacyMenuFreezeClock.ts): the world runs on a pausable sim clock.
   private menuFreeze: LegacyMenuFreezeHandle | null = null;
   private playMenuView: LegacyPlayMenuView = 'menu';
@@ -3830,6 +3835,13 @@ export class MenuScene extends Phaser.Scene {
     }
     if (this.floatingAnchor?.active === true) {
       this.advanceLegacyFloatingAnchor(time);
+    }
+    if (this.uiPolish) {
+      // UI polish pass (M4): the in-game Menu dim cross-fades with the dropdown instead of stepping in one frame.
+      const dimAlpha = this.isLegacyPlayMenuDropdownView()
+        ? resolvePolishDropdownDimLayerAlpha(this.playMenu?.openProgress() ?? 1, true)
+        : 1;
+      if (this.overlayGraphics && this.overlayGraphics.alpha !== dimAlpha) this.overlayGraphics.setAlpha(dimAlpha);
     }
     if (this.pendingAuthGateTransition) {
       this.pendingAuthGateTransition = false;
@@ -15397,7 +15409,11 @@ export class MenuScene extends Phaser.Scene {
   }
 
   private createOverlayTitle(text: string, y: number): void {
-    const fontSize = this.overlay === 'auth' ? 48 : (this.layout.width < LEGACY_UI_COMPACT_BREAKPOINT ? 24 : (this.layout.width < 480 ? 28 : 34));
+    const fontSize = resolvePolishOverlayTitleFontPx({
+      auth: this.overlay === 'auth',
+      compactBreakpoint: LEGACY_UI_COMPACT_BREAKPOINT,
+      width: this.layout.width
+    }, this.uiPolish);
     const label = this.padLegacyUiText(this.add.text(
       this.layout.width / 2,
       resolveLegacyUiLabelCenterY(y, fontSize, 'overlay-title'),
@@ -15628,6 +15644,7 @@ export class MenuScene extends Phaser.Scene {
       prepareText: (text) => {
         this.applyLegacyUiTextCrispness(text);
       },
+      polish: () => this.uiPolish,
       reducedMotion: () => this.prefersLegacyReducedMotion(),
       requestRebuild: () => {
         this.uiDirty = true;

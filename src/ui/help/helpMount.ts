@@ -3,6 +3,7 @@ import '../feedback/feedbackPopup.css';
 import './help.css';
 import { FEEDBACK_SCRIM_CLASS, installFeedbackKeyIsolation, trapTabInside } from '../feedback/feedbackKeyIsolation';
 import { applyFeedbackTheme } from '../feedback/feedbackTheme';
+import { removePolishSheet } from '../polish/polishSheetExit';
 import { createHelpPopup, type HelpPopupHandle } from './helpPopup';
 import { createHelpSheetBackSvg, resolveHelpSheetBackSpec } from './helpSheetBack';
 import type { HelpDraft, HelpSubmitResult } from './helpState';
@@ -105,7 +106,7 @@ export const mountHelpPopup = (options: HelpMountOptions): HelpMountHandle => {
     closed = true;
     view?.removeEventListener('resize', onResize);
     if (view) view.clearTimeout(resizeTimer);
-    scrim.remove();
+    removePolishSheet(scrim);
     try {
       previousFocus?.focus({ preventScroll: true });
     } catch {
