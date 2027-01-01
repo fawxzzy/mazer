@@ -3,3 +3,4 @@
 {"at":"2026-12-26T22:54:32.880Z","head":"4553f44a9a8f","workingNewest":"2026-12-26-b","baseNewest":"2026-12-26-b","reason":"Bug fix: a paid Daily retry no longer shows a +10 coins success line the server did not pay; no new feature to announce"}
 {"at":"2026-12-29T20:10:24.751Z","head":"6c638add0322","workingNewest":"2026-12-27-b","baseNewest":"2026-12-27-b","reason":"SQL proposal only, no client change"}
 {"at":"2026-12-28T15:20:01.566Z","head":"0722ac57f936","workingNewest":"2026-12-27-b","baseNewest":"2026-12-27-b","reason":"Daily redo ships dark behind dailyRedo (build default off); nothing the player sees until the flag flips"}
+{"at":"2027-01-01T09:28:32.774Z","head":"87ec90b69f6a","workingNewest":"2026-12-31-a","baseNewest":"2026-12-31-a","reason":"UI polish pass 2 first-tap audio prepare behind ?polish2, default off, players see no change"}

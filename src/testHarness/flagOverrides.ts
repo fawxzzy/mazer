@@ -11,6 +11,7 @@
  */
 import { COIN_SPIN_QUERY_PARAM } from '../legacy-runtime/coinSpinFlag';
 import { UI_POLISH_QUERY_PARAM } from '../legacy-runtime/uiPolishFlag';
+import { UI_POLISH2_QUERY_PARAM } from '../legacy-runtime/uiPolish2Flag';
 
 export type FlagValueRule = readonly string[] | 'int' | 'any';
 
@@ -45,6 +46,7 @@ export const FLAG_OVERRIDES: readonly FlagOverrideRow[] = [
   { mode: 'set', name: 'trailLimit', note: 'off | 2..200', param: 'trailLimit', source: 'src/render/trailLengthLimit.ts', values: 'any' },
   { mode: 'set', name: COIN_SPIN_QUERY_PARAM, note: 'coin spin flag', param: COIN_SPIN_QUERY_PARAM, source: 'src/legacy-runtime/coinSpinFlag.ts', values: 'any' },
   { mode: 'set', name: UI_POLISH_QUERY_PARAM, note: 'UI polish pass (ui-polish-20261230): on | off (build default on; off is the escape hatch)', param: UI_POLISH_QUERY_PARAM, source: 'src/legacy-runtime/uiPolishFlag.ts', values: ['on', 'off'] },
+  { mode: 'set', name: UI_POLISH2_QUERY_PARAM, note: 'UI polish pass 2 (polish-pass2-20270101): on | off (build default off)', param: UI_POLISH2_QUERY_PARAM, source: 'src/legacy-runtime/uiPolish2Flag.ts', values: ['on', 'off'] },
   { mode: 'set', name: 'autoSignIn', note: '0 keeps the Mazer sign-in screen', param: 'autoSignIn', source: 'src/legacy-runtime/legacySignedOutHandoff.ts', values: ['0', '1'] },
   { mode: 'set', name: 'runtimeDiagnostics', note: 'window.__MAZER_QA__ hooks', param: 'runtimeDiagnostics', source: 'src/scenes/menuRuntimeDiagnostics.ts', values: ['1', '0'] }
 ];
