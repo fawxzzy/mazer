@@ -1,7 +1,7 @@
 import { afterEach, describe, expect, it } from 'vitest';
 import { readFileSync, readdirSync, statSync } from 'node:fs';
 import { join, relative, resolve, sep } from 'node:path';
-import { liveAccent, liveAccentRgb, setLiveAccent, TOKEN_ACCENT_NUMBER, getLiveAccent } from '../../src/theme/liveAccent';
+import { accentHex, accentInt, accentKey, accentRgba, onAccentChange, liveAccent, liveAccentRgb, setLiveAccent, TOKEN_ACCENT_NUMBER, getLiveAccent } from '../../src/theme/liveAccent';
 import { themeIconColor } from '../../src/theme/themes';
 import { BLEED_GATE_LIT, resolveBleedGateDrawPlan } from '../../src/render/bleedGateRenderer';
 import { resolveBleedGateBracketStyle } from '../../src/render/bleedGateTileLook';
@@ -53,6 +53,38 @@ describe('live accent seam (coin shop accent reaches the canvas)', () => {
     expect(getLiveAccent()).toBe(0xff8fb8);
     applyCoinShopLooks({ accent: 'accent.teal', playerColour: null }, doc);
     expect(getLiveAccent()).toBeNull();
+  });
+});
+
+describe('the one accent API', () => {
+  it('reads the token teal by default and the chosen accent after a change', () => {
+    expect(accentHex()).toBe(designTokens.color['semantic.info'].toUpperCase());
+    expect(accentInt()).toBe(TOKEN_ACCENT_NUMBER);
+    expect(accentRgba(0.5)).toBe('rgba(107, 232, 225, 0.5)');
+    expect(accentKey()).toBe('');
+    setLiveAccent(0xaf79ff);
+    expect(accentHex()).toBe('#AF79FF');
+    expect(accentInt()).toBe(0xaf79ff);
+    expect(accentRgba(2)).toBe('rgba(175, 121, 255, 1)');
+    expect(accentKey()).toBe('-af79ff');
+  });
+
+  it('tells subscribers once per real change, and stops after unsubscribe', () => {
+    const seen: number[] = [];
+    const off = onAccentChange((c) => seen.push(c));
+    setLiveAccent(0xff8a4c);
+    setLiveAccent(0xff8a4c);
+    setLiveAccent(null);
+    off();
+    setLiveAccent(0xaf79ff);
+    expect(seen).toEqual([0xff8a4c, TOKEN_ACCENT_NUMBER]);
+  });
+
+  it('a throwing subscriber does not block the change', () => {
+    const off = onAccentChange(() => { throw new Error('x'); });
+    setLiveAccent(0xf4c84a);
+    expect(accentInt()).toBe(0xf4c84a);
+    off();
   });
 });
 
