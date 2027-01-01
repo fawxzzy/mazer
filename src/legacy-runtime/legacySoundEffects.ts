@@ -118,6 +118,12 @@ export interface LegacySoundEffects {
    * first steps are audible. Does nothing while `enabled` is false. Returns true when a context is ready.
    */
   unlock(enabled: boolean): boolean;
+  /**
+   * Builds the audio context ahead of the first tap (outside a gesture, so it stays suspended; `unlock` resumes it inside
+   * the tap). Moves the synchronous `new AudioContext()` cost (70-480 ms cold) off the first tap. Does nothing while
+   * `enabled` is false. Returns true when a context exists afterwards.
+   */
+  prepare(enabled: boolean): boolean;
   /** True once an audio context exists (false while the setting has never been on). */
   hasContext(): boolean;
 }
@@ -132,6 +138,24 @@ export const createLegacySoundEffects = (
 
   return {
     hasContext: () => context !== null,
+    prepare(enabled) {
+      if (context !== null) {
+        return true;
+      }
+      if (!enabled || contextFailed) {
+        return false;
+      }
+      try {
+        context = createContext();
+        if (context === null) {
+          contextFailed = true;
+          return false;
+        }
+        return true;
+      } catch {
+        return false;
+      }
+    },
     unlock(enabled) {
       if (!enabled || contextFailed) {
         return false;
