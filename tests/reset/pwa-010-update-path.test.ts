@@ -632,9 +632,8 @@ describe('idle prefetch of the lazy chunks (PWA-010 follow-up)', () => {
       // Not a tap: mounted on the menu once the signed-in account's streak answers (on by default since 2026-12-19). A failed
       // load leaves no badge and no error, and on the bare menu the stale-chunk recovery reloads onto the new build.
       [`${srcRoot.replace(/\\/g, '/')}/ui/streak/streakBadge`]: 'streak badge (no tap; a failed load shows no badge, menu recovery reloads)',
-      // Coin shop (flag shop, default off): not prefetched so a build with the flag off costs every player nothing. A failed
-      // load closes the sheet quietly (legacyShopHook.ts) and the next menu open after the reload resolves the new chunk.
-      [`${srcRoot.replace(/\\/g, '/')}/ui/shop/shopMount`]: 'coin shop sheet (flag off by default; a failed load closes quietly, a reload recovers)'
+      // Coin shop (default on since 2027-01-01): its sheet chunk is in the idle prefetch list (boot/lazyChunks.ts, id 'shop'),
+      // so a tap on the Shop row after a deploy resolves from the module map instead of a renamed chunk.
     };
     const walk = (dir: string): string[] => readdirSync(dir, { withFileTypes: true }).flatMap((entry) => (
       entry.isDirectory() ? walk(join(dir, entry.name)) : /\.tsx?$/.test(entry.name) ? [join(dir, entry.name)] : []

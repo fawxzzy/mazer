@@ -31,5 +31,7 @@ export const MAZER_IDLE_PREFETCH_CHUNKS: readonly MazerLazyChunk[] = [
   { id: 'daily-session', load: () => import('../legacy-runtime/dailyTrySession') },
   { id: 'daily-server', load: () => import('../legacy-runtime/dailyServerClient') },
   // legacyDailyGameHost.ts (Daily redo v2, flag dailyRedo): the results menu shown when a Daily try reaches the goal.
-  { id: 'daily-results', load: () => import('../ui/daily/dailyRedoResults') }
+  { id: 'daily-results', load: () => import('../ui/daily/dailyRedoResults') },
+  // legacyShopHook.ts: the coin shop sheet behind the Shop row (on for every player since 2027-01-01; ?shop=off hides it).
+  { id: 'shop', load: () => import('../ui/shop/shopMount') }
 ];
