@@ -669,7 +669,8 @@ describe('mode-select chip-glyph labels (title B, names B, Back D)', () => {
     expect(headingCanvas.styleMap.width).toBe('180px');
     expect(headingCanvas.styleMap.height).toBe('44px');
     const backCanvas = back.querySelector('.mms-label-fx')!;
-    expect(backCanvas.styleMap.width).toBe('38px');
+    // The shared close X (src/render/menuCloseX.ts) paints the whole 40 x 40 button frame: glass, rainbow border inside it, X.
+    expect(backCanvas.styleMap.width).toBe('40px');
     expect(backCanvas.context!.count('stroke')).toBe(1);
   });
 

@@ -21,6 +21,7 @@ import {
   resolveMenuPlayLabelSweepMix
 } from '../../render/menuPlayLabelAttention';
 import { resolveRainbowUiColor } from '../../render/rainbowUiPalette';
+import { MENU_CLOSE_X_WORD, createMenuCloseXPainter, resolveMenuCloseXMetrics, type MenuCloseXPainter } from '../../render/menuCloseX';
 import {
   buildGlyphWord,
   getPlayGlowCanvas,
@@ -43,10 +44,7 @@ const WORD_CACHE_LIMIT = 48;
 /** Glyph cell (CSS px) of a mode name and of BACK; the title picks 2..4 px to fit the layer. */
 const NAME_CELL = 3;
 const BACK_CELL = 2;
-/** The front-door Back X: a square 5 x 5 glyph (legacyMenuTitle.ts), as wide as it is tall (the 5 x 7 letter X read too tall). */
-const BACK_X_WORD = '×';
-/** The X spans this share of the button frame, the width of the menu button's three lines (0.56 of its frame). */
-const BACK_X_SPAN_SHARE = 0.56;
+/** The front-door Back X is the shared close X (src/render/menuCloseX.ts: its word, size, border, glass and rainbow live there). */
 const TITLE_MAX_WIDTH = 340;
 const LABEL_PAD = 16;
 const BACK_BORDER_WIDTH = 1.5;
@@ -69,6 +67,8 @@ interface LabelFx {
   readonly word: string;
   paint: GlyphWordPaint | null;
   key: string;
+  /** The front-door Back X only: the shared close X painter (menuCloseX.ts). */
+  closeX?: MenuCloseXPainter;
 }
 
 export interface ModeSelectFxHandle {
@@ -151,7 +151,7 @@ export const startModeSelectFx = (layer: HTMLElement, starfield: ModeSelectStarf
   const addLabel = (host: HTMLElement | null, kind: LabelFx['kind']): void => {
     if (!host) return;
     // Back says BACK in glyphs, or an X on the front-door layout (the button's own text, "Back to menu", stays its accessible name).
-    const word = kind === 'back' ? (frontDoor ? BACK_X_WORD : 'BACK') : (host.textContent ?? '').trim().toUpperCase();
+    const word = kind === 'back' ? (frontDoor ? MENU_CLOSE_X_WORD : 'BACK') : (host.textContent ?? '').trim().toUpperCase();
     if (!word || !isLegacyGlyphWordRenderable(word)) return;
     const canvas = doc.createElement('canvas');
     canvas.className = 'mms-label-fx';
@@ -303,13 +303,20 @@ export const startModeSelectFx = (layer: HTMLElement, starfield: ModeSelectStarf
       // Only the centred mode's heading name is shown (the others are display: none): nothing to draw for them.
       if (fx.kind === 'heading' && !fx.host.classList.contains('is-active')) continue;
       const backX = fx.kind === 'back' && frontDoor;
+      if (backX) {
+        // The front-door X is THE close X, painted by the one shared painter (the drop-down's X is the same painter).
+        const r = fx.host.getBoundingClientRect();
+        const m = resolveMenuCloseXMetrics(r.width, r.height);
+        setCanvasSize(fx.canvas, m.cssWidth, m.cssHeight, dpr);
+        const xCtx = fx.canvas.getContext('2d');
+        if (!xCtx) continue;
+        fx.closeX ??= createMenuCloseXPainter();
+        fx.closeX.paint(xCtx, r.width, r.height, now, dpr);
+        continue;
+      }
       let cell: number;
       if (fx.kind === 'heading') {
         cell = titleCell ?? NAME_CELL;
-      } else if (backX) {
-        // The X is 5 cells wide and 5 tall and spans the width of the menu button's own three lines, centred in its frame.
-        const r = fx.host.getBoundingClientRect();
-        cell = Math.max(2, Math.round((Math.min(r.width, r.height) * BACK_X_SPAN_SHARE) / 5));
       } else if (fx.kind === 'title') {
         const avail = Math.max(120, Math.min((layer.clientWidth || view.innerWidth) - 48, TITLE_MAX_WIDTH));
         const unit = resolveLegacyGlyphWordLayout(fx.word, 0, 0, 1).width;
@@ -318,7 +325,7 @@ export const startModeSelectFx = (layer: HTMLElement, starfield: ModeSelectStarf
         cell = fx.kind === 'name' ? NAME_CELL : BACK_CELL;
       }
       const probe = resolveLegacyGlyphWordLayout(fx.word, 0, 0, cell);
-      // Back fills its pill (the thin rainbow border is drawn at the canvas edge); the others hug their word.
+      // The BACK pill fills its button (the thin rainbow border is drawn at the canvas edge); the others hug their word.
       const withBorder = fx.kind === 'back';
       const hostRect = withBorder ? fx.host.getBoundingClientRect() : null;
       const cssW = hostRect ? Math.max(24, Math.round(hostRect.width - 2)) : Math.round(probe.width + LABEL_PAD);
@@ -343,8 +350,8 @@ export const startModeSelectFx = (layer: HTMLElement, starfield: ModeSelectStarf
         ctx.lineWidth = BACK_BORDER_WIDTH;
         ctx.strokeStyle = gradient;
         const half = BACK_BORDER_WIDTH / 2;
-        // A pill around BACK; a rounded square (the menu button's shape) around the front-door X.
-        const r = backX ? Math.min(12, cssH * 0.3) : (cssH - BACK_BORDER_WIDTH) / 2;
+        // A pill around BACK.
+        const r = (cssH - BACK_BORDER_WIDTH) / 2;
         roundedRect(ctx, half, half, cssW - BACK_BORDER_WIDTH, cssH - BACK_BORDER_WIDTH, { bl: r, br: r, tl: r, tr: r });
         ctx.stroke();
       }
